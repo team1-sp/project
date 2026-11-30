@@ -140,6 +140,19 @@
 
 ---
 
+### HND-49.1 — Save a scene to a `.scene` file and load it back (US-2.4)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-2.4
+- **Work:** US-2.4 #49 on `feat/us-2.4-save-load-scene`; pull request not opened yet
+- **Goal:** srs.fr.2.19 to 2.21: a documented, text-based `.scene` file with the entities, components, field values and parent-child relations of a scene, loaded back with the saved IDs, and unregistered component types kept as placeholders.
+- **Result:** Done. New target `engine::scene` (`saveScene`, `loadScene`, `saveSceneFile`, `loadSceneFile`) on nlohmann/json v3.12.0; the format is `docs/design/scene-file-format.md`. `World` gained type-erased `addComponent`, `component`, `setComponentEnabled`, `isComponentEnabled`, `MissingComponent` placeholders and a public `warn()`; `assetIdFromName()` hashes asset names.
+- **Files changed:** `engine/scene/**`, `engine/ecs/` (`asset_id.hpp`, `component_pool.hpp`, `missing_component.hpp`, `world.hpp`, `world.cpp`), `engine/CMakeLists.txt`, `cmake/Dependencies.cmake`, `tests/unit/scene/scene_file_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-49.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 464/464 and 451/451; save, load and save again gives the same text; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py`, `check_boot.py`, `check_requirements.py` and `renumber_requirements.py --check` pass.
+- **Not verified:** GCC and Apple Clang (CI).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-2.8 (references, event bus), then US-2.12, which adds ID remapping on load (srs.fr.2.64) and the scene's highest-ID record (srs.fr.2.62).
+- **Traps:** the agent boot files are at the 50 KB budget; the US-2.x index rows were shortened again to fit DEC-49.1. A scene's asset ID comes from the caller (the asset system), not from the file.
+- **Records:** DEC-49.1, HND-49.1.
 ### HND-166.1 — Raise the agent boot budget to 60 KB (#166)
 - **Date:** 2026-12-01
 - **Agent:** claude-code/opus-5.5/166

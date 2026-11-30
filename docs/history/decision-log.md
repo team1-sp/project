@@ -1398,6 +1398,25 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/physics-adapter-design.md`, `design/ecs-design.md`, `guidelines/repository-structure.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** refines DEC-049 (the interface); DEC-003, DEC-041.
 
+### DEC-49.1 — US-2.4 saves and loads scenes as JSON `.scene` files with nlohmann/json, in `engine/scene`
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-2.4 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-2.4) for items 1 to 3, 2026-11-23 and 2026-11-30; the reviewer of the US-2.4 pull request for items 4 to 6   **Recorded by:** claude-code/opus-5.5/us-2.4
+- **Human's words:** asked for the scene file format, he chose "JSON + nlohmann/json"; asked where the code goes, "Yeni engine/scene hedefi" (a new engine/scene target); asked what saving a scene writes, "O sahnenin varlıkları" (the entities of that scene).
+- **Context:** US-2.4 (srs.fr.2.19 to 2.21) needs a documented, text-based `.scene` file. DEC-042 item 6 had left the `.scene` format "for the Editor" and made Phase 1 scenes C++ spawn code. `ecs-api-design.md` §12 keeps file I/O out of `engine/ecs`.
+- **Options considered:** format: JSON with nlohmann/json, JSON with our own reader, or our own line format like the chat store (DEC-067); place: a new `engine/scene` target or `engine/ecs`; contents: the entities of the scene (by `EntityInfo.sourceScene`) or every Editor entity of the World.
+- **Decision:**
+  1. `.scene` files are UTF-8 JSON read and written with **nlohmann/json v3.12.0** (MIT, header-only), fetched as a shallow clone of tag `v3.12.0` (commit `55f93686`), like the other libraries (the release asset download failed on the macOS CI runner with HTTP 618). This widens DEC-042 item 6: scene files exist before the Editor's scene stories.
+  2. The code is the new target `engine/scene` (`engine::scene`), which links `engine::ecs` publicly and nlohmann/json privately; `engine/ecs` stays free of file I/O and JSON.
+  3. Saving a scene writes the entities whose source scene is that scene; loading gives every entity the scene's asset ID as its source scene (srs.fr.2.83). An entity with a runtime-range ID refuses the save (srs.fr.2.104).
+  4. The format is `docs/design/scene-file-format.md`: entity members (`id`, `name`, `enabled`, `tag` as an index, `layer`, `parent`) and a component list in registration order; enums by name, floats as their shortest exact decimal, asset IDs as hexadecimal text; parents before children, siblings in order, so saving is deterministic.
+  5. A load checks the whole file before it changes the World. Until US-2.12 remaps colliding IDs (srs.fr.2.64), an ID a loaded entity already uses refuses the load; so do invalid JSON, another format or version, an entity without an Editor-range ID, duplicate IDs and parent cycles. Other problems are warnings to the World's log sink, naming the entity.
+  6. A component of an unregistered type is kept in the World as a `MissingComponent` (its type name and JSON text), invisible to systems and queries, and written back unchanged (srs.fr.2.21, 2.101). For this and for loaders, `World` gets type-erased `addComponent`, `component`, `setComponentEnabled` and `isComponentEnabled` by `TypeId`, and `warn()` becomes public.
+- **Rationale:** items 1 to 3 are the owner's choices; JSON is readable by the Python semantic layer and by tools, and the telemetry files are JSON too. Items 4 to 6 meet srs.fr.2.19 to 2.21 with the designed World API.
+- **Consequences:** every preset fetches nlohmann/json (a shallow clone of about 29 MB, header-only build). US-2.12 adds the collision remapping and the scene's highest-ID record (srs.fr.2.62, 2.64). The Editor's scene stories (US-15.1) call `saveSceneFile` and `loadSceneFile`.
+- **Docs updated:** `design/scene-file-format.md` (new), `design/ecs-design.md` §7, `design/ecs-api-design.md` §1, `guidelines/repository-structure.md`, `architecture/tech-stack.md`, `docs/README.md`, `cmake/Dependencies.cmake`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** amends DEC-042 item 6; DEC-022, DEC-043, DEC-46.3; S-5.
 ### DEC-166.1 — The agent boot budget is 60 KB
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by pull request #166, binding once a human merges it, DEC-052)

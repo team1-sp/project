@@ -40,6 +40,10 @@ public:
     virtual void* addRaw(Entity e, EntityId id, const void* bytes) = 0;
     // Adds a default-constructed component, as T{} gives it.
     virtual void* addDefault(Entity e, EntityId id) = 0;
+    // Whether the type keeps an enabled flag per component (srs.fr.2.11).
+    [[nodiscard]] virtual bool hasEnabledFlags() const = 0;
+    // `e` must have the component and the type must have enabled flags.
+    virtual void setEnabled(Entity e, bool enabled) = 0;
     // Removes the entity's component if it has one and says whether it had one.
     virtual bool removeIfPresent(Entity e) = 0;
     // Puts the entries back in ascending EntityId after adds and removes (D-3).
@@ -68,7 +72,7 @@ public:
     [[nodiscard]] std::size_t size() const override { return ids_.size(); }
     [[nodiscard]] bool contains(Entity e) const override { return positionOf(e) != npos; }
     [[nodiscard]] EntityId idAt(std::size_t pos) const override { return ids_[pos]; }
-    [[nodiscard]] bool hasEnabledFlags() const { return hasEnabledFlags_; }
+    [[nodiscard]] bool hasEnabledFlags() const override { return hasEnabledFlags_; }
 
     [[nodiscard]] bool enabledAt(std::size_t pos) const override {
         return !hasEnabledFlags_ || enabled_[pos] != 0;
@@ -80,8 +84,7 @@ public:
         return pos != npos && enabledAt(pos);
     }
 
-    // `e` must have the component and the type must have enabled flags.
-    void setEnabled(Entity e, bool enabled) {
+    void setEnabled(Entity e, bool enabled) override {
         enabled_[positionOf(e)] = static_cast<std::uint8_t>(enabled ? 1 : 0);
     }
 
