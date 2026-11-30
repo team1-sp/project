@@ -1397,3 +1397,17 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** PhysicsSyncIn creates the body, then one shape per enabled collider component, and keeps the collider → `ShapeId` mapping. Shape updates in place (srs.fr.3.25) are not in the interface yet.
 - **Docs updated:** `design/physics-adapter-design.md`, `design/ecs-design.md`, `guidelines/repository-structure.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** refines DEC-049 (the interface); DEC-003, DEC-041.
+
+### DEC-166.1 — The agent boot budget is 60 KB
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by pull request #166, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (raise the budget) and Arda Karabulut (60 KB), 2026-12-01   **Recorded by:** claude-code/opus-5.5/166
+- **Human's words:** told that the boot files were full, Işık answered that the budget should be raised ("size arttırsın o zaman", relayed by Arda); asked how large, Arda chose "60 yap o zaman" (make it 60).
+- **Context:** DEC-152.1 item 6 set the boot budget at 50 KB when the boot files were 50,132 bytes, about 1 KB below it, and four pull requests filled it the same day. On 2026-12-01 `main` is at 51,186 of 51,200 bytes. Every decision adds a 70 to 100 byte row to `decision-index.md`, so a pull request that records a decision fails the `docs` check. About 33 Increment 1 stories are still open.
+- **Options considered:** 56 KB (the rest of Increment 1 with about 2 KB to spare); 60 KB (also part of Increment 2); keeping 50 KB and moving content out of the boot files (the archived index rows, a shorter `AGENT-PROTOCOL.md`).
+- **Decision:** `tools/check_boot.py` keeps the boot files other than the handoff log under 60 KB (61,440 bytes) instead of 50 KB. The rest of DEC-152.1 stays.
+- **Rationale:** each extra KB costs an agent session about 250 to 300 tokens, small next to a session, while a full budget stops every pull request that records a decision.
+- **Consequences:** about 9 KB of room: the rest of Increment 1 and part of Increment 2. When it fills again, old index rows can move to an archive the way handoff entries do (DEC-152.1, "Revisit when").
+- **Docs updated:** `tools/check_boot.py`, `docs/agents/README.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** amends DEC-152.1 item 6 (the 50 KB budget).
