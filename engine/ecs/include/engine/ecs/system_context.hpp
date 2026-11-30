@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "engine/core/entity_id.hpp"
+#include "engine/core/input_actions.hpp"
 #include "engine/core/run_error.hpp"
 #include "engine/core/tick.hpp"
 #include "engine/core/tick_phase.hpp"
@@ -182,6 +183,19 @@ public:
     [[nodiscard]] Tick tick() const { return tick_; }
     // The running tick phase: the system's own in update(), the publishing one in a handler.
     [[nodiscard]] TickPhase phase() const { return phase_; }
+    // The tick's input action state (srs.fr.1.14), for the engine's InputApplication system,
+    // which copies it into the InputState component. Gameplay systems read InputState instead
+    // (srs.fr.6.5): a gameplay system's call, or a call outside a tick, throws RunError.
+    [[nodiscard]] const InputActionState& tickInput() const {
+        if (gameplay_) {
+            throw RunError("system " + access_.name +
+                           ": a gameplay system reads input only from the InputState component");
+        }
+        if (input_ == nullptr) {
+            throw RunError("system " + access_.name + ": tickInput() outside a tick");
+        }
+        return *input_;
+    }
     [[nodiscard]] static double fixedDeltaSeconds() { return engine::fixedDeltaSeconds; }
 
     // The gameplay random number generator (srs.fr.7.5). Needs usesRandom().
@@ -220,6 +234,8 @@ private:
     CommandBuffer& commands_;
     ISystem* system_ = nullptr; // set by the scheduler
     SystemId systemId_ = 0;
+    bool gameplay_ = false;
+    const InputActionState* input_ = nullptr; // the running tick's
     Tick tick_ = 0;
     TickPhase phase_ = TickPhase::InputApplication;
 };
