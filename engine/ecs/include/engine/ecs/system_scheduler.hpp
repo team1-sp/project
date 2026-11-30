@@ -70,9 +70,9 @@ public:
     // Registers a system in the World (srs.fr.2.13): creates this World's instance, checks its
     // declaration and places it in the order, then calls its setup(). Refused with a RunError,
     // and nothing is added, when it has no name or purpose (srs.fr.2.38), its name is taken
-    // (srs.fr.2.39), it declares an unregistered component type (srs.fr.2.126), its phase is
-    // missing, PhysicsStep or different from its group's, its group is not defined, or its rules
-    // break the order.
+    // (srs.fr.2.39), it declares an unregistered component or event type (srs.fr.2.126), its
+    // phase is missing, PhysicsStep or different from its group's, its group is not defined, or
+    // its rules break the order.
     SystemId add(const SystemFactory& factory);
     template <typename S>
     SystemId add() {
@@ -94,7 +94,9 @@ public:
     OrderResult setManualOrder(std::span<const SystemId> order);
 
     // Runs one tick phase (srs.fr.2.14): every system of the phase that runs, in order, once;
-    // then the phase's command playback (srs.fr.2.116). Event dispatch joins with US-2.8.
+    // then the dispatch of the events queued so far, whose handlers run in this phase
+    // (srs.fr.2.46, 2.75); then the phase's command playback (srs.fr.2.116), so handlers still
+    // find the entities whose destruction was requested in this phase (srs.fr.2.115).
     void runPhase(TickPhase phase, const TickContext& context);
 
     // --- Introspection: the Systems panel, the schema (srs.fr.8.29) ---
@@ -107,7 +109,8 @@ public:
     // The system's position in the run order of the whole tick, from 0.
     [[nodiscard]] std::uint32_t orderIndex(SystemId system) const;
     [[nodiscard]] std::span<const SystemGroup> groups() const { return groups_; }
-    // The systems that ran in the last tick, with their times (srs.fr.2.17).
+    // The systems that ran in the last tick, with their times (srs.fr.2.17): update() plus the
+    // event handlers that ran in that tick.
     [[nodiscard]] std::vector<SystemTiming> lastTickTimings() const;
     // The command buffer systems record into; played back at the end of every phase.
     [[nodiscard]] CommandBuffer& commands() { return commands_; }
@@ -133,6 +136,11 @@ private:
                                                           PhaseOrder& order) const;
     // The systems a rule names: the system, or every system of the group.
     [[nodiscard]] std::vector<SystemId> resolve(std::string_view name) const;
+    // Tells the event bus each system's place after the run order changed.
+    void reorderSubscriptions();
+    // Runs one event handler of `system` with its context, in the phase being dispatched.
+    void deliver(SystemId system, const EventHandler& handler, const EventInfo& info,
+                 const void* payload, TickPhase phase, Tick tick);
 
     World& world_;
     CommandBuffer commands_;

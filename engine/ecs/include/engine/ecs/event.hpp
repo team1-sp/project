@@ -1,0 +1,26 @@
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+
+#include "engine/core/tick.hpp"
+#include "engine/core/tick_phase.hpp"
+#include "engine/ecs/type_id.hpp"
+
+namespace engine {
+
+// The sequence number of a published event: per run, from 1, in publication order
+// (srs.fr.2.46). 0 means "no event yet".
+enum class EventSeq : std::uint64_t {};
+
+// The envelope the event bus adds to every published event (event bus design §3). The payload is
+// the event struct itself, registered with TypeRegistry::event<E>() (srs.fr.2.47, 2.82).
+struct EventInfo {
+    EventSeq seq{};
+    Tick publishedTick = 0; // the tick it was published in (srs.fr.2.46, 2.47); kept when deferred
+    TickPhase publishedPhase = TickPhase::InputApplication;
+    TypeId type;                // the event type
+    std::string_view publisher; // the publishing system's name
+};
+
+} // namespace engine

@@ -26,6 +26,20 @@ void SystemAccess::checkWriteUntracked(const ComponentTypeInfo& type,
     }
 }
 
+void SystemAccess::checkPublish(const EventTypeInfo& type, std::string_view operation) const {
+    if (publishes[type.index] == 0) {
+        throw RunError("system " + name + ": undeclared publish of the event " + type.name +
+                       " in " + std::string(operation));
+    }
+}
+
+void SystemAccess::checkSubscribe(const EventTypeInfo& type, std::string_view operation) const {
+    if (subscribes[type.index] == 0) {
+        throw RunError("system " + name + ": undeclared subscription to the event " + type.name +
+                       " in " + std::string(operation));
+    }
+}
+
 void SystemAccess::checkFlag(bool declared, std::string_view flagName,
                              std::string_view operation) const {
     if (!declared) {

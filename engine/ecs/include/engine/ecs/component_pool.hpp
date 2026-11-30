@@ -35,6 +35,8 @@ public:
     // The component of entity `e` as raw memory, or nullptr when it has none.
     [[nodiscard]] virtual const void* rawOf(Entity e) const = 0;
     [[nodiscard]] virtual void* rawOf(Entity e) = 0;
+    // The component at `pos` as raw memory, in the same order as idAt().
+    [[nodiscard]] virtual void* rawAt(std::size_t pos) = 0;
     // Adds a component of the live entity `e`, whose EntityId is `id`, copied from `bytes`, the
     // raw memory of a value of the pool's type. The caller checks that `e` has none yet.
     virtual void* addRaw(Entity e, EntityId id, const void* bytes) = 0;
@@ -174,6 +176,7 @@ public:
 
     [[nodiscard]] const void* rawOf(Entity e) const override { return tryGet(e); }
     [[nodiscard]] void* rawOf(Entity e) override { return tryGet(e); }
+    [[nodiscard]] void* rawAt(std::size_t pos) override { return &components_[pos]; }
 
     // The packed arrays, in ascending EntityId when the pool is not dirty. For queries and export.
     [[nodiscard]] Entity entityAt(std::size_t pos) const override { return entities_[pos]; }
