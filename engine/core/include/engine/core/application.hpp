@@ -8,6 +8,7 @@
 
 #include "engine/core/frame_clock.hpp"
 #include "engine/core/input_actions.hpp"
+#include "engine/core/input_map.hpp"
 #include "engine/core/input_source.hpp"
 #include "engine/core/tick.hpp"
 #include "engine/core/window.hpp"
@@ -16,6 +17,7 @@ namespace engine {
 
 class FixedTimestep;
 class IFrameRenderer;
+class InputRecorder;
 class ILogSink;
 class ISimulation;
 
@@ -50,6 +52,15 @@ struct ApplicationConfig {
     // mode, which has no keyboard (srs.fr.7.3). While another source is given, the keyboard is
     // ignored.
     IInputSource* inputSource = nullptr;
+    // Normal mode: the Input Map that turns the keys of each render frame into input actions
+    // (srs.fr.5.1). The host passes the one srs.fr.5.22 chooses: the Input Map asset of the
+    // player's Player Input when set, the project's Input Map otherwise.
+    InputMap inputMap = InputMap::defaults();
+    // Where the run's input recording is written (srs.fr.5.4): the host opens it with the run's
+    // number for every Play mode session and every headless run of the Playtest Agent. The game
+    // loop records each completed tick's transitions and ends the recording when the run ends.
+    // Not owned; it must outlive the run. nullptr: no recording.
+    InputRecorder* inputRecorder = nullptr;
     // Normal mode: asked each time the user asks to close the window (srs.fr.1.10). It returns
     // true to close the window and end the run, or false to keep running; the Editor applies its
     // unsaved-changes check here (srs.fr.14.3). Empty: the window always closes.
@@ -143,8 +154,8 @@ public:
     [[nodiscard]] RunOutcome outcome() const;
 
     // The keyboard queue of normal mode (srs.fr.5.5). Keyboard input collection, step 1 of a
-    // render frame, pushes the frame's action transitions here; the next tick takes them all.
-    // Turning keys into actions is the Input Map's job (srs.fr.5.1, US-5.1).
+    // render frame, turns the window's key changes into action transitions with the run's Input
+    // Map and pushes them here (srs.fr.5.1); the next tick takes them all.
     [[nodiscard]] KeyboardQueue& keyboardQueue();
 
 private:
@@ -158,6 +169,10 @@ private:
     // Step (2) of a running and of a paused render frame.
     [[nodiscard]] bool runDueTicks(FixedTimestep& timestep, std::chrono::nanoseconds frameTime);
     [[nodiscard]] bool runRequestedSteps();
+    // Step (1) of a render frame: the window's key changes as action transitions in the queue.
+    void collectKeyboard();
+    // Writes a failure of the input recording to the log once (srs.fr.5.21).
+    void reportRecordingProblem(Tick tick);
     // Makes a pending pause request take effect at this tick boundary.
     void enterPause();
 
@@ -169,6 +184,9 @@ private:
     std::unique_ptr<IWindow> window_;
     KeyboardQueue keyboardQueue_;
     NoInputSource noInput_;
+    KeyTranslator keyTranslator_;
+    // Reused by every render frame's keyboard collection.
+    std::vector<InputTransition> frameTransitions_;
     // The input action state of the running or last completed tick; held actions carry over
     // from tick to tick (srs.fr.5.7).
     InputActionState inputState_;

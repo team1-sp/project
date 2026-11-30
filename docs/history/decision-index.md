@@ -102,6 +102,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-50.1 | US-2.8: event bus, reference clearing | Accepted | 2026-11-30 |
 | DEC-51.1 | US-2.12: stable IDs on load and copy | Accepted | 2026-11-30 |
 | DEC-63.1 | US-6.1: `addGameplay()` | Accepted | 2026-11-30 |
+| DEC-61.1 | US-5.1: Input Map, agent input, recordings | Accepted | 2026-11-30 |
 
 ## Archived
 
