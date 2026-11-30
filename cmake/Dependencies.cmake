@@ -3,14 +3,15 @@
 # Dear ImGui and rlImGui DEC-063, nlohmann/json DEC-49.1.
 include(FetchContent)
 
-# nlohmann/json v3.12.0 (MIT, DEC-49.1) reads and writes .scene files in engine/scene. The
-# release archive holds only the headers and CMake files, so it is fetched instead of the
-# whole repository. Header-only; its tests stay off because it is not the top-level project.
+# nlohmann/json v3.12.0 (MIT, DEC-49.1) reads and writes .scene files in engine/scene.
+# Fetched as a shallow clone of its tag, like the other libraries here: the release asset
+# download (releases/download/.../json.tar.xz) failed on the macOS runner with HTTP 618.
+# Header-only; its tests stay off because it is not the top-level project.
 FetchContent_Declare(
     nlohmann_json
-    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
-    URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.12.0 # 55f93686c01528224f448c19128836e7df245f72
+    GIT_SHALLOW TRUE
     SYSTEM
 )
 FetchContent_MakeAvailable(nlohmann_json)
