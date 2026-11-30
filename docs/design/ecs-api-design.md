@@ -309,6 +309,8 @@ each<A, B, C>(fn):
 
 ## 8. Systems (D-10)
 
+Gameplay systems (srs.fr.6.1) are registered with `SystemScheduler::addGameplay()`, the path of the game's project scripts: the system must belong to a group of the GameplayInput or GameplayRules phase and may not declare `writesUntracked`. Engine systems use `add()`. The schema marks each system `gameplay` (US-6.1, DEC-63.1).
+
 `TickPhase` is defined in `engine/core/tick_phase.hpp` (DEC-059), because the game loop owns the phase order: `Application` calls `ISimulation::runPhase(phase, context)` for each phase in order, and the ECS simulation forwards it to `SystemScheduler::runPhase()`.
 
 ```cpp

@@ -185,3 +185,19 @@
 - **Next:** the Editor's project and scene stories store the watermark and pass the allocator; the prefab stories add prefab-local IDs.
 - **Traps:** an entity and its copy share a pool, so read the original's component after adding the copy's; every new ID is issued before the World changes.
 - **Records:** DEC-51.1, HND-51.1.
+
+---
+
+### HND-63.1 — Gameplay logic only in gameplay systems (US-6.1)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-6.1
+- **Work:** US-6.1 #63 on `feat/us-6.1-gameplay-systems`, stacked on US-2.12, US-2.8 and US-2.4; pull request not opened yet
+- **Goal:** srs.fr.6.1 to 6.4: gameplay logic, decisions, state and randomness only in gameplay systems.
+- **Result:** Done. `SystemScheduler::addGameplay()` and `isGameplay()`; `SystemSchema::gameplay`; the rules of srs.fr.6.2 and 6.3 in `ecs-design.md` §3.
+- **Files changed:** `engine/ecs/` (`system_scheduler.*`, `schema.*`), `tests/unit/ecs/gameplay_system_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-63.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 502/502 and 489/489; clang-format 19.1.7 dry run clean; repository checks pass except `tools/check_boot.py` (agent boot budget, DEC-152.1).
+- **Not verified:** GCC and Apple Clang (CI).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-6.2 (Player Input, movement from input actions).
+- **Traps:** engine systems keep `add()`; only project scripts and game code use `addGameplay()`.
+- **Records:** DEC-63.1, HND-63.1.

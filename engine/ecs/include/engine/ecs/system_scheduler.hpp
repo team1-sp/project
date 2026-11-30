@@ -79,6 +79,20 @@ public:
         return add([] { return std::make_unique<S>(); });
     }
 
+    // Registers a gameplay system: the registration path of the game's project scripts
+    // (srs.fr.2.37, 6.1). Gameplay logic runs only in gameplay systems, which belong to a system
+    // group of the GameplayInput or GameplayRules phase (srs.fr.1.12). Refused like add(), and
+    // also when the system names no group, its group is in another phase, or it declares
+    // untracked writes, which only engine systems may (D-27). Engine code registers its own
+    // systems, such as PhysicsSyncIn and PhysicsSyncOut, with add().
+    SystemId addGameplay(const SystemFactory& factory);
+    template <typename S>
+    SystemId addGameplay() {
+        return addGameplay([] { return std::make_unique<S>(); });
+    }
+    // Whether the system was registered as a gameplay system.
+    [[nodiscard]] bool isGameplay(SystemId system) const;
+
     // srs.fr.2.15, 2.52: a disabled system, or every system of a disabled group, keeps its place
     // in the order and is skipped when its phase runs.
     void setEnabled(SystemId system, bool enabled);
@@ -122,6 +136,7 @@ private:
         TickPhase phase = TickPhase::GameplayRules;
         std::unique_ptr<SystemAccess> access;
         std::unique_ptr<SystemContext> context;
+        bool gameplay = false; // registered with addGameplay() (srs.fr.6.1)
         bool enabled = true;
         bool ranLastTick = false;
         double lastMilliseconds = 0.0;
@@ -129,6 +144,8 @@ private:
 
     using PhaseOrder = std::array<std::vector<SystemId>, tickPhaseCount>;
 
+    // add() and addGameplay().
+    SystemId addSystem(const SystemFactory& factory, bool gameplay);
     [[nodiscard]] const SystemGroup* findGroup(std::string_view name) const;
     [[nodiscard]] const Entry& entry(SystemId system) const;
     // The order the rules give from `manual`, or the reason there is none.

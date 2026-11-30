@@ -30,6 +30,7 @@ struct SystemSchema {
     SystemDeclaration declaration; // as described; `phase` is filled from the group when needed
     std::uint32_t orderIndex = 0;  // position in the run order of the whole tick
     bool enabled = true;           // runs when its phase comes: it and its group are enabled
+    bool gameplay = false;         // a gameplay system (srs.fr.6.1), not an engine system
     std::vector<SubscriptionSchema> subscriptions; // one per declared subscription, in order
 };
 
