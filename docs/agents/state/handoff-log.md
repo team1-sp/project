@@ -137,3 +137,19 @@
 - **Next:** US-3.4 (#56) and US-3.3 (#55), both unblocked once this merges.
 - **Traps:** the CI blocker check fails for this PR until #53 closes. Merge #161 with a merge commit (it has a PR stacked on it, DEC-158.1). Spawn code that changes Position or Velocity after a body exists must call `World::markWritten` for the change to reach the body.
 - **Records:** HND-54.1.
+
+---
+
+### HND-166.1 — Raise the agent boot budget to 60 KB (#166)
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/166
+- **Work:** pull request #166 on `ci/166-raise-agent-boot-budget`, no issue
+- **Goal:** let pull requests that record decisions pass `tools/check_boot.py` again.
+- **Result:** Done. The budget is 60 KB (DEC-166.1); `docs/agents/README.md` says so.
+- **Files changed:** `tools/check_boot.py`, `docs/agents/README.md`, decision log and index, this log.
+- **Verified:** `tools/check_boot.py`, `check_ids.py` and `check_md_links.py` pass.
+- **Not verified:** CI on GitHub until the pull request runs.
+- **Repo state:** committed only after the member approves (DEC-058).
+- **Next:** the waiting story pull requests (US-2.8, US-2.12, US-5.1, US-6.1, US-6.2) merge `main` and open.
+- **Traps:** the index still grows with every decision; see DEC-166.1 for what to do when the budget fills again.
+- **Records:** DEC-166.1, HND-166.1.
