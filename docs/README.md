@@ -45,6 +45,7 @@ docs/
 ├── design/                        HOW specific parts are designed
 │   ├── design-principles.md
 │   ├── ecs-design.md
+│   ├── input-recording-format.md   the input recording file (US-5.1)
 │   ├── physics-adapter-design.md
 │   ├── telemetry-and-events.md
 │   └── templates/design-doc-template.md

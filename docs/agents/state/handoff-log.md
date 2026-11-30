@@ -137,3 +137,19 @@
 - **Next:** US-3.4 (#56) and US-3.3 (#55), both unblocked once this merges.
 - **Traps:** the CI blocker check fails for this PR until #53 closes. Merge #161 with a merge commit (it has a PR stacked on it, DEC-158.1). Spawn code that changes Position or Velocity after a body exists must call `World::markWritten` for the change to reach the body.
 - **Records:** HND-54.1.
+
+---
+
+### HND-61.1 — Turn key presses into named input actions (US-5.1)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-5.1
+- **Work:** US-5.1 #61 on `feat/us-5.1-input-actions`, from `main`; pull request not opened yet
+- **Goal:** srs.fr.5.1 to 5.4: keys turned into input actions with an Input Map, a new project's default actions and bindings, the Playtest Agent's actions through the keyboard's interface, and input recordings.
+- **Result:** Done. New in `engine/core`: `keys.hpp` (`Key`, `KeyEvent`), `input_map.hpp` (`InputMap`, `KeyTranslator`), `input_recording.hpp` (`InputRecorder`, `inputRecordingPath`), `AgentInputSource`; `IWindow::keyEvents()`, `ApplicationConfig::inputMap` and `inputRecorder`. `RaylibWindow` reports key changes. Format: `docs/design/input-recording-format.md`.
+- **Files changed:** `engine/core/**` (headers and sources above, `application.*`, `window.hpp`, `input_source.*`, `CMakeLists.txt`), `engine/rendering-raylib/` (`raylib_window.*`), `tests/unit/core/` (`input_map_test.cpp`, `input_recording_test.cpp`, `application_test.cpp`), `tests/CMakeLists.txt`, docs listed in DEC-61.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 473/473 and 460/460; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
+- **Not verified:** GCC and Apple Clang (CI); real keys in a window (no interactive check was made). `tools/check_boot.py` fails: the DEC-61.1 index row does not fit the 50 KB agent boot budget (DEC-152.1).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-6.1 and US-6.2 read the input actions; the Editor's Play mode and the headless runner open an `InputRecorder` with the run number (srs.fr.7.12); US-5.3 adds focus loss.
+- **Traps:** in the Editor, keys typed into panels also reach the game while Play mode runs, until focus handling (US-5.3) exists. `RaylibWindow` sees key state once per poll.
+- **Records:** DEC-61.1, HND-61.1.

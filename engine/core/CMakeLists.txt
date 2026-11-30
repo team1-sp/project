@@ -6,6 +6,8 @@ add_library(engine_core STATIC
     src/fixed_timestep.cpp
     src/frame_clock.cpp
     src/input_actions.cpp
+    src/input_map.cpp
+    src/input_recording.cpp
     src/input_source.cpp
     src/leak_check.cpp
     src/logging.cpp
