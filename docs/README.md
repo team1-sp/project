@@ -46,6 +46,7 @@ docs/
 │   ├── design-principles.md
 │   ├── ecs-design.md
 │   ├── physics-adapter-design.md
+│   ├── scene-file-format.md        the .scene file (US-2.4)
 │   ├── telemetry-and-events.md
 │   └── templates/design-doc-template.md
 ├── guidelines/                    RULES for writing code, git, docs

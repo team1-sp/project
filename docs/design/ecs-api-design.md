@@ -17,7 +17,7 @@
 | Agent I/O for the AI bridge (review of PR #28) | §16 |
 | What is built this semester | §17 |
 
-**Not designed here** (each needs its own document; the API leaves room for them): prefabs and variants (srs.fr.2.29–2.35, 2.69–2.128), the `.scene` file format and loading (2.19–2.21), data assets beyond their reflection hook (2.22–2.28), project-script DLL loading, reload and placeholders (2.36–2.41, 2.103–2.106, 2.121), Play-mode snapshot and Editor undo (2.108), Physics Adapter internals, the renderer.
+**Not designed here** (each needs its own document; the API leaves room for them): prefabs and variants (srs.fr.2.29–2.35, 2.69–2.128), the `.scene` file format and loading (2.19–2.21; now [scene-file-format.md](scene-file-format.md), US-2.4), data assets beyond their reflection hook (2.22–2.28), project-script DLL loading, reload and placeholders (2.36–2.41, 2.103–2.106, 2.121), Play-mode snapshot and Editor undo (2.108), Physics Adapter internals, the renderer.
 
 ## 2. Design decisions
 

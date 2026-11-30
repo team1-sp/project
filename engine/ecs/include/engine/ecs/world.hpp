@@ -3,8 +3,10 @@
 #include <concepts>
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -20,6 +22,7 @@
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/entity_table.hpp"
 #include "engine/ecs/gameplay_random.hpp"
+#include "engine/ecs/missing_component.hpp"
 #include "engine/ecs/type_id.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world_observer.hpp"
@@ -172,6 +175,22 @@ public:
     forEachComponent(Entity e,
                      const std::function<void(const ComponentTypeInfo&, const void*)>& fn) const;
 
+    // The same component calls by type ID, for code that knows types only at run time: scene
+    // files and the Inspector. Refused like their typed forms. addComponent() adds T{} and
+    // returns its raw memory, for readField() and writeField(); component() is null when the
+    // entity has none. The Hierarchy component cannot be changed this way.
+    void* addComponent(Entity e, TypeId type);
+    [[nodiscard]] const void* component(Entity e, TypeId type) const;
+    [[nodiscard]] void* component(Entity e, TypeId type);
+    void setComponentEnabled(Entity e, TypeId type, bool enabled);
+    [[nodiscard]] bool isComponentEnabled(Entity e, TypeId type) const;
+
+    // Components of types that are not registered, kept as their serialized data (srs.fr.2.21,
+    // 2.101): no system or query sees them, saving writes them back unchanged, and they go
+    // with their entity.
+    void addMissingComponent(Entity e, MissingComponent component);
+    [[nodiscard]] std::span<const MissingComponent> missingComponents(Entity e) const;
+
     // --- Queries (srs.fr.2.18, design/ecs-api-design.md §7) ---
 
     // Calls `fn` for every enabled entity that has all of `Ts`, each of them enabled, in ascending
@@ -217,6 +236,8 @@ public:
     // Where warnings go, such as a skipped command at playback. Without a sink they are written
     // to the standard error output. The sink is not owned.
     void setLogSink(ILogSink* sink) { logSink_ = sink; }
+    // Writes a warning about entity `id` to the log sink, such as a scene loader's.
+    void warn(std::string message, EntityId id);
 
 private:
     friend class CommandBuffer;
@@ -244,6 +265,7 @@ private:
     }
 
     void checkAlive(Entity e, std::string_view operation) const;
+    [[nodiscard]] const ComponentTypeInfo& typeInfo(TypeId type, std::string_view operation) const;
     void checkNewId(EntityId id, std::string_view operation) const;
     // Structural changes are refused while a query runs (§7 rule 4).
     void checkNotQuerying(std::string_view operation) const;
@@ -271,7 +293,6 @@ private:
     [[nodiscard]] HierarchyComponent& hierarchyOf(Entity e);
     void collectSubtree(Entity root);
     void sortPools();
-    void warn(std::string message, EntityId id);
 
     const TypeRegistry& types_;
     EntityTable entities_;
@@ -287,6 +308,7 @@ private:
     std::size_t queryDepth_ = 0;
     GameplayRandom random_;
     std::unique_ptr<SystemScheduler> systems_;
+    std::map<EntityId, std::vector<MissingComponent>> missing_;
 };
 
 // --- templates ---

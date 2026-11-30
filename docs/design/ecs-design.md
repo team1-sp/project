@@ -100,7 +100,7 @@ Events are **pushed**, not read later in the tick. A system or the PhysicsSyncOu
 
 ## 7. Scenes and the World (DEC-042)
 
-In Phase 1 a scene is C++ spawn code: `buildTestScene(World&)` creates the player, walls, door (Unlockable), key (Collectible) and goal (Objective) with explicit Editor-range `EntityId`s (1 … 2³² − 1), so runs are reproducible and IDs are stable in telemetry. One World holds one loaded scene. The `.scene` file format, scene loading and ID collisions (srs.fr.2.19–2.21, 2.66) wait for the Editor.
+In Phase 1 a scene is C++ spawn code: `buildTestScene(World&)` creates the player, walls, door (Unlockable), key (Collectible) and goal (Objective) with explicit Editor-range `EntityId`s (1 … 2³² − 1), so runs are reproducible and IDs are stable in telemetry. One World holds one loaded scene. Scenes are saved to and loaded from `.scene` files by `engine/scene` ([scene-file-format.md](scene-file-format.md), US-2.4, DEC-49.1); ID collisions on load (srs.fr.2.64) come with US-2.12.
 
 ## 8. LLM-instructive metadata (DEC-018, Q-013 answered for Phase 1)
 
@@ -116,4 +116,5 @@ Phase 1 items of [ecs-api-design.md](ecs-api-design.md) §15 and [ecs-event-bus-
 | --- | --- | --- |
 | 2026-11-05 | Rewritten to the PB-010 design and DEC-040 … DEC-043: ticks, pushed events, SRS component set, Phase 1 systems, time/RNG/ids/errors, scenes as spawn code, Q-013 for Phase 1 | claude (PR #28 review) |
 | 2026-11-23 | Hierarchy and enabled flags join Phase 1 (DEC-46.3); entity SRS numbers follow the final SRS | claude-code (US-2.1) |
+| 2026-11-30 | Scenes load from and save to `.scene` files (US-2.4, DEC-49.1) | claude-code (US-2.4) |
 | 2026-11-26 | Polygon collider added; physics components live in `physics_components.hpp` (US-3.1) | Zeynep Ertürk + claude (US-3.1 session) |

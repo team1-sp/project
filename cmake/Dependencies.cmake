@@ -1,7 +1,19 @@
 # Third-party libraries, fetched at pinned versions (DEC-023). Changing a version is a
 # decision (coding-standards.md section 6): raylib DEC-033, Box2D DEC-020, GoogleTest DEC-023,
-# Dear ImGui and rlImGui DEC-063.
+# Dear ImGui and rlImGui DEC-063, nlohmann/json DEC-49.1.
 include(FetchContent)
+
+# nlohmann/json v3.12.0 (MIT, DEC-49.1) reads and writes .scene files in engine/scene. The
+# release archive holds only the headers and CMake files, so it is fetched instead of the
+# whole repository. Header-only; its tests stay off because it is not the top-level project.
+FetchContent_Declare(
+    nlohmann_json
+    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+    URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SYSTEM
+)
+FetchContent_MakeAvailable(nlohmann_json)
 
 # Box2D v3.1.1 (DEC-020). Its samples and unit tests are only built when Box2D is the
 # top-level project, so nothing else needs switching off.

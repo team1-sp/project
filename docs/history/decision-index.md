@@ -85,19 +85,20 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 | DEC-152.4 | Requirement edits made in the docs repo come back as a normal project PR made by `propose_to_project.py` | Accepted | 2026-11-24 |
 | DEC-153.1 | Feature PRs write requirement changes to `changes/<n>.md`; one apply PR applies and renumbers | Accepted | 2026-11-24 |
 | DEC-46.1 | ADR-001: sparse-set component storage | Accepted | 2026-11-05 |
-| DEC-46.2 | PB-010 decisions D-2 to D-29 are the ECS design | Accepted | 2026-11-05 |
-| DEC-46.3 | US-2.1/2.2 also build the hierarchy and enabled flags | Accepted | 2026-11-23 |
-| DEC-46.4 | US-2.1 ID reuse and command buffer rules | Accepted | 2026-11-23 |
+| DEC-46.2 | D-2 to D-29 are the ECS design | Accepted | 2026-11-05 |
+| DEC-46.3 | Hierarchy, enabled flags in US-2.1/2.2 | Accepted | 2026-11-23 |
+| DEC-46.4 | US-2.1 ID and command rules | Accepted | 2026-11-23 |
 | DEC-47.1 | Built-in components have no enabled flag | Accepted | 2026-11-23 |
-| DEC-47.2 | Field kinds UInt8, UInt32, Tag; managed fields later | Accepted | 2026-11-23 |
-| DEC-47.3 | Position and Velocity are core ECS components | Accepted | 2026-11-23 |
-| DEC-48.1 | US-2.3: system groups, ordering rules, enable/disable; disables seen next query | Accepted | 2026-11-24 |
+| DEC-47.2 | Field kinds UInt8, UInt32, Tag | Accepted | 2026-11-23 |
+| DEC-47.3 | Position, Velocity are core components | Accepted | 2026-11-23 |
+| DEC-48.1 | US-2.3: groups, order rules, enable/disable | Accepted | 2026-11-24 |
 | DEC-158.1 | Merge a PR that has PRs stacked on it with a merge commit; squash the rest | Accepted | 2026-11-24 |
 | DEC-53.1 | Physics bodies start empty, one `addShape` per collider; ECS link in `physics-sync` | Accepted | 2026-11-26 |
 
 ### Still open, no entry yet (do not decide silently)
 
 what "LLM-instructive components" means concretely (Q-013, deferred by the human) · license · GitHub access, visibility and branch protection (see Q-014) · reference hardware for the performance targets · telemetry file format (Proposed in design doc, not yet decided). See `agents/state/open-questions.md`.
+| DEC-49.1 | US-2.4: JSON .scene files (nlohmann/json) in `engine/scene` | Accepted | 2026-11-30 |
 
 ## Archived
 

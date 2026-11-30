@@ -31,6 +31,7 @@ add_executable(engine_tests
     unit/ecs/world_components_test.cpp
     unit/ecs/world_entities_test.cpp
     unit/ecs/world_hierarchy_test.cpp
+    unit/scene/scene_file_test.cpp
     unit/ecs/write_tracking_test.cpp
     unit/editor/main_menu_test.cpp
     unit/editor/ai_privacy_settings_test.cpp
@@ -59,6 +60,8 @@ target_link_libraries(engine_tests PRIVATE
     aegis::assistant
     engine::core
     engine::ecs
+    engine::scene
+    nlohmann_json::nlohmann_json
     engine::bridge
     engine::physics
     engine::physics_box2d
