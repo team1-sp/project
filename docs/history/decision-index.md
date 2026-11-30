@@ -99,6 +99,7 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 
 what "LLM-instructive components" means concretely (Q-013, deferred by the human) · license · GitHub access, visibility and branch protection (see Q-014) · reference hardware for the performance targets · telemetry file format (Proposed in design doc, not yet decided). See `agents/state/open-questions.md`.
 | DEC-61.1 | US-5.1: Input Map, agent input, recordings | Accepted | 2026-11-30 |
+| DEC-166.1 | Agent boot budget is 60 KB | Accepted | 2026-12-01 |
 
 ## Archived
 
