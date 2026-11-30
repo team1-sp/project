@@ -21,6 +21,7 @@
 #include "engine/ecs/component_pool.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/entity_table.hpp"
+#include "engine/ecs/event_bus.hpp"
 #include "engine/ecs/gameplay_random.hpp"
 #include "engine/ecs/missing_component.hpp"
 #include "engine/ecs/type_id.hpp"
@@ -63,7 +64,9 @@ public:
     // loading, the Editor), or a runtime ID from allocateRuntimeId() that no entity has used.
     Entity createEntity(EntityId id);
     // Destroys the entity and all of its descendants (srs.fr.2.4). Observers hear about each of
-    // them, in depth-first order, before any component is removed.
+    // them, in depth-first order, before any component is removed. Afterwards every component
+    // field that refers to one of them holds noEntity (srs.fr.2.44, D-18); command playback does
+    // the same.
     void destroyEntity(Entity e);
     [[nodiscard]] bool isAlive(Entity e) const { return entities_.isAlive(e); }
     [[nodiscard]] std::optional<Entity> find(EntityId id) const { return entities_.find(id); }
@@ -220,12 +223,20 @@ public:
     [[nodiscard]] SystemScheduler& systems() { return *systems_; }
     [[nodiscard]] const SystemScheduler& systems() const { return *systems_; }
 
+    // --- Events (srs.fr.2.45 to 2.47) ---
+
+    // Systems publish and subscribe through their SystemContext; the scheduler dispatches the
+    // queue at the end of every tick phase (event bus design).
+    [[nodiscard]] EventBus& events() { return events_; }
+    [[nodiscard]] const EventBus& events() const { return events_; }
+
     // --- Runs ---
 
     // Starts a run: runtime IDs start again at their first value, so runs of the same content
-    // give the same IDs (srs.fr.2.63), and the gameplay random number generator starts the
-    // sequence of the run's seed (srs.fr.7.5). Refused while an entity with a runtime ID is alive,
-    // because its ID would be given out again (srs.fr.2.2).
+    // give the same IDs (srs.fr.2.63), the gameplay random number generator starts the sequence
+    // of the run's seed (srs.fr.7.5), and event sequence numbers start at 1 again (srs.fr.2.46);
+    // events still queued from an earlier run are discarded. Refused while an entity with a
+    // runtime ID is alive, because its ID would be given out again (srs.fr.2.2).
     void beginRun(std::uint64_t seed = 0);
 
     // --- Observers and warnings ---
@@ -282,8 +293,11 @@ private:
     // Destroys `root` and its descendants without sorting the pools (the caller sorts).
     void destroyTree(Entity root);
     // Frees the slot of an entity that was created and destroyed in one playback and never got
-    // components; nobody is told about it (§9).
-    void releaseUnplayed(Entity e) { entities_.destroy(e); }
+    // components; nobody is told about it (§9), but copies of its ID are cleared like others.
+    void releaseUnplayed(Entity e);
+    // Sets every component field that refers to an entity destroyed since the last call to
+    // noEntity (srs.fr.2.44, D-18). Walks only the types with EntityId fields.
+    void clearReferences();
     // Why `child` cannot get `parent`, or nothing when it can.
     [[nodiscard]] std::optional<std::string> parentProblem(Entity child, Entity parent) const;
     // Moves `child` under `parent` (or to the roots); parentProblem() must have found nothing.
@@ -293,6 +307,16 @@ private:
     [[nodiscard]] HierarchyComponent& hierarchyOf(Entity e);
     void collectSubtree(Entity root);
     void sortPools();
+
+    template <EcsType E>
+    [[nodiscard]] const EventTypeInfo& eventInfoOf(std::string_view operation) const {
+        const EventTypeInfo* info = types_.findEvent<E>();
+        if (info == nullptr) {
+            throw RunError(std::string(operation) + ": event type " + std::string(E::typeName) +
+                           " is not registered");
+        }
+        return *info;
+    }
 
     const TypeRegistry& types_;
     EntityTable entities_;
@@ -307,6 +331,9 @@ private:
     std::vector<Entity> pendingEnables_;
     std::size_t queryDepth_ = 0;
     GameplayRandom random_;
+    // IDs of the entities destroyed since the last clearReferences().
+    std::vector<EntityId> destroyed_;
+    EventBus events_;
     std::unique_ptr<SystemScheduler> systems_;
     std::map<EntityId, std::vector<MissingComponent>> missing_;
 };

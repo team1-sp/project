@@ -15,7 +15,9 @@ add_executable(engine_tests
     unit/ecs/command_buffer_test.cpp
     unit/ecs/component_pool_test.cpp
     unit/ecs/ecs_simulation_test.cpp
+    unit/ecs/entity_reference_test.cpp
     unit/ecs/entity_table_test.cpp
+    unit/ecs/event_bus_test.cpp
     unit/ecs/field_test.cpp
     unit/ecs/fixed_string_test.cpp
     unit/ecs/gameplay_random_test.cpp

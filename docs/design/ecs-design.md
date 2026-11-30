@@ -75,7 +75,7 @@ Guidelines:
 
 ## 4. Events (DEC-042)
 
-Events are **pushed**, not read later in the tick. A system or the PhysicsSyncOut system publishes a typed event; at the end of the tick phase in which it was published, the bus calls every subscribed system's handler in system run order (srs.fr.2.46). A handler's own events wait for the next dispatch point. Every event carries a sequence number, its publication tick and phase. Details: [ecs-event-bus-design.md](ecs-event-bus-design.md).
+Events are **pushed**, not read later in the tick. A system or the PhysicsSyncOut system publishes a typed event; at the end of the tick phase in which it was published, the bus calls every subscribed system's handler in system run order (srs.fr.2.46). A handler's own events wait for the next dispatch point. Every event carries a sequence number, its publication tick and phase. Built in US-2.8 (DEC-50.1). Details: [ecs-event-bus-design.md](ecs-event-bus-design.md).
 
 | Event | Published by | Payload (fields are `EntityId` or `AssetId` unless stated) |
 | --- | --- | --- |
@@ -116,5 +116,6 @@ Phase 1 items of [ecs-api-design.md](ecs-api-design.md) §15 and [ecs-event-bus-
 | --- | --- | --- |
 | 2026-11-05 | Rewritten to the PB-010 design and DEC-040 … DEC-043: ticks, pushed events, SRS component set, Phase 1 systems, time/RNG/ids/errors, scenes as spawn code, Q-013 for Phase 1 | claude (PR #28 review) |
 | 2026-11-23 | Hierarchy and enabled flags join Phase 1 (DEC-46.3); entity SRS numbers follow the final SRS | claude-code (US-2.1) |
+| 2026-11-30 | Event bus and reference clearing built (US-2.8, DEC-50.1) | claude-code (US-2.8) |
 | 2026-11-30 | Scenes load from and save to `.scene` files (US-2.4, DEC-49.1) | claude-code (US-2.4) |
 | 2026-11-26 | Polygon collider added; physics components live in `physics_components.hpp` (US-3.1) | Zeynep Ertürk + claude (US-3.1 session) |

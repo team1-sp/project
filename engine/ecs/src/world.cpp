@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <utility>
 
@@ -18,7 +19,8 @@ std::string text(EntityId id) {
 } // namespace
 
 World::World(const TypeRegistry& types)
-    : types_(types) {
+    : types_(types)
+    , events_(types) {
     if (!types.isFinalized()) {
         throw RunError("World: the type registry must be finalized first");
     }
@@ -48,6 +50,7 @@ void World::destroyEntity(Entity e) {
     checkNotQuerying("World::destroyEntity");
     checkAlive(e, "World::destroyEntity");
     destroyTree(e);
+    clearReferences();
     sortPools();
 }
 
@@ -195,6 +198,7 @@ void World::beginRun(std::uint64_t seed) {
     }
     entities_.resetRuntimeIds();
     random_.reseed(seed);
+    events_.beginRun();
 }
 
 void World::checkNotQuerying(std::string_view operation) const {
@@ -269,6 +273,7 @@ void World::destroyTree(Entity root) {
     unlink(root);
     for (const Entity e : subtree_) {
         const EntityId id = entities_.idOf(e);
+        destroyed_.push_back(id);
         for (IWorldObserver* observer : observers_) {
             observer->onEntityDestroyed(e, id);
         }
@@ -280,6 +285,32 @@ void World::destroyTree(Entity root) {
         missing_.erase(entities_.idOf(e));
         entities_.destroy(e);
     }
+}
+
+void World::releaseUnplayed(Entity e) {
+    destroyed_.push_back(entities_.idOf(e));
+    entities_.destroy(e);
+}
+
+void World::clearReferences() {
+    if (destroyed_.empty()) {
+        return;
+    }
+    std::sort(destroyed_.begin(), destroyed_.end());
+    const EntityId none = noEntity;
+    for (const EntityReferenceField& field : types_.entityReferences()) {
+        IComponentPool& components = *pools_[field.typeIndex];
+        for (std::size_t pos = 0; pos < components.size(); ++pos) {
+            std::byte* reference = static_cast<std::byte*>(components.rawAt(pos)) + field.offset;
+            EntityId target = noEntity;
+            std::memcpy(&target, reference, sizeof target);
+            if (target != noEntity &&
+                std::binary_search(destroyed_.begin(), destroyed_.end(), target)) {
+                std::memcpy(reference, &none, sizeof none);
+            }
+        }
+    }
+    destroyed_.clear();
 }
 
 std::optional<std::string> World::parentProblem(Entity child, Entity parent) const {

@@ -158,6 +158,24 @@ TEST(SceneFile, Save_WritesOnlyTheEntitiesOfThatScene) {
     EXPECT_EQ(document["entities"][0]["name"], "Here");
 }
 
+// srs.fr.2.43 (US-2.8): an entity reference saved in a scene points at the same entity after
+// the scene is loaded, because entities keep their IDs.
+TEST(SceneFile, EntityReference_PointsAtTheSameEntityAfterSaveAndLoad) {
+    World original{ecs_test::types()};
+    make(original, 30, "Leader");
+    const Entity follower = make(original, 31, "Follower");
+    original.add(follower, ecs_test::FollowComponent{editorId(30), 3.0f});
+    const std::string text = engine::saveScene(original, levelOne).text;
+
+    World loaded{ecs_test::types()};
+    ASSERT_FALSE(engine::loadScene(loaded, text, levelOne).problem.has_value());
+
+    const EntityId target =
+        loaded.get<ecs_test::FollowComponent>(*loaded.find(editorId(31))).target;
+    EXPECT_EQ(target, editorId(30));
+    EXPECT_EQ(loaded.get<engine::NameComponent>(*loaded.find(target)).name.view(), "Leader");
+}
+
 // srs.fr.2.104: a runtime-range ID cannot be kept in a scene file.
 TEST(SceneFile, SaveWithARuntimeEntity_IsRefused) {
     World world{ecs_test::types()};
