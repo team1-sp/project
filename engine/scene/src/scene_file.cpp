@@ -247,6 +247,15 @@ std::optional<std::string> headerProblem(const Json& document) {
     if (list == nullptr || !list->is_array()) {
         return "the scene file has no entity list";
     }
+    // srs.fr.2.62: every scene file records the highest ID it has used; 0 means none.
+    const Json* highest = member(document, "highestId");
+    if (highest == nullptr) {
+        return "the scene file has no highestId";
+    }
+    if (!highest->is_number_unsigned() ||
+        highest->get<std::uint64_t>() > value(lastEditorEntityId)) {
+        return "the scene file's highestId is not 0 or an Editor-range ID";
+    }
     return std::nullopt;
 }
 
@@ -557,10 +566,8 @@ SceneLoadResult loadScene(World& world, std::string_view sceneText, AssetId scen
         }
     }
 
-    const Json* recorded = member(document, "highestId");
-    if (recorded != nullptr && isEditorId(*recorded)) {
-        highest = std::max(highest, EntityId{recorded->get<std::uint64_t>()});
-    }
+    // The header check makes highestId present and in range.
+    highest = std::max(highest, EntityId{member(document, "highestId")->get<std::uint64_t>()});
 
     // srs.fr.2.64: an entity whose ID a loaded entity already uses is a different entity and
     // gets a new ID. Every new ID is issued before anything is created.
@@ -594,9 +601,6 @@ SceneLoadResult loadScene(World& world, std::string_view sceneText, AssetId scen
 
     std::vector<std::string>& out = result.warnings;
     Warnings warnings(world, out, options.sceneName.empty() ? hexOf(scene) : options.sceneName);
-    if (recorded != nullptr && !isEditorId(*recorded)) {
-        warnings.addFor(noEntity, "highestId is not an Editor-range ID; it was ignored");
-    }
     for (const Entry& entry : entries) {
         if (entry.id != entry.fileId) {
             result.changedIds.push_back(EntityIdChange{entry.fileId, entry.id});
@@ -676,11 +680,7 @@ std::optional<EntityId> sceneHighestId(std::string_view sceneText) {
     if (headerProblem(document)) {
         return std::nullopt;
     }
-    EntityId highest = noEntity;
-    if (const Json* recorded = member(document, "highestId");
-        recorded != nullptr && isEditorId(*recorded)) {
-        highest = EntityId{recorded->get<std::uint64_t>()};
-    }
+    EntityId highest{member(document, "highestId")->get<std::uint64_t>()};
     for (const Json& json : *member(document, "entities")) {
         const Json* id = json.is_object() ? member(json, "id") : nullptr;
         if (id != nullptr && isEditorId(*id)) {

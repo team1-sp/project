@@ -82,8 +82,8 @@ SceneLoadResult loadScene(World& world, std::string_view text, AssetId scene,
                           const SceneLoadOptions& options = {});
 
 // The highest ID a .scene text records: its `highestId`, or its highest entity ID when that is
-// higher or missing. Nothing for a text that is not a scene file. For the Editor's watermark when
-// a project opens (srs.fr.2.62).
+// higher. Nothing for a text that is not a scene file, including one without `highestId`. For the
+// Editor's watermark when a project opens (srs.fr.2.62).
 [[nodiscard]] std::optional<EntityId> sceneHighestId(std::string_view text);
 
 // The same with files. Saving writes a temporary file next to `path` and then replaces `path`,

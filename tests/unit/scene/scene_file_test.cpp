@@ -196,7 +196,8 @@ TEST(SceneFile, SaveWithARuntimeEntity_IsRefused) {
 // srs.fr.2.21: an unregistered component type is kept as a placeholder, logged with the entity
 // and the type, and written back unchanged.
 TEST(SceneFile, UnregisteredComponentType_IsKeptAndWrittenBackUnchanged) {
-    const std::string text = R"({"format": "aegis-scene", "version": 1, "entities": [
+    const std::string text =
+        R"({"format": "aegis-scene", "version": 1, "highestId": 0, "entities": [
         {"id": 5, "name": "Crate", "components": [
             {"type": "Health", "enabled": true, "fields": {"points": 7}},
             {"type": "Wobble", "fields": {"speed": 2.5, "axis": "x"}}]}]})";
@@ -312,9 +313,13 @@ TEST(SceneFile, HighestId_IsRecordedAndReadBack) {
     World loaded{ecs_test::types()};
     EXPECT_EQ(engine::loadScene(loaded, text, levelOne).highestId, editorId(20));
     EXPECT_FALSE(engine::sceneHighestId("not a scene").has_value());
-    EXPECT_EQ(engine::sceneHighestId(R"({"format": "aegis-scene", "version": 1, "entities": [
+    EXPECT_EQ(engine::sceneHighestId(
+                  R"({"format": "aegis-scene", "version": 1, "highestId": 0, "entities": [
         {"id": 12}]})"),
               editorId(12));
+    EXPECT_FALSE(engine::sceneHighestId(R"({"format": "aegis-scene", "version": 1, "entities": [
+        {"id": 12}]})")
+                     .has_value());
 }
 
 // srs.fr.2.65: a scene file refers only to entities of its scene. A reference to another
@@ -348,7 +353,8 @@ TEST(SceneFile, ReferenceOutsideTheScene_IsSavedAsEmpty) {
 // srs.fr.2.65, 36.75: a reference to an entity that is not in the file is emptied when it loads,
 // also when a loaded entity has that ID, and reported so the Editor can show it as Missing.
 TEST(SceneFile, ReferenceToAnEntityNotInTheFile_IsEmptiedOnLoad) {
-    const std::string text = R"({"format": "aegis-scene", "version": 1, "entities": [
+    const std::string text =
+        R"({"format": "aegis-scene", "version": 1, "highestId": 0, "entities": [
         {"id": 4, "components": [{"type": "Follow", "fields": {"target": 99, "distance": 2.0}}]}]})";
     World world{ecs_test::types()};
     make(world, 99, "Elsewhere", levelTwo);
@@ -370,11 +376,14 @@ TEST(SceneFile, InvalidFiles_AreRefusedAndChangeNothing) {
         "not json at all",
         R"({"format": "something-else", "version": 1, "entities": []})",
         R"({"format": "aegis-scene", "version": 2, "entities": []})",
-        R"({"format": "aegis-scene", "version": 1, "entities": [{"name": "No id"}]})",
-        R"({"format": "aegis-scene", "version": 1, "entities": [{"id": 4294967296}]})",
-        R"({"format": "aegis-scene", "version": 1, "entities": [{"id": 3}, {"id": 3}]})",
-        R"({"format": "aegis-scene", "version": 1, "entities": [
+        R"({"format": "aegis-scene", "version": 1, "highestId": 0, "entities": [{"name": "No id"}]})",
+        R"({"format": "aegis-scene", "version": 1, "highestId": 0, "entities": [{"id": 4294967296}]})",
+        R"({"format": "aegis-scene", "version": 1, "highestId": 0, "entities": [{"id": 3}, {"id": 3}]})",
+        R"({"format": "aegis-scene", "version": 1, "highestId": 0, "entities": [
             {"id": 1, "parent": 2}, {"id": 2, "parent": 1}]})",
+        R"({"format": "aegis-scene", "version": 1, "entities": [{"id": 3}]})",
+        R"({"format": "aegis-scene", "version": 1, "highestId": -1, "entities": [{"id": 3}]})",
+        R"({"format": "aegis-scene", "version": 1, "highestId": 4294967296, "entities": []})",
     };
 
     for (const std::string& text : invalid) {
@@ -386,7 +395,8 @@ TEST(SceneFile, InvalidFiles_AreRefusedAndChangeNothing) {
 
 // A value that does not fit its field keeps the default and is logged; the rest loads.
 TEST(SceneFile, FieldValueOfTheWrongKind_KeepsTheDefaultWithAWarning) {
-    const std::string text = R"({"format": "aegis-scene", "version": 1, "entities": [
+    const std::string text =
+        R"({"format": "aegis-scene", "version": 1, "highestId": 0, "entities": [
         {"id": 8, "components": [
             {"type": "Position", "fields": {"x": "far", "y": 3}},
             {"type": "Mood", "fields": {"mood": "Sleepy", "label": "ok", "extra": 1}}]}]})";
