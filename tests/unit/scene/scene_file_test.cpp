@@ -1,5 +1,5 @@
 // Saving a scene to a .scene file and loading it back (US-2.4; srs.fr.2.19 to 2.21, 2.83, 2.104;
-// docs/design/scene-file-format.md).
+// docs/design/scene-file-format.md), with stable IDs across loads (US-2.12; srs.fr.2.62 to 2.65).
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -15,12 +15,14 @@
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/scene/editor_ids.hpp"
 #include "engine/scene/scene_file.hpp"
 #include <nlohmann/json.hpp>
 
 namespace {
 
 using ecs_test::editorId;
+using ecs_test::FollowComponent;
 using ecs_test::HealthComponent;
 using ecs_test::MoodComponent;
 using ecs_test::MoodKind;
@@ -130,6 +132,7 @@ TEST(SceneFile, Text_IsTheDocumentedJson) {
 
     EXPECT_EQ(document["format"], "aegis-scene");
     EXPECT_EQ(document["version"], 1);
+    EXPECT_EQ(document["highestId"], 20);
     ASSERT_EQ(document["entities"].size(), 4u);
     const nlohmann::json& door = document["entities"][0];
     EXPECT_EQ(door["id"], 10);
@@ -218,21 +221,147 @@ TEST(SceneFile, UnregisteredComponentType_IsKeptAndWrittenBackUnchanged) {
         nlohmann::json::parse(R"({"type": "Wobble", "fields": {"speed": 2.5, "axis": "x"}})"));
 }
 
-// Until US-2.12 remaps colliding IDs (srs.fr.2.64), a scene whose IDs are in use is refused,
-// and nothing is loaded.
-TEST(SceneFile, LoadOverAnIdInUse_IsRefusedAndChangesNothing) {
+// srs.fr.2.64 at runtime: an entity whose ID a loaded entity already uses is a different entity.
+// It gets the next runtime ID, every reference of its scene follows, and a warning names the
+// scene and both IDs.
+TEST(SceneFile, LoadOverAnIdInUse_GivesTheIncomingEntityANewRuntimeId) {
     World source{ecs_test::types()};
-    make(source, 1, "One");
-    make(source, 2, "Two");
+    const Entity leader = make(source, 1, "Leader");
+    const Entity child = make(source, 2, "Child");
+    source.setParent(child, leader);
+    source.add(child, FollowComponent{editorId(1), 1.0f});
     const std::string text = engine::saveScene(source, levelOne).text;
     World world{ecs_test::types()};
-    world.createEntity(editorId(2));
+    const Entity resident = make(world, 1, "Resident", levelTwo);
+    ecs_test::RecordingLogSink log;
+    world.setLogSink(&log);
+    engine::SceneLoadOptions options;
+    options.sceneName = "LevelOne";
+
+    const engine::SceneLoadResult result = engine::loadScene(world, text, levelOne, options);
+
+    ASSERT_FALSE(result.problem.has_value()) << *result.problem;
+    const EntityId moved = ecs_test::runtimeId(0);
+    EXPECT_EQ(result.changedIds,
+              (std::vector<engine::EntityIdChange>{engine::EntityIdChange{editorId(1), moved}}));
+    EXPECT_EQ(world.get<engine::NameComponent>(resident).name.view(), "Resident");
+    EXPECT_EQ(world.get<engine::NameComponent>(*world.find(moved)).name.view(), "Leader");
+    const Entity loadedChild = *world.find(editorId(2));
+    EXPECT_EQ(world.get<HierarchyComponent>(loadedChild).parent, moved);
+    EXPECT_EQ(world.get<FollowComponent>(loadedChild).target, moved);
+    ASSERT_EQ(log.entries.size(), 1u);
+    EXPECT_EQ(log.entries[0].message, "scene LevelOne: entity 1 got the new ID 4294967296, "
+                                      "because a loaded entity already uses its ID");
+    EXPECT_EQ(log.entries[0].entity, moved);
+    EXPECT_EQ(result.highestId, editorId(2));
+}
+
+// srs.fr.2.64 in Edit mode: the new ID comes from the Editor's watermark, raised first to the
+// highest ID the file has used, and the scene's highest ID follows it.
+TEST(SceneFile, LoadOverAnIdInUseInEditMode_TakesTheNextEditorId) {
+    World source{ecs_test::types()};
+    make(source, 5, "Crate");
+    const std::string text = engine::saveScene(source, levelOne, editorId(9)).text;
+    World world{ecs_test::types()};
+    make(world, 5, "Other", levelTwo);
+    engine::EditorIdAllocator ids{editorId(3)};
+    engine::SceneLoadOptions options;
+    options.editorIds = &ids;
+
+    const engine::SceneLoadResult result = engine::loadScene(world, text, levelOne, options);
+
+    ASSERT_FALSE(result.problem.has_value()) << *result.problem;
+    EXPECT_EQ(result.changedIds, (std::vector<engine::EntityIdChange>{
+                                     engine::EntityIdChange{editorId(5), editorId(10)}}));
+    EXPECT_EQ(world.get<engine::NameComponent>(*world.find(editorId(10))).name.view(), "Crate");
+    EXPECT_EQ(ids.watermark(), editorId(10));
+    EXPECT_EQ(result.highestId, editorId(10));
+}
+
+// srs.fr.2.62, 2.64: when the new Editor ID cannot be issued, the load is refused and nothing is
+// created.
+TEST(SceneFile, NewIdThatCannotBeIssued_RefusesTheLoad) {
+    World source{ecs_test::types()};
+    make(source, 5, "Crate");
+    make(source, 6, "Barrel");
+    const std::string text = engine::saveScene(source, levelOne).text;
+    World world{ecs_test::types()};
+    make(world, 6, "Other", levelTwo);
+    engine::EditorIdAllocator ids{editorId(3), [](EntityId) { return false; }};
+    engine::SceneLoadOptions options;
+    options.editorIds = &ids;
+
+    const engine::SceneLoadResult result = engine::loadScene(world, text, levelOne, options);
+
+    ASSERT_TRUE(result.problem.has_value());
+    EXPECT_NE(result.problem->find("entity 6 needs a new ID"), std::string::npos);
+    EXPECT_EQ(world.entityCount(), 1u);
+}
+
+// srs.fr.2.62: the file records the highest ID the scene has used, also one its entities no
+// longer have, and the Editor can read it without loading the scene.
+TEST(SceneFile, HighestId_IsRecordedAndReadBack) {
+    World world{ecs_test::types()};
+    make(world, 3, "A");
+    make(world, 8, "B");
+
+    EXPECT_EQ(nlohmann::json::parse(engine::saveScene(world, levelOne).text)["highestId"], 8);
+    const std::string text = engine::saveScene(world, levelOne, editorId(20)).text;
+    EXPECT_EQ(nlohmann::json::parse(text)["highestId"], 20);
+    EXPECT_EQ(engine::sceneHighestId(text), editorId(20));
+    World loaded{ecs_test::types()};
+    EXPECT_EQ(engine::loadScene(loaded, text, levelOne).highestId, editorId(20));
+    EXPECT_FALSE(engine::sceneHighestId("not a scene").has_value());
+    EXPECT_EQ(engine::sceneHighestId(R"({"format": "aegis-scene", "version": 1, "entities": [
+        {"id": 12}]})"),
+              editorId(12));
+}
+
+// srs.fr.2.65: a scene file refers only to entities of its scene. A reference to another
+// scene's entity or to a runtime entity is saved as empty, with a warning; the World keeps it.
+TEST(SceneFile, ReferenceOutsideTheScene_IsSavedAsEmpty) {
+    World world{ecs_test::types()};
+    make(world, 1, "Here");
+    make(world, 2, "Elsewhere", levelTwo);
+    const Entity toOther = make(world, 3, "ToOther");
+    world.add(toOther, FollowComponent{editorId(2), 1.0f});
+    const Entity spawned = world.createEntity();
+    const Entity toRuntime = make(world, 4, "ToRuntime");
+    world.add(toRuntime, FollowComponent{world.idOf(spawned), 1.0f});
+    const Entity toHere = make(world, 5, "ToHere");
+    world.add(toHere, FollowComponent{editorId(1), 1.0f});
+
+    const engine::SceneSaveResult saved = engine::saveScene(world, levelOne);
+
+    ASSERT_FALSE(saved.problem.has_value()) << *saved.problem;
+    const nlohmann::json document = nlohmann::json::parse(saved.text);
+    const auto targetOf = [&document](std::size_t entity) {
+        return document["entities"][entity]["components"][0]["fields"]["target"];
+    };
+    EXPECT_EQ(targetOf(1), 0);
+    EXPECT_EQ(targetOf(2), 0);
+    EXPECT_EQ(targetOf(3), 1);
+    EXPECT_EQ(saved.warnings.size(), 2u);
+    EXPECT_EQ(world.get<FollowComponent>(toOther).target, editorId(2));
+}
+
+// srs.fr.2.65, 36.75: a reference to an entity that is not in the file is emptied when it loads,
+// also when a loaded entity has that ID, and reported so the Editor can show it as Missing.
+TEST(SceneFile, ReferenceToAnEntityNotInTheFile_IsEmptiedOnLoad) {
+    const std::string text = R"({"format": "aegis-scene", "version": 1, "entities": [
+        {"id": 4, "components": [{"type": "Follow", "fields": {"target": 99, "distance": 2.0}}]}]})";
+    World world{ecs_test::types()};
+    make(world, 99, "Elsewhere", levelTwo);
 
     const engine::SceneLoadResult result = engine::loadScene(world, text, levelOne);
 
-    ASSERT_TRUE(result.problem.has_value());
-    EXPECT_TRUE(result.entities.empty());
-    EXPECT_EQ(world.entityCount(), 1u);
+    ASSERT_FALSE(result.problem.has_value());
+    EXPECT_EQ(world.get<FollowComponent>(*world.find(editorId(4))).target, engine::noEntity);
+    ASSERT_EQ(result.emptiedReferences.size(), 1u);
+    EXPECT_EQ(result.emptiedReferences[0].entity, editorId(4));
+    EXPECT_EQ(result.emptiedReferences[0].field, "Follow.target");
+    EXPECT_EQ(result.emptiedReferences[0].was, editorId(99));
+    EXPECT_EQ(result.warnings.size(), 1u);
 }
 
 TEST(SceneFile, InvalidFiles_AreRefusedAndChangeNothing) {

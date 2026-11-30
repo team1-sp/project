@@ -114,7 +114,7 @@ nextRuntimeId_ : EntityId                  reset to firstRuntimeEntityId at ever
 - **Create:** take an index from the free list or append one; record the `EntityId` (given by the caller or the next runtime ID).
 - **Destroy:** increment the slot's generation, so every handle to it becomes stale; put the index on the free list. A slot whose generation would wrap past 2³² − 1 is retired instead of reused.
 - **isAlive(e):** `e.index < slots_.size() && slots_[e.index].alive && slots_[e.index].generation == e.generation`.
-- **Runtime IDs** (srs.fr.2.63): increasing from `firstRuntimeEntityId` in every run, so runs of the same content give the same IDs. **Editor IDs** (srs.fr.2.62, the watermark) are allocated by the Editor and passed in; the ECS only checks they are unused. ID collisions on scene load (srs.fr.2.64) are the scene loader's job; it uses `find()` and `allocateRuntimeId()`.
+- **Runtime IDs** (srs.fr.2.63): increasing from `firstRuntimeEntityId` in every run, so runs of the same content give the same IDs. **Editor IDs** (srs.fr.2.62, the watermark) are allocated by the Editor and passed in; the ECS only checks they are unused. ID collisions on scene load (srs.fr.2.64) are the scene loader's job; it uses `find()` and `allocateRuntimeId()`. Built in US-2.12 (DEC-51.1): `EditorIdAllocator` (the watermark), the loader's new IDs and `copyEntities` (srs.fr.2.66) live in `engine/scene`.
 - Handle indices are reused in any order without affecting determinism: nothing observable depends on them, because pools are ordered by `EntityId` (D-3).
 
 ## 5. World API
