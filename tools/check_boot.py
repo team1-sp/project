@@ -19,7 +19,7 @@ BOOT = [
     "docs/agents/state/open-questions.md",
     "docs/history/decision-index.md",
 ]
-BUDGET = 50 * 1024  # bytes, for the files above together
+BUDGET = 60 * 1024  # bytes, for the files above together (DEC-166.1)
 
 
 def main(argv=None):

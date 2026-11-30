@@ -185,3 +185,16 @@
 - **Next:** the Editor's project and scene stories store the watermark and pass the allocator; the prefab stories add prefab-local IDs.
 - **Traps:** an entity and its copy share a pool, so read the original's component after adding the copy's; every new ID is issued before the World changes.
 - **Records:** DEC-51.1, HND-51.1.
+### HND-166.1 — Raise the agent boot budget to 60 KB (#166)
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/166
+- **Work:** pull request #166 on `ci/166-raise-agent-boot-budget`, no issue
+- **Goal:** let pull requests that record decisions pass `tools/check_boot.py` again.
+- **Result:** Done. The budget is 60 KB (DEC-166.1); `docs/agents/README.md` says so.
+- **Files changed:** `tools/check_boot.py`, `docs/agents/README.md`, decision log and index, this log.
+- **Verified:** `tools/check_boot.py`, `check_ids.py` and `check_md_links.py` pass.
+- **Not verified:** CI on GitHub until the pull request runs.
+- **Repo state:** committed only after the member approves (DEC-058).
+- **Next:** the waiting story pull requests (US-2.8, US-2.12, US-5.1, US-6.1, US-6.2) merge `main` and open.
+- **Traps:** the index still grows with every decision; see DEC-166.1 for what to do when the budget fills again.
+- **Records:** DEC-166.1, HND-166.1.
