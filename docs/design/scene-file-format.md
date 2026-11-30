@@ -53,7 +53,7 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 | --- | --- | --- |
 | file | `format` | Always `"aegis-scene"`. |
 | file | `version` | The format version, `1`. A reader refuses any other version. |
-| file | `highestId` | The highest entity ID the scene has used (srs.fr.2.62): the value it was loaded with or its highest entity ID, whichever is higher, so it stays after that entity is deleted. Optional: a reader takes the highest entity ID when it is missing. |
+| file | `highestId` | The highest entity ID the scene has used (srs.fr.2.62): the value it was loaded with or its highest entity ID, whichever is higher, so it stays after that entity is deleted. Required: `0` when the scene has used no ID, otherwise an Editor-range ID; a file without it, or with another value, is refused. |
 | file | `entities` | The scene's entities, in the order of §5. |
 | entity | `id` | The entity ID, 1 to 2^32 − 1 (the Editor range). |
 | entity | `name` | At most 64 bytes of UTF-8. A longer name is cut when it is loaded, with a warning. |
@@ -89,6 +89,7 @@ Saving is deterministic, so saving a loaded scene gives the same text. The roots
 The whole file is checked before the World changes. The load is refused, and nothing is created, when:
 - the text is not valid JSON;
 - `format` is not `"aegis-scene"`, or `version` is not 1;
+- `highestId` is missing, or is not `0` or an Editor-range ID (srs.fr.2.62);
 - an entity has no ID in the Editor range, or two entities have the same ID;
 - the parent links form a cycle;
 - in Edit mode, an entity needs a new ID (below) and the Editor's allocator cannot issue one (srs.fr.2.62).
