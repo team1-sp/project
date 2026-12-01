@@ -26,6 +26,11 @@ bool staysInside(const std::filesystem::path& file) {
     });
 }
 
+// `file` of `output` as an error message shows it, with the platform's separators.
+std::string shown(const std::filesystem::path& output, const std::filesystem::path& file) {
+    return (output / file).lexically_normal().make_preferred().string();
+}
+
 std::string key(const std::filesystem::path& file) {
     return file.lexically_normal().generic_string();
 }
@@ -110,7 +115,7 @@ std::vector<std::string> outputConflicts(const std::filesystem::path& output,
         std::error_code error;
         if (listed.count(key(file)) == 0 && std::filesystem::exists(output / file, error)) {
             errors.push_back("The build would overwrite a file it did not write: " +
-                             (output / file).string());
+                             shown(output, file));
         }
     }
     return errors;
@@ -143,7 +148,7 @@ std::vector<std::string> publishBuild(const std::filesystem::path& staging,
             std::error_code error;
             std::filesystem::remove(output / file, error);
             if (error) {
-                return {"Cannot delete " + (output / file).string() + ": " + error.message()};
+                return {"Cannot delete " + shown(output, file) + ": " + error.message()};
             }
             removeEmptyParents(output, output / file);
         }
@@ -158,7 +163,7 @@ std::vector<std::string> publishBuild(const std::filesystem::path& staging,
                                        std::filesystem::copy_options::overwrite_existing, error);
         }
         if (error) {
-            return {"Cannot write " + target.string() + ": " + error.message()};
+            return {"Cannot write " + shown(output, file) + ": " + error.message()};
         }
         if (onFile) {
             onFile();
