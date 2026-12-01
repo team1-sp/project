@@ -6,6 +6,7 @@ add_library(engine_rendering_raylib STATIC
     src/raylib_window.cpp
     src/sprite_renderer.cpp
     src/status_text_renderer.cpp
+    src/text_overlay_renderer.cpp
 )
 add_library(engine::rendering_raylib ALIAS engine_rendering_raylib)
 target_include_directories(engine_rendering_raylib PUBLIC include)

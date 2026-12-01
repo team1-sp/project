@@ -29,6 +29,7 @@
 #include "editor/assistant_chat.hpp"
 #include "editor/assistant_chat_services.hpp"
 #include "editor/assistant_entry_points.hpp"
+#include "editor/build_controller.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
 #include "editor/editor_types.hpp"
@@ -36,11 +37,13 @@
 #include "editor/external_code_editor.hpp"
 #include "editor/game_view.hpp"
 #include "editor/play_mode.hpp"
+#include "editor/process_launcher.hpp"
 #include "editor/project_paths.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
 #include "editor/undo_history.hpp"
 #include "engine/core/application.hpp"
+#include "engine/core/executable_path.hpp"
 #include "engine/core/keys.hpp"
 #include "engine/core/leak_check.hpp"
 #include "engine/core/simulation.hpp"
@@ -163,6 +166,20 @@ bool parseOptions(int argc, char** argv, engine::ApplicationConfig& config,
         }
     }
     return true;
+}
+
+// The Aegis player that Build copies as the game's executable (DEC-109.1): built next to the
+// editor executable.
+std::filesystem::path aegisPlayerPath() {
+    const std::filesystem::path editorExecutable = engine::currentExecutablePath();
+    if (editorExecutable.empty()) {
+        return {};
+    }
+#ifdef _WIN32
+    return editorExecutable.parent_path() / "aegis_player.exe";
+#else
+    return editorExecutable.parent_path() / "aegis_player";
+#endif
 }
 
 std::string configuredCodeEditor() {
@@ -323,6 +340,8 @@ int main(int argc, char** argv) {
     std::optional<editor::SceneWorkspace> scenes;
     std::optional<editor::UndoHistory> undoHistory;
     std::optional<editor::PlayMode> playMode;
+    editor::SystemProcessLauncher processes;
+    std::optional<editor::BuildController> build;
     if (project) {
         fileDialogs.emplace();
         scenes.emplace(world, project->editorIds, project->paths, *fileDialogs,
@@ -337,6 +356,9 @@ int main(int argc, char** argv) {
             });
         playMode.emplace(world, *scenes, loopControl, status, console, toasts);
         simulation.play = &*playMode;
+        // Build Settings and Build (US-28.1).
+        build.emplace(project->paths, project->metadata.name, project->metadata.rendering,
+                      aegisPlayerPath(), *scenes, session, *fileDialogs, processes, toasts);
     }
 
     // The Game view (US-20.1) draws the World with the project's Rendering settings, and the main
@@ -369,6 +391,7 @@ int main(int argc, char** argv) {
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);
     mainWindow.setSelection(&selection);
+    mainWindow.setBuild(build ? &*build : nullptr);
     mainWindow.setGameView(project ? &gameView : nullptr, gameRenderer ? &*gameRenderer : nullptr,
                            &sceneOrder, rendering);
     engine::rendering_raylib::ImGuiRenderer ui([&mainWindow] { mainWindow.draw(); },

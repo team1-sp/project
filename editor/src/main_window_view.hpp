@@ -11,6 +11,7 @@
 #include "editor/ai_privacy_settings.hpp"
 #include "editor/assistant_chat.hpp"
 #include "editor/assistant_entry_points.hpp"
+#include "editor/build_controller.hpp"
 #include "editor/command.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
@@ -60,6 +61,8 @@ public:
     void setUndoHistory(UndoHistory* history) { history_ = history; }
     // Play mode of the open project's scenes (US-17.2); null while no project is open.
     void setPlayMode(PlayMode* play) { play_ = play; }
+    // Build Settings and Build of the open project (US-28.1); null while no project is open.
+    void setBuild(BuildController* build) { build_ = build; }
     // The Editor's selection, which the Hierarchy changes (US-18.2); null in views without one.
     void setSelection(EntityNavigation* selection) { selection_ = selection; }
     // The Game view (US-20.1): its controls and keyboard capture, the renderer that draws the
@@ -140,6 +143,10 @@ private:
     // srs.fr.20.5: during Play mode with Maximize on Play, the Game view covers the panels.
     void drawMaximizedGameView();
     void drawProjectSettings();
+    // The Build Settings dialog (F-06, US-28.1) while it is open, and the unsaved-changes question
+    // a build asks first (srs.fr.28.8).
+    void drawBuildSettingsDialog();
+    void drawBuildUnsavedDialog();
     // The Unsaved Changes dialog (F-01, srs.fr.15.22) while the scenes ask for it.
     void drawUnsavedChangesDialog();
     void drawToasts();
@@ -164,6 +171,7 @@ private:
     ToastQueue* toasts_ = nullptr;
     UndoHistory* history_ = nullptr;
     PlayMode* play_ = nullptr;
+    BuildController* build_ = nullptr;
     struct ShownToast {
         Toast toast;
         std::chrono::steady_clock::time_point until;

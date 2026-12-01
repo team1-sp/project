@@ -3,6 +3,7 @@ configure_file(version_config.hpp.in include/engine/core/version_config.hpp @ONL
 
 add_library(engine_core STATIC
     src/application.cpp
+    src/executable_path.cpp
     src/fixed_timestep.cpp
     src/frame_clock.cpp
     src/input_actions.cpp

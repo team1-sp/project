@@ -28,12 +28,14 @@ project/
 │   ├── physics-sync/         PhysicsSyncIn/Out systems: ECS ↔ IPhysicsAdapter, no Box2D (US-3.1)
 │   ├── rendering/            window-free rendering: sprite draw list, screen mapping, asset lookup (US-4.1), camera view, Rendering settings (US-4.2)
 │   ├── rendering-raylib/     the ONLY target that links raylib (PRIVATE)
+│   ├── game/                 what the Editor and a built game share: standard component types, Rendering settings JSON, Data/game.json (US-28.1, DEC-109.1)
 │   ├── input/                action layer, scripted replay, agent action source
 │   ├── telemetry/            recording + export (what the semantic layer reads)
 │   ├── headless/             headless runner, limits, exit codes
 │   └── bridge/               transport-neutral AgentBridge; optional production gRPC client
 ├── assistant/                LAYER 3 window-free C++ client core: read-only orchestration + chat storage
 ├── editor/                   C++ editor app; hosts engine::Application and owns the main window (DEC-048)
+├── player/                   the Aegis player: the program every built game runs, copied by Build as <Game>.exe (DEC-109.1)
 ├── sandbox/                  developer and CI test host on engine::Application; not the product, not the demo game
 ├── games/<name>/             demo game, levels, bug-injected variants — `[UNDECIDED]`: the team has not chosen the game (Q-016)
 ├── tests/                    GoogleTest, mirrors engine/ (unit/, integration/, scenarios/, benchmarks/)
@@ -47,7 +49,7 @@ project/
 └── .github/                  workflows, CODEOWNERS, issue forms, PR template, labels
 ```
 
-CMake targets: each engine folder builds `engine_<folder>` (alias `engine::<folder>`, `-` becomes `_`) with public headers under `include/engine/<folder>/`; executables are `editor`, `sandbox`, `camera_demo` (US-4.2 hand-test host) and `engine_tests`. Options: `ENGINE_WITH_RAYLIB` (off in `headless`: no raylib fetch, no `rendering-raylib`, no `editor`, no `sandbox`), `ENGINE_BUILD_TESTS`, `ENGINE_WARNINGS_AS_ERRORS` (on in CI). Build output goes to `build/<preset>/` (git-ignored).
+CMake targets: each engine folder builds `engine_<folder>` (alias `engine::<folder>`, `-` becomes `_`) with public headers under `include/engine/<folder>/`; executables are `editor`, `player` (file `aegis_player`, built into the editor's folder; DEC-109.1), `sandbox`, `camera_demo` (US-4.2 hand-test host) and `engine_tests`. Options: `ENGINE_WITH_RAYLIB` (off in `headless`: no raylib fetch, no `rendering-raylib`, no `editor`, no `player`, no `sandbox`), `ENGINE_BUILD_TESTS`, `ENGINE_WARNINGS_AS_ERRORS` (on in CI). Build output goes to `build/<preset>/` (git-ignored).
 
 `assistant/` builds `aegis_assistant` (`aegis::assistant`) and depends only on the transport-neutral
 `engine::bridge` seam and the value types of `engine::core` (`EntityId`, `Tick`, `Vec2`; DEC-070).
@@ -84,3 +86,4 @@ Dependency checks: only `physics-box2d` includes Box2D and only `rendering-rayli
 | 2026-11-30 | `engine/scene/` exists: target `engine::scene`, linking `engine::ecs` and nlohmann/json (US-2.4, DEC-49.1) | claude-code (US-2.4) |
 | 2026-11-30 | `engine/scene/` also holds the Editor ID allocator and entity copies (US-2.12, DEC-51.1) | claude-code (US-2.12) |
 | 2026-11-26 | `engine/physics-sync/` for the PhysicsSyncIn/Out systems (US-3.1, DEC-53.1) | claude (US-3.1 session) |
+| 2026-12-01 | `engine/game/` (target `engine::game`) and `player/` (the Aegis player) for Build (US-28.1, DEC-109.1) | claude-code/opus-5.5/us-28.1 |

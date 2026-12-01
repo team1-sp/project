@@ -1,0 +1,70 @@
+#pragma once
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "editor/build_settings.hpp"
+#include "editor/project_paths.hpp"
+#include "engine/rendering/rendering_settings.hpp"
+
+namespace editor {
+
+// What a build needs besides the Build Settings (US-28.1, DEC-109.1).
+struct GameBuildRequest {
+    // The project's name: the game's window title and executable name.
+    std::string projectName;
+    // The Aegis player executable that the build copies as the game's executable; the Editor
+    // finds it next to itself.
+    std::filesystem::path player;
+    BuildSettings settings;
+    // The project's Rendering settings (US-4.2), which the game uses.
+    engine::rendering::RenderingSettings rendering;
+};
+
+// One file of a built game: copied from `source`, or written with `content` when there is no
+// source. `path` is relative to the output folder. A later scripts library (US-2.7) is one more
+// file here.
+struct BuildFile {
+    std::filesystem::path path;
+    std::optional<std::filesystem::path> source;
+    std::string content;
+};
+
+// The files a build writes, worked out before anything is written. When `errors` is not empty,
+// the build must not start.
+struct BuildPlan {
+    std::vector<BuildFile> files;
+    // The game's executable, relative to the output folder ("My Game.exe").
+    std::filesystem::path executable;
+    std::vector<std::string> errors;
+};
+
+// The game's executable file name: the project's name with the characters Windows refuses in a
+// file name replaced by "_", and ".exe" on Windows; "Game" when nothing is left.
+[[nodiscard]] std::string gameExecutableName(const std::string& projectName);
+
+// Works out the files of the build of `request` from the saved files (srs.fr.28.8): the player as
+// the game's executable, each ticked scene under Data/ by its asset name, and Data/game.json. A
+// missing player, a scene file that is missing or cannot be loaded, or no ticked scene is an
+// error naming it.
+[[nodiscard]] BuildPlan planGameBuild(const ProjectPaths& paths, const GameBuildRequest& request);
+
+// What a build did.
+struct GameBuildResult {
+    bool succeeded = false;
+    // The full path of the built game's executable, when the build succeeded.
+    std::filesystem::path executable;
+    std::vector<std::string> errors;
+};
+
+// Writes the files of `plan` into `folder`, creating the folders they need. Stops at the first
+// file that cannot be written, with an error naming it and the reason.
+[[nodiscard]] GameBuildResult writeBuildFiles(const BuildPlan& plan,
+                                              const std::filesystem::path& folder);
+
+// Plans the build and writes it into the output folder of the settings.
+[[nodiscard]] GameBuildResult buildGame(const ProjectPaths& paths, const GameBuildRequest& request);
+
+} // namespace editor

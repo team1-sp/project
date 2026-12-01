@@ -1,0 +1,61 @@
+# Game build
+
+How the Editor's Build turns a project into a Windows game (EP-28, US-28.1 onward; DEC-109.1). Read on demand when you work on Build, the Aegis player or the game package.
+
+## 1. The Aegis player
+
+A built game is the **Aegis player** plus the project's data; nothing is compiled when the user builds (DEC-109.1, the human's choice of 2026-12-01). The player is the `player` CMake target (`player/`, output name `aegis_player`). It is built into the editor's output folder (`build/<preset>/editor/`, plus the configuration folder on Visual Studio), and the editor depends on it, so building the editor builds the player. The Editor finds it next to its own executable (`engine::currentExecutablePath()`).
+
+At start the player:
+
+1. reads `Data/game.json` next to its executable (or the folder given with `--data`);
+2. builds a World with the standard component types (`engine::makeStandardTypes()`, the same list as the Editor's `makeEditorTypes()`);
+3. adds the same systems as the Editor's Play mode (Increment 1: the input systems);
+4. loads the first scene of the build at runtime (srs.fr.28.2, 2.63) and runs it in a 1280×720 window with the project's Rendering settings.
+
+A **development build** (srs.fr.28.5) shows the stats overlay (FPS, render frame time, tick, entity count) and writes the log to the standard output; on Windows it opens a console window for it. Any other build writes no log and, on Windows, has no console window (`WIN32_EXECUTABLE`; the entry point stays `main`). A start failure is shown in a message box on Windows.
+
+Sprite images come with the asset database (EP-23); until then every sprite is drawn as its placeholder, as in the Game view (DEC-58.1).
+
+## 2. The game package
+
+The output folder of a build holds:
+
+| Path | What |
+| --- | --- |
+| `<Game>.exe` | the Aegis player, named after the project (`gameExecutableName`: characters Windows refuses become `_`) |
+| `Data/game.json` | the manifest below |
+| `Data/<asset name>` | each ticked scene by its asset name, e.g. `Data/Assets/Level1.scene` |
+
+`game.json` (`engine/game`, `GameManifest`):
+
+```json
+{
+  "format": "aegis-game",
+  "version": 1,
+  "name": "My Game",
+  "scenes": ["Assets/Level1.scene", "Assets/Level2.scene"],
+  "development": false,
+  "rendering": { "clearColor": "#000000", "vsync": true, "targetFps": 60, "textureFilter": "Point" }
+}
+```
+
+`scenes` lists the ticked scenes in build order; the first is the start scene. `rendering` uses the same JSON as the `rendering` member of `aegis.project` (`engine/game/rendering_json.hpp`). A later scripts library (US-2.7) is one more file of the build plan (`BuildFile`), copied next to the executable, and one more member of the manifest.
+
+## 3. Build settings
+
+`BuildSettings` (`editor/build_settings.hpp`) holds the scene list (asset name, ticked), Development build and the output folder. The scene list and Development build are shared by the team as the `build` member of `aegis.project`; the output folder is a path on this computer and lives in `.aegis/user/build.json`. Every change in the dialog is written at once. Platform is always Windows (srs.fr.28.4) and not stored.
+
+## 4. Building
+
+`planGameBuild` works out every file of the build before anything is written, from the **saved files** (srs.fr.28.8): the player, each ticked scene (loaded into a scratch World first, so a damaged scene fails the build before it starts) and `game.json`. Missing player, missing or damaged scenes and no ticked scene are errors naming the item. `writeBuildFiles` writes the plan into a folder.
+
+`BuildController` (`editor/build_controller.hpp`) is the window-free side of the Build Settings dialog (F-06): Add Open Scene (saving a never-saved scene first, srs.fr.28.3), Browse… (`IFolderDialog`, nativefiledialog-extended's folder picker), Build and Build and Run (enabled per srs.fr.28.7), and the Save and Build / Build Saved Version / Cancel question when something is unsaved (srs.fr.28.8; Save and Build saves as step 1 of srs.fr.29.21 says). Build and Run starts the built game with `IProcessLauncher` (srs.fr.28.9).
+
+In US-28.1 the build writes straight into the output folder and reports its result in a toast. US-28.2 adds the progress dialog, US-28.3 the staging folder and manifest, US-28.4 the put-back on a failed publish.
+
+## Change table
+
+| Date | Change | By |
+| --- | --- | --- |
+| 2026-12-01 | Created: Aegis player, game package, build settings, building (US-28.1, DEC-109.1) | claude-code/opus-5.5/us-28.1 |
