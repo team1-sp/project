@@ -1507,19 +1507,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `tools/check_boot.py`, `docs/agents/README.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** amends DEC-152.1 item 6 (the 50 KB budget).
-### DEC-173.1 — CI build jobs on macOS and Ubuntu use ccache; Windows stays without a compiler cache
+### DEC-173.1 — CI compiles with ccache on macOS, Ubuntu and the bridge benchmark, and caches pip; Windows stays without a compiler cache
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by pull request #173, binding once a human merges it, DEC-052)
 - **Decided by:** Işık Dönger (add caching to the CI jobs), 2026-12-01   **Recorded by:** claude-code/opus-5.5/173
-- **Human's words:** asked for "caching in ci jobs" in a CI pull request opened after stack #172 and PR #168 merged.
+- **Human's words:** asked for "caching in ci jobs" in a CI pull request opened after stack #172 and PR #168 merged, then "does any other ci require caching?"
 - **Context:** the `build` job caches only the FetchContent sources (PB-004.2); every run compiles our code and Box2D, raylib, GoogleTest and Dear ImGui from scratch. The macOS job of PR #167 compiled for 17.5 minutes; `main` runs take 7 to 10 minutes, Windows about 4.
 - **Options considered:** ccache on macOS and Ubuntu; sccache on all three (MSVC included); also caching the whole `build/<preset>` folder.
 - **Decision:**
   1. On macOS and Ubuntu the `build` job installs ccache and configures with `CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER=ccache`. `.ccache` (500 MB, compressed) is restored from the newest `ccache-<OS>-<preset>-` cache (a PR also sees `main`'s) and saved under the commit before the tests, also when the build fails. The job prints `ccache --show-stats`.
   2. Windows gets no compiler cache: `windows-debug` uses the Visual Studio generator, which ignores compiler launchers, and the job is already the fastest. Revisit if it becomes the slowest (Ninja plus sccache).
   3. The `build/<preset>` folder itself is not cached: stale CMake state could hide configure errors, while ccache checks each compile by its inputs.
+  4. The `bridge-benchmark` job uses the same ccache setup (cache `ccache-bridge-`, 300 MB); it and the `python` job cache pip downloads with `actions/setup-python`'s `cache: pip`. Jobs under 15 seconds get no cache.
 - **Rationale:** ccache needs no change to the presets developers use, and a cache miss only costs the normal compile.
-- **Consequences:** each push stores up to about 1 GB of cache (two jobs); GitHub evicts the oldest entries past the repository's 10 GB limit.
+- **Consequences:** each push stores up to about 1.3 GB of cache (three jobs); GitHub evicts the oldest entries past the repository's 10 GB limit.
 - **Docs updated:** `.github/workflows/ci.yml`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** PB-004.2 (dependency cache), DEC-029 (CI platforms).

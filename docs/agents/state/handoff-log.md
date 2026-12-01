@@ -171,7 +171,7 @@
 - **Agent:** claude-code/opus-5.5/173
 - **Work:** PR #173 (no issue)
 - **Goal:** stop the CI `build` job from compiling everything from scratch on each run (DEC-173.1).
-- **Result:** Done, awaiting review. macOS and Ubuntu (`headless`) jobs use ccache with an Actions cache per OS and preset; Windows unchanged.
+- **Result:** Done, awaiting review. macOS and Ubuntu (`headless`) build jobs and `bridge-benchmark` use ccache with an Actions cache each; `python` and `bridge-benchmark` cache pip; Windows unchanged.
 - **Files changed:** `.github/workflows/ci.yml`, `docs/history/{decision-log,decision-index}.md`, this log.
 - **Verified:** the workflow parses as YAML; `check_ids.py`, `check_boot.py`, `check_md_links.py` pass.
 - **Not verified:** speed-up until a second run finds a warm cache (the PR's first run fills it; `main` fills its own after merge).

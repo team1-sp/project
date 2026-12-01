@@ -241,6 +241,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+          # Reuse downloaded packages between runs (DEC-173.1); a pyproject change gives a new key.
+          cache: pip
+          cache-dependency-path: '*/pyproject.toml'
       - name: ruff and pytest
         run: |
           found=0
@@ -267,14 +270,31 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: benchmarks/bridge/python/pyproject.toml
       - name: Install optional benchmark dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes cppzmq-dev flatbuffers-compiler libflatbuffers-dev libgrpc++-dev libprotobuf-dev libzmq3-dev protobuf-compiler protobuf-compiler-grpc
+          sudo apt-get install --yes ccache cppzmq-dev flatbuffers-compiler libflatbuffers-dev libgrpc++-dev libprotobuf-dev libzmq3-dev protobuf-compiler protobuf-compiler-grpc
           python -m pip install -e "benchmarks/bridge/python[dev]"
+          {
+            echo "CCACHE_DIR=${{ github.workspace }}/.ccache"
+            echo "CCACHE_BASEDIR=${{ github.workspace }}"
+            echo "CCACHE_MAXSIZE=300M"
+            echo "CCACHE_COMPRESS=1"
+          } >> "$GITHUB_ENV"
+      # Same compiler cache as the build job (DEC-173.1).
+      - name: Restore compiler cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-bridge-${{ github.sha }}
+          restore-keys: ccache-bridge-
       - name: Configure and build bridge benchmarks
         run: |
           cmake -S . -B build/bridge-ci \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_BUILD_TYPE=Release \
             -DENGINE_WITH_RAYLIB=OFF \
             -DENGINE_BUILD_TESTS=ON \
@@ -283,6 +303,12 @@ jobs:
             -DAEGIS_BUILD_BRIDGE_BENCHMARKS=ON \
             -DAEGIS_BRIDGE_PYTHON_EXECUTABLE="$(command -v python)"
           cmake --build build/bridge-ci --parallel
+      - name: Save compiler cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-bridge-${{ github.sha }}
       - name: Test bridge request/reply and concurrency
         run: ctest --test-dir build/bridge-ci --output-on-failure
 
