@@ -136,6 +136,9 @@ public:
     void setEnabled(Entity e, bool enabled);      // not structural (srs.fr.2.116)
     bool isEnabled(Entity e) const;
     void setParent(Entity child, Entity parent);  // nullEntity makes it a root
+    void setParent(Entity child, Entity parent, Entity before);  // placed before a sibling
+    std::uint64_t rootOrder(Entity e) const;      // sort key among roots (DEC-89.1)
+    std::vector<Entity> roots() const;            // the roots in root order
 
     // Components. At most one of each type per entity (srs.fr.2.10).
     template <ComponentType T> T& add(Entity e, T value = T{});  // error if present
@@ -208,7 +211,7 @@ struct HierarchyComponent {            // unmanaged; links are EntityIds (D-2)
 
 `TagId` indexes the project's tag list (Phase 1: `Untagged`, `Obstacle`). `AssetId` is `enum class AssetId : std::uint64_t`, the FNV-1a hash of the asset name (as for `TypeId`, §11); the registry keeps the name for the schema and telemetry (DEC-042).
 
-`HierarchyComponent` is changed only through `setParent`, which keeps both sides of the links consistent (skypjack part 4, "unconstrained model"). Their full asset and project-settings designs come later.
+`HierarchyComponent` is changed only through `setParent`, which keeps both sides of the links consistent (skypjack part 4, "unconstrained model"). Roots have no sibling links; their order (RC-89.1, DEC-89.1) is a key per entity slot inside `World`, given when an entity is created or becomes a root and renumbered when a root is moved. Nothing outside the World stores it: scene files keep it as the order of the roots in the file. Their full asset and project-settings designs come later.
 
 ## 6. Storage: `ComponentPool<T>` (D-1, D-3, D-13, D-14)
 

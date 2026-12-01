@@ -4,96 +4,6 @@
 
 ---
 
-### HND-50.1 — Safe entity references and the event bus (US-2.8)
-- **Date:** 2026-11-30
-- **Agent:** claude-code/opus-5.5/us-2.8
-- **Work:** US-2.8 #50 on `feat/us-2.8-entity-references-event-bus`, stacked on US-2.4 (#165); pull request not opened yet
-- **Goal:** srs.fr.2.42 to 2.47: entity references that are emptied when their target is destroyed, and an event bus on which systems publish typed events and subscribe to them.
-- **Result:** Done. `EventBus` (`event_bus.hpp`, `event.hpp`) owned by `World`: `TypeRegistry::event<E>()`, `SystemContext::publish` and `subscribe`, dispatch at the end of every phase before command playback, handler events at the next dispatch point, disabled subscribers skipped, only later events for new subscribers. Reference clearing after playback and `World::destroyEntity`. The schema lists event types and each subscription's `runsIn`.
-- **Files changed:** `engine/ecs/` (`event.hpp`, `event_bus.hpp`, `event_bus.cpp`, `type_registry.*`, `system_access.*`, `system_context.hpp`, `system_scheduler.*`, `schema.*`, `world.*`, `component_pool.hpp`, `command_buffer.*`, `CMakeLists.txt`), `tests/unit/ecs/` (`event_bus_test.cpp`, `entity_reference_test.cpp`, `schema_test.cpp`, `ecs_test_helpers.hpp`), `tests/unit/scene/scene_file_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-50.1.
-- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 484/484 and 471/471; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
-- **Not verified:** GCC and Apple Clang (CI). `tools/check_boot.py` fails: the DEC-50.1 index row does not fit the 50 KB agent boot budget (DEC-152.1).
-- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
-- **Next:** US-2.12 (ID ranges, collision remapping on load, copy and duplicate remapping of references, srs.fr.2.62 to 2.67).
-- **Traps:** handlers run in the publishing phase with the subscriber's context, so their writes happen there; the schema's `runsIn` shows where. A subscription made in setup() receives events from the first tick; one made in a handler, from after that dispatch point.
-- **Records:** DEC-50.1, HND-50.1.
-
----
-
-### HND-51.1 — One stable entity ID across save, load and copies (US-2.12)
-- **Date:** 2026-11-30
-- **Agent:** claude-code/opus-5.5/us-2.12
-- **Work:** US-2.12 #51 on `feat/us-2.12-stable-entity-ids`, stacked on US-2.8 and US-2.4 (#165); pull request not opened yet
-- **Goal:** srs.fr.2.62 to 2.67: Editor IDs from a watermark, runtime IDs per run, new IDs for IDs in use on load, references only inside a scene, new IDs and remapped references for copies.
-- **Result:** Done, except srs.fr.2.67 and the prefab part of 2.66, which wait for the prefab stories (EP-36). New in `engine/scene`: `EditorIdAllocator` (`editor_ids.hpp`), `copyEntities` (`entity_copy.hpp`), `SceneLoadOptions`, `highestId` in scene files, `sceneHighestId()`. srs.fr.2.63 was built in US-2.1.
-- **Files changed:** `engine/scene/**`, `tests/unit/scene/` (`editor_ids_test.cpp`, `entity_copy_test.cpp`, `scene_file_test.cpp`), `tests/CMakeLists.txt`, docs listed in DEC-51.1.
-- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 498/498 and 485/485; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
-- **Not verified:** GCC and Apple Clang (CI). `tools/check_boot.py` fails: the DEC-50.1 and DEC-51.1 index rows do not fit the 50 KB agent boot budget (DEC-152.1).
-- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
-- **Next:** the Editor's project and scene stories store the watermark and pass the allocator; the prefab stories add prefab-local IDs.
-- **Traps:** an entity and its copy share a pool, so read the original's component after adding the copy's; every new ID is issued before the World changes.
-- **Records:** DEC-51.1, HND-51.1.
-
----
-
-### HND-63.1 — Gameplay logic only in gameplay systems (US-6.1)
-- **Date:** 2026-11-30
-- **Agent:** claude-code/opus-5.5/us-6.1
-- **Work:** US-6.1 #63 on `feat/us-6.1-gameplay-systems`, stacked on US-2.12, US-2.8 and US-2.4; pull request not opened yet
-- **Goal:** srs.fr.6.1 to 6.4: gameplay logic, decisions, state and randomness only in gameplay systems.
-- **Result:** Done. `SystemScheduler::addGameplay()` and `isGameplay()`; `SystemSchema::gameplay`; the rules of srs.fr.6.2 and 6.3 in `ecs-design.md` §3.
-- **Files changed:** `engine/ecs/` (`system_scheduler.*`, `schema.*`), `tests/unit/ecs/gameplay_system_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-63.1.
-- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 502/502 and 489/489; clang-format 19.1.7 dry run clean; repository checks pass except `tools/check_boot.py` (agent boot budget, DEC-152.1).
-- **Not verified:** GCC and Apple Clang (CI).
-- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
-- **Next:** US-6.2 (Player Input, movement from input actions).
-- **Traps:** engine systems keep `add()`; only project scripts and game code use `addGameplay()`.
-- **Records:** DEC-63.1, HND-63.1.
-### HND-61.1 — Turn key presses into named input actions (US-5.1)
-- **Date:** 2026-11-30
-- **Agent:** claude-code/opus-5.5/us-5.1
-- **Work:** US-5.1 #61 on `feat/us-5.1-input-actions`, from `main`; pull request not opened yet
-- **Goal:** srs.fr.5.1 to 5.4: keys turned into input actions with an Input Map, a new project's default actions and bindings, the Playtest Agent's actions through the keyboard's interface, and input recordings.
-- **Result:** Done. New in `engine/core`: `keys.hpp` (`Key`, `KeyEvent`), `input_map.hpp` (`InputMap`, `KeyTranslator`), `input_recording.hpp` (`InputRecorder`, `inputRecordingPath`), `AgentInputSource`; `IWindow::keyEvents()`, `ApplicationConfig::inputMap` and `inputRecorder`. `RaylibWindow` reports key changes. Format: `docs/design/input-recording-format.md`.
-- **Files changed:** `engine/core/**` (headers and sources above, `application.*`, `window.hpp`, `input_source.*`, `CMakeLists.txt`), `engine/rendering-raylib/` (`raylib_window.*`), `tests/unit/core/` (`input_map_test.cpp`, `input_recording_test.cpp`, `application_test.cpp`), `tests/CMakeLists.txt`, docs listed in DEC-61.1.
-- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 473/473 and 460/460; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
-- **Not verified:** GCC and Apple Clang (CI); real keys in a window (no interactive check was made). `tools/check_boot.py` fails: the DEC-61.1 index row does not fit the 50 KB agent boot budget (DEC-152.1).
-- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
-- **Next:** US-6.1 and US-6.2 read the input actions; the Editor's Play mode and the headless runner open an `InputRecorder` with the run number (srs.fr.7.12); US-5.3 adds focus loss.
-- **Traps:** in the Editor, keys typed into panels also reach the game while Play mode runs, until focus handling (US-5.3) exists. `RaylibWindow` sees key state once per poll.
-- **Records:** DEC-61.1, HND-61.1.
-
----
-
-### HND-64.1 — Read gameplay input only through input actions and Player Input (US-6.2)
-- **Date:** 2026-11-30
-- **Agent:** claude-code/opus-5.5/us-6.2
-- **Work:** US-6.2 #64 on `feat/us-6.2-player-input`, stacked on US-6.1 with US-5.1 merged in; pull request not opened yet
-- **Goal:** srs.fr.6.5, 6.6: gameplay reads input only as the tick's input action states, and the Engine moves every enabled Player Input entity from the movement vector times its speed.
-- **Result:** Done, as designed in `ecs-design.md` §2 and §3 (DEC-042); no new decision. New in `engine/ecs`: `InputStateComponent`, `PlayerInputComponent` and `registerInputComponents()` (`input_components.hpp`), `InputApplicationSystem`, `PlayerMovementSystem` and `addInputSystems()` (`input_systems.hpp`), `SystemContext::tickInput()` for engine systems only. `engine::movementVector()` (srs.fr.5.23) is in `engine/core`.
-- **Files changed:** `engine/core/` (`input_actions.*`), `engine/ecs/` (the files above, `system_context.hpp`, `system_scheduler.*`, `CMakeLists.txt`), `tests/unit/ecs/` (`input_systems_test.cpp`, `ecs_test_helpers.hpp`), `tests/CMakeLists.txt`, `docs/design/ecs-design.md`.
-- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 526/526 and 513/513; no leak report in Debug; clang-format 19.1.7 dry run clean; repository checks pass except `tools/check_boot.py` (agent boot budget, DEC-152.1).
-- **Not verified:** GCC and Apple Clang (CI); a player moved by real keys in a window.
-- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
-- **Next:** the demo loop (US-12.2) spawns a player with Player Input; hosts call `addInputSystems()`.
-- **Traps:** the InputState entity is a runtime entity, so the host destroys runtime entities before the next `World::beginRun()`. PlayerMovement needs InputApplication in the same World.
-- **Records:** HND-64.1.
-### HND-166.1 — Raise the agent boot budget to 60 KB (#166)
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/166
-- **Work:** pull request #166 on `ci/166-raise-agent-boot-budget`, no issue
-- **Goal:** let pull requests that record decisions pass `tools/check_boot.py` again.
-- **Result:** Done. The budget is 60 KB (DEC-166.1); `docs/agents/README.md` says so.
-- **Files changed:** `tools/check_boot.py`, `docs/agents/README.md`, decision log and index, this log.
-- **Verified:** `tools/check_boot.py`, `check_ids.py` and `check_md_links.py` pass.
-- **Not verified:** CI on GitHub until the pull request runs.
-- **Repo state:** committed only after the member approves (DEC-058).
-- **Next:** the waiting story pull requests (US-2.8, US-2.12, US-5.1, US-6.1, US-6.2) merge `main` and open.
-- **Traps:** the index still grows with every decision; see DEC-166.1 for what to do when the budget fills again.
-- **Records:** DEC-166.1, HND-166.1.
-
----
-
 ### HND-173.1 — Compiler cache for the CI build jobs
 - **Date:** 2026-12-01
 - **Agent:** claude-code/opus-5.5/173
@@ -227,3 +137,19 @@
 - **Next:** US-18.4 puts `buildCreateEntityEntries` behind the Hierarchy's + button; US-12.2 adds Inventory to the demo Player.
 - **Traps:** xdotool `key ctrl+shift+n` is too fast for ImGui under Xvfb; press and release each key with short sleeps.
 - **Records:** DEC-96.1, HND-96.1.
+
+---
+
+### HND-89.1 — US-18.4: create entities and drag them into place in the Hierarchy
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-18.4
+- **Work:** #89 (US-18.4) on `feat/us-18.4-hierarchy-create-drag`, stacked on US-21.1 (#184)
+- **Goal:** srs.fr.18.17 to 18.23, with a saved top-level order (the human's choice).
+- **Result:** Done except 18.21/18.22 (need the Project panel, EP-23), awaiting review (DEC-89.1). `World` root order + `setParent(child, parent, before)`; Hierarchy + button, drag above/onto/below with blue line and highlight, refusal, empty-area drop to root; E-01/E-02 menus; root order used by Hierarchy, renderer, scene save, snapshots, Save As.
+- **Files changed:** `engine/ecs` (`world.*`), `engine/rendering` (`scene_order.*`, `sprite_draw_list.hpp`), `engine/scene/src/scene_file.cpp`, `editor/` (`hierarchy_panel.*`, `scene_state.cpp`, `scene_workspace.cpp`, `main_window_view.*`), tests (world hierarchy, scene file, hierarchy panel, undo, sprite draw list), `design/scene-file-format.md`, `design/ecs-api-design.md`, `requirements/changes/89.md`, decision log and index, handoff rotation.
+- **Verified:** Linux GCC 13 Debug: build clean with and without raylib, all tests pass. Under Xvfb: P dragged above Camera (blue line) moved to the top; Circle dropped onto Camera (highlight) became its child; P dropped onto its child Sprite was refused; E-01 and E-02 menus open with the built items enabled.
+- **Not verified:** MSVC, Apple Clang (CI); the not-allowed cursor (Xvfb screenshots do not show the cursor).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** apply `requirements/changes/89.md` with the next batch; US-18.5/18.6 enable the rest of E-01/E-02; EP-23 brings 18.21/18.22.
+- **Traps:** do not list roots by filtering the EntityInfo pool (that is ID order); use `World::roots()`.
+- **Records:** DEC-89.1, HND-89.1.

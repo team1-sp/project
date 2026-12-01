@@ -1,5 +1,6 @@
 #include "editor/scene_state.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <optional>
 #include <utility>
@@ -14,9 +15,13 @@ SceneState captureScene(const engine::World& world, const SceneWorkspace& scenes
     SceneState state;
     const engine::TypeRegistry& types = world.types();
     std::vector<engine::Entity> pending;
-    const std::vector<engine::Entity> entities = scenes.sceneEntities();
-    // Roots in ascending ID, like the scene file (scene-file-format.md §5); each subtree depth
-    // first in sibling order.
+    std::vector<engine::Entity> entities = scenes.sceneEntities();
+    // Roots in root order, like the scene file (scene-file-format.md §5, DEC-89.1); each subtree
+    // depth first in sibling order. Restoring creates them in this order, which keeps it.
+    std::stable_sort(entities.begin(), entities.end(),
+                     [&world](engine::Entity a, engine::Entity b) {
+                         return world.rootOrder(a) < world.rootOrder(b);
+                     });
     for (auto it = entities.rbegin(); it != entities.rend(); ++it) {
         const engine::EntityId parent = world.get<engine::HierarchyComponent>(*it).parent;
         const std::optional<engine::Entity> parentEntity =

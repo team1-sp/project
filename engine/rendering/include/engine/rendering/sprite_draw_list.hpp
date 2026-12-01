@@ -37,8 +37,9 @@ struct SpriteDraw {
 // The sprites of one render frame in draw order (srs.fr.4.1, 4.2): every enabled entity with a
 // Position and an enabled Sprite, at its world transform composed through its parents
 // (srs.fr.3.37); sorted by order in layer, then scene order, then Hierarchy order (roots in
-// ascending ID, each followed by its subtree in sibling order). An entity without a Position
-// passes its parent's transform on to its children unchanged. Reads the World only (srs.fr.4.5).
+// root order, DEC-89.1, each followed by its subtree in sibling order). An entity without a
+// Position passes its parent's transform on to its children unchanged. Reads the World only
+// (srs.fr.4.5).
 [[nodiscard]] std::vector<SpriteDraw> buildSpriteDrawList(const World& world,
                                                           const SceneOrder& sceneOrder);
 

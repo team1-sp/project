@@ -1729,3 +1729,23 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** design/ecs-design.md §2.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-88.1, DEC-82.1, DEC-58.1, DEC-042 (tag list); srs.fr.21.1 to 21.7, 21.13, 3.34, 12.14.
+
+### DEC-89.1 — US-18.4 gives top-level entities a saved order, builds Hierarchy drag and drop on it, and adds the + button and the E-01/E-02 menus
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-18.4 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger chose "Save a top-level order" over keeping roots in ID order (2026-12-01); the other choices are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-18.4
+- **Human's words:** "Then I definitely want "Save a top-level order" option. Either also include the docs changes in the 18.4 pr or open a seperate docs pr for it."
+- **Context:** srs.fr.18.18 moves a dragged entity among its siblings. Roots had no order of their own: the Hierarchy, the renderer's Hierarchy order and scene files all listed them in ascending ID, so top-level rows could not be reordered. Unity keeps a free root order and saves it in the scene.
+- **Decision:**
+  1. **Root order (RC-89.1).** `World` keeps a sort key per entity slot (`rootOrder()`): a new entity, or one that becomes a root, gets a key after every other root; `setParent(child, nullEntity, before)` places a root before another root (or last) and renumbers the roots. `World::roots()` lists them in that order. Children keep their sibling links; `setParent(child, parent, before)` places a child before a sibling.
+  2. **Everything that walked roots in ID order now uses root order:** Hierarchy rows, `forEachInHierarchyOrder` (sprite draw order of srs.fr.4.2), scene saving, the undo and Play-mode snapshots, and Save As copies. Saving writes the roots in root order and loading creates them in file order, so the order survives with no new field; older files (roots in ascending ID) load unchanged.
+  3. **Drag and drop (srs.fr.18.18 to 18.20):** a row is split in quarters: top quarter = above (blue line), bottom quarter = below (blue line), middle = onto (highlight, last child). Just below an expanded parent means above its first child. The empty area under the rows makes the entity a root. A drop into itself or a descendant is refused (no line, not-allowed cursor) and changes nothing. Each drop is one undo step "Move <Name>". Only the dragged row moves, not the rest of the selection. Drag and drop is off in Play mode.
+  4. **+ button (srs.fr.18.17):** left of the search box; it shows `buildCreateEntityEntries()` (DEC-96.1).
+  5. **Context menus (srs.fr.18.23):** E-01 and E-02 show all their items. The ones whose stories exist work: Rename (in-row editing of DEC-96.1), Create Empty Child, Select Children, Ask AI about This (E-01); Create ▸ at the scene root, Expand All, Collapse All (E-02). The rest are disabled until US-18.5/US-18.6 (not in Increment 1). Right-clicking an unselected row selects it alone.
+  6. **Not doable yet:** srs.fr.18.21 and 18.22 drag prefab and sprite assets from the Project panel, which EP-23 builds after Increment 1. They stay unchecked on #89.
+  7. **Hand-test follow-ups (Işık Dönger's hand test, 2026-12-01):** a click on the empty area under the rows clears the selection; `t:` matches part of a component name (`t:box` finds Box Collider; srs.fr.18.4 does not ask for the full name); a bare `t:` or `id:` keeps the full tree and shows a hint of what to type instead of an empty list.
+- **Rationale:** the Unity behaviour the human asked for, with the smallest format impact (order in the file, no new field).
+- **Consequences:** requirement change file `requirements/changes/89.md` (reword srs.fr.18.18, add RC-89.1 after srs.fr.2.20). Code that needs "the roots" should call `World::roots()`, not filter the EntityInfo pool. Queries still return ascending ID (srs.fr.7.14); only Hierarchy order changed.
+- **Docs updated:** design/scene-file-format.md §5, design/ecs-api-design.md, requirements/changes/89.md.
+- **Course documents affected (for humans):** SRS-A srs.fr.18.18 wording and the new RC-89.1 once the change file is applied.
+- **Supersedes / Related:** DEC-96.1, DEC-88.1, DEC-87.1, DEC-153.1; srs.fr.18.17 to 18.23, 2.20, 4.2.

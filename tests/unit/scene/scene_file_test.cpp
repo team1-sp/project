@@ -432,3 +432,24 @@ TEST(SceneFile, SaveFileAndLoadFile_RoundTripThroughTheDisk) {
         engine::loadSceneFile(loaded, path.string() + ".missing", levelOne).problem.has_value());
     std::filesystem::remove(path);
 }
+
+// DEC-89.1: the roots are saved in root order, and loading the file keeps that order.
+TEST(SceneFile, RootOrder_IsSavedAndLoaded) {
+    World original{ecs_test::types()};
+    const Entity b = make(original, 20, "B");
+    make(original, 10, "A");
+    const Entity c = make(original, 30, "C");
+    original.setParent(c, engine::nullEntity, b); // C, B, A
+    const engine::SceneSaveResult saved = engine::saveScene(original, levelOne);
+    ASSERT_FALSE(saved.problem.has_value()) << *saved.problem;
+
+    World loaded{ecs_test::types()};
+    ASSERT_FALSE(engine::loadScene(loaded, saved.text, levelOne).problem.has_value());
+
+    std::vector<EntityId> roots;
+    for (const Entity root : loaded.roots()) {
+        roots.push_back(loaded.idOf(root));
+    }
+    EXPECT_EQ(roots, (std::vector<EntityId>{editorId(30), editorId(20), editorId(10)}));
+    EXPECT_EQ(engine::saveScene(loaded, levelOne).text, saved.text);
+}

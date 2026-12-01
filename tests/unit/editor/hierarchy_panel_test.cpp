@@ -149,6 +149,22 @@ TEST_F(HierarchyPanelTest, Build_ComponentSearch_ShowsOnlyEntitiesWithThatCompon
     EXPECT_TRUE(model_.build(world_, "Level1").rows.empty());
     model_.setSearch("t:Name"); // every entity has the built-in Name
     EXPECT_EQ(model_.build(world_, "Level1").rows.size(), 6U);
+    model_.setSearch("t:box"); // part of the name is enough
+    EXPECT_EQ(ids(model_.build(world_, "Level1")), (std::vector<std::uint64_t>{6, 3}));
+}
+
+// A bare t: or id: filters nothing yet: the full tree stays, with a hint of what to type.
+TEST_F(HierarchyPanelTest, Build_BarePrefix_ShowsTheTreeWithAHint) {
+    buildScene();
+    for (const char* bare : {"t:", "t: ", "id:", "id: "}) {
+        model_.setSearch(bare);
+        const HierarchyView view = model_.build(world_, "Level1");
+        EXPECT_FALSE(view.searching) << bare;
+        EXPECT_FALSE(view.hint.empty()) << bare;
+        EXPECT_EQ(view.rows.size(), 6U) << bare;
+    }
+    model_.setSearch("t:sprite");
+    EXPECT_TRUE(model_.build(world_, "Level1").hint.empty());
 }
 
 // srs.fr.18.5: id: shows only that entity; a number that is not an ID shows nothing.
@@ -303,4 +319,114 @@ TEST_F(HierarchyPanelTest, RenameEntity_KeepsOnlyValidNewNames) {
 
     model_.stopRename();
     EXPECT_EQ(model_.renaming(), engine::noEntity);
+}
+
+namespace {
+
+std::vector<std::uint64_t> childIds(const engine::World& world, std::uint64_t parent) {
+    std::vector<std::uint64_t> ids;
+    for (EntityId child =
+             world.get<engine::HierarchyComponent>(*world.find(EntityId{parent})).firstChild;
+         child != engine::noEntity;
+         child = world.get<engine::HierarchyComponent>(*world.find(child)).nextSibling) {
+        ids.push_back(static_cast<std::uint64_t>(child));
+    }
+    return ids;
+}
+
+std::vector<std::uint64_t> rootIds(const engine::World& world) {
+    std::vector<std::uint64_t> ids;
+    for (const Entity root : world.roots()) {
+        ids.push_back(static_cast<std::uint64_t>(world.idOf(root)));
+    }
+    return ids;
+}
+
+} // namespace
+
+TEST(HierarchyDrop, DropPlaceAt_SplitsTheRowInQuarters) {
+    EXPECT_EQ(editor::dropPlaceAt(0.1F), editor::DropPlace::Above);
+    EXPECT_EQ(editor::dropPlaceAt(0.5F), editor::DropPlace::Onto);
+    EXPECT_EQ(editor::dropPlaceAt(0.9F), editor::DropPlace::Below);
+}
+
+// srs.fr.18.18: above or below a row places the entity among that row's siblings.
+TEST_F(HierarchyPanelTest, DropAboveOrBelow_ReordersAmongSiblings) {
+    buildScene(); // Player: Sword, Shield
+    using editor::DropPlace;
+
+    EXPECT_TRUE(editor::dropEntity(world_, EntityId{5}, EntityId{4}, DropPlace::Above));
+    EXPECT_EQ(childIds(world_, 2), (std::vector<std::uint64_t>{5, 4}));
+    EXPECT_TRUE(editor::dropEntity(world_, EntityId{5}, EntityId{4}, DropPlace::Below));
+    EXPECT_EQ(childIds(world_, 2), (std::vector<std::uint64_t>{4, 5}));
+    // Gem leaves Shield and goes between Sword and Shield.
+    EXPECT_TRUE(editor::dropEntity(world_, EntityId{6}, EntityId{4}, DropPlace::Below));
+    EXPECT_EQ(childIds(world_, 2), (std::vector<std::uint64_t>{4, 6, 5}));
+    EXPECT_TRUE(childIds(world_, 5).empty());
+}
+
+// DEC-89.1: beside a root, the entity is placed among the roots, in that order.
+TEST_F(HierarchyPanelTest, DropBesideRoot_ReordersTheRoots) {
+    buildScene(); // roots: Camera, Player, Door
+    using editor::DropPlace;
+
+    EXPECT_TRUE(editor::dropEntity(world_, EntityId{3}, EntityId{1}, DropPlace::Above));
+    EXPECT_EQ(rootIds(world_), (std::vector<std::uint64_t>{3, 1, 2}));
+    EXPECT_TRUE(editor::dropEntity(world_, EntityId{4}, EntityId{1}, DropPlace::Below));
+    EXPECT_EQ(rootIds(world_), (std::vector<std::uint64_t>{3, 1, 4, 2}));
+    EXPECT_TRUE(editor::dropEntity(world_, EntityId{3}, EntityId{2}, DropPlace::Below));
+    EXPECT_EQ(rootIds(world_), (std::vector<std::uint64_t>{1, 4, 2, 3}));
+
+    const HierarchyView view = model_.build(world_, "Level1");
+    EXPECT_EQ(ids(view), (std::vector<std::uint64_t>{1, 4, 2, 5, 6, 3}));
+}
+
+// srs.fr.18.19: onto a row makes the entity its last child.
+TEST_F(HierarchyPanelTest, DropOnto_MakesTheLastChild) {
+    buildScene();
+    EXPECT_TRUE(editor::dropEntity(world_, EntityId{1}, EntityId{5}, editor::DropPlace::Onto));
+    EXPECT_EQ(childIds(world_, 5), (std::vector<std::uint64_t>{6, 1}));
+    EXPECT_TRUE(editor::dropAtRoot(world_, EntityId{1}));
+    EXPECT_EQ(rootIds(world_).back(), 1U);
+    EXPECT_FALSE(editor::dropAtRoot(world_, EntityId{1})); // already a root
+}
+
+// srs.fr.18.20: a drop onto itself or a descendant is refused and changes nothing.
+TEST_F(HierarchyPanelTest, DropIntoOwnSubtree_IsRefused) {
+    buildScene();
+    using editor::DropPlace;
+
+    EXPECT_TRUE(editor::dropProblem(world_, EntityId{2}, EntityId{2}, DropPlace::Onto));
+    EXPECT_TRUE(editor::dropProblem(world_, EntityId{2}, EntityId{6}, DropPlace::Onto));
+    EXPECT_TRUE(editor::dropProblem(world_, EntityId{2}, EntityId{6}, DropPlace::Above));
+    EXPECT_TRUE(editor::dropProblem(world_, EntityId{2}, EntityId{2}, DropPlace::Below));
+    EXPECT_FALSE(editor::dropEntity(world_, EntityId{2}, EntityId{5}, DropPlace::Onto));
+    EXPECT_EQ(childIds(world_, 2), (std::vector<std::uint64_t>{4, 5}));
+    EXPECT_FALSE(editor::dropProblem(world_, EntityId{6}, EntityId{2}, DropPlace::Above));
+}
+
+// Just below an expanded parent the line is above its first child, so the drop goes there.
+TEST_F(HierarchyPanelTest, ResolveDrop_BelowExpandedParent_IsAboveFirstChild) {
+    buildScene();
+    const HierarchyView view = model_.build(world_, "Level1");
+    const HierarchyRow& player = view.rows[1];
+    ASSERT_EQ(player.id, EntityId{2});
+
+    EXPECT_EQ(editor::resolveDrop(world_, player, editor::DropPlace::Below, false),
+              (editor::DropTarget{EntityId{4}, editor::DropPlace::Above}));
+    EXPECT_EQ(editor::resolveDrop(world_, player, editor::DropPlace::Below, true),
+              (editor::DropTarget{EntityId{2}, editor::DropPlace::Below}));
+    model_.toggleFold(world_, EntityId{2}, false);
+    const HierarchyRow folded = model_.build(world_, "Level1").rows[1];
+    EXPECT_EQ(editor::resolveDrop(world_, folded, editor::DropPlace::Below, false),
+              (editor::DropTarget{EntityId{2}, editor::DropPlace::Below}));
+}
+
+// srs.fr.18.37, 18.38: Expand All and Collapse All of the empty-area menu.
+TEST_F(HierarchyPanelTest, CollapseAllThenExpandAll) {
+    buildScene();
+    model_.collapseAll(world_);
+    EXPECT_EQ(ids(model_.build(world_, "Level1")), (std::vector<std::uint64_t>{1, 2, 3}));
+    model_.expandAll();
+    EXPECT_EQ(ids(model_.build(world_, "Level1")), (std::vector<std::uint64_t>{1, 2, 4, 5, 6, 3}));
 }

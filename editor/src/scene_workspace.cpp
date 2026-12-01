@@ -252,9 +252,10 @@ void SceneWorkspace::saveAs() {
 
     // Copies with new IDs and remapped references (srs.fr.2.84), so the new file and the old one
     // can be loaded together. Roots carry their descendants along.
+    // In root order, so the copies keep it (DEC-89.1).
     std::vector<engine::Entity> roots;
-    for (const engine::Entity e : sceneEntities()) {
-        if (world_.get<engine::HierarchyComponent>(e).parent == engine::noEntity) {
+    for (const engine::Entity e : world_.roots()) {
+        if (world_.get<engine::EntityInfoComponent>(e).sourceScene == sceneId_) {
             roots.push_back(e);
         }
     }

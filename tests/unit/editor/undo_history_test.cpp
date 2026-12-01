@@ -199,3 +199,29 @@ TEST_F(UndoHistoryTest, SaveAs_RemapsTheHistoryToTheNewIds) {
 }
 
 } // namespace
+
+// DEC-89.1: undo and redo bring the roots back in their order.
+TEST_F(UndoHistoryTest, UndoRedo_KeepTheRootOrder) {
+    const std::optional<engine::EntityId> a =
+        scenes_->createEntity(editor::NewEntityKind::Empty, {});
+    const std::optional<engine::EntityId> b =
+        scenes_->createEntity(editor::NewEntityKind::Empty, {});
+    ASSERT_TRUE(a && b);
+    const engine::EntityId cameraId = world_.idOf(camera());
+    const auto rootIds = [this] {
+        std::vector<engine::EntityId> ids;
+        for (const engine::Entity root : world_.roots()) {
+            ids.push_back(world_.idOf(root));
+        }
+        return ids;
+    };
+    history_->perform("Move Entity",
+                      [&] { world_.setParent(*world_.find(*b), engine::nullEntity, camera()); });
+    const std::vector<engine::EntityId> moved{*b, cameraId, *a};
+    ASSERT_EQ(rootIds(), moved);
+
+    history_->undo();
+    EXPECT_EQ(rootIds(), (std::vector<engine::EntityId>{cameraId, *a, *b}));
+    history_->redo();
+    EXPECT_EQ(rootIds(), moved);
+}

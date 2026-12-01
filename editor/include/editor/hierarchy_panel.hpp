@@ -50,12 +50,14 @@ struct HierarchyView {
     std::vector<HierarchyRow> rows;
     // True while a search hides rows; the fold arrows do nothing then.
     bool searching = false;
+    // What to type next when the search is only `t:` or `id:`; empty otherwise.
+    std::string hint;
 };
 
 // The Hierarchy panel's tree and search without a window (US-18.1, srs.fr.18.1 to 18.7). It keeps
 // the search text and which rows are folded; the World is passed in each frame, so the tree always
-// shows the scene as it is. Rows follow Hierarchy order: roots in ascending ID, each followed by
-// its children in sibling order (scene-file-format.md).
+// shows the scene as it is. Rows follow Hierarchy order: roots in root order (DEC-89.1), each
+// followed by its children in sibling order (scene-file-format.md).
 //
 // Search (srs.fr.18.3 to 18.5):
 //   text          rows whose name contains it, ignoring letter case, with their parents kept so
@@ -84,6 +86,10 @@ public:
     void click(const HierarchyView& view, engine::EntityId id, RowClick modifiers,
                EntityNavigation& selection);
 
+    // srs.fr.18.38, 18.37: Collapse All and Expand All of the empty-area menu (E-02).
+    void collapseAll(const engine::World& world);
+    void expandAll() { collapsed_.clear(); }
+
     // srs.fr.21.1: the entity whose name is open for editing in its row; noEntity when none.
     void startRename(engine::EntityId id) { renaming_ = id; }
     [[nodiscard]] engine::EntityId renaming() const { return renaming_; }
@@ -105,6 +111,45 @@ private:
 // entity does not exist, the name is empty, longer than 64 bytes (the Name component's limit) or
 // already the entity's name.
 bool renameEntity(engine::World& world, engine::EntityId id, std::string_view name);
+
+// Where a dragged row is dropped relative to a row (srs.fr.18.18, 18.19): just above it or just
+// below it among its siblings (the blue line), or onto it as its last child (the highlight).
+enum class DropPlace { Above, Onto, Below };
+
+// The place a drop at `fraction` of the row's height (0 at its top, 1 at its bottom) means: the
+// top quarter is Above, the bottom quarter Below and the middle Onto.
+[[nodiscard]] DropPlace dropPlaceAt(float fraction);
+
+// A drop's row and place.
+struct DropTarget {
+    engine::EntityId row = engine::noEntity;
+    DropPlace place = DropPlace::Onto;
+
+    friend bool operator==(const DropTarget&, const DropTarget&) = default;
+};
+
+// The drop that `place` on the shown `row` means: just below an expanded row with children the
+// line sits above its first child, so the drop goes there; otherwise the row and place as they
+// are. `searching`: the rows are a search result, where no row shows its children.
+[[nodiscard]] DropTarget resolveDrop(const engine::World& world, const HierarchyRow& row,
+                                     DropPlace place, bool searching);
+
+// Why `dragged` cannot be dropped at `place` of the row `target`, or nothing when it can. A drop
+// onto itself or one of its descendants is refused (srs.fr.18.20), and so is a drop above or
+// below a row that lies inside the dragged subtree, as that would make it its own ancestor.
+[[nodiscard]] std::optional<std::string> dropProblem(const engine::World& world,
+                                                     engine::EntityId dragged,
+                                                     engine::EntityId target, DropPlace place);
+
+// Moves `dragged` as the drop asks; false, changing nothing, when dropProblem() finds a problem.
+// Above or below a row places it there among that row's siblings, or among the roots for a root
+// (DEC-89.1).
+bool dropEntity(engine::World& world, engine::EntityId dragged, engine::EntityId target,
+                DropPlace place);
+
+// Makes `dragged` a root, as a drop on the empty area under the rows does; false when it already
+// is one or does not exist.
+bool dropAtRoot(engine::World& world, engine::EntityId dragged);
 
 // The parts of `name` that contain `text`, ignoring ASCII letter case; nothing for empty text.
 [[nodiscard]] std::vector<TextRange> findMatches(std::string_view name, std::string_view text);

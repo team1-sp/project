@@ -87,6 +87,18 @@ public:
     // Makes `child` the last child of `parent`, or a root when `parent` is nullEntity (srs.fr.2.5).
     // Refused when `parent` is `child` itself or one of its descendants.
     void setParent(Entity child, Entity parent);
+    // Places `child` just before `before` among `parent`'s children, or among the roots when
+    // `parent` is nullEntity; last when `before` is nullEntity. It also reorders an entity that is
+    // already there (the Hierarchy's drag and drop, srs.fr.18.18). Refused like setParent(), and
+    // when `before` is `child` or not another child of `parent` (another root).
+    void setParent(Entity child, Entity parent, Entity before);
+
+    // The roots have an order of their own, which scene files keep (DEC-89.1): a new entity, or
+    // one that becomes a root, comes after every other root. rootOrder() is the sort key of that
+    // order; it is meaningful only between roots.
+    [[nodiscard]] std::uint64_t rootOrder(Entity e) const;
+    // The roots in root order.
+    [[nodiscard]] std::vector<Entity> roots() const;
 
     // --- Components (srs.fr.2.6 to 2.12) ---
 
@@ -302,7 +314,11 @@ private:
     [[nodiscard]] std::optional<std::string> parentProblem(Entity child, Entity parent) const;
     // Moves `child` under `parent` (or to the roots); parentProblem() must have found nothing.
     void link(Entity child, Entity parent);
+    // Inserts the unlinked `child` under `parent` before its child `before` (null: last).
+    void insertChild(Entity child, Entity parent, Entity before);
     void unlink(Entity child);
+    // Puts `e` after every other root in root order.
+    void appendToRoots(Entity e);
     [[nodiscard]] Entity linked(EntityId id) const;
     [[nodiscard]] HierarchyComponent& hierarchyOf(Entity e);
     void collectSubtree(Entity root);
@@ -330,6 +346,9 @@ private:
     // Entities whose enabled flag changed since the last query started (srs.fr.2.116).
     std::vector<Entity> pendingEnables_;
     std::size_t queryDepth_ = 0;
+    // The root order key of each entity slot (rootOrder()), and the last key given.
+    std::vector<std::uint64_t> rootOrder_;
+    std::uint64_t lastRootOrder_ = 0;
     GameplayRandom random_;
     // IDs of the entities destroyed since the last clearReferences().
     std::vector<EntityId> destroyed_;

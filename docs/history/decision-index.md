@@ -117,6 +117,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-87.1 | US-18.1: window-free Hierarchy model; rows start expanded; t: and id: give flat lists | Accepted | 2026-12-01 |
 | DEC-88.1 | US-18.2: multi-entity selection in EntityNavigation; editor-only Scene view camera for double-click | Accepted | 2026-12-01 |
 | DEC-96.1 | US-21.1: Entity menu creation via SceneWorkspace, one undo step; Demo component sets; row rename | Accepted | 2026-12-01 |
+| DEC-89.1 | US-18.4: saved top-level (root) order; Hierarchy drag and drop, + button, E-01/E-02 menus | Accepted | 2026-12-01 |
 
 ## Archived
 

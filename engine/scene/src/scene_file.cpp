@@ -427,7 +427,11 @@ SceneSaveResult saveScene(const World& world, AssetId scene, EntityId highestUse
     }
 
     // Depth first from the roots: parents before children, children in sibling order, so
-    // loading the entities in file order rebuilds the sibling order (srs.fr.2.19, 2.20).
+    // loading the entities in file order rebuilds the sibling order (srs.fr.2.19, 2.20). The
+    // roots come in root order, which loading them in file order rebuilds too (DEC-89.1).
+    std::stable_sort(members.begin(), members.end(), [&world](Entity a, Entity b) {
+        return world.rootOrder(a) < world.rootOrder(b);
+    });
     std::vector<Entity> order;
     std::vector<Entity> pending;
     for (const Entity root : members) {
