@@ -90,6 +90,21 @@ void BuildController::buildAndRun() {
     start(true);
 }
 
+bool BuildController::hasSceneInBuild() const {
+    return !includedScenes(settings_).empty() && !prompt_;
+}
+
+void BuildController::buildAndRunFromMenu() {
+    if (!hasSceneInBuild()) {
+        return;
+    }
+    if (!canBuild()) {
+        openDialog();
+        return;
+    }
+    start(true);
+}
+
 void BuildController::start(bool run) {
     if (!canBuild()) {
         return;
