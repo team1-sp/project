@@ -47,6 +47,7 @@ struct Query {
     enum class Kind { None, Text, Component, Id } kind = Kind::None;
     std::string text;                   // Text: the typed text; Component: its key
     std::optional<engine::EntityId> id; // Id: the number, or nothing when it is not one
+    std::string hint;                   // what to type next when only `t:` or `id:` is typed
 };
 
 Query parseQuery(std::string_view search) {
@@ -54,18 +55,27 @@ Query parseQuery(std::string_view search) {
     if (search.empty()) {
         return query;
     }
+    // A bare `t:` or `id:` filters nothing yet: the full tree stays, with a hint.
     if (search.starts_with("t:")) {
-        query.kind = Query::Kind::Component;
         query.text = componentKey(search.substr(2));
+        if (query.text.empty()) {
+            query.hint = "Type a component name, such as t:sprite";
+            return query;
+        }
+        query.kind = Query::Kind::Component;
         return query;
     }
     if (search.starts_with("id:")) {
-        query.kind = Query::Kind::Id;
         const std::string_view digits = trimmed(search.substr(3));
+        if (digits.empty()) {
+            query.hint = "Type an entity ID, such as id:2";
+            return query;
+        }
+        query.kind = Query::Kind::Id;
         std::uint64_t value = 0;
         const char* const end = digits.data() + digits.size();
         const std::from_chars_result parsed = std::from_chars(digits.data(), end, value);
-        if (!digits.empty() && parsed.ec == std::errc{} && parsed.ptr == end) {
+        if (parsed.ec == std::errc{} && parsed.ptr == end) {
             query.id = engine::EntityId{value};
         }
         return query;
@@ -96,7 +106,8 @@ std::vector<engine::Entity> rootsOf(const engine::World& world) {
 bool hasComponentNamed(const engine::World& world, engine::Entity e, const std::string& key) {
     bool found = false;
     world.forEachComponent(e, [&](const engine::ComponentTypeInfo& info, const void*) {
-        found = found || componentKey(info.name) == key;
+        // Part of the name is enough, so t:box finds Box Collider.
+        found = found || componentKey(info.name).find(key) != std::string::npos;
     });
     return found;
 }
@@ -216,6 +227,7 @@ HierarchyView HierarchyPanelModel::build(const engine::World& world,
     view.sceneName = std::string(sceneName);
     const Query query = parseQuery(search_);
     view.searching = query.kind != Query::Kind::None;
+    view.hint = query.hint;
 
     // t: and id: give a flat list of the entities that qualify (srs.fr.18.4, 18.5).
     if (query.kind == Query::Kind::Component || query.kind == Query::Kind::Id) {

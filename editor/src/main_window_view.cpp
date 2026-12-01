@@ -904,6 +904,9 @@ void MainWindowView::drawHierarchyPanel() {
     ImGui::PushFont(themeFonts().semiBold);
     ImGui::TextUnformatted(view.sceneName.c_str());
     ImGui::PopFont();
+    if (!view.hint.empty()) {
+        ImGui::TextDisabled("%s", view.hint.c_str());
+    }
 
     const float indent = style.IndentSpacing;
     const float arrowWidth = ImGui::GetFontSize();
@@ -991,8 +994,12 @@ void MainWindowView::drawHierarchyPanel() {
     // The empty area under the rows: a drop there makes the entity a root, and a right-click
     // shows the empty-area menu (E-02, srs.fr.18.23).
     const ImVec2 rest = ImGui::GetContentRegionAvail();
-    ImGui::InvisibleButton("##HierarchyEmpty",
-                           ImVec2(std::max(rest.x, 1.0F), std::max(rest.y, 1.0F)));
+    // A click there clears the selection, as in other editors.
+    if (ImGui::InvisibleButton("##HierarchyEmpty",
+                               ImVec2(std::max(rest.x, 1.0F), std::max(rest.y, 1.0F))) &&
+        selection_ != nullptr) {
+        selection_->clear();
+    }
     if (ImGui::BeginDragDropTarget()) {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(entityPayload)) {
             engine::EntityId dragged{};

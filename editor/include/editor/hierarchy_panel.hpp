@@ -50,6 +50,8 @@ struct HierarchyView {
     std::vector<HierarchyRow> rows;
     // True while a search hides rows; the fold arrows do nothing then.
     bool searching = false;
+    // What to type next when the search is only `t:` or `id:`; empty otherwise.
+    std::string hint;
 };
 
 // The Hierarchy panel's tree and search without a window (US-18.1, srs.fr.18.1 to 18.7). It keeps

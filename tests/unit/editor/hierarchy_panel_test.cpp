@@ -149,6 +149,22 @@ TEST_F(HierarchyPanelTest, Build_ComponentSearch_ShowsOnlyEntitiesWithThatCompon
     EXPECT_TRUE(model_.build(world_, "Level1").rows.empty());
     model_.setSearch("t:Name"); // every entity has the built-in Name
     EXPECT_EQ(model_.build(world_, "Level1").rows.size(), 6U);
+    model_.setSearch("t:box"); // part of the name is enough
+    EXPECT_EQ(ids(model_.build(world_, "Level1")), (std::vector<std::uint64_t>{6, 3}));
+}
+
+// A bare t: or id: filters nothing yet: the full tree stays, with a hint of what to type.
+TEST_F(HierarchyPanelTest, Build_BarePrefix_ShowsTheTreeWithAHint) {
+    buildScene();
+    for (const char* bare : {"t:", "t: ", "id:", "id: "}) {
+        model_.setSearch(bare);
+        const HierarchyView view = model_.build(world_, "Level1");
+        EXPECT_FALSE(view.searching) << bare;
+        EXPECT_FALSE(view.hint.empty()) << bare;
+        EXPECT_EQ(view.rows.size(), 6U) << bare;
+    }
+    model_.setSearch("t:sprite");
+    EXPECT_TRUE(model_.build(world_, "Level1").hint.empty());
 }
 
 // srs.fr.18.5: id: shows only that entity; a number that is not an ID shows nothing.
