@@ -2,7 +2,7 @@
 
 Status: **Accepted with US-5.1** (DEC-61.1): writing. Reading and playback (srs.fr.5.13 to 5.17), recovery of incomplete recordings (srs.fr.5.19, 5.27) and focus-lost markers (srs.fr.5.10) come with their stories. Requirements: srs.fr.5.4, 5.12, 5.18, 5.19, 5.21. Code: `engine/core` (`InputRecorder`, `inputRecordingPath` in `engine/core/input_recording.hpp`). Layer: Engine.
 
-An input recording holds the input actions one run consumed, tick by tick, so that the run can be replayed in normal or headless mode (srs.fr.5.13). It is a UTF-8 text file with `\n` line ends.
+An input recording holds the input actions one run consumed, tick by tick, so that the run can be replayed in windowed or headless mode (srs.fr.5.13). It is a UTF-8 text file with `\n` line ends.
 
 ## 1. Which runs are recorded
 

@@ -128,7 +128,7 @@ You may not silently deviate from an `Accepted` decision, and you may not "fix" 
 - [ ] Does a test fail without my change and pass with it?
 - [ ] Did I respect layer dependencies (Engine ← Semantic ← AI, never the reverse)?
 - [ ] Did I avoid direct physics-library / graphics-framework calls outside the adapter / render abstraction?
-- [ ] Is simulation behaviour identical in headless and normal mode?
+- [ ] Is simulation behaviour identical in headless and windowed mode?
 - [ ] Is the doc that describes this still true — and does nothing contradict the decision log?
 - [ ] Did I raise every real uncertainty instead of resolving it myself?
 - [ ] Could the next agent continue using only the handoff entry and the task?

@@ -6,7 +6,7 @@ Source: Senior Project Guide "Testing Checklist", extended with requirement IDs.
 
 Tests are in `tests/unit/core/`.
 
-- [x] Render frame order: collect input, due ticks, render, present (srs.fr.1.1) — `ApplicationTest.NormalModeFrame_CollectsInputThenRunsDueTicksThenRendersThenPresents`
+- [x] Render frame order: collect input, due ticks, render, present (srs.fr.1.1) — `ApplicationTest.WindowedModeFrame_CollectsInputThenRunsDueTicksThenRendersThenPresents`
 - [x] 60 ticks are 1.0 s at 30, 60, 120, 144 and 240 frames per second (ip.fr.1.2, srs.fr.1.2) — `FixedTimestep.OneSecondAtSteadyFrameRates_RunsExactly60Ticks`, `ApplicationTest.OneSecondAtSteadyFrameRates_RunsSixtyTicks`
 - [x] At most 5 ticks per render frame, further whole ticks dropped, part of a tick kept (srs.fr.1.3, 1.4) — `FixedTimestep.FiveSecondSpike_RunsFiveTicksAndDropsTheRest`, `FixedTimestep.MoreThanFiveTicksDue_DropsWholeTicksAndKeepsThePart`
 - [x] Slow-simulation warning at most once per second (srs.fr.1.4) — `FixedTimestep.TicksDroppedEveryFrame_WarnsOncePerSecond`
@@ -14,12 +14,12 @@ Tests are in `tests/unit/core/`.
 - [x] Headless: no window, no rendering, stops at the maximum number of ticks (ip.fr.1.4, srs.fr.1.7, 7.1, 7.7) — `ApplicationTest.HeadlessMode_RunsMaxTicksWithoutWindowOrRendering`, `Sandbox.HeadlessRun_ExitsCleanly`
 - [x] Closing the window ends the run with exit code 0 and releases the window (ip.fr.1.3, srs.fr.1.10) — `ApplicationTest.WindowClosedByUser_RunReturnsZeroAndShutdownClosesWindow`
 - [x] A render frame with no tick due still renders and presents the last completed tick (srs.fr.1.15) — `ApplicationTest.FrameWithNoTickDue_StillRendersAndPresents`, `ApplicationTest.RenderFrame_SeesOnlyCompletedTicks`
-- [x] Every tick runs the seven tick phases in their fixed order, in headless and normal mode (srs.fr.1.12) — `TickPhases.*`, `ApplicationTest.HeadlessTick_RunsTheSevenPhasesInOrder`, `ApplicationTest.NormalModeTick_RunsTheSevenPhasesInOrder`, `Sandbox.HeadlessRun_RunsSevenPhasesPerTick`
-- [x] With the same input source, headless and normal mode give the simulation identical phases, ticks and input states (srs.fr.1.12, 1.13, R-6) — `ApplicationTest.SameInputSource_HeadlessAndNormalModeRunIdenticalPhases`
+- [x] Every tick runs the seven tick phases in their fixed order, in headless and windowed mode (srs.fr.1.12) — `TickPhases.*`, `ApplicationTest.HeadlessTick_RunsTheSevenPhasesInOrder`, `ApplicationTest.WindowedModeTick_RunsTheSevenPhasesInOrder`, `Sandbox.HeadlessRun_RunsSevenPhasesPerTick`
+- [x] With the same input source, headless and windowed mode give the simulation identical phases, ticks and input states (srs.fr.1.12, 1.13, R-6) — `ApplicationTest.SameInputSource_HeadlessAndWindowedModeRunIdenticalPhases`
 - [x] A phase that throws a run error ends its tick; later phases do not run (srs.fr.1.11, 1.12) — `ApplicationTest.PhaseThrowsRunError_LaterPhasesOfThatTickDoNotRun`
-- [x] Each tick gets the input action state of its source, built by srs.fr.5.6 before phase 1 and unchanged during the tick; keyboard transitions of frames without a tick go to the next tick; headless uses None; another source makes the keyboard ignored (srs.fr.1.14, 5.5, 5.7, 5.11, 7.3) — `InputActionState.*`, `KeyboardQueue.*`, `NoInputSource.*`, `ApplicationTest.InputState_IsTheSameInEveryPhaseOfATick`, `ApplicationTest.HeldAction_StaysHeldInTicksWithoutTransitions`, `ApplicationTest.KeyboardTransitionsOfFramesWithoutTick_GoToTheNextTick`, `ApplicationTest.FrameWithSeveralTicks_OnlyTheFirstTickGetsTheKeyboardTransitions`, `ApplicationTest.NormalModeWithAnotherSource_IgnoresTheKeyboard`, `ApplicationTest.HeadlessWithoutSource_TicksGetNoInput`
+- [x] Each tick gets the input action state of its source, built by srs.fr.5.6 before phase 1 and unchanged during the tick; keyboard transitions of frames without a tick go to the next tick; headless uses None; another source makes the keyboard ignored (srs.fr.1.14, 5.5, 5.7, 5.11, 7.3) — `InputActionState.*`, `KeyboardQueue.*`, `NoInputSource.*`, `ApplicationTest.InputState_IsTheSameInEveryPhaseOfATick`, `ApplicationTest.HeldAction_StaysHeldInTicksWithoutTransitions`, `ApplicationTest.KeyboardTransitionsOfFramesWithoutTick_GoToTheNextTick`, `ApplicationTest.FrameWithSeveralTicks_OnlyTheFirstTickGetsTheKeyboardTransitions`, `ApplicationTest.WindowedModeWithAnotherSource_IgnoresTheKeyboard`, `ApplicationTest.HeadlessWithoutSource_TicksGetNoInput`
 - [ ] Real key presses reach the keyboard queue through the Input Map (srs.fr.1.14, 5.1) — needs US-5.1
-- [x] Unrecoverable run error: message and tick logged, run stops at that tick, non-zero exit code, outcome Error (srs.fr.1.11) — `ApplicationTest.HeadlessTickThrowsRunError_RunStopsAtThatTickWithOutcomeError`, `ApplicationTest.RunError_LogsMessageAndTickNumber`, `ApplicationTest.NormalModeTickThrowsRunError_StopsWithoutRenderingThatFrame`, `Sandbox.RunError_ExitsNonZero`, `Sandbox.RunError_LogsMessageAndTick`
+- [x] Unrecoverable run error: message and tick logged, run stops at that tick, non-zero exit code, outcome Error (srs.fr.1.11) — `ApplicationTest.HeadlessTickThrowsRunError_RunStopsAtThatTickWithOutcomeError`, `ApplicationTest.RunError_LogsMessageAndTickNumber`, `ApplicationTest.WindowedModeTickThrowsRunError_StopsWithoutRenderingThatFrame`, `Sandbox.RunError_ExitsNonZero`, `Sandbox.RunError_LogsMessageAndTick`
 - [ ] Editor Play mode: a run error Error-Pauses at that tick, Pause and Step disabled until Stop (srs.fr.1.11, 24.6) — needs Play mode (US-17.2)
 - [x] Command-line run options `--headless`, `--max-ticks` (default 10 000), `--seed`, `--input-recording`; an invalid or unknown option is refused with an error naming it and no tick runs (srs.fr.1.8, 7.32, 7.33) — `RunOptions.*`, `Sandbox.HeadlessWithoutMaxTicks_RunsTenThousandTicks`, `Sandbox.InvalidSeed_ExitsNonZeroWithoutTicks`
 - [ ] Standalone window size and fullscreen from the project's Rendering settings (srs.fr.1.9, 27.23) — `WindowConfig::fullscreen` exists and reaches the window factory (`ApplicationTest.WindowConfigGiven_FactoryReceivesIt`); the settings need projects
@@ -107,7 +107,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 
 - [ ] No window and no render function invoked (7.1)
 - [ ] Accepts agent input stream (7.2)
-- [ ] Same results as normal mode for identical inputs (7.3)
+- [ ] Same results as windowed mode for identical inputs (7.3)
 - [ ] Run limited by max frames or terminated by goal/failure event (7.4)
 - [ ] Test report produced (outcome, frames, bugs) (7.5)
 
@@ -181,5 +181,5 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 
 ## Performance (ip.nfr.1.*) — reference hardware `[TBD]`
 
-- [ ] ≥ 60 FPS average with up to 200 entities, normal mode (1.1)
+- [ ] ≥ 60 FPS average with up to 200 entities, windowed mode (1.1)
 - [ ] ≥ 600 simulation steps/s headless, demo game (1.2)

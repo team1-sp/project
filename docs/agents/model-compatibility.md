@@ -29,7 +29,7 @@ The docs in this repository must work for strong and weak models, long- and shor
 - Library function names, versions, flags: check the repo's dependency file or the vendor docs; otherwise tag `[ASSUMPTION]`.
 - File existence: list the directory; do not assume from memory of an earlier session.
 - "It works": quote the command and its output summary.
-- Numbers (FPS, timings): state hardware and mode (normal/headless) — the performance targets are defined on "reference hardware", which is not defined yet (ask the human).
+- Numbers (FPS, timings): state hardware and mode (windowed/headless) — the performance targets are defined on "reference hardware", which is not defined yet (ask the human).
 
 ## Style of agent output into the repo
 

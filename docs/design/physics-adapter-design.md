@@ -75,7 +75,7 @@ All values are meters, kilograms, seconds and radians, y up (DEC-036). No except
 - The adapter never makes gameplay decisions (R-7).
 - The adapter does not know about rendering.
 - Deterministic: same inputs → same collision order. Sort events by (frame, bodyA, bodyB) before returning.
-- In headless mode the adapter is identical to normal mode.
+- In headless mode the adapter is identical to windowed mode.
 
 ## 6. Tests (see `testing/test-checklists.md`)
 

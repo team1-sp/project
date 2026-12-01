@@ -12,7 +12,7 @@ These are **anticipated** (well-known in engine/ECS/physics work) and **not yet 
 | E-006 | **Variable timestep in physics** | Non-deterministic runs, tunnelling, jitter | Fixed 1/60 s accumulator (R-5); cap steps per frame (spiral of death) | no |
 | E-007 | **Spiral of death** | Frame time grows → more steps per frame → slower | At most 5 ticks per render frame; the time of further whole ticks is dropped (srs.fr.1.3, 1.4). `FixedTimestep` does this | no |
 | E-008 | **Tunnelling** (fast body passes through thin wall) | Player escapes map | Thicker walls, smaller step, continuous collision, clamp max speed | no |
-| E-009 | **Reading render state in simulation** | Headless ≠ normal | Simulation reads ECS only (R-6); equivalence test | no |
+| E-009 | **Reading render state in simulation** | Headless ≠ windowed | Simulation reads ECS only (R-6); equivalence test | no |
 | E-010 | **Wall-clock time in simulation** | Different runs differ; headless too slow/fast | Use fixed `dt` only; inject time source | no |
 | E-011 | **Unordered iteration affects results** (hash maps, parallel loops) | Heisenbugs, flaky tests | Iterate in ascending entity ID; sort events | no |
 | E-012 | **Gameplay logic inside physics callbacks** | Door logic duplicated/hidden, AI can't diagnose | Callbacks only record raw collisions; gameplay systems decide (R-7) | no |
