@@ -27,6 +27,7 @@ add_executable(engine_tests
     unit/ecs/gameplay_random_test.cpp
     unit/ecs/physics_components_test.cpp
     unit/ecs/query_test.cpp
+    unit/ecs/render_components_test.cpp
     unit/ecs/schema_test.cpp
     unit/ecs/system_access_test.cpp
     unit/ecs/system_order_test.cpp
