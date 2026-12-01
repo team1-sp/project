@@ -13,6 +13,7 @@ add_library(editor_core STATIC
     src/editor_types.cpp
     src/entity_navigation.cpp
     src/external_code_editor.cpp
+    src/hierarchy_panel.cpp
     src/main_menu.cpp
     src/play_mode.cpp
     src/project_paths.cpp

@@ -109,6 +109,9 @@ public:
     void onSceneReplaced(SceneReplaced callback) { sceneReplaced_ = std::move(callback); }
 
     [[nodiscard]] bool hasScene() const { return hasScene_; }
+    // The World that holds the loaded scene, for the panels that show and edit it (US-18.x).
+    [[nodiscard]] engine::World& world() { return world_; }
+    [[nodiscard]] const engine::World& world() const { return world_; }
     // "Level1" for Assets/Level1.scene, "Untitled" for a scene that was never saved.
     [[nodiscard]] const std::string& sceneName() const { return sceneName_; }
     [[nodiscard]] const std::optional<std::filesystem::path>& scenePath() const {

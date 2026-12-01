@@ -12,6 +12,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "engine/ecs/world.hpp"
 #include "theme.hpp"
 #include <IconsFontAwesome6.h>
 
@@ -788,6 +789,8 @@ void MainWindowView::drawPanels() {
         if (ImGui::Begin(windowName.c_str())) {
             if (panel == Panel::Console) {
                 drawConsolePanel();
+            } else if (panel == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene()) {
+                drawHierarchyPanel();
             } else if (panel == Panel::Inspector && isPlaying()) {
                 // srs.fr.17.18.
                 ImGui::PushStyleColor(ImGuiCol_ChildBg, themeColor::playModeBar);
@@ -806,6 +809,85 @@ void MainWindowView::drawPanels() {
         ImGui::End();
     }
     drawAssistantPanel();
+}
+
+void MainWindowView::drawHierarchyPanel() {
+    const engine::World& world = scenes_->world();
+    const ImGuiStyle& style = ImGui::GetStyle();
+
+    // Search box with ✕ (srs.fr.18.3 to 18.6).
+    const float clearWidth = ImGui::GetFrameHeight();
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clearWidth - style.ItemSpacing.x);
+    if (ImGui::InputTextWithHint("##HierarchySearch", ICON_FA_MAGNIFYING_GLASS " Search",
+                                 hierarchySearch_.data(), hierarchySearch_.size())) {
+        hierarchy_.setSearch(hierarchySearch_.data());
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Name, t:Component or id:Number");
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(hierarchy_.search().empty());
+    if (ImGui::Button(ICON_FA_XMARK "##HierarchyClear", ImVec2(clearWidth, 0.0F))) {
+        hierarchy_.clearSearch();
+        hierarchySearch_.fill('\0');
+    }
+    ImGui::EndDisabled();
+
+    const HierarchyView view = hierarchy_.build(world, scenes_->sceneName());
+    if (!ImGui::BeginChild("##HierarchyTree", ImVec2(0.0F, 0.0F), ImGuiChildFlags_None)) {
+        ImGui::EndChild();
+        return;
+    }
+    // The scene name is the root of the tree (srs.fr.18.1).
+    // The icons are merged into the regular font only.
+    ImGui::TextUnformatted(ICON_FA_FILM);
+    ImGui::SameLine();
+    ImGui::PushFont(themeFonts().semiBold);
+    ImGui::TextUnformatted(view.sceneName.c_str());
+    ImGui::PopFont();
+
+    const float indent = style.IndentSpacing;
+    const float arrowWidth = ImGui::GetFontSize();
+    ImDrawList& drawList = *ImGui::GetWindowDrawList();
+    for (const HierarchyRow& row : view.rows) {
+        ImGui::PushID(static_cast<int>(static_cast<std::uint64_t>(row.id)));
+        const float rowX = ImGui::GetCursorPosX() + indent * static_cast<float>(row.depth + 1);
+        ImGui::SetCursorPosX(rowX);
+        // Fold arrow (srs.fr.18.7); Alt+click folds every descendant.
+        const ImVec2 arrowPos = ImGui::GetCursorScreenPos();
+        if (row.hasChildren && !view.searching) {
+            if (ImGui::InvisibleButton("##Fold", ImVec2(arrowWidth, ImGui::GetTextLineHeight()))) {
+                hierarchy_.toggleFold(world, row.id, ImGui::GetIO().KeyAlt);
+            }
+            ImGui::RenderArrow(&drawList, arrowPos, ImGui::GetColorU32(ImGuiCol_Text),
+                               row.expanded ? ImGuiDir_Down : ImGuiDir_Right, 0.7F);
+        } else {
+            ImGui::Dummy(ImVec2(arrowWidth, ImGui::GetTextLineHeight()));
+        }
+        ImGui::SameLine(0.0F, 0.0F);
+        // The name, muted when the entity is disabled (srs.fr.18.2), with the matching text
+        // highlighted (srs.fr.18.3).
+        const std::string shown = row.name.empty() ? "(unnamed)" : row.name;
+        const ImU32 textColor = row.enabled && !row.name.empty() ? ImGui::GetColorU32(ImGuiCol_Text)
+                                                                 : themeColor::mutedText;
+        const ImVec2 textPos = ImGui::GetCursorScreenPos();
+        for (const TextRange& range : row.highlights) {
+            const char* begin = shown.c_str() + range.start;
+            const float x0 = ImGui::CalcTextSize(shown.c_str(), begin).x;
+            const float x1 = x0 + ImGui::CalcTextSize(begin, begin + range.length).x;
+            drawList.AddRectFilled(ImVec2(textPos.x + x0, textPos.y),
+                                   ImVec2(textPos.x + x1, textPos.y + ImGui::GetTextLineHeight()),
+                                   themeColor::searchHighlight);
+        }
+        ImGui::PushStyleColor(ImGuiCol_Text, textColor);
+        ImGui::TextUnformatted(shown.c_str());
+        ImGui::PopStyleColor();
+        ImGui::PopID();
+    }
+    if (view.searching && view.rows.empty()) {
+        ImGui::TextDisabled("No matching entities");
+    }
+    ImGui::EndChild();
 }
 
 void MainWindowView::drawAssistantPanel() {
