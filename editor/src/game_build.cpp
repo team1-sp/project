@@ -134,6 +134,10 @@ std::filesystem::path buildStagingFolder(const ProjectPaths& paths) {
     return paths.tempFolder() / "Build" / "Staging";
 }
 
+std::filesystem::path buildBackupFolder(const ProjectPaths& paths) {
+    return paths.tempFolder() / "Build" / "Backup";
+}
+
 namespace {
 
 class NoProgress final : public IBuildProgress {
@@ -199,7 +203,8 @@ GameBuildResult runGameBuild(const ProjectPaths& paths, const GameBuildRequest& 
     for (const BuildFile& file : plan.files) {
         files.push_back(file.path);
     }
-    result.errors = publishBuild(staging, output, files, [&] { progress.progress(++done, total); });
+    result.errors = publishBuild({staging, buildBackupFolder(paths), output}, files,
+                                 [&] { progress.progress(++done, total); });
     removeFolder(staging);
     if (!result.errors.empty()) {
         return result;

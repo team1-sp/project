@@ -58,12 +58,13 @@ A build runs on a background thread (`BuildJob`, US-28.2, DEC-110.1). `runGameBu
 
 The copy into the output folder (`publishBuild`, `editor/build_output.hpp`, US-28.3, DEC-111.1) keeps a manifest, `aegis-build.json`, in the output folder that lists the files of the last build. Before changing anything it fails when the manifest cannot be read or when a new file would overwrite a file the manifest does not list, naming each such file; otherwise it deletes the previous build's files the new build no longer has, copies the new files and writes the new manifest last. Other files in the output folder are never touched (srs.fr.28.17).
 
-US-28.4 adds the put-back on a failed copy.
+Before changing the output folder, `publishBuild` backs up the files it may change into `<project>/Temp/Build/Backup` (US-28.4, DEC-112.1). When a delete, copy or the manifest write fails part way, every change is put back newest first, so the folder holds the previous build and its manifest, and the error names the file and the reason. A file that cannot be put back deletes the manifest and adds "Build output is incomplete: <file>" (srs.fr.28.18). A game that is still running keeps its executable locked; that build fails and the previous build stays as it was. File operations go through `IOutputFiles` so tests can make one fail.
 
 ## Change table
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-01 | Backup and put-back on a failed copy (US-28.4, DEC-112.1) | claude-code/opus-5.5/us-28.4 |
 | 2026-12-01 | Build manifest and safe copy into the output folder (US-28.3, DEC-111.1) | claude-code/opus-5.5/us-28.3 |
 | 2026-12-01 | Background build, staging folder, Build dialog (US-28.2, DEC-110.1) | claude-code/opus-5.5/us-28.2 |
 | 2026-12-01 | File menu entry points (US-15.2, DEC-125.1) | claude-code/opus-5.5/us-15.2 |
