@@ -163,3 +163,18 @@
 - **Next:** the waiting story pull requests (US-2.8, US-2.12, US-5.1, US-6.1, US-6.2) merge `main` and open.
 - **Traps:** the index still grows with every decision; see DEC-166.1 for what to do when the budget fills again.
 - **Records:** DEC-166.1, HND-166.1.
+
+---
+
+### HND-173.1 — Compiler cache for the CI build jobs
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/173
+- **Work:** PR #173 (no issue)
+- **Goal:** stop the CI `build` job from compiling everything from scratch on each run (DEC-173.1).
+- **Result:** Done, awaiting review. macOS and Ubuntu (`headless`) jobs use ccache with an Actions cache per OS and preset; Windows unchanged.
+- **Files changed:** `.github/workflows/ci.yml`, `docs/history/{decision-log,decision-index}.md`, this log.
+- **Verified:** the workflow parses as YAML; `check_ids.py`, `check_boot.py`, `check_md_links.py` pass.
+- **Not verified:** speed-up until a second run finds a warm cache (the PR's first run fills it; `main` fills its own after merge).
+- **Next:** compare `ccache --show-stats` hit rates and job times on the next PRs; if Windows becomes the slowest, try Ninja plus sccache (DEC-173.1 item 2).
+- **Traps:** the cache key uses `github.sha`, so a re-run of the same commit cannot save (a warning only). A PR's caches are visible only to that PR; `main`'s are visible to every PR.
+- **Records:** DEC-173.1, HND-173.1.

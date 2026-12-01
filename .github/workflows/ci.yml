@@ -177,10 +177,56 @@ jobs:
             build/${{ matrix.preset }}/_deps
             !build/${{ matrix.preset }}/_deps/*-build
           key: deps-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+      # Compiler cache (DEC-173.1): ccache on macOS and Ubuntu keeps compiled objects between
+      # runs, so a change rebuilds only the files it touches (our code and the dependencies).
+      # Each run restores the newest cache of its OS and preset (a PR also sees main's) and
+      # saves a new one under its commit. Windows is left out: the Visual Studio generator of
+      # windows-debug cannot use a compiler launcher, and that job is the fastest one.
+      - name: Install ccache
+        if: runner.os != 'Windows'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            brew install ccache
+          else
+            sudo apt-get update
+            sudo apt-get install --yes ccache
+          fi
+          {
+            echo "CCACHE_DIR=${{ github.workspace }}/.ccache"
+            echo "CCACHE_BASEDIR=${{ github.workspace }}"
+            echo "CCACHE_MAXSIZE=500M"
+            echo "CCACHE_COMPRESS=1"
+          } >> "$GITHUB_ENV"
+      - name: Restore compiler cache
+        if: runner.os != 'Windows'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ matrix.preset }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-${{ matrix.preset }}-
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DENGINE_WARNINGS_AS_ERRORS=ON
+        shell: bash
+        run: |
+          launcher=()
+          if [ "$RUNNER_OS" != Windows ]; then
+            launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+          fi
+          cmake --preset ${{ matrix.preset }} -DENGINE_WARNINGS_AS_ERRORS=ON "${launcher[@]}"
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }} --parallel
+      - name: Compiler cache statistics
+        if: always() && runner.os != 'Windows'
+        run: ccache --show-stats
+      # Saved before the tests, and also when the build fails, so the next push reuses what compiled.
+      - name: Save compiler cache
+        if: always() && runner.os != 'Windows'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ matrix.preset }}-${{ github.sha }}
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
