@@ -178,3 +178,18 @@
 - **Next:** compare `ccache --show-stats` hit rates and job times on the next PRs; if Windows becomes the slowest, try Ninja plus sccache (DEC-173.1 item 2).
 - **Traps:** the cache key uses `github.sha`, so a re-run of the same commit cannot save (a warning only). A PR's caches are visible only to that PR; `main`'s are visible to every PR.
 - **Records:** DEC-173.1, HND-173.1.
+
+---
+
+### HND-58.1 — US-4.1: sprites drawn from a window-free draw list
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/8c89, working with Elifnur Özçelik on her computer (DEC-061)
+- **Work:** #58 (US-4.1), branch `feat/us-4.1-draw-sprites`
+- **Goal:** draw every enabled entity with Position and an enabled Sprite, sorted, tinted, flipped, with the Unlockable sprite choice, reading the ECS only (srs.fr.4.1 to 4.5).
+- **Result:** Done, awaiting review. `SpriteComponent` and `UnlockableComponent` (`engine/ecs/render_components.hpp`); new window-free target `engine/rendering`: `buildSpriteDrawList`, `spriteToDraw`, `toScreen`, `ISpriteAssets`/`MapSpriteAssets`; `rendering_raylib::SpriteRenderer` draws the list, loads images once and draws a tinted 1 m placeholder for unknown assets (DEC-58.1).
+- **Verified (Windows, MSVC, `windows-debug`):** builds with no warnings; `ctest --preset windows-debug` 542/542 (16 new: 2 component, 11 draw list and assets, 3 screen mapping); clang-format 19.1.7; `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py`, `check_requirements.py` pass. On screen: a throwaway harness in the git-ignored `build/sprite-check/` (not committed) ran `SpriteRenderer` through `Application` and `RaylibWindow` and saved a screenshot. It showed flips, a 45° turn at 2× scale with tint, a child turned with its 90° parent, order in layer, the locked sprite of an Unlockable, gold placeholders for an unknown asset with one warning, and no disabled sprite.
+- **Not verified:** macOS and headless Linux builds (CI). The editor does not host `SpriteRenderer` yet (Game view stories).
+- **Repo state:** three commits on `feat/us-4.1-draw-sprites` (components, draw list, raylib renderer), each approved by the member before it was made (DEC-058); `origin/main` merged in afterwards.
+- **Next:** the Game view (US-20.1, US-17.2) and the camera (US-4.2) host `SpriteRenderer` and replace the fixed view (world origin at the screen centre); US-15.1 fills `SceneOrder`; US-12.2 adds the Unlock system that writes `isUnlocked`.
+- **Traps:** a disabled parent does not hide its children (DEC-48.1). `SpriteRenderer` keeps references to the World, assets and scene order; they must outlive it. Rows of the decision index from DEC-49.1 on sit below the "Still open" paragraph, outside the Active table (as noted in HND-158.1); this entry's row follows them. On Windows the pre-commit hook can fail because `python3` is the Microsoft Store alias (PRB-58.1); never skip it.
+- **Records:** DEC-58.1, HND-58.1, PRB-58.1.

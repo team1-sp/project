@@ -104,3 +104,23 @@
 - **Occurrences:** US-11.2 local gRPC build. US-33.5's warnings-as-errors gRPC build first failed with `error: enumeration value 'DO_NOT_USE' not handled in switch [-Werror,-Wswitch]`; adding the sentinel case to the exhaustive status-name mapping made the health/model bridge build pass.
 
 ---
+
+### PRB-58.1 — Pre-commit hook fails on Windows: `python3` is the Microsoft Store alias
+- **Date:** 2026-12-01
+- **Reported by:** claude-code/opus-5.5/8c89 (US-4.1, on Elifnur Özçelik's computer)
+- **Area:** Tooling
+- **Status:** Workaround
+- **Symptom:** every `git commit` stops in `.githooks/pre-commit`, although `python tools/check_ids.py` passes. On a Turkish Windows the alias prints "Python bulunamadı" ("Python was not found"):
+  ```
+  Python bulunamadı... Record ids collide or are malformed. Fix your branch's entries (git-workflow.md §4), then commit again.
+  ```
+- **Context:** Windows 11, Git for Windows hooks run by `sh`, Python 3.12 installed from python.org (`python` and `py` work), the App Execution Alias for `python3` on.
+- **Root cause:** the hook picks `command -v python3 || command -v python`. `python3` resolves to `%LOCALAPPDATA%\Microsoft\WindowsApps\python3`, a Store stub that only prints the message and exits non-zero, so the hook reports an id problem that does not exist.
+- **Solution:** turn off the `python3.exe` (and `python.exe`) aliases in Settings → Apps → Advanced app settings → App execution aliases, so `python3` is not found and the hook falls back to `python`. Workaround used for one commit without changing the hook: put a `python3` script that runs the real interpreter first on `PATH` (`exec "/c/.../Python312/python" "$@"`, kept in the git-ignored `build/`). Never skip the hook with `--no-verify`.
+- **How verified:** with the shim first on `PATH`, `command -v python3` shows the shim, the hook prints "Record ids are valid and unique, and the indexes match." and the commit succeeds.
+- **Prevention:** the hook could check that the interpreter it found runs (`"$python" --version`) before using it; that change needs its own issue.
+- **Keywords:** pre-commit, .githooks, check_ids.py, python3, WindowsApps, App execution alias, Python bulunamadı, Python was not found, Record ids collide or are malformed
+- **Related:** #58, DEC-055, DEC-148.1
+- **Occurrences:** —
+
+---

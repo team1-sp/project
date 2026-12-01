@@ -30,3 +30,4 @@ Every problem actually hit, with its root cause and solution, so it takes minute
 | PRB-005 | Generated protobuf code failed AppleClang warnings-as-errors | [build-and-tooling](build-and-tooling.md) | Solved | 2026-11-22 |
 | PRB-006 | Test fixture wrote a chat file into the build folder: store built from a path member before it was set | [ai](ai.md) | Solved | 2026-11-22 |
 | PRB-007 | Chip sizes missing or zero: empty question refused, then diagnosis text cancelled the item's bytes | [editor](editor.md) | Solved | 2026-11-22 |
+| PRB-58.1 | Pre-commit hook fails on Windows: `python3` is the Microsoft Store alias | [build-and-tooling](build-and-tooling.md) | Workaround | 2026-12-01 |

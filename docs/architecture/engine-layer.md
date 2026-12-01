@@ -103,8 +103,8 @@ ECS data → Transform (position, rotation, scale) → vertex data / mesh
 ```
 
 Rules:
-- RenderSystem **reads** ECS only; it never changes simulation state (ip.fr.4.3).
-- It draws entities with `PositionComponent` + `SpriteComponent` at their position (ip.fr.4.1) and chooses the sprite for the entity's state, e.g. open/closed door (ip.fr.4.2).
+- The renderer **reads** ECS only; it never changes simulation state (srs.fr.4.5). `engine/rendering` takes a `const World&`.
+- `engine::rendering::buildSpriteDrawList` (window-free, tested headless) lists every enabled entity with a Position and an enabled Sprite at its world transform composed through its parents, in draw order: order in layer, scene order, Hierarchy order (srs.fr.4.1, 4.2). It picks the locked or unlocked sprite of an Unlockable entity (srs.fr.4.4). `rendering::toScreen` turns meters into pixels (32 px/m, y up, DEC-036), and `rendering_raylib::SpriteRenderer` draws the list with tint and flips (srs.fr.4.3), loading images through `ISpriteAssets` (DEC-58.1).
 - Camera following a selected entity: should (ip.fr.4.4).
 - Rendering is skipped entirely in headless mode (ip.fr.7.1).
 
