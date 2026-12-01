@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include "editor/editor_session.hpp"
+#include "editor/editor_types.hpp"
 #include "editor/project_paths.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/undo_history.hpp"
@@ -33,13 +34,6 @@ public:
         return saveAnswer;
     }
 };
-
-engine::TypeRegistry makeTypes() {
-    engine::TypeRegistry types;
-    engine::registerCoreComponents(types);
-    types.finalize();
-    return types;
-}
 
 class UndoHistoryTest : public testing::Test {
 protected:
@@ -89,7 +83,7 @@ protected:
     }
 
     std::filesystem::path root_;
-    engine::TypeRegistry types_ = makeTypes();
+    engine::TypeRegistry types_ = editor::makeEditorTypes();
     engine::World world_{types_};
     engine::EditorIdAllocator ids_;
     std::optional<editor::ProjectPaths> paths_;

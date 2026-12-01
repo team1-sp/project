@@ -11,10 +11,12 @@
 #include <gtest/gtest.h>
 
 #include "editor/editor_session.hpp"
+#include "editor/editor_types.hpp"
 #include "editor/project_paths.hpp"
 #include "editor/scene_workspace.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
+#include "engine/ecs/render_components.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/scene/editor_ids.hpp"
@@ -52,13 +54,6 @@ public:
 std::string readText(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-engine::TypeRegistry makeTypes() {
-    engine::TypeRegistry types;
-    engine::registerCoreComponents(types);
-    types.finalize();
-    return types;
 }
 
 class SceneWorkspaceTest : public testing::Test {
@@ -107,7 +102,7 @@ protected:
     }
 
     std::filesystem::path root_;
-    engine::TypeRegistry types_ = makeTypes();
+    engine::TypeRegistry types_ = editor::makeEditorTypes();
     engine::World world_{types_};
     engine::EditorIdAllocator ids_;
     std::optional<editor::ProjectPaths> paths_;
@@ -130,6 +125,9 @@ TEST_F(SceneWorkspaceTest, NewScene_NothingLoaded_CreatesUnsavedSceneWithOneCame
     ASSERT_EQ(entities.size(), 1U);
     EXPECT_EQ(world_.get<engine::NameComponent>(entities[0]).name.view(), "Camera");
     EXPECT_EQ(world_.idOf(entities[0]), engine::EntityId{1});
+    // US-4.2: the Camera entity has a Camera component, whose view starts at its Position.
+    EXPECT_TRUE(world_.has<engine::PositionComponent>(entities[0]));
+    EXPECT_TRUE(world_.has<engine::CameraComponent>(entities[0]));
     EXPECT_EQ(session_.mainWindowTitle().substr(session_.mainWindowTitle().size() - 9),
               "Untitled*");
     EXPECT_EQ(replacedCount_, 1);

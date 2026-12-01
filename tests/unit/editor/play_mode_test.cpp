@@ -9,6 +9,7 @@
 
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
+#include "editor/editor_types.hpp"
 #include "editor/play_mode.hpp"
 #include "editor/project_paths.hpp"
 #include "editor/scene_workspace.hpp"
@@ -69,13 +70,6 @@ public:
     }
 };
 
-engine::TypeRegistry makeTypes() {
-    engine::TypeRegistry types;
-    engine::registerCoreComponents(types);
-    types.finalize();
-    return types;
-}
-
 class PlayModeTest : public testing::Test {
 protected:
     void SetUp() override {
@@ -115,7 +109,7 @@ protected:
     }
 
     std::filesystem::path root_;
-    engine::TypeRegistry types_ = makeTypes();
+    engine::TypeRegistry types_ = editor::makeEditorTypes();
     engine::World world_{types_};
     engine::EditorIdAllocator ids_;
     std::optional<editor::ProjectPaths> paths_;

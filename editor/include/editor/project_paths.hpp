@@ -7,6 +7,7 @@
 
 #include "aegis/assistant/chat_store.hpp"
 #include "engine/core/entity_id.hpp"
+#include "engine/rendering/rendering_settings.hpp"
 
 namespace editor {
 
@@ -45,6 +46,10 @@ struct ProjectMetadata {
     std::string name;
     // The highest Editor entity ID the project has issued (srs.fr.2.62).
     engine::EntityId editorIdWatermark = engine::noEntity;
+    // The project's Rendering settings (srs.fr.27.5, US-4.2), kept as the `rendering` member.
+    // A missing member or value gives the factory default (srs.fr.27.45); Project Settings >
+    // Rendering (EP-27) edits them later.
+    engine::rendering::RenderingSettings rendering;
 };
 
 struct ProjectMetadataResult {

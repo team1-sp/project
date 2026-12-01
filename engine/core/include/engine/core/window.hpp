@@ -19,8 +19,11 @@ struct WindowConfig {
     // Fullscreen at widthPixels x heightPixels instead of a window on the desktop.
     bool fullscreen = false;
     std::string title = "Aegis";
-    // Render frames per second the window waits for; 0 means no cap.
+    // Render frames per second the window waits for; 0 means no cap. Ignored with vsync on.
     int targetFramesPerSecond = 60;
+    // Ask for presentation synchronised with the monitor's refresh rate (srs.fr.4.10). A driver
+    // may not provide it; the window then runs at the rate it achieves (srs.fr.4.18).
+    bool vsync = false;
     // Pressing Escape asks to close the window, as the close button does. The Editor turns this
     // off: Escape has other uses there (srs.fr.14.3).
     bool escapeClosesWindow = true;

@@ -3,6 +3,8 @@
 #include <memory>
 
 #include "engine/core/frame_renderer.hpp"
+#include "engine/rendering/camera_view.hpp"
+#include "engine/rendering/rendering_settings.hpp"
 
 namespace engine {
 
@@ -20,16 +22,26 @@ struct SceneOrder;
 
 namespace engine::rendering_raylib {
 
+// How a SpriteRenderer draws (US-4.2): the project's Rendering settings and whether the camera
+// follows its target (on in runs, off in the Game view in Edit mode, srs.fr.4.26).
+struct SpriteRendererOptions {
+    rendering::RenderingSettings settings{};
+    rendering::CameraFollow follow = rendering::CameraFollow::On;
+};
+
 // Draws the World's sprites each render frame (US-4.1, srs.fr.4.1 to 4.5): the draw list of
 // engine::rendering, placed by rendering::toScreen and drawn with raylib. Each image is loaded on
-// first use and kept until releaseGraphics(). A sprite whose asset is unknown or whose image
-// cannot be loaded is drawn as a 1 m square in its tint, and logged once per asset (DEC-58.1).
-// It only reads the World (srs.fr.4.5). The World, assets, scene order and log sink are not owned
-// and must outlive it.
+// first use, sampled with its filter (srs.fr.4.11) and kept until releaseGraphics(). A sprite whose
+// asset is unknown or whose image cannot be loaded is drawn as a 1 m square in its tint, and logged
+// once per asset (DEC-58.1). Each frame is cleared with the clear colour (srs.fr.4.9) and drawn
+// through the active camera's view (srs.fr.4.6 to 4.8, US-4.2); without a camera it uses the
+// default view and warns "No active camera" once (srs.fr.4.15). It only reads the World
+// (srs.fr.4.5). The World, assets, scene order and log sink are not owned and must outlive it.
 class SpriteRenderer final : public IFrameRenderer {
 public:
     SpriteRenderer(const World& world, const rendering::ISpriteAssets& assets,
-                   const rendering::SceneOrder& sceneOrder, ILogSink* log = nullptr);
+                   const rendering::SceneOrder& sceneOrder, ILogSink* log = nullptr,
+                   SpriteRendererOptions options = {});
     ~SpriteRenderer() override;
     SpriteRenderer(const SpriteRenderer&) = delete;
     SpriteRenderer& operator=(const SpriteRenderer&) = delete;
@@ -44,7 +56,9 @@ private:
     const rendering::ISpriteAssets& assets_;
     const rendering::SceneOrder& sceneOrder_;
     ILogSink* log_;
+    SpriteRendererOptions options_;
     std::unique_ptr<Textures> textures_;
+    bool warnedNoCamera_ = false;
 };
 
 } // namespace engine::rendering_raylib

@@ -1656,3 +1656,23 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** none beyond this entry and the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-060, DEC-80.2, DEC-82.1.
+
+### DEC-59.1 — US-4.2 draws through the active camera's view, adds the Camera component and keeps the Rendering settings in `aegis.project`
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-4.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-4.2 stacked on US-4.1 (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-4.2
+- **Human's words:** "I want to work on US-4.2, 18.1, 18.2, 18.4, 21.1 in paralel as much as possible. This stack should also include already made pr#180 US-4.1."
+- **Context:** srs.fr.4.6 to 4.11 need a camera, a view transform, a clear colour, a frame-rate rule and a texture filter. The Camera component (srs.fr.22.46), the active camera rule (srs.fr.4.12, US-4.3), the view transform rule (srs.fr.4.25, US-4.5) and the Rendering tab of Project Settings (EP-27) are not built, and none of US-4.3, US-4.5 or EP-27 is in Increment 1. No Game view hosts `SpriteRenderer` yet (US-20.1).
+- **Decision:**
+  1. `CameraComponent` (`zoom`, `followTarget` as an entity reference, `hasBounds`, `boundsMin`, `boundsMax`) joins `render_components.hpp`. Bounds are a flag plus two corners, as the ECS has no optional field.
+  2. `engine::rendering` gets the minimum of srs.fr.4.12 and 4.25 that srs.fr.4.6 needs: `findActiveCamera` (first enabled Camera on an enabled entity in scene order, then Hierarchy order) and `cameraView` (camera world position, then follow when on, then bounds), with `ViewTransform` kept outside the ECS. A zoom that is not above 0 counts as 1. A lost follow target leaves the view at the camera's position; the retained position, the warnings and the Info log of srs.fr.4.13, 4.16, 4.27 and 4.28 stay with US-4.3, US-4.6 and US-4.7. With no camera the default view is used and "No active camera" is logged once per renderer (srs.fr.4.15).
+  3. The Hierarchy walk of US-4.1's draw list moves into `forEachInHierarchyOrder` (`scene_order.hpp`), shared by the draw list and the camera search; the draw order is unchanged.
+  4. `rendering::RenderingSettings` (clear colour, VSync, Target FPS, texture filter, with the factory defaults of srs.fr.27.45) is kept as the `rendering` member of `aegis.project` (srs.fr.27.5) and read into `ProjectMetadata`. A missing or invalid value keeps its default rather than refusing the project. EP-27 adds the window that edits it.
+  5. `WindowConfig` gets `vsync`; `applyFrameRate` sets VSync and ignores Target FPS when VSync is on, otherwise waits for Target FPS with 0 as no limit. `SpriteRenderer` clears with the clear colour and sets each texture's filter from `ISpriteAssets::filterOf` and the project setting.
+  6. The Editor's World registers the rendering components (`editor::makeEditorTypes`), and New Scene's Camera gets a Camera component (DEC-80.2 item 2).
+  7. Until the Game view exists, `sandbox/camera_demo` is the hand-test host: a grid of placeholder sprites, a circling player and a following, bounded camera, with options for zoom, follow, bounds, Target FPS, clear colour, an image and the filter.
+- **Rationale:** the smallest set that makes srs.fr.4.6 to 4.11 testable headless without building the other camera stories; keeping the settings in the project file is where srs.fr.27.5 puts them.
+- **Consequences:** the Game view (US-20.1) hosts `SpriteRenderer` with `CameraFollow::Off` in Edit mode (srs.fr.4.26) and `On` in Play mode, and applies the project's Rendering settings. US-4.3, US-4.6 and US-4.7 extend `cameraView`. EP-23 implements `filterOf` from the image import settings.
+- **Docs updated:** `design/ecs-design.md` §2, `architecture/engine-layer.md` §5, `guidelines/repository-structure.md`, `agents/state/current-status.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-58.1 item 6 (the fixed view), DEC-80.2 item 2, DEC-036, DEC-046; srs.fr.4.6 to 4.12, 4.15, 4.25, 22.46, 27.5, 27.42, 27.45.

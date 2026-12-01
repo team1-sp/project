@@ -1,4 +1,4 @@
-// The Sprite and Unlockable components (US-4.1; srs.fr.22.36, 22.44).
+// The Sprite, Unlockable and Camera components (US-4.1, US-4.2; srs.fr.22.36, 22.44, 22.46).
 #include <cstdint>
 #include <string_view>
 #include <variant>
@@ -67,4 +67,19 @@ TEST(RenderComponents, Unlockable_Registered_HasSrsFieldsAndStartsLocked) {
     EXPECT_FALSE(std::get<bool>(field(*unlockable, "isUnlocked").defaultValue));
     EXPECT_EQ(field(*unlockable, "lockedSprite").type, FieldType::AssetRef);
     EXPECT_EQ(field(*unlockable, "unlockedSprite").type, FieldType::AssetRef);
+}
+
+// srs.fr.22.46: zoom, follow target and bounds (empty by default); zoom 1 shows the scene as is.
+TEST(RenderComponents, Camera_Registered_HasSrsFieldsWithNoFollowAndNoBounds) {
+    const ComponentTypeInfo* camera = renderTypes().find("Camera");
+    ASSERT_NE(camera, nullptr);
+
+    EXPECT_FALSE(camera->alwaysEnabled); // srs.fr.4.12 picks only an enabled Camera
+    EXPECT_EQ(field(*camera, "zoom").type, FieldType::Float);
+    EXPECT_FLOAT_EQ(std::get<float>(field(*camera, "zoom").defaultValue), 1.0f);
+    EXPECT_EQ(field(*camera, "followTarget").type, FieldType::EntityRef);
+    EXPECT_EQ(field(*camera, "hasBounds").type, FieldType::Bool);
+    EXPECT_FALSE(std::get<bool>(field(*camera, "hasBounds").defaultValue));
+    EXPECT_EQ(field(*camera, "boundsMin").type, FieldType::Vec2);
+    EXPECT_EQ(field(*camera, "boundsMax").unit, engine::Unit::Meters);
 }
