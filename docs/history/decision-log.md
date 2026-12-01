@@ -1416,6 +1416,84 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/input-recording-format.md` (new), `architecture/engine-layer.md`, `docs/README.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-042 item 4, DEC-051, DEC-059; DEC-038 (AgentBridge).
+### DEC-49.1 — US-2.4 saves and loads scenes as JSON `.scene` files with nlohmann/json, in `engine/scene`
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-2.4 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-2.4) for items 1 to 3, 2026-11-23 and 2026-11-30; the reviewer of the US-2.4 pull request for items 4 to 6   **Recorded by:** claude-code/opus-5.5/us-2.4
+- **Human's words:** asked for the scene file format, he chose "JSON + nlohmann/json"; asked where the code goes, "Yeni engine/scene hedefi" (a new engine/scene target); asked what saving a scene writes, "O sahnenin varlıkları" (the entities of that scene).
+- **Context:** US-2.4 (srs.fr.2.19 to 2.21) needs a documented, text-based `.scene` file. DEC-042 item 6 had left the `.scene` format "for the Editor" and made Phase 1 scenes C++ spawn code. `ecs-api-design.md` §12 keeps file I/O out of `engine/ecs`.
+- **Options considered:** format: JSON with nlohmann/json, JSON with our own reader, or our own line format like the chat store (DEC-067); place: a new `engine/scene` target or `engine/ecs`; contents: the entities of the scene (by `EntityInfo.sourceScene`) or every Editor entity of the World.
+- **Decision:**
+  1. `.scene` files are UTF-8 JSON read and written with **nlohmann/json v3.12.0** (MIT, header-only), fetched as a shallow clone of tag `v3.12.0` (commit `55f93686`), like the other libraries (the release asset download failed on the macOS CI runner with HTTP 618). This widens DEC-042 item 6: scene files exist before the Editor's scene stories.
+  2. The code is the new target `engine/scene` (`engine::scene`), which links `engine::ecs` publicly and nlohmann/json privately; `engine/ecs` stays free of file I/O and JSON.
+  3. Saving a scene writes the entities whose source scene is that scene; loading gives every entity the scene's asset ID as its source scene (srs.fr.2.83). An entity with a runtime-range ID refuses the save (srs.fr.2.104).
+  4. The format is `docs/design/scene-file-format.md`: entity members (`id`, `name`, `enabled`, `tag` as an index, `layer`, `parent`) and a component list in registration order; enums by name, floats as their shortest exact decimal, asset IDs as hexadecimal text; parents before children, siblings in order, so saving is deterministic.
+  5. A load checks the whole file before it changes the World. Until US-2.12 remaps colliding IDs (srs.fr.2.64), an ID a loaded entity already uses refuses the load; so do invalid JSON, another format or version, an entity without an Editor-range ID, duplicate IDs and parent cycles. Other problems are warnings to the World's log sink, naming the entity.
+  6. A component of an unregistered type is kept in the World as a `MissingComponent` (its type name and JSON text), invisible to systems and queries, and written back unchanged (srs.fr.2.21, 2.101). For this and for loaders, `World` gets type-erased `addComponent`, `component`, `setComponentEnabled` and `isComponentEnabled` by `TypeId`, and `warn()` becomes public.
+- **Rationale:** items 1 to 3 are the owner's choices; JSON is readable by the Python semantic layer and by tools, and the telemetry files are JSON too. Items 4 to 6 meet srs.fr.2.19 to 2.21 with the designed World API.
+- **Consequences:** every preset fetches nlohmann/json (a shallow clone of about 29 MB, header-only build). US-2.12 adds the collision remapping and the scene's highest-ID record (srs.fr.2.62, 2.64). The Editor's scene stories (US-15.1) call `saveSceneFile` and `loadSceneFile`.
+- **Docs updated:** `design/scene-file-format.md` (new), `design/ecs-design.md` §7, `design/ecs-api-design.md` §1, `guidelines/repository-structure.md`, `architecture/tech-stack.md`, `docs/README.md`, `cmake/Dependencies.cmake`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** amends DEC-042 item 6; DEC-022, DEC-043, DEC-46.3; S-5.
+
+### DEC-50.1 — US-2.8 builds the event bus (E-1 to E-5) and clears references to destroyed entities; copy remapping waits for US-2.12
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-2.8 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-2.8) for items 1, 3 and 4, 2026-11-30; the reviewer of the US-2.8 pull request for items 2 and 5 to 8   **Recorded by:** claude-code/opus-5.5/us-2.8
+- **Human's words:** asked how much of the event bus to build, whether to clear references now, and where copy and duplicate remapping goes, he took the first option each time ("hepsini 1 seçtim"): "Kriterler + kapalı aboneler" (the criteria plus the disabled-subscriber rule), "Şimdi yap" (now), "US-2.12'de" (in US-2.12).
+- **Context:** US-2.8 (srs.fr.2.42 to 2.47) asks for entity references and an event bus. `ecs-event-bus-design.md` gives the full bus, and its §11 Phase 1 slice leaves the disabled-subscriber rule for later; `ecs-api-design.md` §17 lists eager reference clearing (D-18) as later. DEC-46.2 left the event bus choices E-1 to E-5 to be recorded with US-2.8. The second half of srs.fr.2.43 (references between copies, srs.fr.2.66) is a criterion of US-2.12.
+- **Options considered:** bus scope: the criteria plus srs.fr.2.76, 2.77 and 2.113, the whole design, or Phase 1 only; reference clearing: now or later; copy remapping: US-2.12 or US-2.8.
+- **Decision:**
+  1. The bus covers srs.fr.2.45 to 2.47 with 2.75 to 2.77, 2.113 and 2.115: typed publish and subscribe through `SystemContext`, sequence numbers per run from 1, the publication tick and phase in `EventInfo`, dispatch at the end of every tick phase before command playback, in sequence order, then system run order, then subscription order; handler-published events wait for the next dispatch point, after the last phase the first phase of the next tick. Later: the 10,000-per-tick limit (2.78), final statuses (2.79, 2.81), run-end drops (2.99), unsubscribing (2.114), engine publishers and the telemetry observer (E-2), managed payloads.
+  2. E-1 to E-5 of `ecs-event-bus-design.md` §2 are accepted. Event types register with `TypeRegistry::event<E>()` like components (description and fields required, member count checked); systems declare `publishes<…>` and `subscribes<…>`, registration refuses unregistered event types, and an undeclared publish or subscribe throws `RunError`. For E-5, each queue keeps one reused byte buffer and payloads are copied in and out, which needs no allocation once warm while payloads are unmanaged.
+  3. Reference clearing (D-18, srs.fr.2.44, runtime part): after every command playback and every direct `World::destroyEntity`, every `EntityId` field of a component type that refers to a destroyed entity becomes `noEntity`, including entities created and destroyed in one phase. The built-in Hierarchy links are kept by the hierarchy code; event payloads keep their IDs (srs.fr.2.115). The Edit-mode states of srs.fr.36.75 ("Missing (was ID n)") belong to the Inspector.
+  4. Copy, paste and duplicate remapping (srs.fr.2.43 second half, 2.66) comes with US-2.12. The first half of srs.fr.2.43 holds because `.scene` files keep entity IDs (DEC-49.1).
+  5. A subscription is a member function of the subscribing system's own class, bound to its instance. It may be made at any time; one made during a dispatch takes effect after that dispatch point. There is no `unsubscribe` until srs.fr.2.114, so `subscribe` returns nothing.
+  6. `World::beginRun()` restarts the sequence numbers, discards events still queued from the earlier run and lets every existing subscription receive the new run's events.
+  7. The schema lists the event types with their fields, and each subscription with the phases its handler can run in (D-22): its publishers' phases, plus the next dispatch point after a publisher's own handlers, also across the end of the tick.
+  8. A handler's time is added to its system's time in that tick (srs.fr.2.17).
+- **Rationale:** items 1, 3 and 4 are the owner's choices. The disabled-subscriber rule costs one check now that systems and groups can be disabled (DEC-48.1). Clearing in direct destroys as well keeps one rule for every runtime destroy, the Editor's Play mode included.
+- **Consequences:** systems communicate through events from now on; gameplay stories add their event types with `types.event<E>()`. The telemetry story adds the event observer and the final statuses. US-2.12 adds copy remapping.
+- **Docs updated:** `design/ecs-event-bus-design.md` (final SRS numbers, built items), `design/ecs-api-design.md` §9, §12, §13, §17, `design/ecs-design.md` §4.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** completes DEC-46.2 for E-1 to E-5; D-18, D-22; DEC-48.1, DEC-49.1.
+
+### DEC-51.1 — US-2.12 keeps entity IDs stable across loads and copies; the project metadata file and prefab IDs come later
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-2.12 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-2.12) for items 1, 4 and 5, 2026-11-30; the reviewer of the US-2.12 pull request for items 2, 3 and 6   **Recorded by:** claude-code/opus-5.5/us-2.12
+- **Human's words:** asked how much of the Editor watermark (srs.fr.2.62) to build, he chose "Motor tarafı + kanca" (the engine side with a hook); asked about prefab-local IDs (srs.fr.2.67), "Prefab hikâyelerine bırak" (leave them to the prefab stories); asked what saving does with a reference outside the scene (srs.fr.2.65), "Boş yaz + uyarı" (write it empty, with a warning).
+- **Context:** US-2.12 (srs.fr.2.62 to 2.67) asks for stable entity IDs across saving, loading, additive scenes, copies and prefabs. Runtime IDs (2.63) exist since US-2.1. The project has no metadata file and no prefabs yet (EP-36). `ecs-api-design.md` §4 leaves Editor IDs to the Editor and collisions to the scene loader. DEC-50.1 moved copy remapping of references (srs.fr.2.43, 2.66) here.
+- **Options considered:** watermark: the engine side with a hook to save it, the same plus a project metadata file, or only the scene's highest ID; prefab-local IDs: with the prefab stories or as unused types now; a reference outside the scene when saving: written empty with a warning, or the save refused.
+- **Decision:**
+  1. `EditorIdAllocator` in `engine/scene` holds the project's watermark: `next()` returns the watermark plus 1 after the caller's save function has stored the new value, and refuses without issuing an ID when no Editor ID remains or saving fails; `raiseTo()` never lowers it. The Editor's project stories store it in the project's metadata.
+  2. Every `.scene` file records `highestId`, the highest ID the scene has used: the value from its load or its highest entity ID, whichever is higher. It is required: `0` when the scene has used no ID, otherwise an Editor-range ID, and a file without it or with another value is refused. No file was saved between US-2.4 and US-2.12, so the format stays version 1. `sceneHighestId()` reads it when a project opens. Işık Dönger (reviewer) chose required over optional on 2026-12-01: an optional member would let an old file give out a deleted entity's ID again.
+  3. On load, an entity whose ID a loaded entity already uses gets a new ID (srs.fr.2.64): the next runtime ID at runtime, the next Editor ID in Edit mode after the allocator is raised to the file's highest ID. Every new ID is issued before the World changes, and in Edit mode a refused one refuses the load. Parent links and references in the file follow; a warning names the scene and both IDs; the load result lists the changes, so the Editor marks the scene as changed. Persistent entities (srs.fr.2.69) come with their story.
+  4. A scene file refers only to its own entities (srs.fr.2.65). Saving writes a reference to another scene's entity or to a runtime entity as empty, with a warning, and the World keeps it; loading empties a reference to an entity that is not in the file, with a warning, and lists it so the Editor can show the field as Missing (srs.fr.36.75).
+  5. Prefab-local IDs (srs.fr.2.67) and instantiating prefabs (srs.fr.2.66, prefab part) come with the prefab stories of EP-36.
+  6. `copyEntities()` in `engine/scene` copies entities with their descendants (srs.fr.2.66): new Editor IDs from the allocator or runtime IDs, the same name, flags, tag, layer, components and kept placeholders; references between copies point to the copies, other references stay only when their target is in the copy's scene; a copied root joins its original's parent when that parent is in the copy's scene. Every new ID is issued first, so a refused one copies nothing.
+- **Rationale:** items 1, 4 and 5 are the owner's choices. Issuing every new ID before the World changes keeps a refused load or copy from leaving half of it behind.
+- **Consequences:** the Editor's project and scene stories create the allocator with their saved watermark, raise it with `sceneHighestId()` of every scene when a project opens, pass it to `loadScene` and `copyEntities` in Edit mode, and keep each scene's `highestId` for its next save.
+- **Docs updated:** `design/scene-file-format.md`, `design/ecs-design.md` §7, `design/ecs-api-design.md` §4, `guidelines/repository-structure.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** extends DEC-49.1; follows DEC-50.1 item 4; DEC-46.3.
+
+### DEC-63.1 — US-6.1 registers gameplay systems through their own path, `addGameplay()`
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-6.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-6.1) for item 1, 2026-11-30; the reviewer of the US-6.1 pull request for items 2 and 3   **Recorded by:** claude-code/opus-5.5/us-6.1
+- **Human's words:** asked how to make srs.fr.6.1 a rule while engine and game systems are registered the same way and project scripts do not exist yet, he chose "Ayrı kayıt yolu" (a separate registration path).
+- **Context:** srs.fr.6.1 defines gameplay systems as systems registered by the game's project scripts that belong to a group of the GameplayInput or GameplayRules phase; srs.fr.6.2 to 6.4 keep gameplay decisions, state and randomness in them. Engine systems such as `PhysicsSyncIn` and `PhysicsSyncOut` belong to no group (srs.fr.2.127) and run in other phases.
+- **Options considered:** a separate registration path for project scripts; a flag every system declares in `describe()`, with engine systems marking themselves; only documented rules and tests.
+- **Decision:**
+  1. `SystemScheduler::addGameplay()` registers a gameplay system. It refuses, like `add()` and also, a system without a group, one whose group is not in the GameplayInput or GameplayRules phase, and one that declares untracked writes (D-27). Engine code keeps using `add()`, and the project scripts' registration interface (srs.fr.2.37) will call `addGameplay()`.
+  2. The schema marks each system `gameplay`, so the Semantic Graph can tell gameplay systems from engine systems.
+  3. srs.fr.6.2 and 6.3 are design rules (`ecs-design.md` §3): C++ cannot check them fully. Each World creates its own system instances (D-23), and a test shows two Worlds keep separate state; srs.fr.6.4 is the access check of `random()` (DEC-48.1).
+- **Rationale:** item 1 is the owner's choice; it changes nothing for engine systems and their tests.
+- **Consequences:** game code and demo systems register with `addGameplay()` inside a group.
+- **Docs updated:** `design/ecs-design.md` §3, `design/ecs-api-design.md` §8.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** D-10, D-23, D-27; DEC-48.1.
 ### DEC-166.1 — The agent boot budget is 60 KB
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by pull request #166, binding once a human merges it, DEC-052)

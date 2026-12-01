@@ -1,6 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
+
+#include "engine/ecs/type_id.hpp"
 
 namespace engine {
 
@@ -9,5 +12,9 @@ namespace engine {
 // An enum class, so it cannot be mixed up with other integers or with EntityId.
 enum class AssetId : std::uint64_t {};
 inline constexpr AssetId noAsset{0};
+
+[[nodiscard]] constexpr AssetId assetIdFromName(std::string_view name) {
+    return AssetId{fnv1a64(name)};
+}
 
 } // namespace engine

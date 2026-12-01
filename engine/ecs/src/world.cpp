@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <utility>
 
@@ -18,7 +19,8 @@ std::string text(EntityId id) {
 } // namespace
 
 World::World(const TypeRegistry& types)
-    : types_(types) {
+    : types_(types)
+    , events_(types) {
     if (!types.isFinalized()) {
         throw RunError("World: the type registry must be finalized first");
     }
@@ -48,6 +50,7 @@ void World::destroyEntity(Entity e) {
     checkNotQuerying("World::destroyEntity");
     checkAlive(e, "World::destroyEntity");
     destroyTree(e);
+    clearReferences();
     sortPools();
 }
 
@@ -96,6 +99,98 @@ void World::forEachComponent(
     }
 }
 
+void* World::addComponent(Entity e, TypeId type) {
+    checkNotQuerying("World::addComponent");
+    checkAlive(e, "World::addComponent");
+    const ComponentTypeInfo& info = typeInfo(type, "World::addComponent");
+    IComponentPool& components = *pools_[info.index];
+    if (components.contains(e)) {
+        throw RunError("World::addComponent: " + text(e) + " already has a " + info.name +
+                       " component");
+    }
+    components.addDefault(e, entities_.idOf(e));
+    components.sortIfDirty();
+    notifyAdded(e, info.id);
+    return components.rawOf(e);
+}
+
+const void* World::component(Entity e, TypeId type) const {
+    checkAlive(e, "World::component");
+    return pools_[typeInfo(type, "World::component").index]->rawOf(e);
+}
+
+void* World::component(Entity e, TypeId type) {
+    checkAlive(e, "World::component");
+    const ComponentTypeInfo& info = typeInfo(type, "World::component");
+    if (info.id == typeIdOf<HierarchyComponent>()) {
+        throw RunError("World::component: the Hierarchy component is changed only by setParent()");
+    }
+    return pools_[info.index]->rawOf(e);
+}
+
+void World::setComponentEnabled(Entity e, TypeId type, bool enabled) {
+    checkAlive(e, "World::setComponentEnabled");
+    const ComponentTypeInfo& info = typeInfo(type, "World::setComponentEnabled");
+    IComponentPool& components = *pools_[info.index];
+    if (!components.hasEnabledFlags()) {
+        throw RunError("World::setComponentEnabled: " + info.name +
+                       " has no enabled flag of its own");
+    }
+    if (!components.contains(e)) {
+        throw RunError("World::setComponentEnabled: " + text(e) + " has no " + info.name +
+                       " component");
+    }
+    components.setEnabled(e, enabled);
+}
+
+bool World::isComponentEnabled(Entity e, TypeId type) const {
+    checkAlive(e, "World::isComponentEnabled");
+    const ComponentTypeInfo& info = typeInfo(type, "World::isComponentEnabled");
+    const IComponentPool& components = *pools_[info.index];
+    if (!components.contains(e)) {
+        throw RunError("World::isComponentEnabled: " + text(e) + " has no " + info.name +
+                       " component");
+    }
+    if (!components.hasEnabledFlags()) {
+        return true;
+    }
+    // The pool is sorted by EntityId, so the entry is found by binary search.
+    const EntityId id = entities_.idOf(e);
+    std::size_t low = 0;
+    std::size_t high = components.size();
+    while (low < high) {
+        const std::size_t middle = low + (high - low) / 2;
+        if (components.idAt(middle) < id) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return components.enabledAt(low);
+}
+
+void World::addMissingComponent(Entity e, MissingComponent component) {
+    checkAlive(e, "World::addMissingComponent");
+    missing_[entities_.idOf(e)].push_back(std::move(component));
+}
+
+std::span<const MissingComponent> World::missingComponents(Entity e) const {
+    checkAlive(e, "World::missingComponents");
+    const auto found = missing_.find(entities_.idOf(e));
+    if (found == missing_.end()) {
+        return {};
+    }
+    return found->second;
+}
+
+const ComponentTypeInfo& World::typeInfo(TypeId type, std::string_view operation) const {
+    const ComponentTypeInfo* info = types_.find(type);
+    if (info == nullptr) {
+        throw RunError(std::string(operation) + ": the component type is not registered");
+    }
+    return *info;
+}
+
 void World::beginRun(std::uint64_t seed) {
     if (entities_.hasAliveRuntimeEntity()) {
         throw RunError("World::beginRun: entities with runtime IDs from an earlier run are still "
@@ -103,6 +198,7 @@ void World::beginRun(std::uint64_t seed) {
     }
     entities_.resetRuntimeIds();
     random_.reseed(seed);
+    events_.beginRun();
 }
 
 void World::checkNotQuerying(std::string_view operation) const {
@@ -177,6 +273,7 @@ void World::destroyTree(Entity root) {
     unlink(root);
     for (const Entity e : subtree_) {
         const EntityId id = entities_.idOf(e);
+        destroyed_.push_back(id);
         for (IWorldObserver* observer : observers_) {
             observer->onEntityDestroyed(e, id);
         }
@@ -185,8 +282,35 @@ void World::destroyTree(Entity root) {
         for (const std::unique_ptr<IComponentPool>& components : pools_) {
             components->removeIfPresent(e);
         }
+        missing_.erase(entities_.idOf(e));
         entities_.destroy(e);
     }
+}
+
+void World::releaseUnplayed(Entity e) {
+    destroyed_.push_back(entities_.idOf(e));
+    entities_.destroy(e);
+}
+
+void World::clearReferences() {
+    if (destroyed_.empty()) {
+        return;
+    }
+    std::sort(destroyed_.begin(), destroyed_.end());
+    const EntityId none = noEntity;
+    for (const EntityReferenceField& field : types_.entityReferences()) {
+        IComponentPool& components = *pools_[field.typeIndex];
+        for (std::size_t pos = 0; pos < components.size(); ++pos) {
+            std::byte* reference = static_cast<std::byte*>(components.rawAt(pos)) + field.offset;
+            EntityId target = noEntity;
+            std::memcpy(&target, reference, sizeof target);
+            if (target != noEntity &&
+                std::binary_search(destroyed_.begin(), destroyed_.end(), target)) {
+                std::memcpy(reference, &none, sizeof none);
+            }
+        }
+    }
+    destroyed_.clear();
 }
 
 std::optional<std::string> World::parentProblem(Entity child, Entity parent) const {

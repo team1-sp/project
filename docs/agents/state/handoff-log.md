@@ -153,6 +153,67 @@
 - **Next:** US-6.1 and US-6.2 read the input actions; the Editor's Play mode and the headless runner open an `InputRecorder` with the run number (srs.fr.7.12); US-5.3 adds focus loss.
 - **Traps:** in the Editor, keys typed into panels also reach the game while Play mode runs, until focus handling (US-5.3) exists. `RaylibWindow` sees key state once per poll.
 - **Records:** DEC-61.1, HND-61.1.
+### HND-49.1 — Save a scene to a `.scene` file and load it back (US-2.4)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-2.4
+- **Work:** US-2.4 #49 on `feat/us-2.4-save-load-scene`; pull request not opened yet
+- **Goal:** srs.fr.2.19 to 2.21: a documented, text-based `.scene` file with the entities, components, field values and parent-child relations of a scene, loaded back with the saved IDs, and unregistered component types kept as placeholders.
+- **Result:** Done. New target `engine::scene` (`saveScene`, `loadScene`, `saveSceneFile`, `loadSceneFile`) on nlohmann/json v3.12.0; the format is `docs/design/scene-file-format.md`. `World` gained type-erased `addComponent`, `component`, `setComponentEnabled`, `isComponentEnabled`, `MissingComponent` placeholders and a public `warn()`; `assetIdFromName()` hashes asset names.
+- **Files changed:** `engine/scene/**`, `engine/ecs/` (`asset_id.hpp`, `component_pool.hpp`, `missing_component.hpp`, `world.hpp`, `world.cpp`), `engine/CMakeLists.txt`, `cmake/Dependencies.cmake`, `tests/unit/scene/scene_file_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-49.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 464/464 and 451/451; save, load and save again gives the same text; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py`, `check_boot.py`, `check_requirements.py` and `renumber_requirements.py --check` pass.
+- **Not verified:** GCC and Apple Clang (CI).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-2.8 (references, event bus), then US-2.12, which adds ID remapping on load (srs.fr.2.64) and the scene's highest-ID record (srs.fr.2.62).
+- **Traps:** the agent boot files are at the 50 KB budget; the US-2.x index rows were shortened again to fit DEC-49.1. A scene's asset ID comes from the caller (the asset system), not from the file.
+- **Records:** DEC-49.1, HND-49.1.
+
+---
+
+### HND-50.1 — Safe entity references and the event bus (US-2.8)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-2.8
+- **Work:** US-2.8 #50 on `feat/us-2.8-entity-references-event-bus`, stacked on US-2.4 (#165); pull request not opened yet
+- **Goal:** srs.fr.2.42 to 2.47: entity references that are emptied when their target is destroyed, and an event bus on which systems publish typed events and subscribe to them.
+- **Result:** Done. `EventBus` (`event_bus.hpp`, `event.hpp`) owned by `World`: `TypeRegistry::event<E>()`, `SystemContext::publish` and `subscribe`, dispatch at the end of every phase before command playback, handler events at the next dispatch point, disabled subscribers skipped, only later events for new subscribers. Reference clearing after playback and `World::destroyEntity`. The schema lists event types and each subscription's `runsIn`.
+- **Files changed:** `engine/ecs/` (`event.hpp`, `event_bus.hpp`, `event_bus.cpp`, `type_registry.*`, `system_access.*`, `system_context.hpp`, `system_scheduler.*`, `schema.*`, `world.*`, `component_pool.hpp`, `command_buffer.*`, `CMakeLists.txt`), `tests/unit/ecs/` (`event_bus_test.cpp`, `entity_reference_test.cpp`, `schema_test.cpp`, `ecs_test_helpers.hpp`), `tests/unit/scene/scene_file_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-50.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 484/484 and 471/471; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
+- **Not verified:** GCC and Apple Clang (CI). `tools/check_boot.py` fails: the DEC-50.1 index row does not fit the 50 KB agent boot budget (DEC-152.1).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-2.12 (ID ranges, collision remapping on load, copy and duplicate remapping of references, srs.fr.2.62 to 2.67).
+- **Traps:** handlers run in the publishing phase with the subscriber's context, so their writes happen there; the schema's `runsIn` shows where. A subscription made in setup() receives events from the first tick; one made in a handler, from after that dispatch point.
+- **Records:** DEC-50.1, HND-50.1.
+
+---
+
+### HND-51.1 — One stable entity ID across save, load and copies (US-2.12)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-2.12
+- **Work:** US-2.12 #51 on `feat/us-2.12-stable-entity-ids`, stacked on US-2.8 and US-2.4 (#165); pull request not opened yet
+- **Goal:** srs.fr.2.62 to 2.67: Editor IDs from a watermark, runtime IDs per run, new IDs for IDs in use on load, references only inside a scene, new IDs and remapped references for copies.
+- **Result:** Done, except srs.fr.2.67 and the prefab part of 2.66, which wait for the prefab stories (EP-36). New in `engine/scene`: `EditorIdAllocator` (`editor_ids.hpp`), `copyEntities` (`entity_copy.hpp`), `SceneLoadOptions`, `highestId` in scene files, `sceneHighestId()`. srs.fr.2.63 was built in US-2.1.
+- **Files changed:** `engine/scene/**`, `tests/unit/scene/` (`editor_ids_test.cpp`, `entity_copy_test.cpp`, `scene_file_test.cpp`), `tests/CMakeLists.txt`, docs listed in DEC-51.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 498/498 and 485/485; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
+- **Not verified:** GCC and Apple Clang (CI). `tools/check_boot.py` fails: the DEC-50.1 and DEC-51.1 index rows do not fit the 50 KB agent boot budget (DEC-152.1).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** the Editor's project and scene stories store the watermark and pass the allocator; the prefab stories add prefab-local IDs.
+- **Traps:** an entity and its copy share a pool, so read the original's component after adding the copy's; every new ID is issued before the World changes.
+- **Records:** DEC-51.1, HND-51.1.
+
+---
+
+### HND-63.1 — Gameplay logic only in gameplay systems (US-6.1)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-6.1
+- **Work:** US-6.1 #63 on `feat/us-6.1-gameplay-systems`, stacked on US-2.12, US-2.8 and US-2.4; pull request not opened yet
+- **Goal:** srs.fr.6.1 to 6.4: gameplay logic, decisions, state and randomness only in gameplay systems.
+- **Result:** Done. `SystemScheduler::addGameplay()` and `isGameplay()`; `SystemSchema::gameplay`; the rules of srs.fr.6.2 and 6.3 in `ecs-design.md` §3.
+- **Files changed:** `engine/ecs/` (`system_scheduler.*`, `schema.*`), `tests/unit/ecs/gameplay_system_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-63.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 502/502 and 489/489; clang-format 19.1.7 dry run clean; repository checks pass except `tools/check_boot.py` (agent boot budget, DEC-152.1).
+- **Not verified:** GCC and Apple Clang (CI).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-6.2 (Player Input, movement from input actions).
+- **Traps:** engine systems keep `add()`; only project scripts and game code use `addGameplay()`.
+- **Records:** DEC-63.1, HND-63.1.
 ### HND-166.1 — Raise the agent boot budget to 60 KB (#166)
 - **Date:** 2026-12-01
 - **Agent:** claude-code/opus-5.5/166

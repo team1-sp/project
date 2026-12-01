@@ -18,6 +18,8 @@ struct SystemAccess {
     std::vector<std::uint8_t> reads;           // a declared read or write
     std::vector<std::uint8_t> writes;          // a declared write
     std::vector<std::uint8_t> writesUntracked; // a declared untracked write (D-27)
+    std::vector<std::uint8_t> publishes;       // by event type index (E-3)
+    std::vector<std::uint8_t> subscribes;
     bool createsEntities = false;
     bool destroysEntities = false;
     bool togglesEnabled = false;
@@ -26,6 +28,8 @@ struct SystemAccess {
     void checkRead(const ComponentTypeInfo& type, std::string_view operation) const;
     void checkWrite(const ComponentTypeInfo& type, std::string_view operation) const;
     void checkWriteUntracked(const ComponentTypeInfo& type, std::string_view operation) const;
+    void checkPublish(const EventTypeInfo& type, std::string_view operation) const;
+    void checkSubscribe(const EventTypeInfo& type, std::string_view operation) const;
     // `declared` is the flag the operation needs; `flagName` its describe() call.
     void checkFlag(bool declared, std::string_view flagName, std::string_view operation) const;
 };

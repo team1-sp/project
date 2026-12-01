@@ -17,8 +17,11 @@ add_executable(engine_tests
     unit/ecs/command_buffer_test.cpp
     unit/ecs/component_pool_test.cpp
     unit/ecs/ecs_simulation_test.cpp
+    unit/ecs/entity_reference_test.cpp
     unit/ecs/entity_table_test.cpp
+    unit/ecs/event_bus_test.cpp
     unit/ecs/field_test.cpp
+    unit/ecs/gameplay_system_test.cpp
     unit/ecs/fixed_string_test.cpp
     unit/ecs/gameplay_random_test.cpp
     unit/ecs/physics_components_test.cpp
@@ -33,6 +36,9 @@ add_executable(engine_tests
     unit/ecs/world_components_test.cpp
     unit/ecs/world_entities_test.cpp
     unit/ecs/world_hierarchy_test.cpp
+    unit/scene/editor_ids_test.cpp
+    unit/scene/entity_copy_test.cpp
+    unit/scene/scene_file_test.cpp
     unit/ecs/write_tracking_test.cpp
     unit/editor/main_menu_test.cpp
     unit/editor/ai_privacy_settings_test.cpp
@@ -61,6 +67,8 @@ target_link_libraries(engine_tests PRIVATE
     aegis::assistant
     engine::core
     engine::ecs
+    engine::scene
+    nlohmann_json::nlohmann_json
     engine::bridge
     engine::physics
     engine::physics_box2d

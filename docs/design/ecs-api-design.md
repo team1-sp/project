@@ -17,7 +17,7 @@
 | Agent I/O for the AI bridge (review of PR #28) | §16 |
 | What is built this semester | §17 |
 
-**Not designed here** (each needs its own document; the API leaves room for them): prefabs and variants (srs.fr.2.29–2.35, 2.69–2.128), the `.scene` file format and loading (2.19–2.21), data assets beyond their reflection hook (2.22–2.28), project-script DLL loading, reload and placeholders (2.36–2.41, 2.103–2.106, 2.121), Play-mode snapshot and Editor undo (2.108), Physics Adapter internals, the renderer.
+**Not designed here** (each needs its own document; the API leaves room for them): prefabs and variants (srs.fr.2.29–2.35, 2.69–2.128), the `.scene` file format and loading (2.19–2.21; now [scene-file-format.md](scene-file-format.md), US-2.4), data assets beyond their reflection hook (2.22–2.28), project-script DLL loading, reload and placeholders (2.36–2.41, 2.103–2.106, 2.121), Play-mode snapshot and Editor undo (2.108), Physics Adapter internals, the renderer.
 
 ## 2. Design decisions
 
@@ -114,7 +114,7 @@ nextRuntimeId_ : EntityId                  reset to firstRuntimeEntityId at ever
 - **Create:** take an index from the free list or append one; record the `EntityId` (given by the caller or the next runtime ID).
 - **Destroy:** increment the slot's generation, so every handle to it becomes stale; put the index on the free list. A slot whose generation would wrap past 2³² − 1 is retired instead of reused.
 - **isAlive(e):** `e.index < slots_.size() && slots_[e.index].alive && slots_[e.index].generation == e.generation`.
-- **Runtime IDs** (srs.fr.2.63): increasing from `firstRuntimeEntityId` in every run, so runs of the same content give the same IDs. **Editor IDs** (srs.fr.2.62, the watermark) are allocated by the Editor and passed in; the ECS only checks they are unused. ID collisions on scene load (srs.fr.2.64) are the scene loader's job; it uses `find()` and `allocateRuntimeId()`.
+- **Runtime IDs** (srs.fr.2.63): increasing from `firstRuntimeEntityId` in every run, so runs of the same content give the same IDs. **Editor IDs** (srs.fr.2.62, the watermark) are allocated by the Editor and passed in; the ECS only checks they are unused. ID collisions on scene load (srs.fr.2.64) are the scene loader's job; it uses `find()` and `allocateRuntimeId()`. Built in US-2.12 (DEC-51.1): `EditorIdAllocator` (the watermark), the loader's new IDs and `copyEntities` (srs.fr.2.66) live in `engine/scene`.
 - Handle indices are reused in any order without affecting determinism: nothing observable depends on them, because pools are ordered by `EntityId` (D-3).
 
 ## 5. World API
@@ -309,6 +309,8 @@ each<A, B, C>(fn):
 
 ## 8. Systems (D-10)
 
+Gameplay systems (srs.fr.6.1) are registered with `SystemScheduler::addGameplay()`, the path of the game's project scripts: the system must belong to a group of the GameplayInput or GameplayRules phase and may not declare `writesUntracked`. Engine systems use `add()`. The schema marks each system `gameplay` (US-6.1, DEC-63.1).
+
 `TickPhase` is defined in `engine/core/tick_phase.hpp` (DEC-059), because the game loop owns the phase order: `Application` calls `ISimulation::runPhase(phase, context)` for each phase in order, and the ECS simulation forwards it to `SystemScheduler::runPhase()`.
 
 ```cpp
@@ -453,7 +455,7 @@ runPhase(phase):
 1. Commands are applied **in recording order**.
 2. An `add` for a type the entity already has, a `remove` for a type it lacks, and any command on an entity destroyed earlier in the same playback are skipped with a warning that names the system, the entity and the type.
 3. **`destroy`:** collect the entity and its descendants (depth-first, in child order). For each one: notify the observers (the Physics Adapter disables the body now and destroys it in the next sync-in, srs.fr.2.116), unlink it from the hierarchy, remove it from every pool, and free its slot.
-4. **Reference clearing** (srs.fr.2.44, D-18): after the destructions, every reflected `EntityId` field (including elements of `std::vector<EntityId>`) that holds a destroyed ID is set to `noEntity`. At `finalize()` the registry builds the list of `(type, field offset)` pairs that hold `EntityRef` fields; playback walks only those pools, reads the field at its offset, and checks it against the sorted vector of IDs destroyed in this playback (binary search). Only phases that destroyed something do this pass.
+4. **Reference clearing** (srs.fr.2.44, D-18): after the destructions, every reflected `EntityId` field (including elements of `std::vector<EntityId>`) that holds a destroyed ID is set to `noEntity`. At `finalize()` the registry builds the list of `(type, field offset)` pairs that hold `EntityRef` fields; playback walks only those pools, reads the field at its offset, and checks it against the sorted vector of IDs destroyed in this playback (binary search). Only phases that destroyed something do this pass. Built in US-2.8 (DEC-50.1), also after a direct `World::destroyEntity`.
 5. **Sort:** every pool touched by this playback is re-sorted by `EntityId` (§6), so the next phase sees sorted pools.
 
 **Disable** is not a command. `ctx.setEnabled(e, false)` sets the flag at once, queries see it from the next query, and the body follows at the end of the phase (srs.fr.2.116, 2.117).
@@ -683,7 +685,7 @@ struct Schema {                            // plain data, no accessors
 Schema buildSchema(const TypeRegistry& types, const SystemScheduler& systems);
 ```
 
-**Where handlers run** (D-22). A handler runs at the dispatch point of the phase where its event was published, not in its system's own phase (event bus §4). Its writes therefore happen there. `runsIn` lists, for each subscription, the phases of every declared publisher of that event: systems through `publishes<E>()`, engine modules that are not systems through `types.enginePublisher(name, phase).publishes<E>()`. When a publisher is itself a handler, its events wait for the next dispatch point (srs.fr.2.76), so the next phase is listed too. In the example of the event bus document, `Collect` has phase `GameplayRules` but its `Collision` subscription has `runsIn: ["PhysicsSyncOut"]` (the `PhysicsSyncOut` system publishes `Collision`, DEC-041), which is where its `Inventory` writes happen.
+**Where handlers run** (D-22). A handler runs at the dispatch point of the phase where its event was published, not in its system's own phase (event bus §4). Its writes therefore happen there. `runsIn` lists, for each subscription, the phases of every declared publisher of that event: systems through `publishes<E>()`, engine modules that are not systems through `types.enginePublisher(name, phase).publishes<E>()`. When a publisher is itself a handler, its events wait for the next dispatch point (srs.fr.2.76), so the next phase is listed too. In the example of the event bus document, `Collect` has phase `GameplayRules` but its `Collision` subscription has `runsIn: ["PhysicsSyncOut"]` (the `PhysicsSyncOut` system publishes `Collision`, DEC-041), which is where its `Inventory` writes happen. Built in US-2.8: `Schema::events` holds the event types, and each system's `subscriptions` hold `{event, runsIn}`.
 
 **Flow:** the ECS builds the `Schema` (no file I/O in `engine/ecs`). The writer in `engine/telemetry` writes it as the **first record after the run header** of every telemetry file. The Semantic Architecture Layer reads only that file (R-1). Project scripts never reload during a run (srs.fr.2.40), so one schema per file is always correct. The Editor's type cache (srs.fr.2.118) can store the same structure.
 
@@ -711,7 +713,7 @@ The JSON-lines format follows `telemetry-and-events.md`, which is still `[PROPOS
 
 ## 13. Traceability
 
-SRS numbers follow the final SRS A (2026-11-14). The companion event bus document still uses the numbering of the 2026-11-05 draft; it is updated with US-2.8.
+SRS numbers follow the final SRS A (2026-11-14), and so does the companion event bus document since US-2.8.
 
 | SRS | Where |
 | --- | --- |
@@ -768,8 +770,8 @@ The team builds about 20 % of the whole project this semester (human decision, 2
 | Storage | `ComponentPool<T>` with sort-at-playback, tags, unmanaged components | Managed components (`String`, `List`); in Phase 1 a list is a `FixedArray<T, N>`, e.g. the inventory |
 | Queries | `each<Ts...>` in ascending `EntityId` | `query<Ts...>()` builder (`with`, `without`, tag, layer), `includeDisabled` |
 | Systems | `ISystem`, `describe()` with phase, reads, writes, create/destroy/enable/random flags; access check; timings; factories; groups, `runsBefore`/`runsAfter`, manual order, cycle reporting, enable/disable of systems and groups (DEC-48.1) | Engine systems outside groups (srs.fr.2.127) |
-| Structural changes | `CommandBuffer` with create, destroy, add, remove; pending-entity rules | Eager reference clearing (D-18), `setParent` commands |
-| Events | Typed publish/subscribe, sequence numbers, dispatch at the end of the publishing phase, handler events wait for the next dispatch point | The 10,000-per-tick limit, drop statuses, run-end drops, subscribe/unsubscribe during dispatch |
+| Structural changes | `CommandBuffer` with create, destroy, add, remove, `setParent`; pending-entity rules; eager reference clearing (D-18, US-2.8) | — |
+| Events | Typed publish/subscribe, sequence numbers, dispatch at the end of the publishing phase, handler events wait for the next dispatch point; disabled subscribers receive nothing (US-2.8, DEC-50.1) | The 10,000-per-tick limit, drop statuses, run-end drops, unsubscribing, engine publishers |
 | Reflection and export | `TypeRegistry` with descriptions, units, field layout, member-count check; `Schema` written to telemetry | Data assets, enums beyond the ones the test scene needs, Q-013 extras |
 | Singletons | `single<T>()` for `InputStateComponent` | General singleton support |
 | Physics link | Write tracking for Position/Velocity, `writeUntracked`, `PhysicsSyncIn`/`PhysicsSyncOut` systems (DEC-040, DEC-041); built in US-3.1 and US-3.2, with `compose`/`localFromWorld` in `transform.hpp` (srs.fr.3.49) | Ancestor-change marks (srs.fr.3.50, 3.51) |
