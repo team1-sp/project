@@ -47,7 +47,7 @@ These requirements refine ip.fr.5.1 and ip.fr.5.2. Input comes from the keyboard
 
 ## US-5.4 Input sources and recordings
 
-**Story:** As a game developer, I want a single recording format that normal and headless runs read the same way, so that a recorded session replays exactly.
+**Story:** As a game developer, I want a single recording format that windowed and headless runs read the same way, so that a recorded session replays exactly.
 
 - **srs.fr.5.11** Each simulation tick shall take its input action state from exactly one input source: None (no actions in any tick), the keyboard (normal mode only), an input recording, or the Playtest Agent; the Engine shall ignore the keyboard while another source is active.
   - Use cases: UC-07, UC-08; Initial Plan: ip.fr.5.1, ip.fr.7.2
