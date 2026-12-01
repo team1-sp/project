@@ -1,4 +1,5 @@
 // Play, Pause and Step in the Editor (US-17.2; srs.fr.17.9 to 17.15).
+#include <chrono>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -223,3 +224,25 @@ TEST_F(PlayModeTest, CounterText_GroupsThousands) {
 }
 
 } // namespace
+
+// srs.fr.20.7: the Stats overlay's physics step time is the real time of the last tick's physics
+// phases, PhysicsSyncIn to PhysicsSyncOut, and starts at 0 with every Play.
+TEST_F(PlayModeTest, PhysicsStepTime_MeasuresThePhysicsPhasesOfTheLastTick) {
+    using namespace std::chrono_literals;
+    std::chrono::steady_clock::time_point now{};
+    play_->setClock([&now] {
+        const std::chrono::steady_clock::time_point read = now;
+        now += 2ms; // every reading is 2 ms after the one before
+        return read;
+    });
+    scenes_->newScene();
+    ASSERT_TRUE(play_->togglePlay());
+    EXPECT_EQ(play_->physicsStepMilliseconds(), 0.0);
+
+    tick();
+    EXPECT_DOUBLE_EQ(play_->physicsStepMilliseconds(), 2.0);
+
+    play_->stop();
+    ASSERT_TRUE(play_->togglePlay());
+    EXPECT_EQ(play_->physicsStepMilliseconds(), 0.0);
+}

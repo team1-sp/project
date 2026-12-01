@@ -34,12 +34,14 @@
 #include "editor/editor_types.hpp"
 #include "editor/entity_navigation.hpp"
 #include "editor/external_code_editor.hpp"
+#include "editor/game_view.hpp"
 #include "editor/play_mode.hpp"
 #include "editor/project_paths.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
 #include "editor/undo_history.hpp"
 #include "engine/core/application.hpp"
+#include "engine/core/keys.hpp"
 #include "engine/core/leak_check.hpp"
 #include "engine/core/simulation.hpp"
 #include "engine/core/tick.hpp"
@@ -47,6 +49,10 @@
 #include "engine/core/version.hpp"
 #include "engine/ecs/input_systems.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/rendering/rendering_settings.hpp"
+#include "engine/rendering/scene_order.hpp"
+#include "engine/rendering/sprite_assets.hpp"
+#include "engine/rendering_raylib/game_view_renderer.hpp"
 #include "engine/rendering_raylib/imgui_renderer.hpp"
 #include "engine/rendering_raylib/raylib_window.hpp"
 #include "engine/scene/editor_ids.hpp"
@@ -96,6 +102,28 @@ public:
 
 private:
     engine::Application*& app_;
+};
+
+// The Editor's render frame: the main window through Dear ImGui, inside which the Game view draws
+// the World (US-20.1). The Game view's images are released before Dear ImGui and the window.
+class EditorFrameRenderer final : public engine::IFrameRenderer {
+public:
+    EditorFrameRenderer(engine::rendering_raylib::ImGuiRenderer& ui,
+                        std::optional<engine::rendering_raylib::GameViewRenderer>& gameView)
+        : ui_(ui)
+        , gameView_(gameView) {}
+
+    void renderFrame() override { ui_.renderFrame(); }
+    void releaseGraphics() override {
+        if (gameView_) {
+            gameView_->releaseGraphics();
+        }
+        ui_.releaseGraphics();
+    }
+
+private:
+    engine::rendering_raylib::ImGuiRenderer& ui_;
+    std::optional<engine::rendering_raylib::GameViewRenderer>& gameView_;
 };
 
 // The game loop's simulation: Play mode when a project is open, otherwise nothing runs.
@@ -311,6 +339,27 @@ int main(int argc, char** argv) {
         simulation.play = &*playMode;
     }
 
+    // The Game view (US-20.1) draws the World with the project's Rendering settings, and the main
+    // window's frame rate follows them (srs.fr.4.10, DEC-59.1), since the Game view is drawn in
+    // the main window's render frames. Images come with the asset database (EP-23); until then
+    // every sprite is drawn as its placeholder (DEC-58.1).
+    editor::GameViewModel gameView;
+    const engine::rendering::MapSpriteAssets spriteAssets;
+    engine::rendering::SceneOrder sceneOrder;
+    std::optional<engine::rendering_raylib::GameViewRenderer> gameRenderer;
+    const engine::rendering::RenderingSettings rendering =
+        project ? project->metadata.rendering : engine::rendering::RenderingSettings{};
+    if (project) {
+        engine::rendering::applyFrameRate(rendering, config.window);
+        engine::rendering_raylib::SpriteRendererOptions options;
+        options.settings = rendering;
+        gameRenderer.emplace(world, spriteAssets, sceneOrder, &console, options);
+    }
+    // srs.fr.20.8: the game gets the keyboard only while the Game view has captured it.
+    config.acceptKey = [&gameView](const engine::KeyEvent& event) {
+        return gameView.acceptKey(event);
+    };
+
     editor::MainWindowView mainWindow(
         session, status, console, assistant, assistantChat, projectSettings, externalEditor,
         selection, [&runningApp] { runningApp->requestClose(); },
@@ -320,8 +369,11 @@ int main(int argc, char** argv) {
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);
     mainWindow.setSelection(&selection);
-    engine::rendering_raylib::ImGuiRenderer renderer([&mainWindow] { mainWindow.draw(); },
-                                                     editor::applyTheme);
+    mainWindow.setGameView(project ? &gameView : nullptr, gameRenderer ? &*gameRenderer : nullptr,
+                           &sceneOrder, rendering);
+    engine::rendering_raylib::ImGuiRenderer ui([&mainWindow] { mainWindow.draw(); },
+                                               editor::applyTheme);
+    EditorFrameRenderer renderer(ui, gameRenderer);
 
     engine::Application app(simulation, renderer, engine::rendering_raylib::RaylibWindow::open);
     runningApp = &app;

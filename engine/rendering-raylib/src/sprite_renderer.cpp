@@ -42,10 +42,15 @@ SpriteRenderer::SpriteRenderer(const World& world, const rendering::ISpriteAsset
 SpriteRenderer::~SpriteRenderer() = default;
 
 void SpriteRenderer::renderFrame() {
-    const Vec2 screen{static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight())};
+    (void)drawWorld(
+        Vec2{static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight())},
+        options_.follow);
+}
+
+int SpriteRenderer::drawWorld(Vec2 screen, rendering::CameraFollow follow) {
+    int drawn = 0;
     ClearBackground(colorOf(options_.settings.clearColor)); // srs.fr.4.9
-    const rendering::ActiveView active =
-        rendering::activeView(world_, sceneOrder_, screen, options_.follow);
+    const rendering::ActiveView active = rendering::activeView(world_, sceneOrder_, screen, follow);
     if (!active.camera && !warnedNoCamera_ && log_ != nullptr) {
         warnedNoCamera_ = true; // once per run (srs.fr.4.15)
         log_->write(LogEntry{LogSeverity::Warning, "No active camera", {}, {}, {}, {}});
@@ -99,7 +104,9 @@ void SpriteRenderer::renderFrame() {
                 Rectangle{s.centerPixels.x, s.centerPixels.y, s.sizePixels.x, s.sizePixels.y},
                 Vector2{s.sizePixels.x / 2.0f, s.sizePixels.y / 2.0f}, s.rotationDegrees, tint);
         }
+        ++drawn;
     }
+    return drawn;
 }
 
 void SpriteRenderer::releaseGraphics() {

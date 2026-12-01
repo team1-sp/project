@@ -56,6 +56,11 @@ struct ApplicationConfig {
     // (srs.fr.5.1). The host passes the one srs.fr.5.22 chooses: the Input Map asset of the
     // player's Player Input when set, the project's Input Map otherwise.
     InputMap inputMap = InputMap::defaults();
+    // Windowed mode: asked for each key change of a render frame before the Input Map sees it.
+    // A change it refuses is dropped, as if the key had not changed. The Editor uses it to give
+    // the keyboard to the game only while the Game view has captured it (srs.fr.20.8). Empty:
+    // every key change is used.
+    std::function<bool(const KeyEvent&)> acceptKey;
     // Where the run's input recording is written (srs.fr.5.4): the host opens it with the run's
     // number for every Play mode session and every headless run of the Playtest Agent. The game
     // loop records each completed tick's transitions and ends the recording when the run ends.

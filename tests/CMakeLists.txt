@@ -43,6 +43,7 @@ add_executable(engine_tests
     unit/scene/scene_file_test.cpp
     unit/ecs/write_tracking_test.cpp
     unit/editor/entity_creation_test.cpp
+    unit/editor/game_view_test.cpp
     unit/editor/hierarchy_panel_test.cpp
     unit/editor/main_menu_test.cpp
     unit/editor/project_paths_test.cpp

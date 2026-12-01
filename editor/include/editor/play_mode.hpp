@@ -1,8 +1,10 @@
 #pragma once
 
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "editor/scene_state.hpp"
 #include "editor/status_bar.hpp"
@@ -67,6 +69,13 @@ public:
 
     // Ticks run in this Play mode.
     [[nodiscard]] engine::Tick ticksExecuted() const { return executed_; }
+    // The Stats overlay's physics step time (srs.fr.20.7): the real time, in milliseconds, the
+    // last tick of Play mode spent in its physics phases, PhysicsSyncIn to PhysicsSyncOut; 0
+    // before the first one. Measured only for display; no system sees it (R-6).
+    [[nodiscard]] double physicsStepMilliseconds() const { return physicsMilliseconds_; }
+    // Replaces the steady clock that measures it; tests use it to script time.
+    using Clock = std::function<std::chrono::steady_clock::time_point()>;
+    void setClock(Clock clock) { clock_ = std::move(clock); }
     // The toolbar's counter (srs.fr.17.15): "Tick 1 239 · 1 240 executed · 20.67 s", or
     // "Tick — · 0 executed · 0.00 s" before the first tick.
     [[nodiscard]] std::string counterText() const;
@@ -88,6 +97,9 @@ private:
     bool paused_ = false;
     engine::Tick executed_ = 0;
     std::optional<SceneState> snapshot_;
+    Clock clock_ = [] { return std::chrono::steady_clock::now(); };
+    std::chrono::steady_clock::time_point physicsStart_{};
+    double physicsMilliseconds_ = 0.0;
 };
 
 } // namespace editor

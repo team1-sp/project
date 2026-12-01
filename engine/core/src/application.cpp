@@ -317,6 +317,9 @@ void Application::collectKeyboard() {
     // (srs.fr.5.5).
     frameTransitions_.clear();
     for (const KeyEvent& event : window_->keyEvents()) {
+        if (config_.acceptKey && !config_.acceptKey(event)) {
+            continue; // the host keeps this change from the game (srs.fr.20.8)
+        }
         keyTranslator_.translate(event, frameTransitions_);
     }
     for (const InputTransition& transition : frameTransitions_) {

@@ -18,6 +18,8 @@
 
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/rendering/scene_order.hpp"
+#include "engine/rendering_raylib/game_view_renderer.hpp"
 #include "theme.hpp"
 #include <IconsFontAwesome6.h>
 
@@ -106,6 +108,16 @@ MainWindowView::MainWindowView(EditorSession& session, EditorStatus& status, Con
     , createEntries_(buildCreateEntityEntries(*this)) {
 }
 
+void MainWindowView::setGameView(GameViewModel* model,
+                                 engine::rendering_raylib::GameViewRenderer* renderer,
+                                 engine::rendering::SceneOrder* sceneOrder,
+                                 engine::rendering::RenderingSettings settings) {
+    gameView_ = model;
+    gameRenderer_ = renderer;
+    sceneOrder_ = sceneOrder;
+    renderingSettings_ = settings;
+}
+
 void MainWindowView::setScenes(SceneWorkspace* scenes, ToastQueue* toasts) {
     scenes_ = scenes;
     toasts_ = toasts;
@@ -130,6 +142,12 @@ void MainWindowView::draw() {
         exit();
     }
     updateTitle();
+    // srs.fr.20.7: every render frame counts towards the Stats overlay's FPS.
+    gameStats_.frameRendered(static_cast<double>(ImGui::GetIO().DeltaTime));
+    // srs.fr.20.8: the game's keyboard capture ends with Play mode.
+    if (gameView_ != nullptr && !isPlaying()) {
+        gameView_->playStopped();
+    }
     for (const Menu& menu : menus_) {
         runShortcuts(menu.entries);
     }
@@ -835,6 +853,13 @@ void MainWindowView::drawPanels() {
                 drawHierarchyPanel();
             } else if (panel == Panel::Scene && scenes_ != nullptr && scenes_->hasScene()) {
                 drawSceneViewSummary();
+            } else if (panel == Panel::Game && scenes_ != nullptr && scenes_->hasScene() &&
+                       gameView_ != nullptr && gameRenderer_ != nullptr) {
+                if (gameView_->fillsMainWindow(isPlaying())) {
+                    ImGui::TextDisabled("Maximized on Play");
+                } else {
+                    drawGameViewPanel();
+                }
             } else if (panel == Panel::Inspector && !isPlaying() && scenes_ != nullptr &&
                        scenes_->hasScene()) {
                 drawSelectionSummary();
@@ -856,6 +881,7 @@ void MainWindowView::drawPanels() {
         ImGui::End();
     }
     drawAssistantPanel();
+    drawMaximizedGameView();
 }
 
 void MainWindowView::drawHierarchyPanel() {
@@ -1190,6 +1216,232 @@ void MainWindowView::drawSceneViewSummary() {
     const engine::Vec2 center = sceneCamera_.center();
     ImGui::TextDisabled("Scene view centre: (%.2f, %.2f) m", static_cast<double>(center.x),
                         static_cast<double>(center.y));
+}
+
+void MainWindowView::drawGameViewPanel() {
+    drawGameViewControls();
+    drawCustomResolutionDialog();
+    drawGameImage();
+}
+
+void MainWindowView::drawGameViewControls() {
+    // Resolution ▾ (srs.fr.20.2, 20.3).
+    const GameResolution current = gameView_->resolution();
+    std::string preview = gameResolutionLabel(current);
+    if (current == GameResolution::Custom) {
+        const PixelSize custom = gameView_->customSize();
+        preview = std::to_string(custom.width) + "\xC3\x97" + std::to_string(custom.height);
+    }
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Resolution");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::CalcTextSize("1920\xC3\x97"
+                                                "1080")
+                                .x +
+                            ImGui::GetFrameHeight() * 2.0F);
+    if (ImGui::BeginCombo("##Resolution", preview.c_str())) {
+        for (const GameResolution choice : {GameResolution::FreeAspect, GameResolution::Hd720,
+                                            GameResolution::Hd1080, GameResolution::Custom}) {
+            if (ImGui::Selectable(gameResolutionLabel(choice), choice == current)) {
+                if (choice == GameResolution::Custom) {
+                    customDialogPending_ = true;
+                } else {
+                    gameView_->pickResolution(choice);
+                }
+            }
+        }
+        ImGui::EndCombo();
+    }
+
+    // Scale (srs.fr.20.4).
+    ImGui::SameLine(0.0F, ImGui::GetStyle().ItemSpacing.x * 3.0F);
+    ImGui::TextUnformatted("Scale");
+    ImGui::SameLine();
+    float scale = gameView_->scale();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.0F);
+    if (ImGui::SliderFloat("##Scale", &scale, GameViewModel::minScale, GameViewModel::maxScale,
+                           "%.1f\xC3\x97")) {
+        gameView_->setScale(scale);
+    }
+
+    // The toggles (srs.fr.20.5 to 20.7), blue while on.
+    const auto toggle = [](const char* label, bool on) {
+        if (on) {
+            ImGui::PushStyleColor(ImGuiCol_Button, themeColor::accent);
+        }
+        const bool clicked = ImGui::Button(label);
+        if (on) {
+            ImGui::PopStyleColor();
+        }
+        return clicked;
+    };
+    ImGui::SameLine(0.0F, ImGui::GetStyle().ItemSpacing.x * 3.0F);
+    if (toggle("Maximize on Play", gameView_->maximizeOnPlay())) {
+        gameView_->setMaximizeOnPlay(!gameView_->maximizeOnPlay());
+    }
+    ImGui::SameLine();
+    const std::string muteLabel =
+        std::string(gameView_->muted() ? ICON_FA_VOLUME_XMARK : ICON_FA_VOLUME_HIGH) + " Mute";
+    if (toggle(muteLabel.c_str(), gameView_->muted())) {
+        gameView_->setMuted(!gameView_->muted());
+    }
+    ImGui::SameLine();
+    if (toggle("Stats", gameView_->statsShown())) {
+        gameView_->setStatsShown(!gameView_->statsShown());
+    }
+}
+
+void MainWindowView::drawCustomResolutionDialog() {
+    constexpr const char* title = "Custom Resolution";
+    if (customDialogPending_) {
+        customDialogPending_ = false;
+        const PixelSize custom = gameView_->customSize();
+        std::snprintf(customWidth_.data(), customWidth_.size(), "%d", custom.width);
+        std::snprintf(customHeight_.data(), customHeight_.size(), "%d", custom.height);
+        ImGui::OpenPopup(title);
+    }
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    // srs.fr.20.3: each refused field shows its reason under it.
+    const auto field = [](const char* label, std::array<char, 16>& text,
+                          const std::optional<std::string>& problem) {
+        ImGui::TextUnformatted(label);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0F);
+        ImGui::InputText((std::string("##") + label).c_str(), text.data(), text.size(),
+                         ImGuiInputTextFlags_CharsDecimal);
+        if (problem) {
+            ImGui::TextColored(ImVec4(0.88F, 0.29F, 0.29F, 1.0F), "%s", problem->c_str());
+        }
+    };
+    const std::optional<std::string> widthProblem = customWidthProblem(customWidth_.data());
+    const std::optional<std::string> heightProblem = customHeightProblem(customHeight_.data());
+    field("Width (px)", customWidth_, widthProblem);
+    field("Height (px)", customHeight_, heightProblem);
+    ImGui::Spacing();
+    ImGui::BeginDisabled(widthProblem.has_value() || heightProblem.has_value());
+    if (ImGui::Button("Apply") ||
+        (!widthProblem && !heightProblem && ImGui::IsKeyPressed(ImGuiKey_Enter, false))) {
+        (void)gameView_->applyCustom(customWidth_.data(), customHeight_.data());
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void MainWindowView::drawGameImage() {
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    if (avail.x < 1.0F || avail.y < 1.0F) {
+        return;
+    }
+    const PixelSize panel{static_cast<int>(avail.x), static_cast<int>(avail.y)};
+    // srs.fr.20.2: Free Aspect renders at the panel's size in physical pixels.
+    const ImVec2 framebufferScale = ImGui::GetIO().DisplayFramebufferScale;
+    const PixelSize physical{static_cast<int>(avail.x * framebufferScale.x),
+                             static_cast<int>(avail.y * framebufferScale.y)};
+    const PixelSize size = gameView_->renderSize(physical);
+
+    if (sceneOrder_ != nullptr) {
+        sceneOrder_->scenes = {scenes_->sceneId()};
+    }
+    // srs.fr.20.1, 4.26: Play mode shows the running game with follow; Edit mode shows the
+    // camera's authored view without it.
+    const int drawCalls = gameRenderer_->render(size.width, size.height,
+                                                isPlaying() ? engine::rendering::CameraFollow::On
+                                                            : engine::rendering::CameraFollow::Off);
+
+    // srs.fr.20.2, 20.4: letterboxed in the panel, then magnified about its centre and clipped.
+    const PixelRect image = magnify(letterbox(size, panel), panel, gameView_->scale());
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 end(origin.x + avail.x, origin.y + avail.y);
+    draw->PushClipRect(origin, end, true);
+    draw->AddRectFilled(origin, end, IM_COL32(0x10, 0x10, 0x10, 0xFF)); // the bars
+    gameRenderer_->drawImage(origin.x + image.x, origin.y + image.y,
+                             origin.x + image.x + image.width, origin.y + image.y + image.height);
+    draw->PopClipRect();
+
+    // srs.fr.20.8: a click on the image during Play mode gives the keyboard to the game.
+    ImGui::InvisibleButton("##GameImage", avail);
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
+        gameView_->clicked(isPlaying());
+    }
+    const float pad = ImGui::GetStyle().ItemSpacing.x;
+    if (gameView_->keyboardCaptured()) {
+        const char* hint = "Keyboard captured by the game \xC2\xB7 Esc to release";
+        const ImVec2 hintSize = ImGui::CalcTextSize(hint);
+        const ImVec2 at(end.x - hintSize.x - pad, end.y - hintSize.y - pad);
+        draw->AddRectFilled(ImVec2(at.x - pad / 2.0F, at.y - pad / 2.0F),
+                            ImVec2(end.x - pad / 2.0F, end.y - pad / 2.0F), IM_COL32(0, 0, 0, 0xB0),
+                            4.0F);
+        draw->AddText(at, IM_COL32(0xE0, 0xE0, 0xE0, 0xFF), hint);
+    }
+    if (gameView_->statsShown()) {
+        drawStatsOverlay(origin.x + pad, origin.y + pad, drawCalls);
+    }
+}
+
+void MainWindowView::drawStatsOverlay(float left, float top, int drawCalls) {
+    // srs.fr.20.7: FPS, render frame time, physics step time, entity count and draw calls.
+    const engine::rendering_raylib::DisplayInfo display = engine::rendering_raylib::displayInfo();
+    const std::optional<double> target =
+        targetFrameRate(renderingSettings_, display.vsync, display.monitorRefreshHertz);
+    const double fps = gameStats_.framesPerSecond();
+    const bool red = isBelowTargetRate(fps, target);
+    char lines[5][64];
+    std::snprintf(lines[0], sizeof lines[0], "FPS %.0f", fps);
+    std::snprintf(lines[1], sizeof lines[1], "Frame %.2f ms", gameStats_.frameMilliseconds());
+    std::snprintf(lines[2], sizeof lines[2], "Physics %.2f ms",
+                  play_ != nullptr ? play_->physicsStepMilliseconds() : 0.0);
+    std::snprintf(lines[3], sizeof lines[3], "Entities %zu",
+                  std::as_const(*scenes_).world().entityCount());
+    std::snprintf(lines[4], sizeof lines[4], "Draw calls %d", drawCalls);
+
+    ImGui::PushFont(themeFonts().mono, 0.0F);
+    float width = 0.0F;
+    for (const char* line : lines) {
+        width = std::max(width, ImGui::CalcTextSize(line).x);
+    }
+    const float lineHeight = ImGui::GetTextLineHeight();
+    const float pad = ImGui::GetStyle().ItemSpacing.x / 2.0F;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(ImVec2(left, top),
+                        ImVec2(left + width + 2.0F * pad, top + 5.0F * lineHeight + 2.0F * pad),
+                        IM_COL32(0, 0, 0, 0xB0), 4.0F);
+    for (int i = 0; i < 5; ++i) {
+        const ImU32 colour =
+            i == 0 && red ? IM_COL32(0xE0, 0x4A, 0x4A, 0xFF) : IM_COL32(0xE0, 0xE0, 0xE0, 0xFF);
+        draw->AddText(ImVec2(left + pad, top + pad + static_cast<float>(i) * lineHeight), colour,
+                      lines[i]);
+    }
+    ImGui::PopFont();
+}
+
+void MainWindowView::drawMaximizedGameView() {
+    if (gameView_ == nullptr || gameRenderer_ == nullptr || scenes_ == nullptr ||
+        !scenes_->hasScene() || !gameView_->fillsMainWindow(isPlaying())) {
+        maximizedFocusPending_ = true;
+        return;
+    }
+    // srs.fr.20.5: the whole area between the toolbar and the status bar, so Stop stays in reach.
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos);
+    ImGui::SetNextWindowSize(viewport->WorkSize);
+    if (maximizedFocusPending_) {
+        maximizedFocusPending_ = false;
+        ImGui::SetNextWindowFocus();
+    }
+    constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                       ImGuiWindowFlags_NoDocking |
+                                       ImGuiWindowFlags_NoSavedSettings;
+    if (ImGui::Begin("Game##Maximized", nullptr, flags)) {
+        drawGameViewPanel();
+    }
+    ImGui::End();
 }
 
 void MainWindowView::drawAssistantPanel() {

@@ -153,3 +153,19 @@
 - **Next:** apply `requirements/changes/89.md` with the next batch; US-18.5/18.6 enable the rest of E-01/E-02; EP-23 brings 18.21/18.22.
 - **Traps:** do not list roots by filtering the EntityInfo pool (that is ID order); use `World::roots()`.
 - **Records:** DEC-89.1, HND-89.1.
+
+### HND-94.1 — US-20.1: Game view size, sound and stats controls
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-20.1
+- **Work:** #94 (US-20.1) on `feat/us-20.1-game-view-size-sound-and-stats-controls`
+- **Goal:** srs.fr.20.1 to 20.8.
+- **Result:** Done, awaiting review (DEC-94.1). The Game view draws the World offscreen (`GameViewRenderer`) at Free Aspect, 1280×720, 1920×1080 or a Custom size, letterboxed and scaled 1× to 4×; Maximize on Play, Mute (volume factor only, no audio yet), Stats overlay; a click in Play mode captures the keyboard for the game until Esc (`ApplicationConfig::acceptKey`).
+- **Files changed:** `engine/core` (`application.*`), `engine/rendering-raylib` (`game_view_renderer.*`, `sprite_renderer.*`, CMake), `editor/` (`game_view.*`, `play_mode.*`, `main_window_view.*`, `main.cpp`, CMake), tests (`game_view_test.cpp`, `play_mode_test.cpp`, `application_test.cpp`), `requirements/changes/94.md`, decision log and index, current-status.
+- **Verified:** Linux GCC 13 Debug with raylib and warnings as errors: build clean, `ctest` 655/655; headless preset builds. Under Xvfb with a new scene and a Demo Player: the Game view showed the placeholder square; Custom… with width 100 showed "Enter a whole number from 320 to 7 680" and disabled Apply; 1640×640 letterboxed; Stats showed FPS, frame, physics, entities, draw calls; Ctrl+P, a click on the image showed the capture hint, Esc removed it; Maximize on Play covered the panels in Play mode and the layout came back on Stop.
+- **Not verified:** MSVC, Apple Clang (CI); the red FPS on a real monitor (Xvfb reports no refresh rate); high-DPI Free Aspect sizes.
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** the audio stories read `GameViewModel::gameVolume()`; EP-23 fills the sprite assets; EP-27 changes the Rendering settings live.
+- **Traps:** `SpriteRenderer::renderFrame` uses the window size; inside `BeginTextureMode` call `drawWorld` with the texture's size instead. The game sees no key presses until the Game view is clicked in Play mode.
+- **Records:** DEC-94.1, HND-94.1.
+
+---
