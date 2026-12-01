@@ -1806,3 +1806,21 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-109.1; srs.fr.15.13, 15.14, 28.7 to 28.9.
+
+### DEC-110.1 — US-28.2 runs a build on a background thread with a progress dialog; cancel works until publish starts
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-28.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for the US-28.x / US-15.2 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-28.2
+- **Human's words:** "I want you to start working on my remaining task in product backlog and work on them in parallel and in a stack. US-28.1/28.2/28.3/28.4/15.2."
+- **Context:** srs.fr.28.10 to 28.16 (#110) ask for a progress bar and log while a build runs, Cancel that leaves the output folder as it was, Open Folder and Run after success, and an error count with Show Errors after failure. Cancel needs somewhere to write that is not the output folder, which srs.fr.28.17 (US-28.3) names: the staging folder in the project's Temp folder.
+- **Decision:**
+  1. `BuildJob` runs the build on one background thread; the UI reads a `BuildStatus` copy (state, progress, log, result) under a mutex each frame. Cancel sets an atomic flag. Only one build runs at a time; closing the Editor cancels and joins it.
+  2. `runGameBuild` writes every file into `<project>/Temp/Build/Staging` first, then copies the staging folder into the output folder and deletes the staging folder. US-28.3 builds its manifest rules on this step.
+  3. Cancel is checked before each staged file and once more before the copy into the output folder starts; once that copy starts the build finishes, so Cancel never leaves a half-written output folder.
+  4. The modal "Build" dialog shows the state line, a progress bar and the log (errors in red). Running: Cancel. Succeeded: Open Folder, Run, Close. Failed: "Build failed · N errors", Show Errors, Close. Cancelled: Close. Build and Run still starts the game itself when the build succeeds.
+  5. Show Errors writes each error as an Error entry "Build: <error>" to the Console and opens the Console. The result toasts of US-28.1 are replaced by the dialog.
+- **Rationale:** a single worker thread is the smallest thing that keeps the Editor responsive; staging first is what makes Cancel safe and is needed by US-28.3 anyway.
+- **Consequences:** US-28.3 adds the manifest checks to the publish step; US-28.4 adds put-back to it.
+- **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-109.1, DEC-125.1; srs.fr.28.10 to 28.17.

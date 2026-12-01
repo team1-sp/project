@@ -79,7 +79,7 @@ void BuildController::browseOutputFolder() {
 }
 
 bool BuildController::canBuild() const {
-    return editor::canBuild(settings_) && !prompt_;
+    return editor::canBuild(settings_) && !prompt_ && !job_.isRunning();
 }
 
 void BuildController::build() {
@@ -91,7 +91,7 @@ void BuildController::buildAndRun() {
 }
 
 bool BuildController::hasSceneInBuild() const {
-    return !includedScenes(settings_).empty() && !prompt_;
+    return !includedScenes(settings_).empty() && !prompt_ && !job_.isRunning();
 }
 
 void BuildController::buildAndRunFromMenu() {
@@ -147,20 +147,53 @@ void BuildController::runBuild(bool run) {
     request.player = player_;
     request.settings = settings_;
     request.rendering = rendering_;
-    GameBuildResult result = buildGame(paths_, request);
-    if (result.succeeded) {
-        toasts_.push({ToastKind::Info, "Build succeeded", {result.executable.string()}});
-        if (run && !launcher_.start(result.executable)) {
-            toasts_.push(
-                {ToastKind::Error, "Could not start the game", {result.executable.string()}});
-        }
-    } else {
-        toasts_.push({ToastKind::Error,
-                      "Build failed \xC2\xB7 " + std::to_string(result.errors.size()) +
-                          (result.errors.size() == 1 ? " error" : " errors"),
-                      result.errors});
+    const ProjectPaths paths = paths_;
+    // srs.fr.28.8: the progress dialog (F-12) shows the build.
+    if (job_.start([paths, request = std::move(request)](IBuildProgress& progress) {
+            return runGameBuild(paths, request, progress);
+        })) {
+        runWhenBuilt_ = run;
+        progressOpen_ = true;
+        lastResult_.reset();
     }
-    lastResult_ = std::move(result);
+}
+
+void BuildController::poll() {
+    std::optional<GameBuildResult> finished = job_.takeFinished();
+    if (!finished) {
+        return;
+    }
+    lastResult_ = std::move(finished);
+    if (runWhenBuilt_ && lastResult_->succeeded) {
+        runBuiltGame(); // srs.fr.28.9
+    }
+    runWhenBuilt_ = false;
+}
+
+void BuildController::closeProgressDialog() {
+    if (!job_.isRunning()) {
+        progressOpen_ = false;
+    }
+}
+
+void BuildController::openOutputFolder() {
+    if (lastResult_ && lastResult_->succeeded &&
+        !launcher_.openFolder(std::filesystem::path(settings_.outputFolder))) {
+        toasts_.push({ToastKind::Error, "Could not open the folder", {settings_.outputFolder}});
+    }
+}
+
+void BuildController::runBuiltGame() {
+    if (lastResult_ && lastResult_->succeeded && !launcher_.start(lastResult_->executable)) {
+        toasts_.push(
+            {ToastKind::Error, "Could not start the game", {lastResult_->executable.string()}});
+    }
+}
+
+void BuildController::showErrors() {
+    if (lastResult_ && !lastResult_->succeeded && !lastResult_->cancelled && errorSink_) {
+        errorSink_(lastResult_->errors);
+    }
 }
 
 void BuildController::store() {

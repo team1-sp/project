@@ -9,6 +9,7 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#include <shellapi.h>
 #include <windows.h>
 #else
 #include <thread>
@@ -43,6 +44,32 @@ bool SystemProcessLauncher::start(const std::filesystem::path& executable) {
         return false;
     }
     // Reap the game when it ends, without blocking the UI thread.
+    std::thread([process] {
+        int status = 0;
+        (void)waitpid(process, &status, 0);
+    }).detach();
+    return true;
+#endif
+}
+
+bool SystemProcessLauncher::openFolder(const std::filesystem::path& folder) {
+#ifdef _WIN32
+    const HINSTANCE result =
+        ShellExecuteW(nullptr, L"open", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    // ShellExecuteW returns a value above 32 on success.
+    return reinterpret_cast<INT_PTR>(result) > 32;
+#else
+#ifdef __APPLE__
+    std::string command = "open";
+#else
+    std::string command = "xdg-open";
+#endif
+    std::string path = folder.string();
+    pid_t process = 0;
+    char* arguments[] = {command.data(), path.data(), nullptr};
+    if (posix_spawnp(&process, command.c_str(), nullptr, nullptr, arguments, environ) != 0) {
+        return false;
+    }
     std::thread([process] {
         int status = 0;
         (void)waitpid(process, &status, 0);
