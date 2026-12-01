@@ -1676,3 +1676,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/ecs-design.md` §2, `architecture/engine-layer.md` §5, `guidelines/repository-structure.md`, `agents/state/current-status.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-58.1 item 6 (the fixed view), DEC-80.2 item 2, DEC-036, DEC-046; srs.fr.4.6 to 4.12, 4.15, 4.25, 22.46, 27.5, 27.42, 27.45.
+
+### DEC-87.1 — US-18.1 builds the Hierarchy from a window-free model with rows that start expanded and flat t: and id: results
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-18.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-18.1 in the US-4.1 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-18.1
+- **Human's words:** "I want to work on US-4.2, 18.1, 18.2, 18.4, 21.1 in paralel as much as possible."
+- **Context:** srs.fr.18.1 to 18.7 describe the tree and its search, but not whether rows start folded, how `t:` and `id:` results are laid out, how a component name is matched or what an unnamed entity shows.
+- **Decision:**
+  1. `editor::HierarchyPanelModel` (window-free, `editor_core`) keeps the search text and the folded rows and builds the rows from the World each frame: roots in ascending ID, each followed by its children in sibling order (scene-file-format.md), under the scene name. It shows every entity of the World, so runtime entities appear during Play mode. `SceneWorkspace::world()` gives the panels the World.
+  2. Rows start expanded; only folded rows are remembered, for the session. A text search ignores the fold state, keeps the parents of matches and highlights each match; the fold state returns when the search is cleared.
+  3. `t:<component>` and `id:<number>` list the qualifying entities flat, without their parents, because "show only" (srs.fr.18.4, 18.5) leaves no room for parents. The component name ignores letter case and spaces, so `t:box collider` finds `BoxCollider`. An `id:` that is not a number shows nothing.
+  4. An entity with an empty name shows "(unnamed)" in muted text and matches no text search.
+- **Rationale:** the smallest layout that meets the requirements and keeps the logic testable without a window.
+- **Consequences:** US-18.2 adds selection to the same rows, US-18.3 the row icons and badges, US-18.4 the + button, drag and drop and context menus. `reveal()` expands a row's parents for selection made elsewhere.
+- **Docs updated:** none beyond this entry and the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-80.2, DEC-48.1; srs.fr.18.1 to 18.7.

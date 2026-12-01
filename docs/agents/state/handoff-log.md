@@ -179,3 +179,19 @@
 - **Next:** US-20.1 hosts `SpriteRenderer` in the Game view (follow off in Edit mode); US-4.3/4.6/4.7 extend `cameraView`; EP-27 edits `RenderingSettings`.
 - **Traps:** `SpriteRenderer` clears the whole target with the clear colour, so a Game view must draw it into its own render texture. The "No active camera" warning is once per `SpriteRenderer`, so make a new one per run.
 - **Records:** DEC-59.1, HND-59.1.
+
+---
+
+### HND-87.1 — US-18.1: Hierarchy tree and search
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-18.1
+- **Work:** #87 (US-18.1) on `feat/us-18.1-hierarchy-tree`, stacked on US-4.2 (#181)
+- **Goal:** srs.fr.18.1 to 18.7.
+- **Result:** Done, awaiting review (DEC-87.1). `HierarchyPanelModel` (tree, text/`t:`/`id:` search, highlights, fold and Alt+fold, `reveal`); the Hierarchy panel draws it with a search box and ✕; `SceneWorkspace::world()`.
+- **Files changed:** `editor/` (`hierarchy_panel.*`, `scene_workspace.hpp`, `main_window_view.*`, `theme.hpp`, `CMakeLists.txt`), `tests/unit/editor/hierarchy_panel_test.cpp`, `tests/CMakeLists.txt`, decision log and index.
+- **Verified:** Linux GCC 13 Debug with raylib: build clean, `engine_tests` pass (10 new). Under Xvfb, with a project whose `Level1.scene` has a nested tree: Open Recent showed the tree under "Level1" with the disabled Door muted; typing "ge" kept Player > Shield > Gem with "Ge" highlighted; ✕ cleared it; the fold arrow collapsed Player.
+- **Not verified:** MSVC, Apple Clang (CI); Alt+click by hand (unit test only).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-18.2 makes the rows selectable; US-18.3 adds the eye, lock and badges.
+- **Traps:** the icon font is merged into the regular font only, so an icon drawn with `themeFonts().semiBold` shows "?".
+- **Records:** DEC-87.1, HND-87.1.

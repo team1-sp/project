@@ -114,6 +114,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-82.1 | Undo steps are before/after snapshots of the loaded scene; New/Open clear, Save As remaps the history | Accepted | 2026-12-01 |
 | DEC-85.1 | Play mode is the Editor's simulation: scene snapshot restored on Stop, own tick counter, Run menu commands | Accepted | 2026-12-01 |
 | DEC-59.1 | US-4.2: draw through the active camera's view; Camera component; Rendering settings in aegis.project | Accepted | 2026-12-01 |
+| DEC-87.1 | US-18.1: window-free Hierarchy model; rows start expanded; t: and id: give flat lists | Accepted | 2026-12-01 |
 
 ## Archived
 

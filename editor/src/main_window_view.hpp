@@ -14,6 +14,7 @@
 #include "editor/command.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
+#include "editor/hierarchy_panel.hpp"
 #include "editor/main_menu.hpp"
 #include "editor/play_mode.hpp"
 #include "editor/scene_workspace.hpp"
@@ -92,6 +93,8 @@ private:
     void drawPanels();
     void drawAssistantPanel();
     void drawConsolePanel();
+    // The Hierarchy panel (C-02): search box and entity tree (US-18.1).
+    void drawHierarchyPanel();
     void drawProjectSettings();
     // The Unsaved Changes dialog (F-01, srs.fr.15.22) while the scenes ask for it.
     void drawUnsavedChangesDialog();
@@ -131,6 +134,8 @@ private:
     // The panel that showPanel() asked to bring to the front in the next frame.
     std::optional<Panel> panelToFocus_;
     std::array<char, 256> consoleSearch_{};
+    HierarchyPanelModel hierarchy_;
+    std::array<char, 256> hierarchySearch_{};
     std::array<char, 512> serviceAddress_{};
     bool projectSettingsOpen_ = false;
     // Render frames drawn so far, counted up to 2.

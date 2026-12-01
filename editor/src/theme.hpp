@@ -22,9 +22,10 @@ void applyTheme(float uiScale);
 // Colours of the design that widgets use directly, as 0xAABBGGRR values for ImDrawList and
 // ImGui::PushStyleColor.
 namespace themeColor {
-inline constexpr unsigned int accent = 0xFFBB793A;    // #3a79bb: selection, active tab line
-inline constexpr unsigned int aiButton = 0xFFD04F6A;  // #6a4fd0: AI Assistant button
-inline constexpr unsigned int mutedText = 0xFF8A8A8A; // #8a8a8a
+inline constexpr unsigned int accent = 0xFFBB793A;          // #3a79bb: selection, active tab line
+inline constexpr unsigned int aiButton = 0xFFD04F6A;        // #6a4fd0: AI Assistant button
+inline constexpr unsigned int mutedText = 0xFF8A8A8A;       // #8a8a8a
+inline constexpr unsigned int searchHighlight = 0x80BB793A; // the accent at half strength
 // Status bar (B-01, B-04).
 inline constexpr unsigned int statusBarBg = 0xFF2A2A2A;     // #2a2a2a
 inline constexpr unsigned int statusBarBorder = 0xFF1A1A1A; // #1a1a1a: line above it
