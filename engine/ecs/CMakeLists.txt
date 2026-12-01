@@ -7,6 +7,7 @@ add_library(engine_ecs STATIC
     src/entity_table.cpp
     src/event_bus.cpp
     src/field.cpp
+    src/gameplay_components.cpp
     src/gameplay_random.cpp
     src/input_systems.cpp
     src/physics_components.cpp

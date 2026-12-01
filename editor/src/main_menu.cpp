@@ -159,20 +159,31 @@ Menu assetsMenu() {
                 }};
 }
 
+MenuEntry createEntry(IEditorActions& actions, NewEntityKind kind,
+                      std::optional<Shortcut> shortcut = std::nullopt) {
+    MenuEntry entry = notBuilt(menuLabel(kind), shortcut);
+    entry.command.enabled = [&actions] { return actions.canCreateEntity(); };
+    entry.command.run = [&actions, kind] { actions.createEntity(kind); };
+    return entry;
+}
+
+std::vector<MenuEntry> createEntries(IEditorActions& actions,
+                                     const std::vector<NewEntityKind>& kinds) {
+    std::vector<MenuEntry> entries;
+    for (const NewEntityKind kind : kinds) {
+        entries.push_back(createEntry(actions, kind));
+    }
+    return entries;
+}
+
 // D-04.
-Menu entityMenu() {
-    return Menu{
-        "Entity",
-        {
-            notBuilt("Create Empty", ctrlShift(Key::N)),
-            submenu("2D Object", notBuiltList({"Sprite", "Box", "Circle", "Polygon", "Camera"})),
-            submenu("Demo",
-                    notBuiltList({"Player", "Obstacle", "Collectible", "Unlockable", "Objective"})),
-            notBuilt("Create Prefab from Selection", std::nullopt, true),
-            notBuilt("Set as Camera Target"),
-            notBuilt("Move to Front", std::nullopt, true),
-            notBuilt("Move to Back"),
-        }};
+Menu entityMenu(IEditorActions& actions) {
+    std::vector<MenuEntry> entries = buildCreateEntityEntries(actions);
+    entries.push_back(notBuilt("Create Prefab from Selection", std::nullopt, true));
+    entries.push_back(notBuilt("Set as Camera Target"));
+    entries.push_back(notBuilt("Move to Front", std::nullopt, true));
+    entries.push_back(notBuilt("Move to Back"));
+    return Menu{"Entity", std::move(entries)};
 }
 
 // D-05.
@@ -344,12 +355,20 @@ const char* panelName(Panel panel) {
     return "?";
 }
 
+std::vector<MenuEntry> buildCreateEntityEntries(IEditorActions& actions) {
+    return {
+        createEntry(actions, NewEntityKind::Empty, ctrlShift(Key::N)),
+        submenu("2D Object", createEntries(actions, twoDObjectKinds())),
+        submenu("Demo", createEntries(actions, demoKinds())),
+    };
+}
+
 std::vector<Menu> buildMainMenu(IEditorActions& actions) {
     std::vector<Menu> menus;
     menus.push_back(fileMenu(actions));
     menus.push_back(editMenu(actions));
     menus.push_back(assetsMenu());
-    menus.push_back(entityMenu());
+    menus.push_back(entityMenu(actions));
     menus.push_back(componentMenu());
     menus.push_back(runMenu(actions));
     menus.push_back(aiMenu(actions));

@@ -284,6 +284,42 @@ void MainWindowView::step() {
     }
 }
 
+bool MainWindowView::canCreateEntity() const {
+    // Stop throws away what changed during play (srs.fr.17.25), so the Entity menu edits the scene
+    // only in Edit mode (DEC-96.1).
+    return scenes_ != nullptr && scenes_->hasScene() && history_ != nullptr && !isPlaying();
+}
+
+void MainWindowView::createEntity(NewEntityKind kind) {
+    if (!canCreateEntity()) {
+        return;
+    }
+    const engine::World& world = std::as_const(*scenes_).world();
+    const Placement placement =
+        selection_ != nullptr
+            ? entityMenuPlacement(world, *selection_, scenes_->sceneId(), sceneCamera_.center())
+            : Placement{engine::noEntity, sceneCamera_.center()};
+    std::optional<engine::EntityId> created;
+    history_->perform(std::string("Create ") + defaultName(kind),
+                      [&] { created = scenes_->createEntity(kind, placement); });
+    if (!created) {
+        return;
+    }
+    // The new entity is selected and its row shown (srs.fr.21.1).
+    if (selection_ != nullptr) {
+        selection_->selectEntities({*created});
+    }
+    hierarchy_.reveal(world, *created);
+    if (kind == NewEntityKind::Empty) {
+        hierarchy_.startRename(*created);
+        renameBuffer_.fill('\0');
+        const std::string_view name = defaultName(kind);
+        std::copy(name.begin(), name.end(), renameBuffer_.begin());
+        renameFocusPending_ = true;
+        panelToFocus_ = Panel::Hierarchy;
+    }
+}
+
 void MainWindowView::stopPlay() {
     if (play_ != nullptr) {
         play_->stop();
@@ -821,7 +857,7 @@ void MainWindowView::drawPanels() {
 }
 
 void MainWindowView::drawHierarchyPanel() {
-    const engine::World& world = scenes_->world();
+    const engine::World& world = std::as_const(*scenes_).world();
     const ImGuiStyle& style = ImGui::GetStyle();
 
     // Search box with ✕ (srs.fr.18.3 to 18.6).
@@ -875,6 +911,32 @@ void MainWindowView::drawHierarchyPanel() {
         }
         ImGui::SameLine(0.0F, 0.0F);
         const ImVec2 textPos = ImGui::GetCursorScreenPos();
+        // A new empty entity opens its name for editing (srs.fr.21.1). Enter or a click elsewhere
+        // keeps the typed name; Escape puts the old one back.
+        if (hierarchy_.renaming() == row.id) {
+            if (renameFocusPending_) {
+                ImGui::SetKeyboardFocusHere();
+                renameFocusPending_ = false;
+            }
+            // The typed text starts where the row's name was drawn.
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() - style.FramePadding.x);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, 0.0F));
+            (void)ImGui::InputText("##Rename", renameBuffer_.data(), renameBuffer_.size(),
+                                   ImGuiInputTextFlags_AutoSelectAll);
+            ImGui::PopStyleVar();
+            if (ImGui::IsItemDeactivated()) {
+                const std::string name = renameBuffer_.data();
+                if (history_ != nullptr && name != row.name && !name.empty()) {
+                    history_->perform("Rename " + row.name, [this, id = row.id, &name] {
+                        (void)renameEntity(scenes_->world(), id, name);
+                    });
+                }
+                hierarchy_.stopRename();
+            }
+            ImGui::PopID();
+            continue;
+        }
         // The row selects on click: Ctrl adds or removes, Shift selects a range, and a double
         // click centres the Scene view camera on the entity (srs.fr.18.8 to 18.11).
         const bool selected = selection_ != nullptr && selection_->isSelected(row.id);

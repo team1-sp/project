@@ -281,4 +281,16 @@ HierarchyView HierarchyPanelModel::build(const engine::World& world,
     return view;
 }
 
+bool renameEntity(engine::World& world, engine::EntityId id, std::string_view name) {
+    const std::optional<engine::Entity> e = world.find(id);
+    if (!e || name.empty()) {
+        return false;
+    }
+    engine::NameComponent& component = world.get<engine::NameComponent>(*e);
+    if (component.name.view() == name) {
+        return false;
+    }
+    return component.name.assign(name);
+}
+
 } // namespace editor

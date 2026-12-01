@@ -47,6 +47,7 @@ Units follow [../components.md](../components.md) (DEC-036): meters, seconds, ki
 - The physics components are in `engine/ecs/physics_components.hpp`, registered by `registerPhysicsComponents` (US-3.1). `RigidBody` defaults to Dynamic, 1 kg; the polygon defaults to a 1 m square, and its vertices are separate `Vec2` fields until the ECS has an array field type.
 - Sprite and Unlockable are in `engine/ecs/render_components.hpp`, registered by `registerRenderComponents` (US-4.1, DEC-58.1). The state-sprite list of srs.fr.22.36 is one field per state (Locked, Unlocked) until the ECS has an array field type; the renderer uses it only for an entity with an enabled Unlockable (srs.fr.4.4). US-12.2 adds the Unlock system.
 - Camera is in the same file (US-4.2, DEC-59.1). Its bounds are `hasBounds` plus two corners, as the ECS has no optional field; the camera entity's Position is the authored start of the view. The view transform itself is never stored in the ECS (srs.fr.4.25).
+- Collectible and Objective are in `engine/ecs/gameplay_components.hpp`, registered by `registerGameplayComponents` (US-21.1, DEC-96.1), so the Editor's Entity ▸ Demo items can create them before US-12.2 adds their systems. Inventory, which needs an array field, comes with US-12.2.
 - Later: managed components. The hierarchy and the entity and component enabled flags are built with US-2.1 and US-2.2 (DEC-46.3).
 
 ### Velocity and position authority (DEC-040)

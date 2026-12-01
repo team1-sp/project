@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "editor/editor_session.hpp"
+#include "editor/entity_creation.hpp"
 #include "editor/project_paths.hpp"
 #include "engine/core/entity_id.hpp"
 #include "engine/ecs/asset_id.hpp"
@@ -123,6 +124,10 @@ public:
     [[nodiscard]] std::vector<engine::Entity> sceneEntities() const;
     // For the editing stories: the loaded scene now differs from its file.
     void markChanged();
+    // The Entity menu (US-21.1): creates a `kind` entity in the loaded scene with the next Editor
+    // ID, at `placement` (srs.fr.21.13), and marks the scene changed. Nothing when no scene is
+    // loaded or no Editor ID is left (a toast says why).
+    std::optional<engine::EntityId> createEntity(NewEntityKind kind, const Placement& placement);
 
     // File > New Scene, Ctrl+N (srs.fr.15.1).
     void newScene();

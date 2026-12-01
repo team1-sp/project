@@ -34,6 +34,10 @@ public:
     void undo() override { calls.push_back("undo"); }
     [[nodiscard]] bool canRedo() const override { return false; }
     void redo() override { calls.push_back("redo"); }
+    [[nodiscard]] bool canCreateEntity() const override { return sceneLoaded; }
+    void createEntity(editor::NewEntityKind kind) override {
+        calls.push_back(std::string("create ") + editor::menuLabel(kind));
+    }
     void showPanel(Panel panel) override {
         calls.push_back(std::string("show ") + editor::panelName(panel));
     }
@@ -424,3 +428,35 @@ TEST(MainMenuTest, RunMenuAndToolbar_PlayPauseStepCallTheSameActions) {
 }
 
 } // namespace
+
+// US-21.1: the Entity menu's creation items need a loaded scene and create their entity;
+// Create Empty is on Ctrl+Shift+N (srs.fr.21.1 to 21.7).
+TEST(MainMenuTest, EntityCreateItems_FollowSceneAndCreate) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const Menu& entity = menuTitled(menus, "Entity");
+    const editor::Command& empty = entryLabelled(entity.entries, "Create Empty").command;
+    const MenuEntry& twoD = entryLabelled(entity.entries, "2D Object");
+    const MenuEntry& demo = entryLabelled(entity.entries, "Demo");
+
+    EXPECT_EQ(editor::shortcutText(*empty.shortcut, Platform::Windows), "Ctrl+Shift+N");
+    EXPECT_FALSE(empty.isEnabled());
+    actions.sceneLoaded = true;
+    EXPECT_TRUE(empty.isEnabled());
+
+    std::vector<std::string> labels;
+    for (const MenuEntry* sub : {&twoD, &demo}) {
+        for (const MenuEntry& item : sub->submenu) {
+            labels.push_back(item.command.label);
+            EXPECT_TRUE(item.command.isEnabled()) << item.command.label;
+        }
+    }
+    EXPECT_EQ(labels,
+              (std::vector<std::string>{"Sprite", "Box", "Circle", "Polygon", "Camera", "Player",
+                                        "Obstacle", "Collectible", "Unlockable", "Objective"}));
+    empty.run();
+    entryLabelled(twoD.submenu, "Circle").command.run();
+    entryLabelled(demo.submenu, "Objective").command.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"create Create Empty", "create Circle",
+                                                       "create Objective"}));
+}

@@ -78,6 +78,8 @@ public:
     void pause() override;
     [[nodiscard]] bool canStep() const override;
     void step() override;
+    [[nodiscard]] bool canCreateEntity() const override;
+    void createEntity(NewEntityKind kind) override;
     void showPanel(Panel panel) override;
     void openAssistant() override;
     void toggleAssistant() override;
@@ -146,6 +148,9 @@ private:
     EntityNavigation* selection_ = nullptr;
     SceneViewCamera sceneCamera_;
     std::array<char, 256> hierarchySearch_{};
+    // The name being edited in a Hierarchy row (srs.fr.21.1): 64 bytes and the terminator.
+    std::array<char, 65> renameBuffer_{};
+    bool renameFocusPending_ = false;
     std::array<char, 512> serviceAddress_{};
     bool projectSettingsOpen_ = false;
     // Render frames drawn so far, counted up to 2.
