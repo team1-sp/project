@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
@@ -14,7 +15,9 @@
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
 #include "editor/main_menu.hpp"
+#include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
+#include "editor/undo_history.hpp"
 
 namespace editor {
 
@@ -36,10 +39,30 @@ public:
                    IEntityNavigator& entityNavigator, CloseEditor closeEditor, SetTitle setTitle,
                    AiPrivacySettingsController* aiSettings = nullptr);
 
+    // The open project's scenes (US-15.1); null while no project is open. `toasts` is where the
+    // Editor's toasts come from. Both must outlive the view.
+    void setScenes(SceneWorkspace* scenes, ToastQueue* toasts);
+    // The undo history of the open project's scenes (US-16.1); null while no project is open.
+    void setUndoHistory(UndoHistory* history) { history_ = history; }
+
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
     void draw();
 
     void exit() override;
+    [[nodiscard]] bool canOpenScenes() const override;
+    void newScene() override;
+    void openScene() override;
+    [[nodiscard]] std::vector<std::string> recentScenes() const override;
+    void openRecentScene(const std::string& name) override;
+    [[nodiscard]] bool canSaveScene() const override;
+    void saveScene() override;
+    void saveSceneAs() override;
+    [[nodiscard]] bool canUndo() const override;
+    [[nodiscard]] std::string undoLabel() const override;
+    void undo() override;
+    [[nodiscard]] bool canRedo() const override;
+    [[nodiscard]] std::string redoLabel() const override;
+    void redo() override;
     void showPanel(Panel panel) override;
     void openAssistant() override;
     void toggleAssistant() override;
@@ -60,6 +83,9 @@ private:
     void drawAssistantPanel();
     void drawConsolePanel();
     void drawProjectSettings();
+    // The Unsaved Changes dialog (F-01, srs.fr.15.22) while the scenes ask for it.
+    void drawUnsavedChangesDialog();
+    void drawToasts();
     // Turns an AI-and-Privacy request from the assistant entry points into the settings window.
     void openRequestedProjectSettings();
 
@@ -73,6 +99,14 @@ private:
     IExternalCodeEditor& externalEditor_;
     IEntityNavigator& entityNavigator_;
     AiPrivacySettingsController* aiSettings_;
+    SceneWorkspace* scenes_ = nullptr;
+    ToastQueue* toasts_ = nullptr;
+    UndoHistory* history_ = nullptr;
+    struct ShownToast {
+        Toast toast;
+        std::chrono::steady_clock::time_point until;
+    };
+    std::vector<ShownToast> shownToasts_;
     CloseEditor closeEditor_;
     SetTitle setTitle_;
     Platform platform_;

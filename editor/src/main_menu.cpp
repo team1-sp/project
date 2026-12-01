@@ -61,14 +61,47 @@ Menu fileMenu(IEditorActions& actions) {
     exit.command.run = [&actions] { actions.exit(); };
     exit.separatorBefore = true;
 
+    const auto canOpen = [&actions] { return actions.canOpenScenes(); };
+    const auto canSave = [&actions] { return actions.canSaveScene(); };
+
+    MenuEntry newScene = notBuilt("New Scene", ctrl(Key::N));
+    newScene.command.enabled = canOpen;
+    newScene.command.run = [&actions] { actions.newScene(); };
+
+    MenuEntry openScene = notBuilt("Open Scene...", ctrl(Key::O));
+    openScene.command.enabled = canOpen;
+    openScene.command.run = [&actions] { actions.openScene(); };
+
+    // srs.fr.15.4: the last opened scenes, most recent first; disabled while the list is empty.
+    MenuEntry openRecent = submenu("Open Recent", {});
+    openRecent.submenuSource = [&actions] {
+        std::vector<MenuEntry> entries;
+        for (const std::string& name : actions.recentScenes()) {
+            MenuEntry entry;
+            entry.command.label = name;
+            entry.command.enabled = always;
+            entry.command.run = [&actions, name] { actions.openRecentScene(name); };
+            entries.push_back(std::move(entry));
+        }
+        return entries;
+    };
+
+    MenuEntry save = notBuilt("Save", ctrl(Key::S), true);
+    save.command.enabled = canSave;
+    save.command.run = [&actions] { actions.saveScene(); };
+
+    MenuEntry saveAs = notBuilt("Save As...", ctrlShift(Key::S));
+    saveAs.command.enabled = canSave;
+    saveAs.command.run = [&actions] { actions.saveSceneAs(); };
+
     return Menu{"File",
                 {
-                    notBuilt("New Scene", ctrl(Key::N)),
-                    notBuilt("Open Scene...", ctrl(Key::O)),
+                    std::move(newScene),
+                    std::move(openScene),
                     notBuilt("Open Scene Additive..."),
-                    submenu("Open Recent", {}),
-                    notBuilt("Save", ctrl(Key::S), true),
-                    notBuilt("Save As...", ctrlShift(Key::S)),
+                    std::move(openRecent),
+                    std::move(save),
+                    std::move(saveAs),
                     notBuilt("New Project...", std::nullopt, true),
                     notBuilt("Open Project..."),
                     notBuilt("Build Settings...", ctrlShift(Key::B), true),
@@ -84,10 +117,21 @@ Menu editMenu(IEditorActions& actions) {
     projectSettings.command.enabled = always;
     projectSettings.command.run = [&actions] { actions.openAiPrivacySettings(); };
     projectSettings.separatorBefore = true;
+
+    MenuEntry undo = notBuilt("Undo", ctrl(Key::Z));
+    undo.command.enabled = [&actions] { return actions.canUndo(); };
+    undo.command.run = [&actions] { actions.undo(); };
+    undo.command.labelSource = [&actions] { return actions.undoLabel(); };
+
+    MenuEntry redo = notBuilt("Redo", ctrl(Key::Y));
+    redo.command.enabled = [&actions] { return actions.canRedo(); };
+    redo.command.run = [&actions] { actions.redo(); };
+    redo.command.labelSource = [&actions] { return actions.redoLabel(); };
+
     return Menu{"Edit",
                 {
-                    notBuilt("Undo", ctrl(Key::Z)),
-                    notBuilt("Redo", ctrl(Key::Y)),
+                    std::move(undo),
+                    std::move(redo),
                     notBuilt("Cut", ctrl(Key::X), true),
                     notBuilt("Copy", ctrl(Key::C)),
                     notBuilt("Paste", ctrl(Key::V)),

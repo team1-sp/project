@@ -42,6 +42,10 @@ bool Command::isEnabled() const {
     return enabled && run && enabled();
 }
 
+std::string Command::shownLabel() const {
+    return labelSource ? labelSource() : label;
+}
+
 std::optional<Shortcut> Command::shortcutOn(Platform platform) const {
     if (platform == Platform::MacOS && macosShortcut) {
         return macosShortcut;

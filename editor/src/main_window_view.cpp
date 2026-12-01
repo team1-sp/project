@@ -99,6 +99,11 @@ MainWindowView::MainWindowView(EditorSession& session, EditorStatus& status, Con
     , toolbar_(buildToolbar(*this)) {
 }
 
+void MainWindowView::setScenes(SceneWorkspace* scenes, ToastQueue* toasts) {
+    scenes_ = scenes;
+    toasts_ = toasts;
+}
+
 void MainWindowView::draw() {
     if (frameIndex_ == 0) {
         // Saved layouts come with the layout stories; until then every start shows the Default
@@ -111,6 +116,11 @@ void MainWindowView::draw() {
         status_.aiService = aiSettings_->connectionState() == ConnectionState::Connected
                                 ? AiServiceState::Connected
                                 : AiServiceState::Offline;
+    }
+    // Closing the main window asked for the unsaved-changes check (srs.fr.14.3).
+    if (session_.isUnsavedChangesDialogRequested()) {
+        session_.clearUnsavedChangesDialogRequest();
+        exit();
     }
     updateTitle();
     for (const Menu& menu : menus_) {
@@ -131,14 +141,187 @@ void MainWindowView::draw() {
     drawPanels();
     openRequestedProjectSettings();
     drawProjectSettings();
+    drawUnsavedChangesDialog();
+    drawToasts();
     if (frameIndex_ < 2) {
         ++frameIndex_;
     }
 }
 
 void MainWindowView::exit() {
+    if (scenes_ != nullptr) {
+        scenes_->runAfterUnsavedCheck([this] {
+            if (closeEditor_) {
+                closeEditor_();
+            }
+        });
+        return;
+    }
     if (session_.confirmClose() && closeEditor_) {
         closeEditor_();
+    }
+}
+
+bool MainWindowView::canOpenScenes() const {
+    return scenes_ != nullptr && !scenes_->unsavedPrompt();
+}
+
+void MainWindowView::newScene() {
+    if (canOpenScenes()) {
+        scenes_->newScene();
+    }
+}
+
+void MainWindowView::openScene() {
+    if (canOpenScenes()) {
+        scenes_->openScene();
+    }
+}
+
+std::vector<std::string> MainWindowView::recentScenes() const {
+    return scenes_ != nullptr ? scenes_->recentScenes() : std::vector<std::string>{};
+}
+
+void MainWindowView::openRecentScene(const std::string& name) {
+    if (canOpenScenes()) {
+        scenes_->openRecent(name);
+    }
+}
+
+bool MainWindowView::canSaveScene() const {
+    return canOpenScenes() && scenes_->hasScene();
+}
+
+void MainWindowView::saveScene() {
+    if (canSaveScene()) {
+        (void)scenes_->save();
+    }
+}
+
+void MainWindowView::saveSceneAs() {
+    if (canSaveScene()) {
+        scenes_->saveAs();
+    }
+}
+
+bool MainWindowView::canUndo() const {
+    return history_ != nullptr && canOpenScenes() && history_->canUndo();
+}
+
+std::string MainWindowView::undoLabel() const {
+    return history_ != nullptr ? history_->undoLabel() : std::string("Undo");
+}
+
+void MainWindowView::undo() {
+    if (canUndo()) {
+        history_->undo();
+    }
+}
+
+bool MainWindowView::canRedo() const {
+    return history_ != nullptr && canOpenScenes() && history_->canRedo();
+}
+
+std::string MainWindowView::redoLabel() const {
+    return history_ != nullptr ? history_->redoLabel() : std::string("Redo");
+}
+
+void MainWindowView::redo() {
+    if (canRedo()) {
+        history_->redo();
+    }
+}
+
+void MainWindowView::drawUnsavedChangesDialog() {
+    constexpr const char* title = "Unsaved Changes";
+    if (scenes_ == nullptr || !scenes_->unsavedPrompt()) {
+        return;
+    }
+    if (!ImGui::IsPopupOpen(title)) {
+        ImGui::OpenPopup(title);
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    ImGui::TextUnformatted("Do you want to save the changes to these items?");
+    for (const std::string& item : *scenes_->unsavedPrompt()) {
+        ImGui::BulletText("%s", item.c_str());
+    }
+    ImGui::Spacing();
+    std::optional<UnsavedChoice> choice;
+    if (ImGui::Button("Save")) {
+        choice = UnsavedChoice::Save;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Don't Save")) {
+        choice = UnsavedChoice::DontSave;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+        choice = UnsavedChoice::Cancel;
+    }
+    if (choice) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+    if (choice) {
+        // After EndPopup: the answer may open a file dialog or close the Editor.
+        scenes_->answerUnsavedPrompt(*choice);
+    }
+}
+
+void MainWindowView::drawToasts() {
+    using Clock = std::chrono::steady_clock;
+    constexpr std::chrono::seconds infoTime{3};
+    constexpr std::chrono::seconds errorTime{6};
+    const Clock::time_point now = Clock::now();
+    if (toasts_ != nullptr) {
+        for (Toast& toast : toasts_->takePending()) {
+            // Every toast also goes to the Console, so it can be read after it is gone.
+            std::string line = toast.text;
+            for (const std::string& detail : toast.details) {
+                line += "\n  " + detail;
+            }
+            engine::LogEntry entry;
+            entry.severity = toast.kind == ToastKind::Error ? engine::LogSeverity::Error
+                                                            : engine::LogSeverity::Info;
+            entry.message = std::move(line);
+            console_.write(std::move(entry));
+            const Clock::time_point until =
+                now + (toast.kind == ToastKind::Error ? errorTime : infoTime);
+            shownToasts_.push_back({std::move(toast), until});
+        }
+    }
+    std::erase_if(shownToasts_, [now](const ShownToast& shown) { return shown.until <= now; });
+
+    constexpr float margin = 16.0F;
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    float bottom = viewport->WorkPos.y + viewport->WorkSize.y - margin;
+    int index = 0;
+    for (auto shown = shownToasts_.rbegin(); shown != shownToasts_.rend(); ++shown) {
+        ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - margin, bottom),
+                                ImGuiCond_Always, ImVec2(1.0F, 1.0F));
+        ImGui::SetNextWindowBgAlpha(0.92F);
+        const std::string name = "##toast" + std::to_string(index++);
+        constexpr ImGuiWindowFlags flags =
+            ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+            ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDocking;
+        if (ImGui::Begin(name.c_str(), nullptr, flags)) {
+            if (shown->toast.kind == ToastKind::Error) {
+                ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "%s",
+                                   shown->toast.text.c_str());
+            } else {
+                ImGui::TextUnformatted(shown->toast.text.c_str());
+            }
+            for (const std::string& detail : shown->toast.details) {
+                ImGui::TextDisabled("%s", detail.c_str());
+            }
+            bottom -= ImGui::GetWindowHeight() + 8.0F;
+        }
+        ImGui::End();
     }
 }
 
@@ -235,14 +418,21 @@ void MainWindowView::drawMenuEntries(const std::vector<MenuEntry>& entries) {
         }
         const char* label = entry.command.label.c_str();
         if (entry.isSubmenu) {
-            if (ImGui::BeginMenu(label, !entry.submenu.empty())) {
-                drawMenuEntries(entry.submenu);
+            const std::vector<MenuEntry> items =
+                entry.submenuSource ? entry.submenuSource() : entry.submenu;
+            if (ImGui::BeginMenu(label, !items.empty())) {
+                drawMenuEntries(items);
                 ImGui::EndMenu();
             }
             continue;
         }
         const std::optional<Shortcut> shortcut = entry.command.shortcutOn(platform_);
         const std::string shortcutLabel = shortcut ? shortcutText(*shortcut, platform_) : "";
+        // A changing label ("Undo Move Player") keeps the item's ID through "###".
+        const std::string shownLabel =
+            entry.command.labelSource ? entry.command.shownLabel() + "###" + entry.command.label
+                                      : entry.command.label;
+        label = shownLabel.c_str();
         // A disabled item is drawn in muted text and does not highlight under the mouse
         // (srs.fr.14.5).
         if (ImGui::MenuItem(label, shortcutLabel.c_str(), false, entry.command.isEnabled())) {

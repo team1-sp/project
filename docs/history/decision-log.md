@@ -1569,3 +1569,72 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `history/decision-log.md`, `history/decision-index.md`, and the renamed engineering docs (architecture, design, testing, process, troubleshooting, agents).
 - **Course documents affected (for humans):** none beyond DEC-160.1; any SRS-B figure showing the toolbar mode switch still says "Normal".
 - **Supersedes / Related:** DEC-160.1.
+
+### DEC-80.1 — The Editor opens a project from `--project <folder>`, with `aegis.project`, `Assets/` and a per-user area `.aegis/user/`
+- **Date:** 2026-12-01
+- **Status:** Accepted (the per-user area decided by a human; the rest carried by the US-15.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger: do the enabling step as the first commit of the US-15.1 branch (2026-11-23), per-user area inside the project (2026-11-22)   **Recorded by:** claude-code/opus-5.5/us-15.1
+- **Human's words:** chose "Inside the project: .aegis/user/" over "OS app-data folder" on a decision card (2026-11-22); "OKey then can you start on US15-1" (2026-12-01).
+- **Context:** no Increment 1 story opens a project (EP-13 is not in Increment 1), but srs.fr.15.1, 14.1, 17.9 and 33.21 assume one is open, and the AI Assistant had no per-user area for its chats and settings.
+- **Decision:**
+  1. `editor --project <folder>` opens the project in the folder. A folder without `aegis.project`, also one that does not exist yet, becomes a new project named after the folder, with a random 32-digit hexadecimal ID. Without the option no project is open. The Project Hub (US-13.3) replaces the option later.
+  2. `aegis.project` (srs.fr.13.29) is JSON: `format` `"aegis-project"`, `version` 1, `id`, `name` and `editorIdWatermark`, the project's Editor ID watermark of srs.fr.2.62. Members a build does not know are kept when it rewrites the file, which it does through a temporary file.
+  3. `<project>/Assets/` holds the project's assets; the scene file pickers start there.
+  4. `<project>/.aegis/user/` is this user's area of the project (AI and Privacy settings, chats, recent scenes). The Editor writes a `.gitignore` of `*` into it, so git never picks it up.
+  5. Window-free `editor::ProjectPaths` (implements `aegis::assistant::UserProjectPaths`) and `openProjectFolder()` in `editor_core`. With a project open, the AI Assistant's chats live in its per-user area, the chat follows its AI and Privacy settings, and Project Settings shows the AI and Privacy controls (US-33.5's store, request runner and controller). Test Connection uses the gRPC AgentBridge when the build has `AEGIS_WITH_GRPC_BRIDGE`, otherwise it reports the service as unavailable.
+- **Rationale:** the smallest step that gives US-15.1 and the AI settings a real project without building the Project Hub, and without an SRS-B scope change.
+- **Consequences:** to try the Editor with a project, start it with `--project`. srs.fr.13.20 ("Not an Aegis project") applies to the Hub, not to this developer option.
+- **Docs updated:** `editor/src/main.cpp` usage comment, `docs/agents/state/current-status.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-048 (the editor hosts the engine), US-33.5, US-13.3.
+
+### DEC-80.2 — How the Editor creates, opens and saves scenes in Increment 1
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-15.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-15.1 (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-15.1
+- **Human's words:** "OKey then can you start on US15-1."
+- **Context:** US-15.1 needs a World in the Editor, a Camera, the Unsaved Changes dialog (F-01, US-15.3) and toasts (US-35.3), and the last two are not Increment 1 stories. The SRS leaves open whether a new scene counts as unsaved and how a never-saved scene takes part in Save As.
+- **Decision:**
+  1. The Editor has one ECS World (core, physics and input components) behind `EcsSimulation`, with no systems in Edit mode. `editor::SceneWorkspace` in `editor_core` holds the loaded scene; Increment 1 loads one scene at a time, so the items of srs.fr.15.24 are that scene or none.
+  2. New Scene's Camera is an entity named "Camera" with a Position; the Camera component comes with US-4.2.
+  3. A new scene starts with unsaved changes ("Untitled*"), because its Camera is in no file; closing or replacing it asks first.
+  4. Open Scene shows the file picker first and applies the unsaved-changes check only when a file was picked, so cancelling the picker never asks. A file that cannot be loaded is checked in a scratch World first, so the loaded scene stays.
+  5. Save As of a scene that was never saved is its first save and keeps the entity IDs; Save As of a saved scene writes copies with new IDs (srs.fr.2.84) and loads them in place of the old scene.
+  6. The recent scenes are kept per user in `<project>/.aegis/user/recent-scenes.json`, by asset name (path relative to the project).
+  7. Until US-15.3 and US-35.3: a minimal Unsaved Changes dialog (item list; Save, Don't Save, Cancel; Save goes on only when every save succeeded) and minimal toasts in the bottom-right corner (3 s, errors 6 s), each also written to the Console. Closing the main window and File > Exit use the same dialog.
+  8. An unsaved scene's asset ID is `assetIdFromName("untitled:<n>")`; a saved scene's is the hash of its asset name.
+- **Rationale:** the smallest set of choices that meets srs.fr.15.1 to 15.10 and never loses unsaved work without asking.
+- **Consequences:** US-15.3 and US-35.3 replace the minimal dialog and toasts. US-18.x and US-22.x call `SceneWorkspace::markChanged()` when they change the scene. A native file picker blocks the main window while it is open, so the Console may report that the simulation ran slower than real time.
+- **Docs updated:** `docs/agents/state/current-status.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-80.1, DEC-49.1 (scene file format), DEC-51.1 (stable IDs).
+
+### DEC-80.3 — nativefiledialog-extended v1.4.1 opens the operating system's file pickers
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-01   **Recorded by:** claude-code/opus-5.5/us-15.1
+- **Human's words:** chose "nativefiledialog-extended" over "tinyfiledialogs" and "No library: in-app picker" on a decision card asking which library should open the OS file picker for Open Scene and Save As.
+- **Context:** srs.fr.15.2 and 15.9 ask for the operating system's file picker; raylib and Dear ImGui have none. A new library is a decision (S-5, coding-standards §6).
+- **Decision:** nativefiledialog-extended v1.4.1 (zlib licence), fetched like the other libraries, only when raylib is on, and linked only into the editor executable (`NativeSceneFileDialogs`). Its submodules are not fetched and its Wayland support is off (raylib's window is X11 on Linux); on Linux it needs GTK 3.
+- **Rationale:** real Windows and macOS dialogs through their native APIs, and a CMake target like the other dependencies.
+- **Consequences:** a Linux build with raylib needs `libgtk-3-dev`. The headless preset does not fetch it.
+- **Docs updated:** `cmake/Dependencies.cmake`, `docs/agents/state/current-status.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-063 (Dear ImGui), DEC-023 (dependencies).
+
+### DEC-82.1 — Undo steps are snapshots of the loaded scene before and after each user action
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-16.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-16.1 stacked on US-15.1 (2026-12-01); the design is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-16.1
+- **Human's words:** "Better yet, can you work on also US-16.1 and US-17.2 in paralel and as a stack."
+- **Context:** srs.fr.16.1 puts every change to entities, components, field values, hierarchy and scene membership on one history; no Increment 1 editing command exists yet (US-18.x and US-22.x add them).
+- **Decision:**
+  1. `editor::UndoHistory` (window-free, `editor_core`) records one step per user action through `perform(name, change)`: the loaded scene's state before and after the change (`SceneState`: each entity's ID, name, flags, tag, layer, parent and component bytes, in hierarchy order). Undo and redo destroy the scene's entities and recreate the other state with the same IDs (srs.fr.2.105), then mark the scene as changed.
+  2. Edit > Undo and Redo (Ctrl+Z, Ctrl+Y) name the step ("Undo Move Player", srs.fr.16.4) and are disabled while their stack is empty.
+  3. New Scene, Open Scene and Open Recent clear the history; Save As remaps every step to the new entity IDs, entity references included (srs.fr.16.5, 16.22).
+  4. Undoing back to the saved state still leaves the scene marked as changed.
+- **Rationale:** one generic step type covers every kind of scene change the later stories make, without a command class per change; Increment 1 scenes are small, so a whole-scene snapshot per step is cheap.
+- **Consequences:** editing stories wrap each user action in `UndoHistory::perform()`. The history has no size limit yet; a later story can cap it or move to per-entity steps if scenes grow. Prefab, data asset and Input Map steps (srs.fr.16.1) come with their stories.
+- **Docs updated:** none beyond this entry and the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-80.2.

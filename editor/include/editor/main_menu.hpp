@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,24 @@ public:
 
     // File > Exit: applies the unsaved-changes check, then closes the Editor (srs.fr.15.15).
     virtual void exit() = 0;
+    // The File menu's scene commands (US-15.1). New and Open need an open project; Save and
+    // Save As need a loaded scene. Without a project they are unavailable, which is the default.
+    [[nodiscard]] virtual bool canOpenScenes() const { return false; }
+    virtual void newScene() {}
+    virtual void openScene() {}
+    // File > Open Recent: asset names, most recent first (srs.fr.15.4).
+    [[nodiscard]] virtual std::vector<std::string> recentScenes() const { return {}; }
+    virtual void openRecentScene(const std::string& /*name*/) {}
+    [[nodiscard]] virtual bool canSaveScene() const { return false; }
+    virtual void saveScene() {}
+    virtual void saveSceneAs() {}
+    // Edit > Undo and Redo (US-16.1). The labels name the change (srs.fr.16.4).
+    [[nodiscard]] virtual bool canUndo() const { return false; }
+    [[nodiscard]] virtual std::string undoLabel() const { return "Undo"; }
+    virtual void undo() {}
+    [[nodiscard]] virtual bool canRedo() const { return false; }
+    [[nodiscard]] virtual std::string redoLabel() const { return "Redo"; }
+    virtual void redo() {}
     // Opens the panel, or brings it to the front if it is open (srs.fr.14.22).
     virtual void showPanel(Panel panel) = 0;
     virtual void openAssistant() = 0;
@@ -50,6 +69,9 @@ struct MenuEntry {
     // as File > Open Recent with no recent scene, is disabled.
     bool isSubmenu = false;
     std::vector<MenuEntry> submenu;
+    // For a submenu whose entries change, such as File > Open Recent: called each time the
+    // submenu is drawn, in place of `submenu`.
+    std::function<std::vector<MenuEntry>()> submenuSource;
     // Draws a separator line above the entry.
     bool separatorBefore = false;
 };
