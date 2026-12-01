@@ -53,7 +53,8 @@ public:
     // command before it destroyed or adding a component the entity already has, is skipped with
     // a warning naming the entity. An entity created and destroyed in the same buffer, with no
     // child parented to it there, never appears: its slot is freed, its ID is never used again
-    // and no observer is told.
+    // and no observer is told. Afterwards every component field that refers to an entity
+    // destroyed here holds noEntity (srs.fr.2.44, D-18).
     void playback();
 
 private:

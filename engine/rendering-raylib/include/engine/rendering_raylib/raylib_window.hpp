@@ -1,7 +1,10 @@
 #pragma once
 
+#include <array>
 #include <memory>
+#include <span>
 #include <string>
+#include <vector>
 
 #include "engine/core/window.hpp"
 
@@ -28,7 +31,12 @@ public:
     // the request at the next poll, so a request the application does not confirm is dropped.
     [[nodiscard]] bool shouldClose() const override;
     // Polls the operating system's events. The only input poll of a render frame (DEC-051).
+    // Then compares every key the Input Map can bind with its state after the previous poll:
+    // each one that went down or up is a key event, in key order, and key repeat is none
+    // (srs.fr.5.24). raylib reports key state per poll, so a key pressed and released between
+    // two polls is not seen.
     void collectInput() override;
+    [[nodiscard]] std::span<const KeyEvent> keyEvents() const override { return keyEvents_; }
     void beginFrame() override;
     // Swaps the buffers, then waits until 1 / targetFramesPerSecond has passed since the
     // previous presentFrame().
@@ -43,6 +51,8 @@ private:
     double targetFrameSeconds_;
     // raylib time, in seconds, at the end of the previous presentFrame().
     double lastPresentSeconds_;
+    std::array<bool, keyCount> keyDown_{};
+    std::vector<KeyEvent> keyEvents_;
 };
 
 } // namespace engine::rendering_raylib

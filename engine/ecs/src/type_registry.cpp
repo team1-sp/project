@@ -13,6 +13,33 @@ bool idLess(const std::pair<TypeId, std::uint32_t>& entry, TypeId id) {
     return entry.first < id;
 }
 
+// The problems of one component or event type: descriptions (srs.fr.2.38), duplicate field names
+// and data members that were not registered as fields.
+void checkType(std::string_view kind, const std::string& name, const std::string& description,
+               const std::vector<FieldInfo>& fields, std::size_t memberCount,
+               std::vector<std::string>& problems) {
+    if (description.empty()) {
+        problems.push_back(std::string(kind) + " " + name + " has no description");
+    }
+    for (std::size_t f = 0; f < fields.size(); ++f) {
+        const FieldInfo& field = fields[f];
+        if (field.description.empty()) {
+            problems.push_back("field " + name + "." + field.name + " has no description");
+        }
+        for (std::size_t g = 0; g < f; ++g) {
+            if (fields[g].name == field.name) {
+                problems.push_back(std::string(kind) + " " + name + " has two fields named " +
+                                   field.name);
+            }
+        }
+    }
+    if (fields.size() != memberCount) {
+        problems.push_back(std::string(kind) + " " + name + " has " + std::to_string(memberCount) +
+                           " data members but " + std::to_string(fields.size()) +
+                           " registered fields");
+    }
+}
+
 } // namespace
 
 TypeRegistry::TypeRegistry() {
@@ -51,29 +78,23 @@ void TypeRegistry::finalize() {
     for (std::size_t i = 0; i < components_.size(); ++i) {
         const ComponentTypeInfo& info = components_[i];
         names.push_back(info.name);
-        if (info.description.empty()) {
-            problems.push_back("component " + info.name + " has no description");
-        }
-        for (std::size_t f = 0; f < info.fields.size(); ++f) {
-            const FieldInfo& field = info.fields[f];
-            if (field.description.empty()) {
-                problems.push_back("field " + info.name + "." + field.name + " has no description");
-            }
-            for (std::size_t g = 0; g < f; ++g) {
-                if (info.fields[g].name == field.name) {
-                    problems.push_back("component " + info.name + " has two fields named " +
-                                       field.name);
-                }
-            }
-        }
-        if (info.fields.size() != cppTypes_[i].memberCount) {
-            problems.push_back("component " + info.name + " has " +
-                               std::to_string(cppTypes_[i].memberCount) + " data members but " +
-                               std::to_string(info.fields.size()) + " registered fields");
-        }
+        checkType("component", info.name, info.description, info.fields, cppTypes_[i].memberCount,
+                  problems);
         for (std::size_t j = 0; j < i; ++j) {
             if (components_[j].id == info.id && components_[j].name != info.name) {
                 problems.push_back("components " + components_[j].name + " and " + info.name +
+                                   " have the same name hash");
+            }
+        }
+    }
+    for (std::size_t i = 0; i < events_.size(); ++i) {
+        const EventTypeInfo& info = events_[i];
+        names.push_back(info.name);
+        checkType("event", info.name, info.description, info.fields, eventCppTypes_[i].memberCount,
+                  problems);
+        for (std::size_t j = 0; j < i; ++j) {
+            if (events_[j].id == info.id && events_[j].name != info.name) {
+                problems.push_back("events " + events_[j].name + " and " + info.name +
                                    " have the same name hash");
             }
         }
@@ -109,6 +130,22 @@ void TypeRegistry::finalize() {
         byId_.emplace_back(info.id, info.index);
     }
     std::sort(byId_.begin(), byId_.end());
+    eventById_.clear();
+    for (const EventTypeInfo& info : events_) {
+        eventById_.emplace_back(info.id, info.index);
+    }
+    std::sort(eventById_.begin(), eventById_.end());
+    entityReferences_.clear();
+    for (const ComponentTypeInfo& info : components_) {
+        if (info.builtIn) {
+            continue; // the Hierarchy links are kept by the hierarchy code
+        }
+        for (const FieldInfo& field : info.fields) {
+            if (field.type == FieldType::EntityRef) {
+                entityReferences_.push_back(EntityReferenceField{info.index, field.offset});
+            }
+        }
+    }
     finalized_ = true;
 }
 
@@ -118,6 +155,19 @@ const ComponentTypeInfo* TypeRegistry::find(TypeId id) const {
         return at != byId_.end() && at->first == id ? &components_[at->second] : nullptr;
     }
     for (const ComponentTypeInfo& info : components_) {
+        if (info.id == id) {
+            return &info;
+        }
+    }
+    return nullptr;
+}
+
+const EventTypeInfo* TypeRegistry::findEvent(TypeId id) const {
+    if (finalized_) {
+        const auto at = std::lower_bound(eventById_.begin(), eventById_.end(), id, idLess);
+        return at != eventById_.end() && at->first == id ? &events_[at->second] : nullptr;
+    }
+    for (const EventTypeInfo& info : events_) {
         if (info.id == id) {
             return &info;
         }
@@ -140,7 +190,7 @@ const EnumInfo* TypeRegistry::findEnum(std::string_view name) const {
 }
 
 std::unique_ptr<IComponentPool> TypeRegistry::makePool(const ComponentTypeInfo& info) const {
-    return cppTypes_[info.index].makePool(!info.alwaysEnabled);
+    return cppTypes_[info.index].makePool(!info.alwaysEnabled, info.tracksWrites);
 }
 
 void TypeRegistry::checkOpen(std::string_view operation) const {
@@ -162,6 +212,7 @@ void registerCoreComponents(TypeRegistry& types) {
     types.component<PositionComponent>()
         .describe("Where the entity is in the world: position, rotation and scale (meters, y up).")
         .alwaysEnabled()
+        .tracksWrites()
         .field("x", &PositionComponent::xMeters, Unit::Meters, "Horizontal position")
         .field("y", &PositionComponent::yMeters, Unit::Meters, "Vertical position, up is positive")
         .field("rotation", &PositionComponent::rotationRadians, Unit::Radians,
@@ -171,6 +222,7 @@ void registerCoreComponents(TypeRegistry& types) {
     types.component<VelocityComponent>()
         .describe("How fast the entity moves; the physics body owns it for dynamic bodies.")
         .alwaysEnabled()
+        .tracksWrites()
         .field("x", &VelocityComponent::xMetersPerSecond, Unit::MetersPerSecond,
                "Horizontal velocity")
         .field("y", &VelocityComponent::yMetersPerSecond, Unit::MetersPerSecond,

@@ -4,176 +4,6 @@
 
 ---
 
-### HND-042 — Merge `main` (US-33.1 #145, #147) into the US-33.2 branch
-- **Date:** 2026-11-22
-- **Agent:** claude-code/opus-5.5/119-merge-main
-- **Task:** TASK-025, GitHub #119, PR #146
-- **Result:** `main` holds #145 squash-merged, so its commits look new to git. Merged `main` with
-  only the changes `main` has beyond `a6af34c` (the US-33.1 version already in this branch): #145's
-  fix `462ca5a` (AI Settings opens the shell without a project) and #147's git hooks. Code applied
-  without conflicts. Renumbered this branch's handoff entries to HND-040/HND-041 because `main`
-  uses HND-037 (#145) and HND-039 (#147).
-- **Verified:** see the merge commit's CI run.
-- **Next:** CI and human review of PR #146.
-
----
-
-### HND-148.1 — Collision-free record ids and union merges for the append-only logs
-- **Date:** 2026-11-22
-- **Agent:** claude-code/opus-5.5/148-ids
-- **Task:** PR #148 (no issue)
-- **Goal:** stop parallel PRs from taking the same record id, and stop append-only logs from conflicting on local merges (DEC-148.1).
-- **Result:** Done, awaiting review of PR #148.
-- **Files changed:** `tools/check_ids.py`, `.github/workflows/ci.yml`, `.gitattributes`, `.githooks/pre-commit`, `.github/pull_request_template.md`, `CONTRIBUTING.md`, `docs/guidelines/{documentation-rules,git-workflow}.md`, `docs/agents/{AGENT-PROTOCOL,communication-protocol}.md`, `docs/agents/templates/*`, `docs/history/{decision-log,genai-usage-log}.md`.
-- **Verified:** `check_ids.py` on the repo; with fake pull_request events (matching and wrong numbers, old-form, malformed and duplicate ids); a local merge of two branches that both append to `handoff-log.md` completes without a conflict.
-- **Not verified:** the CI step on GitHub until this PR's run.
-- **Next:** review of PR #148. TASK ids stay as `TASK-<issue #>` (Işık Dönger, 2026-11-22). `current-status.md`/`task-board.md` conflicts are a separate later decision.
-- **Traps:** this is the first entry in the new form, so the index now mixes old and new ids.
-- **Records:** DEC-148.1, HND-148.1.
-
----
-
-### HND-149.1 — Retire the task board and make current-status.md increment-level
-- **Date:** 2026-11-22
-- **Agent:** claude-code/opus-5.5/148-ids
-- **Work:** PR #149 (no issue), stacked on PR #148
-- **Goal:** stop `task-board.md` and `current-status.md` from conflicting between parallel PRs (DEC-149.1).
-- **Result:** Done, awaiting review of PR #149.
-- **Files changed:** see the `Docs updated` list of DEC-149.1.
-- **Verified:** `tools/check_ids.py .` and `tools/check_md_links.py .` pass; grep for `task-board`/`TASK-` leaves only history and the archive.
-- **Not verified:** the new current-status.md "What exists" table was written from the folder layout and the decision log, not from a build.
-- **Next:** merge #148 first, then #149. `plan.md` is stale and needs its own update.
-- **Traps:** claims are now the issue's assignee; don't recreate a task file.
-- **Records:** DEC-149.1, HND-149.1, Q-015 answered.
-
----
-
-### HND-151.1 — Remove the advisor as a code owner
-- **Date:** 2026-11-22
-- **Agent:** claude-code/opus-5.5/148-ids
-- **Work:** PR #151 (no issue)
-- **Result:** Done, awaiting review. `.github/CODEOWNERS` lists only `@isikdonger` (DEC-151.1); CONTRIBUTING and git-workflow updated.
-- **Verified:** `tools/check_ids.py` and `tools/check_md_links.py` pass.
-- **Not verified:** that GitHub stops requesting the advisor's review; check on the next PR after merge.
-- **Next:** if the advisor should also lose repository access, that is a repository setting (Settings → Collaborators), not part of this PR.
-- **Records:** DEC-151.1, HND-151.1.
-
----
-
-### HND-46.1 — Entities, IDs, the hierarchy and the command buffer (US-2.1)
-- **Date:** 2026-11-23
-- **Agent:** claude-code/opus-5.5/us-2.1
-- **Work:** US-2.1 #46 on `feat/us-2.1-create-destroy-entities`; pull request not opened yet
-- **Goal:** srs.fr.2.1 to 2.5: create and destroy entities at runtime with IDs that are never given to another entity, destruction requests that take effect at the end of the phase, destroying with all descendants, and a name, enabled flag, tag, layer and optional parent for every entity.
-- **Result:** Done. New target `engine::ecs` (`engine/ecs/`, links only `engine::core`): `Entity`, `EntityTable`, the sorted sparse-set `ComponentPool<T>`, `FixedString`, `AssetId`, `TagId`, the built-in Name, EntityInfo and Hierarchy components, `World` (create, destroy, find, idOf, enabled flag, setParent, beginRun, observers, log sink) and `CommandBuffer` (createEntity, destroy, setParent, playback).
-- **Files changed:** `engine/ecs/**`, `engine/CMakeLists.txt`, `engine/core/include/engine/core/entity_id.hpp` (SRS number), `tests/unit/ecs/**`, `tests/CMakeLists.txt`, `docs/design/ecs-api-design.md`, `docs/design/ecs-design.md`, `docs/agents/state/current-status.md`, `docs/guidelines/repository-structure.md`, `docs/history/decision-log.md`.
-- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 332/332 and 319/319; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `tools/check_md_links.py` and `tools/check_includes.py` pass.
-- **Not verified:** GCC and Apple Clang (CI runs them); a slot's generation wrapping around (it takes 2^32 destructions of one slot; the code retires such a slot).
-- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
-- **Next:**
-  1. US-2.2 on `feat/us-2.2-add-remove-components`, stacked on this branch: the type registry and reflection, general `add`/`remove`/`get`/`has`/`tryGet`, component enabled flags (DEC-46.3) and `CommandBuffer` add/remove; `World` then takes `const TypeRegistry&` (design §5).
-  2. US-2.3 backs `ISimulation::runPhase()` with the ECS and adds queries that skip disabled entities (srs.fr.2.15); decide there whether a disabled parent also hides its children, which the SRS does not say.
-  3. US-2.8 moves `ecs-event-bus-design.md` to the final SRS numbers and records E-1 to E-5.
-- **Traps:** the ECS design docs were written against the SRS draft of 2026-11-05; the final SRS (2026-11-14) is renumbered from about srs.fr.2.61 on (runtime IDs 2.63, destroy timing 2.116, ID range 2.104). A `CommandBuffer` must be played back: the entities it created stay alive without components until then. `World` can be neither copied nor moved, because its pool list points at its own members.
-- **Records:** DEC-46.1, DEC-46.2, DEC-46.3, DEC-46.4, HND-46.1.
-
----
-
-### HND-47.1 — Components, their descriptions and enabled flags (US-2.2)
-- **Date:** 2026-11-23
-- **Agent:** claude-code/opus-5.5/us-2.2
-- **Work:** US-2.2 #47 on `feat/us-2.2-add-remove-components`, stacked on the US-2.1 branch; pull request not opened yet
-- **Goal:** srs.fr.2.6 to 2.12: add, remove, read and change components at runtime, at most one per type, component enabled flags except for Position and Velocity, and a semantic description for each component type.
-- **Result:** Done, except the "systems that read and write it" part of srs.fr.2.12, which is derived from system declarations and comes with US-2.3 (D-8). New: `TypeId`, `TypeRegistry` with component and enum builders, the member-count check and `finalize()`; `FieldInfo`, `readField`, `writeField`; `PositionComponent`, `VelocityComponent` and `registerCoreComponents()`. `World` now takes `const TypeRegistry&`, makes one pool per type and has `add`, `remove`, `has`, `get`, `tryGet`, `setComponentEnabled`, `isComponentEnabled`, `pool(TypeId)` and `forEachComponent`; `CommandBuffer` has `add` and `remove`; observers hear about added and removed components.
-- **Files changed:** `engine/ecs/**`, `tests/unit/ecs/**`, `tests/CMakeLists.txt`, `docs/design/ecs-api-design.md`, `docs/agents/state/current-status.md`, `docs/history/decision-log.md`.
-- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 367/367 and 354/354; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `tools/check_md_links.py` and `tools/check_includes.py` pass.
-- **Not verified:** GCC and Apple Clang (CI runs them), in particular the member counter of `type_registry.hpp` under GCC.
-- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
-- **Next:**
-  1. US-2.3 on a branch stacked on this one: systems, groups and ordering, queries that skip disabled entities and components, access checks, timings, the schema's readBy/writtenBy, and the ECS behind `ISimulation::runPhase()` (DEC-46.3 scope, decided for US-2.3 on 2026-11-23).
-  2. US-2.4 on a branch stacked on this one: `.scene` files as JSON through nlohmann/json, using `forEachComponent`, `readField` and `writeField`.
-- **Traps:** the registry and every World that uses it must agree: a World keeps a reference to its registry and one pool per registered type. `World::add` sorts the pool before it returns, so take the returned reference after the call, not a pointer from before it.
-- **Records:** DEC-47.1, DEC-47.2, DEC-47.3, HND-47.1.
-### HND-152.1 — Agent docs read in tiers (decision index, handoff rotation, problems by area)
-- **Date:** 2026-11-24
-- **Agent:** claude-code/opus-5.5/6r0a
-- **Work:** PR #152 (no issue)
-- **Goal:** cut what every agent session reads at boot, as agreed with Işık Dönger (DEC-152.1).
-- **Result:** Partial — the agent-docs part is done; the bridge to the `team1-sp/docs` repo (requirements in this repo, a deliverable sync ledger, an SDD map) is waiting for the user's review and will follow in this PR.
-- **Files changed:** see the `Docs updated` list of DEC-152.1.
-- **Verified:** `python3 tools/check_ids.py .`, `python3 tools/check_md_links.py .` and `python3 tools/check_boot.py .` pass; `check_ids.py` fails as expected on a 144-character index row, a superseded row in Active, a missing problem index row, an id in both the live and archive handoff files, and 16 live handoffs; `rotate_handoffs.py` then moves the extra entries.
-- **Not verified:** the CI run itself (pull request `--base` mode) until the PR's checks finish.
-- **Next:** after the user reviews the bridge proposal, add `docs/requirements/`, `docs/sync/deliverable-changes.md` and `docs/sync/sdd-map.md` as DEC-152.2.
-- **Traps:** run `tools/rotate_handoffs.py` only when `check_ids.py` asks for it; it rewrites the live file's top. Decision rows over 120 characters fail CI.
-- **Records:** DEC-152.1, HND-152.1.
-
----
-
-### HND-152.2 — Requirements owned by the project; docs repository syncs from it
-- **Date:** 2026-11-24
-- **Agent:** claude-code/opus-5.5/6r0a
-- **Work:** PR #152 (no issue)
-- **Goal:** the bridge agreed with Işık Dönger (DEC-152.2): project owns the requirements, the docs repository rebuilds its sections with a script.
-- **Result:** Done, awaiting review. `docs/requirements/` seeded from team1-sp/docs `2ddcc2e`; `tools/check_requirements.py` in CI. The docs-repository side (markers, `tools/sync_from_project.py`, `AGENTS.md`) is a patch for the humans, not committed there.
-- **Verified:** rendering `docs/requirements/` with the draft sync script into an SRS copy with empty markers reproduced 6.1, 6.3, 6.4 and 7.1–7.6 byte for byte; `--check` reports nothing out of date against this branch and reports 6.1 after one requirement edit; `check_requirements.py` passes and fails on a wrong id and a missing `Use cases` line; `check_ids.py`, `check_md_links.py`, `check_boot.py` (48.0 KB) pass.
-- **Not verified:** the Word build from the synced Markdown (not part of this PR).
-- **Next:** the user applies the docs-repository patch and adds their docs agent workflow; SDD sources once its outline exists; decide whether requirement ids stay renumbered without gaps or become stable.
-- **Traps:** the requirement files are large; read only the epic of your story. Do not edit team1-sp/docs.
-- **Records:** DEC-152.2, HND-152.2.
-
----
-
-### HND-152.3 — Continuous requirement ids kept by a script
-- **Date:** 2026-11-24
-- **Agent:** claude-code/opus-5.5/6r0a
-- **Work:** PR #152 (no issue)
-- **Result:** Done, awaiting review. `tools/renumber_requirements.py` (DEC-152.3) and its `--check` in CI.
-- **Verified:** on a copy, one placeholder inserted in group 1 → 19 ids renumbered in 42 files, code comments followed (srs.fr.1.4 → 1.5), `check_requirements.py` and `--check` pass afterwards; deleting a referenced requirement makes the script stop and list the references. On this branch `--check` passes after fixing two stale `srs.fr.6.10` references.
-- **Next:** none for this PR beyond review.
-- **Records:** DEC-152.3, HND-152.3.
-
----
-
-### HND-152.4 — Agent playbook for requirement changes
-- **Date:** 2026-11-24
-- **Agent:** claude-code/opus-5.5/6r0a
-- **Work:** PR #152 (no issue)
-- **Result:** Done, awaiting review. `playbooks/change-requirements.md` gives agents the add / edit / remove / move steps with placeholder ids and the renumber script; rule P-13, AGENT-PROTOCOL step 10, record-decision step 7 and the requirements README point to it, so requirement changes need no hand edits.
-- **Verified:** `check_md_links.py`, `check_ids.py`, `check_boot.py` (48.8 KB), `check_requirements.py`, `renumber_requirements.py --check` pass.
-- **Records:** HND-152.4 (part of DEC-152.3).
-
----
-
-### HND-152.5 — Requirement changes from the docs repository
-- **Date:** 2026-11-24
-- **Agent:** claude-code/opus-5.5/6r0a
-- **Work:** PR #152 (no issue)
-- **Result:** Done, awaiting review (DEC-152.4). Project side: requirements README and change-requirements playbook. Docs side: `propose_to_project.py`, `srs_regions.py`, region fingerprints in `sync_from_project.py`, `AGENTS.md`, in `/mnt/project-files/docs-bridge/docs-repo-bridge.patch` (two commits, applies with `git am` on docs `2ddcc2e`).
-- **Verified:** on copies: docs edits (reword, add with placeholder + 6.4 row, remove, NFR reword) → project branch with DEC-999.1, renumber/format/id checks pass → sync rebuilds the regions with final ids, `--check` clean. Sync refuses while an edited region is unproposed.
-- **Not verified:** `--push` against GitHub (needs a real PR number).
-- **Next:** after #152 merges, the user applies the patch, runs `sync_from_project.py` once to create SYNCED_FROM, and pushes the docs repo.
-- **Records:** DEC-152.4, HND-152.5.
-
----
-
----
-
-### HND-48.1 — Systems, ordering, queries and the ECS behind the game loop (US-2.3)
-- **Date:** 2026-11-24
-- **Agent:** claude-code/opus-5.5/us-2.3
-- **Work:** US-2.3 #48 on `feat/us-2.3-register-systems-query-entities`, stacked on the US-2.2 branch; pull request not opened yet
-- **Goal:** srs.fr.2.13 to 2.18 with the scope of DEC-48.1: register systems, run them once per tick in their phase and order, groups and before/after rules, enable/disable, declarations checked on every access, timings, queries that skip disabled entities and components, and the ECS behind `ISimulation`.
-- **Result:** Done. New: `ISystem`, `SystemDescription`, `SystemAccess`, `SystemContext`, `SystemScheduler` (groups, stable order, cycle refusal, manual order, enable/disable, timings, command playback per phase), `World::each`, `single`, `createSingleton`, the query-visible enabled flag, `GameplayRandom` (PCG32), `Schema` with derived readBy/writtenBy, `EcsSimulation`. `CommandBuffer` checks the recording system's declaration and names it in warnings.
-- **Files changed:** `engine/ecs/**`, `tests/unit/ecs/**`, `tests/CMakeLists.txt`, `docs/design/ecs-api-design.md`, `docs/architecture/engine-layer.md`, `docs/agents/state/current-status.md`, `docs/history/decision-log.md`, `docs/history/decision-index.md`.
-- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 407/407 and 394/394; a headless `Application` run with `EcsSimulation` calls a system once per tick and ends with the outcome Error on an undeclared access; PCG32 matches the reference outputs for seed 42; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py`, `check_boot.py`, `check_requirements.py` and `renumber_requirements.py --check` pass.
-- **Not verified:** GCC and Apple Clang (CI runs them).
-- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
-- **Next:**
-  1. US-2.4 on a branch stacked on US-2.2: `.scene` files as JSON through nlohmann/json.
-  2. US-2.8: the event bus, `publish`/`subscribe` in `SystemContext`, handler `runsIn` in the schema, event type registration.
-  3. Hosts (editor, sandbox) switch to `EcsSimulation` in their own stories; the physics stories set its PhysicsStep function.
-- **Traps:** the agent boot files are at the 50 KB budget (`tools/check_boot.py`); this branch shortened the US-2.1/2.2 index rows to fit DEC-48.1. A system that breaks the order is not added: `add` throws.
-- **Records:** DEC-48.1, HND-48.1.
 ### HND-153.1 — Requirement changes batched through pending change files
 - **Date:** 2026-11-24
 - **Agent:** claude-code/opus-5.5/6r0a
@@ -213,3 +43,138 @@
 - **Next:** US-3.2 (#54): PhysicsStep in the game loop, PhysicsSyncOut write-back, gravity from the Physics settings. US-3.3 refines events and raycast; US-3.6 handles disabled entities and components (each() skips them, so PhysicsSyncIn creates no body for them yet).
 - **Traps:** `b2Rot_GetAngle` is approximate (research/box2d.md). The adapter always uses density 1 and overrides the mass. Changes to RigidBody or collider fields after the body exists are not applied yet (srs.fr.3.25, 3.57). The boot files were at the 50 KB budget: two current-status bullets were reworded shorter to fit the new index row.
 - **Records:** DEC-53.1, HND-53.1.
+
+---
+
+### HND-54.1 — US-3.2: the ECS and the physics world in step
+- **Date:** 2026-11-26
+- **Agent:** claude (US-3.2 session), working with Zeynep Ertürk
+- **Work:** #54 (US-3.2), stacked on the US-3.1 PR (#161).
+- **Result:** Ready for review once #161 is merged. ECS write tracking as designed in D-27: `tracksWrites()` on Position and Velocity, a `pending_` array in `ComponentPool`, marks from a system's non-const `get`/`tryGet`/`each`, `writesUntracked<…>()` and `ctx.writeUntracked`, `hasPendingWrite`/`clearPendingWrite`. `engine/ecs/transform.hpp`: `compose` (srs.fr.3.49) and `localFromWorld`. PhysicsSyncIn creates bodies at world transforms with their Velocity, applies pending Position and Velocity writes and clears the marks, and moves static and kinematic children with their parent. New PhysicsSyncOutSystem writes position (local to the parent) and velocity back untracked, skipping marked components. `connectPhysics()` wires the observer, both systems and the 1/60 s PhysicsStep.
+- **Decided by Zeynep:** parents are handled in this story (local conversion of srs.fr.3.12 and children following their parent), not left to US-3.7.
+- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 441/441 (6 write-tracking, 4 transform, 9 sync tests new); clang-format 19.1.7 clean; doc and id checks pass.
+- **Not verified:** Windows, macOS and windowed builds (CI). Gravity from the project's Physics settings (srs.fr.3.9): the settings do not exist yet (EP-27); gravity comes from `Box2DPhysicsConfig`.
+- **Next:** US-3.4 (#56) and US-3.3 (#55), both unblocked once this merges.
+- **Traps:** the CI blocker check fails for this PR until #53 closes. Merge #161 with a merge commit (it has a PR stacked on it, DEC-158.1). Spawn code that changes Position or Velocity after a body exists must call `World::markWritten` for the change to reach the body.
+- **Records:** HND-54.1.
+
+---
+
+### HND-49.1 — Save a scene to a `.scene` file and load it back (US-2.4)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-2.4
+- **Work:** US-2.4 #49 on `feat/us-2.4-save-load-scene`; pull request not opened yet
+- **Goal:** srs.fr.2.19 to 2.21: a documented, text-based `.scene` file with the entities, components, field values and parent-child relations of a scene, loaded back with the saved IDs, and unregistered component types kept as placeholders.
+- **Result:** Done. New target `engine::scene` (`saveScene`, `loadScene`, `saveSceneFile`, `loadSceneFile`) on nlohmann/json v3.12.0; the format is `docs/design/scene-file-format.md`. `World` gained type-erased `addComponent`, `component`, `setComponentEnabled`, `isComponentEnabled`, `MissingComponent` placeholders and a public `warn()`; `assetIdFromName()` hashes asset names.
+- **Files changed:** `engine/scene/**`, `engine/ecs/` (`asset_id.hpp`, `component_pool.hpp`, `missing_component.hpp`, `world.hpp`, `world.cpp`), `engine/CMakeLists.txt`, `cmake/Dependencies.cmake`, `tests/unit/scene/scene_file_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-49.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 464/464 and 451/451; save, load and save again gives the same text; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py`, `check_boot.py`, `check_requirements.py` and `renumber_requirements.py --check` pass.
+- **Not verified:** GCC and Apple Clang (CI).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-2.8 (references, event bus), then US-2.12, which adds ID remapping on load (srs.fr.2.64) and the scene's highest-ID record (srs.fr.2.62).
+- **Traps:** the agent boot files are at the 50 KB budget; the US-2.x index rows were shortened again to fit DEC-49.1. A scene's asset ID comes from the caller (the asset system), not from the file.
+- **Records:** DEC-49.1, HND-49.1.
+
+---
+
+### HND-50.1 — Safe entity references and the event bus (US-2.8)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-2.8
+- **Work:** US-2.8 #50 on `feat/us-2.8-entity-references-event-bus`, stacked on US-2.4 (#165); pull request not opened yet
+- **Goal:** srs.fr.2.42 to 2.47: entity references that are emptied when their target is destroyed, and an event bus on which systems publish typed events and subscribe to them.
+- **Result:** Done. `EventBus` (`event_bus.hpp`, `event.hpp`) owned by `World`: `TypeRegistry::event<E>()`, `SystemContext::publish` and `subscribe`, dispatch at the end of every phase before command playback, handler events at the next dispatch point, disabled subscribers skipped, only later events for new subscribers. Reference clearing after playback and `World::destroyEntity`. The schema lists event types and each subscription's `runsIn`.
+- **Files changed:** `engine/ecs/` (`event.hpp`, `event_bus.hpp`, `event_bus.cpp`, `type_registry.*`, `system_access.*`, `system_context.hpp`, `system_scheduler.*`, `schema.*`, `world.*`, `component_pool.hpp`, `command_buffer.*`, `CMakeLists.txt`), `tests/unit/ecs/` (`event_bus_test.cpp`, `entity_reference_test.cpp`, `schema_test.cpp`, `ecs_test_helpers.hpp`), `tests/unit/scene/scene_file_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-50.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 484/484 and 471/471; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
+- **Not verified:** GCC and Apple Clang (CI). `tools/check_boot.py` fails: the DEC-50.1 index row does not fit the 50 KB agent boot budget (DEC-152.1).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-2.12 (ID ranges, collision remapping on load, copy and duplicate remapping of references, srs.fr.2.62 to 2.67).
+- **Traps:** handlers run in the publishing phase with the subscriber's context, so their writes happen there; the schema's `runsIn` shows where. A subscription made in setup() receives events from the first tick; one made in a handler, from after that dispatch point.
+- **Records:** DEC-50.1, HND-50.1.
+
+---
+
+### HND-51.1 — One stable entity ID across save, load and copies (US-2.12)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-2.12
+- **Work:** US-2.12 #51 on `feat/us-2.12-stable-entity-ids`, stacked on US-2.8 and US-2.4 (#165); pull request not opened yet
+- **Goal:** srs.fr.2.62 to 2.67: Editor IDs from a watermark, runtime IDs per run, new IDs for IDs in use on load, references only inside a scene, new IDs and remapped references for copies.
+- **Result:** Done, except srs.fr.2.67 and the prefab part of 2.66, which wait for the prefab stories (EP-36). New in `engine/scene`: `EditorIdAllocator` (`editor_ids.hpp`), `copyEntities` (`entity_copy.hpp`), `SceneLoadOptions`, `highestId` in scene files, `sceneHighestId()`. srs.fr.2.63 was built in US-2.1.
+- **Files changed:** `engine/scene/**`, `tests/unit/scene/` (`editor_ids_test.cpp`, `entity_copy_test.cpp`, `scene_file_test.cpp`), `tests/CMakeLists.txt`, docs listed in DEC-51.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 498/498 and 485/485; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
+- **Not verified:** GCC and Apple Clang (CI). `tools/check_boot.py` fails: the DEC-50.1 and DEC-51.1 index rows do not fit the 50 KB agent boot budget (DEC-152.1).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** the Editor's project and scene stories store the watermark and pass the allocator; the prefab stories add prefab-local IDs.
+- **Traps:** an entity and its copy share a pool, so read the original's component after adding the copy's; every new ID is issued before the World changes.
+- **Records:** DEC-51.1, HND-51.1.
+
+---
+
+### HND-63.1 — Gameplay logic only in gameplay systems (US-6.1)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-6.1
+- **Work:** US-6.1 #63 on `feat/us-6.1-gameplay-systems`, stacked on US-2.12, US-2.8 and US-2.4; pull request not opened yet
+- **Goal:** srs.fr.6.1 to 6.4: gameplay logic, decisions, state and randomness only in gameplay systems.
+- **Result:** Done. `SystemScheduler::addGameplay()` and `isGameplay()`; `SystemSchema::gameplay`; the rules of srs.fr.6.2 and 6.3 in `ecs-design.md` §3.
+- **Files changed:** `engine/ecs/` (`system_scheduler.*`, `schema.*`), `tests/unit/ecs/gameplay_system_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-63.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 502/502 and 489/489; clang-format 19.1.7 dry run clean; repository checks pass except `tools/check_boot.py` (agent boot budget, DEC-152.1).
+- **Not verified:** GCC and Apple Clang (CI).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-6.2 (Player Input, movement from input actions).
+- **Traps:** engine systems keep `add()`; only project scripts and game code use `addGameplay()`.
+- **Records:** DEC-63.1, HND-63.1.
+### HND-61.1 — Turn key presses into named input actions (US-5.1)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-5.1
+- **Work:** US-5.1 #61 on `feat/us-5.1-input-actions`, from `main`; pull request not opened yet
+- **Goal:** srs.fr.5.1 to 5.4: keys turned into input actions with an Input Map, a new project's default actions and bindings, the Playtest Agent's actions through the keyboard's interface, and input recordings.
+- **Result:** Done. New in `engine/core`: `keys.hpp` (`Key`, `KeyEvent`), `input_map.hpp` (`InputMap`, `KeyTranslator`), `input_recording.hpp` (`InputRecorder`, `inputRecordingPath`), `AgentInputSource`; `IWindow::keyEvents()`, `ApplicationConfig::inputMap` and `inputRecorder`. `RaylibWindow` reports key changes. Format: `docs/design/input-recording-format.md`.
+- **Files changed:** `engine/core/**` (headers and sources above, `application.*`, `window.hpp`, `input_source.*`, `CMakeLists.txt`), `engine/rendering-raylib/` (`raylib_window.*`), `tests/unit/core/` (`input_map_test.cpp`, `input_recording_test.cpp`, `application_test.cpp`), `tests/CMakeLists.txt`, docs listed in DEC-61.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 473/473 and 460/460; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
+- **Not verified:** GCC and Apple Clang (CI); real keys in a window (no interactive check was made). `tools/check_boot.py` fails: the DEC-61.1 index row does not fit the 50 KB agent boot budget (DEC-152.1).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-6.1 and US-6.2 read the input actions; the Editor's Play mode and the headless runner open an `InputRecorder` with the run number (srs.fr.7.12); US-5.3 adds focus loss.
+- **Traps:** in the Editor, keys typed into panels also reach the game while Play mode runs, until focus handling (US-5.3) exists. `RaylibWindow` sees key state once per poll.
+- **Records:** DEC-61.1, HND-61.1.
+
+---
+
+### HND-64.1 — Read gameplay input only through input actions and Player Input (US-6.2)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-6.2
+- **Work:** US-6.2 #64 on `feat/us-6.2-player-input`, stacked on US-6.1 with US-5.1 merged in; pull request not opened yet
+- **Goal:** srs.fr.6.5, 6.6: gameplay reads input only as the tick's input action states, and the Engine moves every enabled Player Input entity from the movement vector times its speed.
+- **Result:** Done, as designed in `ecs-design.md` §2 and §3 (DEC-042); no new decision. New in `engine/ecs`: `InputStateComponent`, `PlayerInputComponent` and `registerInputComponents()` (`input_components.hpp`), `InputApplicationSystem`, `PlayerMovementSystem` and `addInputSystems()` (`input_systems.hpp`), `SystemContext::tickInput()` for engine systems only. `engine::movementVector()` (srs.fr.5.23) is in `engine/core`.
+- **Files changed:** `engine/core/` (`input_actions.*`), `engine/ecs/` (the files above, `system_context.hpp`, `system_scheduler.*`, `CMakeLists.txt`), `tests/unit/ecs/` (`input_systems_test.cpp`, `ecs_test_helpers.hpp`), `tests/CMakeLists.txt`, `docs/design/ecs-design.md`.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 526/526 and 513/513; no leak report in Debug; clang-format 19.1.7 dry run clean; repository checks pass except `tools/check_boot.py` (agent boot budget, DEC-152.1).
+- **Not verified:** GCC and Apple Clang (CI); a player moved by real keys in a window.
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** the demo loop (US-12.2) spawns a player with Player Input; hosts call `addInputSystems()`.
+- **Traps:** the InputState entity is a runtime entity, so the host destroys runtime entities before the next `World::beginRun()`. PlayerMovement needs InputApplication in the same World.
+- **Records:** HND-64.1.
+### HND-166.1 — Raise the agent boot budget to 60 KB (#166)
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/166
+- **Work:** pull request #166 on `ci/166-raise-agent-boot-budget`, no issue
+- **Goal:** let pull requests that record decisions pass `tools/check_boot.py` again.
+- **Result:** Done. The budget is 60 KB (DEC-166.1); `docs/agents/README.md` says so.
+- **Files changed:** `tools/check_boot.py`, `docs/agents/README.md`, decision log and index, this log.
+- **Verified:** `tools/check_boot.py`, `check_ids.py` and `check_md_links.py` pass.
+- **Not verified:** CI on GitHub until the pull request runs.
+- **Repo state:** committed only after the member approves (DEC-058).
+- **Next:** the waiting story pull requests (US-2.8, US-2.12, US-5.1, US-6.1, US-6.2) merge `main` and open.
+- **Traps:** the index still grows with every decision; see DEC-166.1 for what to do when the budget fills again.
+- **Records:** DEC-166.1, HND-166.1.
+
+---
+
+### HND-173.1 — Compiler cache for the CI build jobs
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/173
+- **Work:** PR #173 (no issue)
+- **Goal:** stop the CI `build` job from compiling everything from scratch on each run (DEC-173.1).
+- **Result:** Done, awaiting review. macOS and Ubuntu (`headless`) build jobs and `bridge-benchmark` use ccache with an Actions cache each; `python` and `bridge-benchmark` cache pip; Windows unchanged.
+- **Files changed:** `.github/workflows/ci.yml`, `docs/history/{decision-log,decision-index}.md`, this log.
+- **Verified:** the workflow parses as YAML; `check_ids.py`, `check_boot.py`, `check_md_links.py` pass.
+- **Not verified:** speed-up until a second run finds a warm cache (the PR's first run fills it; `main` fills its own after merge).
+- **Next:** compare `ccache --show-stats` hit rates and job times on the next PRs; if Windows becomes the slowest, try Ninja plus sccache (DEC-173.1 item 2).
+- **Traps:** the cache key uses `github.sha`, so a re-run of the same commit cannot save (a warning only). A PR's caches are visible only to that PR; `main`'s are visible to every PR.
+- **Records:** DEC-173.1, HND-173.1.

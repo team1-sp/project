@@ -153,6 +153,7 @@ void CommandBuffer::playback() {
     commands_.clear();
     bytes_.clear();
     unplayed_.clear();
+    world_.clearReferences();
     world_.sortPools();
 }
 

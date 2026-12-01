@@ -35,9 +35,30 @@ struct ComponentTypeInfo {
     bool isTag = false;         // an empty type
     bool alwaysEnabled = false; // no enabled flag of its own (srs.fr.2.11; DEC-47.1)
     bool builtIn = false;       // every entity has it from creation to destruction (D-12)
+    bool tracksWrites = false;  // keeps pending-write marks (D-27): Position, Velocity
     std::uint32_t size = 0;     // sizeof the component
     std::uint32_t index = 0;    // dense type index in registration order; never saved
     std::vector<FieldInfo> fields;
+};
+
+// What the registry knows about one event type (srs.fr.2.47, 2.82): its semantic description and
+// its payload fields, described like a component's (event bus design E-4). The event bus adds
+// the envelope: sequence number, publication tick, phase and publisher (EventInfo).
+struct EventTypeInfo {
+    TypeId id;
+    std::string name; // E::typeName
+    std::string description;
+    std::uint32_t size = 0;  // sizeof the payload
+    std::uint32_t index = 0; // dense index among the event types; never saved
+    std::vector<FieldInfo> fields;
+};
+
+// A field of a component type that holds an EntityId. Destroying an entity clears every such
+// field that refers to it (srs.fr.2.44, D-18). The built-in Hierarchy links are left out: the
+// hierarchy code keeps them consistent itself.
+struct EntityReferenceField {
+    std::uint32_t typeIndex = 0; // the component type's dense index
+    std::uint32_t offset = 0;    // the field's byte offset inside the component
 };
 
 struct EnumValueInfo {
@@ -75,11 +96,11 @@ consteval std::size_t memberCount() {
     }
 }
 
-using PoolFactory = std::unique_ptr<IComponentPool> (*)(bool hasEnabledFlags);
+using PoolFactory = std::unique_ptr<IComponentPool> (*)(bool hasEnabledFlags, bool tracksWrites);
 
 template <typename T>
-std::unique_ptr<IComponentPool> makePool(bool hasEnabledFlags) {
-    return std::make_unique<ComponentPool<T>>(hasEnabledFlags);
+std::unique_ptr<IComponentPool> makePool(bool hasEnabledFlags, bool tracksWrites) {
+    return std::make_unique<ComponentPool<T>>(hasEnabledFlags, tracksWrites);
 }
 
 } // namespace detail
@@ -93,6 +114,9 @@ public:
     ComponentBuilder& describe(std::string_view text);
     // The component has no enabled flag of its own (srs.fr.2.11: Position and Velocity).
     ComponentBuilder& alwaysEnabled();
+    // A system's non-const access marks a pending write that PhysicsSyncIn applies and clears
+    // (D-27, DEC-040). For Position and Velocity.
+    ComponentBuilder& tracksWrites();
     // Registers a data member as a field, with its unit and description. Every non-static data
     // member must be registered; TypeRegistry::finalize() refuses the type otherwise.
     template <typename M>
@@ -107,6 +131,31 @@ private:
         , index_(index) {}
 
     ComponentTypeInfo& info();
+
+    TypeRegistry& registry_;
+    std::size_t index_;
+};
+
+// Registers one event type's description and payload fields, like ComponentBuilder (E-4).
+template <EcsType E>
+class EventBuilder {
+public:
+    // What the event means (srs.fr.2.47). Required (srs.fr.2.38).
+    EventBuilder& describe(std::string_view text);
+    // Registers a payload member as a field (srs.fr.2.82). Every non-static data member must be
+    // registered; TypeRegistry::finalize() refuses the type otherwise.
+    template <typename M>
+    EventBuilder& field(std::string_view name, M E::* member, Unit unit,
+                        std::string_view description);
+
+private:
+    friend class TypeRegistry;
+
+    EventBuilder(TypeRegistry& registry, std::size_t index)
+        : registry_(registry)
+        , index_(index) {}
+
+    EventTypeInfo& info();
 
     TypeRegistry& registry_;
     std::size_t index_;
@@ -141,24 +190,38 @@ public:
     template <ComponentType T>
     ComponentBuilder<T> component();
 
+    // An event type systems publish and subscribe to (srs.fr.2.45). Payloads are plain data,
+    // copied when published; managed payloads come later (event bus design §11).
+    template <EcsType E>
+    EventBuilder<E> event();
+
     template <typename E>
     EnumBuilder<E> enumeration(std::string_view name, std::string_view description);
 
     // Checks every registered type and freezes the registry. Refused, with one RunError that
     // lists every problem, when a type or field has no description (srs.fr.2.38), two types share
-    // a name or a name hash (srs.fr.2.39), two fields of a type share a name, or a component has
-    // a data member that was not registered as a field.
+    // a name or a name hash (srs.fr.2.39), two fields of a type share a name, or a component or
+    // event has a data member that was not registered as a field.
     void finalize();
     [[nodiscard]] bool isFinalized() const { return finalized_; }
 
     [[nodiscard]] std::span<const ComponentTypeInfo> components() const { return components_; }
+    [[nodiscard]] std::span<const EventTypeInfo> events() const { return events_; }
     [[nodiscard]] std::span<const EnumInfo> enumerations() const { return enums_; }
     [[nodiscard]] const ComponentTypeInfo* find(TypeId id) const;
     [[nodiscard]] const ComponentTypeInfo* find(std::string_view name) const;
     // Also checks that the type registered under T's name is T itself.
     template <ComponentType T>
     [[nodiscard]] const ComponentTypeInfo* find() const;
+    [[nodiscard]] const EventTypeInfo* findEvent(TypeId id) const;
+    // Also checks that the event type registered under E's name is E itself.
+    template <EcsType E>
+    [[nodiscard]] const EventTypeInfo* findEvent() const;
     [[nodiscard]] const EnumInfo* findEnum(std::string_view name) const;
+    // The EntityId fields of the component types, built by finalize() (D-18).
+    [[nodiscard]] std::span<const EntityReferenceField> entityReferences() const {
+        return entityReferences_;
+    }
 
     // A new, empty pool for a registered type; World creates one per type.
     [[nodiscard]] std::unique_ptr<IComponentPool> makePool(const ComponentTypeInfo& info) const;
@@ -166,6 +229,8 @@ public:
 private:
     template <ComponentType>
     friend class ComponentBuilder;
+    template <EcsType>
+    friend class EventBuilder;
     template <typename>
     friend class EnumBuilder;
 
@@ -175,15 +240,28 @@ private:
         std::size_t memberCount;
     };
 
+    struct EventCppType {
+        std::type_index type;
+        std::size_t memberCount;
+    };
+
     void checkOpen(std::string_view operation) const;
     [[nodiscard]] const std::string* enumNameOf(const std::type_info& type) const;
+    // The description of the data member `member` of the component or event `owner`.
+    template <typename Owner, typename M>
+    [[nodiscard]] FieldInfo makeField(std::string_view owner, std::string_view name,
+                                      M Owner::* member, Unit unit, std::string_view description);
 
     std::vector<ComponentTypeInfo> components_;
     std::vector<CppType> cppTypes_; // parallel to components_
+    std::vector<EventTypeInfo> events_;
+    std::vector<EventCppType> eventCppTypes_; // parallel to events_
     std::vector<EnumInfo> enums_;
     std::vector<std::type_index> enumTypes_; // parallel to enums_
     std::vector<std::string> problems_;      // found while registering, reported by finalize()
-    std::vector<std::pair<TypeId, std::uint32_t>> byId_; // sorted by finalize()
+    std::vector<std::pair<TypeId, std::uint32_t>> byId_;      // sorted by finalize()
+    std::vector<std::pair<TypeId, std::uint32_t>> eventById_; // sorted by finalize()
+    std::vector<EntityReferenceField> entityReferences_;      // built by finalize()
     bool finalized_ = false;
 };
 
@@ -217,6 +295,86 @@ const ComponentTypeInfo* TypeRegistry::find() const {
     return info;
 }
 
+template <EcsType E>
+EventBuilder<E> TypeRegistry::event() {
+    static_assert(std::is_aggregate_v<E>, "events are aggregates, like components (E-4)");
+    static_assert(std::is_trivially_copyable_v<E>,
+                  "managed event payloads come later (event bus design §11)");
+    checkOpen("TypeRegistry::event");
+    EventTypeInfo info;
+    info.id = typeIdOf<E>();
+    info.name = std::string(E::typeName);
+    info.size = static_cast<std::uint32_t>(sizeof(E));
+    info.index = static_cast<std::uint32_t>(events_.size());
+    events_.push_back(std::move(info));
+    eventCppTypes_.push_back(EventCppType{std::type_index(typeid(E)), detail::memberCount<E>()});
+    return EventBuilder<E>(*this, events_.size() - 1);
+}
+
+template <EcsType E>
+const EventTypeInfo* TypeRegistry::findEvent() const {
+    const EventTypeInfo* info = findEvent(typeIdOf<E>());
+    if (info != nullptr && eventCppTypes_[info->index].type != std::type_index(typeid(E))) {
+        throw RunError("TypeRegistry: the event type registered as " + info->name +
+                       " is a different C++ type");
+    }
+    return info;
+}
+
+template <typename Owner, typename M>
+FieldInfo TypeRegistry::makeField(std::string_view owner, std::string_view name, M Owner::* member,
+                                  Unit unit, std::string_view description) {
+    constexpr FieldType type = fieldTypeOf<M>();
+    FieldInfo entry;
+    entry.name = std::string(name);
+    entry.type = type;
+    entry.unit = unit;
+    entry.description = std::string(description);
+    entry.size = static_cast<std::uint32_t>(sizeof(M));
+    if constexpr (type == FieldType::FixedString) {
+        static_assert(std::is_standard_layout_v<M> && sizeof(M) == M::capacity + 1,
+                      "FixedString<N> must be N chars followed by its length byte");
+        entry.count = static_cast<std::uint32_t>(M::capacity);
+    }
+    if constexpr (type == FieldType::Enum) {
+        const std::string* enumName = enumNameOf(typeid(M));
+        if (enumName == nullptr) {
+            problems_.push_back("field " + std::string(owner) + "." + entry.name +
+                                " uses an enum that is not registered");
+        } else {
+            entry.enumType = *enumName;
+        }
+    }
+    // The offset from a default-constructed instance, which also gives the default value.
+    const Owner probe{};
+    entry.offset = static_cast<std::uint32_t>(reinterpret_cast<const std::byte*>(&(probe.*member)) -
+                                              reinterpret_cast<const std::byte*>(&probe));
+    entry.defaultValue = readField(entry, &probe);
+    return entry;
+}
+
+template <EcsType E>
+EventTypeInfo& EventBuilder<E>::info() {
+    return registry_.events_[index_];
+}
+
+template <EcsType E>
+EventBuilder<E>& EventBuilder<E>::describe(std::string_view text) {
+    registry_.checkOpen("EventBuilder::describe");
+    info().description = std::string(text);
+    return *this;
+}
+
+template <EcsType E>
+template <typename M>
+EventBuilder<E>& EventBuilder<E>::field(std::string_view name, M E::* member, Unit unit,
+                                        std::string_view description) {
+    registry_.checkOpen("EventBuilder::field");
+    FieldInfo entry = registry_.makeField(info().name, name, member, unit, description);
+    info().fields.push_back(std::move(entry));
+    return *this;
+}
+
 template <typename E>
 EnumBuilder<E> TypeRegistry::enumeration(std::string_view name, std::string_view description) {
     static_assert(std::is_enum_v<E> && std::is_unsigned_v<std::underlying_type_t<E>>,
@@ -240,6 +398,13 @@ ComponentBuilder<T>& ComponentBuilder<T>::describe(std::string_view text) {
 }
 
 template <ComponentType T>
+ComponentBuilder<T>& ComponentBuilder<T>::tracksWrites() {
+    registry_.checkOpen("ComponentBuilder::tracksWrites");
+    info().tracksWrites = true;
+    return *this;
+}
+
+template <ComponentType T>
 ComponentBuilder<T>& ComponentBuilder<T>::alwaysEnabled() {
     registry_.checkOpen("ComponentBuilder::alwaysEnabled");
     info().alwaysEnabled = true;
@@ -251,32 +416,7 @@ template <typename M>
 ComponentBuilder<T>& ComponentBuilder<T>::field(std::string_view name, M T::* member, Unit unit,
                                                 std::string_view description) {
     registry_.checkOpen("ComponentBuilder::field");
-    constexpr FieldType type = fieldTypeOf<M>();
-    FieldInfo entry;
-    entry.name = std::string(name);
-    entry.type = type;
-    entry.unit = unit;
-    entry.description = std::string(description);
-    entry.size = static_cast<std::uint32_t>(sizeof(M));
-    if constexpr (type == FieldType::FixedString) {
-        static_assert(std::is_standard_layout_v<M> && sizeof(M) == M::capacity + 1,
-                      "FixedString<N> must be N chars followed by its length byte");
-        entry.count = static_cast<std::uint32_t>(M::capacity);
-    }
-    if constexpr (type == FieldType::Enum) {
-        const std::string* enumName = registry_.enumNameOf(typeid(M));
-        if (enumName == nullptr) {
-            registry_.problems_.push_back("field " + info().name + "." + entry.name +
-                                          " uses an enum that is not registered");
-        } else {
-            entry.enumType = *enumName;
-        }
-    }
-    // The offset from a default-constructed instance, which also gives the default value.
-    const T probe{};
-    entry.offset = static_cast<std::uint32_t>(reinterpret_cast<const std::byte*>(&(probe.*member)) -
-                                              reinterpret_cast<const std::byte*>(&probe));
-    entry.defaultValue = readField(entry, &probe);
+    FieldInfo entry = registry_.makeField(info().name, name, member, unit, description);
     info().fields.push_back(std::move(entry));
     return *this;
 }

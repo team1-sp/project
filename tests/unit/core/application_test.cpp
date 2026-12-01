@@ -6,7 +6,10 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -20,7 +23,10 @@
 #include "engine/core/application.hpp"
 #include "engine/core/frame_renderer.hpp"
 #include "engine/core/input_actions.hpp"
+#include "engine/core/input_map.hpp"
+#include "engine/core/input_recording.hpp"
 #include "engine/core/input_source.hpp"
+#include "engine/core/keys.hpp"
 #include "engine/core/logging.hpp"
 #include "engine/core/run_error.hpp"
 #include "engine/core/simulation.hpp"
@@ -122,14 +128,16 @@ private:
 // which makes a run frameTimes.size() + 1 render frames long.
 class FakeWindow final : public engine::IWindow {
 public:
-    // `onCollectInput`, if set, is called with the render frame's index in collectInput(), where
-    // a real window would push the frame's keyboard transitions.
+    // `onCollectInput`, if set, is called with the render frame's index in collectInput();
+    // `keysOf`, if set, gives the key changes of that render frame.
     FakeWindow(CallLog& log, nanoseconds& realTime, FrameTimes frameTimes,
-               std::function<void(std::size_t)> onCollectInput = {})
+               std::function<void(std::size_t)> onCollectInput = {},
+               std::function<std::vector<engine::KeyEvent>(std::size_t)> keysOf = {})
         : log_(log)
         , realTime_(realTime)
         , frameTimes_(std::move(frameTimes))
-        , onCollectInput_(std::move(onCollectInput)) {}
+        , onCollectInput_(std::move(onCollectInput))
+        , keysOf_(std::move(keysOf)) {}
 
     ~FakeWindow() override { log_.push_back("close"); }
 
@@ -141,7 +149,9 @@ public:
         if (onCollectInput_) {
             onCollectInput_(framesPresented_);
         }
+        keys_ = keysOf_ ? keysOf_(framesPresented_) : std::vector<engine::KeyEvent>{};
     }
+    [[nodiscard]] std::span<const engine::KeyEvent> keyEvents() const override { return keys_; }
     void beginFrame() override { log_.push_back("begin"); }
     void setTitle(const std::string& title) override { log_.push_back("title " + title); }
     void presentFrame() override {
@@ -157,6 +167,8 @@ private:
     nanoseconds& realTime_;
     FrameTimes frameTimes_;
     std::function<void(std::size_t)> onCollectInput_;
+    std::function<std::vector<engine::KeyEvent>(std::size_t)> keysOf_;
+    std::vector<engine::KeyEvent> keys_;
     std::size_t framesPresented_ = 0;
 };
 
@@ -167,12 +179,16 @@ protected:
         return [this, frameTimes = std::move(frameTimes)](
                    const engine::WindowConfig&) -> std::unique_ptr<engine::IWindow> {
             log_.push_back("open");
-            return std::make_unique<FakeWindow>(log_, realTime_, frameTimes,
-                                                [this](std::size_t frame) {
-                                                    if (onCollectInput) {
-                                                        onCollectInput(frame);
-                                                    }
-                                                });
+            return std::make_unique<FakeWindow>(
+                log_, realTime_, frameTimes,
+                [this](std::size_t frame) {
+                    if (onCollectInput) {
+                        onCollectInput(frame);
+                    }
+                },
+                [this](std::size_t frame) {
+                    return keysOfFrame ? keysOfFrame(frame) : std::vector<engine::KeyEvent>{};
+                });
         };
     }
 
@@ -182,6 +198,8 @@ protected:
 
     // Called in step 1 of every render frame with the frame's index.
     std::function<void(std::size_t)> onCollectInput;
+    // The key changes the window reports in each render frame.
+    std::function<std::vector<engine::KeyEvent>(std::size_t)> keysOfFrame;
     CallLog log_;
     nanoseconds realTime_{0};
     FakeSimulation simulation_{log_};
@@ -1159,4 +1177,169 @@ TEST_F(ApplicationTest, SetWindowTitle_ReachesOpenWindowOnly) {
     EXPECT_TRUE(app.setWindowTitle("Aegis Editor 0.1"));
 
     EXPECT_EQ(log_, (CallLog{"open", "title Aegis Editor 0.1"}));
+}
+
+namespace {
+
+// Pressed, held and released of `action` at each tick, from the InputApplication records.
+struct ActionTrace {
+    std::vector<bool> pressed;
+    std::vector<bool> held;
+    std::vector<bool> released;
+};
+
+ActionTrace traceOf(const std::vector<PhaseRecord>& phases, InputAction action) {
+    ActionTrace trace;
+    for (const PhaseRecord& record : phases) {
+        if (record.phase == TickPhase::InputApplication) {
+            trace.pressed.push_back(record.input.pressed(action));
+            trace.held.push_back(record.input.held(action));
+            trace.released.push_back(record.input.released(action));
+        }
+    }
+    return trace;
+}
+
+std::string readFile(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+} // namespace
+
+// srs.fr.5.1, 5.25, 5.28: the keys of each render frame become input actions with the run's Input
+// Map and reach the next tick. W and Up Arrow both move up; the action stays held while either is
+// held. Frames of 20 ms run one tick each from the second frame on.
+TEST_F(ApplicationTest, KeysOfARenderFrame_ReachTheNextTickAsInputActions) {
+    engine::Application app(simulation_, renderer_, windowFactory({20ms, 20ms, 20ms}),
+                            timeSource());
+    keysOfFrame = [](std::size_t frame) -> std::vector<engine::KeyEvent> {
+        if (frame == 0) {
+            return {{engine::Key::W, true}};
+        }
+        if (frame == 1) {
+            return {{engine::Key::Up, true}, {engine::Key::W, false}};
+        }
+        if (frame == 2) {
+            return {{engine::Key::Up, false}};
+        }
+        return {};
+    };
+    ASSERT_TRUE(app.init(engine::ApplicationConfig{}));
+
+    ASSERT_EQ(app.run(), 0);
+
+    const ActionTrace up = traceOf(simulation_.phases, InputAction::MoveUp);
+    EXPECT_EQ(up.pressed, (std::vector<bool>{true, false, false}));
+    EXPECT_EQ(up.held, (std::vector<bool>{true, false, false}));
+    EXPECT_EQ(up.released, (std::vector<bool>{false, true, false}));
+}
+
+// srs.fr.5.1, 5.22: keys are translated with the Input Map the host chose.
+TEST_F(ApplicationTest, KeysUseTheInputMapOfTheRun) {
+    engine::Application app(simulation_, renderer_, windowFactory({20ms}), timeSource());
+    keysOfFrame = [](std::size_t frame) -> std::vector<engine::KeyEvent> {
+        if (frame == 0) {
+            return {{engine::Key::Space, true}, {engine::Key::E, true}};
+        }
+        return {};
+    };
+    engine::ApplicationConfig config;
+    config.inputMap = engine::InputMap{};
+    config.inputMap.bind(InputAction::Interact, engine::Key::Space);
+    ASSERT_TRUE(app.init(config));
+
+    ASSERT_EQ(app.run(), 0);
+
+    ASSERT_FALSE(simulation_.phases.empty());
+    EXPECT_TRUE(simulation_.phases.front().input.pressed(InputAction::Interact));
+    EXPECT_EQ(traceOf(simulation_.phases, InputAction::Interact).pressed,
+              (std::vector<bool>{true}));
+}
+
+// srs.fr.5.3: the Playtest Agent's actions come through the same action interface as the
+// keyboard's and give the ticks the same input action states.
+TEST_F(ApplicationTest, AgentActions_GiveTheSameStatesAsTheSameTransitionsFromAnotherSource) {
+    engine::AgentInputSource agent([](engine::Tick tick, std::vector<InputTransition>& out) {
+        if (tick == 0) {
+            out.push_back(down(InputAction::MoveLeft));
+        } else if (tick == 2) {
+            out.push_back(up(InputAction::MoveLeft));
+        }
+    });
+    ScriptedInputSource scripted(
+        {{0, {down(InputAction::MoveLeft)}}, {2, {up(InputAction::MoveLeft)}}});
+    CallLog otherLog;
+    FakeSimulation other(otherLog);
+    engine::ApplicationConfig agentConfig = headlessConfig(4);
+    agentConfig.inputSource = &agent;
+    engine::ApplicationConfig scriptedConfig = headlessConfig(4);
+    scriptedConfig.inputSource = &scripted;
+    engine::Application withAgent(simulation_);
+    engine::Application withScript(other);
+    ASSERT_TRUE(withAgent.init(agentConfig));
+    ASSERT_TRUE(withScript.init(scriptedConfig));
+
+    ASSERT_EQ(withAgent.run(), 0);
+    ASSERT_EQ(withScript.run(), 0);
+
+    EXPECT_EQ(simulation_.phases, other.phases);
+    EXPECT_EQ(traceOf(simulation_.phases, InputAction::MoveLeft).held,
+              (std::vector<bool>{true, true, false, false}));
+}
+
+// srs.fr.5.4, 5.18: the game loop records the transitions of every completed tick and completes
+// the recording at a normal end.
+TEST_F(ApplicationTest, InputRecorder_RecordsTheRunAndCompletesItAtANormalEnd) {
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() / "aegis-application-recording.input";
+    engine::InputRecorder recorder;
+    ASSERT_FALSE(
+        recorder.open(path, engine::InputRecordingHeader{"b", "Scenes/Test.scene", 7, "agent"})
+            .has_value());
+    engine::AgentInputSource agent([](engine::Tick tick, std::vector<InputTransition>& out) {
+        if (tick == 1) {
+            out.push_back(down(InputAction::Interact));
+        } else if (tick == 3) {
+            out.push_back(up(InputAction::Interact));
+        }
+    });
+    engine::ApplicationConfig config = headlessConfig(5);
+    config.inputSource = &agent;
+    config.inputRecorder = &recorder;
+    engine::Application app(simulation_);
+    ASSERT_TRUE(app.init(config));
+
+    ASSERT_EQ(app.run(), 0);
+
+    const std::string text = readFile(path);
+    EXPECT_NE(text.find("source agent\nlength 5 "), std::string::npos);
+    EXPECT_NE(text.find("complete yes\nentries\n1 +Interact\n3 -Interact\nexecuted 5\n"),
+              std::string::npos);
+    std::filesystem::remove(path);
+}
+
+// srs.fr.5.19: a run that ends with an error leaves its recording incomplete, with the ticks that
+// completed.
+TEST_F(ApplicationTest, InputRecorder_RunErrorLeavesTheRecordingIncomplete) {
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() / "aegis-application-recording-error.input";
+    engine::InputRecorder recorder;
+    ASSERT_FALSE(recorder.open(path, engine::InputRecordingHeader{}).has_value());
+    engine::ApplicationConfig config = headlessConfig(10);
+    config.inputRecorder = &recorder;
+    engine::Application app(simulation_);
+    simulation_.onTick = [&] {
+        if (app.ticksExecuted() == 2) {
+            throw engine::RunError("invalid entity handle");
+        }
+    };
+    ASSERT_TRUE(app.init(config));
+
+    ASSERT_NE(app.run(), 0);
+
+    const std::string text = readFile(path);
+    EXPECT_NE(text.find("complete no \nentries\nexecuted 2\n"), std::string::npos);
+    EXPECT_FALSE(recorder.isOpen());
+    std::filesystem::remove(path);
 }

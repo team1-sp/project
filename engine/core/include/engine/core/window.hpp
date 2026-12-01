@@ -2,7 +2,10 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
+
+#include "engine/core/keys.hpp"
 
 namespace engine {
 
@@ -40,6 +43,10 @@ public:
     // Step 1 of a render frame: collects the keyboard input and window events the operating
     // system has queued since the previous call (srs.fr.1.1, 5.1).
     virtual void collectInput() = 0;
+    // The key changes the last collectInput() found, in order: a key that went down or up since
+    // the previous call. Key repeat is not a change (srs.fr.5.24). The game loop turns them into
+    // input actions with the run's Input Map (srs.fr.5.1).
+    [[nodiscard]] virtual std::span<const KeyEvent> keyEvents() const { return {}; }
     // Starts drawing a render frame with a cleared image. Drawing is valid until presentFrame().
     virtual void beginFrame() = 0;
     // Step 4 of a render frame: presents the image, then waits for the frame-rate cap. It

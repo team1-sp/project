@@ -1,15 +1,23 @@
 #pragma once
 
+#include <cstring>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 
 #include "engine/core/entity_id.hpp"
+#include "engine/core/input_actions.hpp"
+#include "engine/core/run_error.hpp"
 #include "engine/core/tick.hpp"
+#include "engine/core/tick_phase.hpp"
 #include "engine/ecs/command_buffer.hpp"
 #include "engine/ecs/entity.hpp"
+#include "engine/ecs/event.hpp"
+#include "engine/ecs/event_bus.hpp"
 #include "engine/ecs/gameplay_random.hpp"
+#include "engine/ecs/system.hpp"
 #include "engine/ecs/system_access.hpp"
 #include "engine/ecs/world.hpp"
 
@@ -28,10 +36,23 @@ public:
         , commands_(commands) {}
 
     // Queries (srs.fr.2.18): as World::each(), after the access check of every type.
+    // A non-const T of a type that tracks writes marks a pending write for each entity visited
+    // (D-27), so a system declares `const T` unless it writes.
     template <typename... Ts, typename Fn>
     void each(Fn&& fn) {
         (check<Ts>("each"), ...);
-        world_.each<Ts...>(std::forward<Fn>(fn));
+        if constexpr ((... || !std::is_const_v<Ts>)) {
+            world_.each<Ts...>([this, &fn](Entity e, Ts&... components) {
+                (markIfWrite<Ts>(e), ...);
+                if constexpr (std::is_invocable_v<Fn&, Entity, Ts&...>) {
+                    fn(e, components...);
+                } else {
+                    fn(components...);
+                }
+            });
+        } else {
+            world_.each<Ts...>(std::forward<Fn>(fn));
+        }
     }
 
     template <typename T>
@@ -50,7 +71,9 @@ public:
         if constexpr (std::is_const_v<T>) {
             return std::as_const(world_).get<std::remove_const_t<T>>(e);
         } else {
-            return world_.get<T>(e);
+            T& component = world_.get<T>(e);
+            markIfWrite<T>(e);
+            return component;
         }
     }
 
@@ -60,8 +83,32 @@ public:
         if constexpr (std::is_const_v<T>) {
             return std::as_const(world_).tryGet<std::remove_const_t<T>>(e);
         } else {
-            return world_.tryGet<T>(e);
+            T* component = world_.tryGet<T>(e);
+            if (component != nullptr) {
+                markIfWrite<T>(e);
+            }
+            return component;
         }
+    }
+
+    // D-27, engine systems only: sets the component without a pending-write mark (PhysicsSyncOut
+    // writing a body back, srs.fr.3.12, 3.13). Needs T in writesUntracked().
+    template <typename T>
+    void writeUntracked(Entity e, const T& value) {
+        access_.checkWriteUntracked(world_.infoOf<T>("writeUntracked"), "writeUntracked");
+        world_.get<T>(e) = value;
+    }
+    // Pending-write marks (D-27). Reading a mark needs T declared in any form; clearing it is
+    // for PhysicsSyncIn, after it applied the write (srs.fr.3.11).
+    template <typename T>
+    [[nodiscard]] bool hasPendingWrite(Entity e) const {
+        check<const T>("hasPendingWrite");
+        return world_.hasPendingWrite<T>(e);
+    }
+    template <typename T>
+    void clearPendingWrite(Entity e) {
+        check<const T>("clearPendingWrite");
+        world_.clearPendingWrite<T>(e);
     }
 
     template <typename T>
@@ -97,8 +144,58 @@ public:
     // Structural changes, applied at the end of the phase (§9); each command is checked.
     [[nodiscard]] CommandBuffer& commands() { return commands_; }
 
+    // --- Events (srs.fr.2.45 to 2.47, design/ecs-event-bus-design.md §4) ---
+
+    // Queues an event of a registered type with the next sequence number and the running tick
+    // and phase (srs.fr.2.46). Published from update(), it is dispatched at the end of this
+    // phase; published from a handler, at the next dispatch point (srs.fr.2.76). Needs E in
+    // publishes() (E-3).
+    template <EcsType E>
+    EventSeq publish(const E& event) {
+        const EventTypeInfo& info = world_.eventInfoOf<E>("publish");
+        access_.checkPublish(info, "publish");
+        return world_.events_.publish(info, &event, tick_, phase_, access_.name);
+    }
+
+    // Subscribes a member function of this system to E (E-1): it runs at the dispatch point of
+    // the phase where each event was published, with this context, for the events published
+    // from now on (srs.fr.2.77) while the system runs (srs.fr.2.113). Usually called in setup().
+    // Needs E in subscribes() (E-3); S must be the system's own class.
+    template <EcsType E, typename S>
+    void subscribe(void (S::*handler)(const EventInfo&, const E&, SystemContext&)) {
+        static_assert(std::is_base_of_v<ISystem, S>, "handlers are member functions of a system");
+        const EventTypeInfo& info = world_.eventInfoOf<E>("subscribe");
+        access_.checkSubscribe(info, "subscribe");
+        S* receiver = dynamic_cast<S*>(system_);
+        if (receiver == nullptr) {
+            throw RunError("system " + access_.name + ": subscribe to the event " + info.name +
+                           " needs a member function of the system's own class");
+        }
+        addSubscription(info, [receiver, handler](const EventInfo& envelope, const void* payload,
+                                                  SystemContext& ctx) {
+            E event{};
+            std::memcpy(static_cast<void*>(&event), payload, sizeof(E));
+            (receiver->*handler)(envelope, event, ctx);
+        });
+    }
+
     // The running tick (srs.fr.1.5) and the fixed step (R-5). Systems never read real time.
     [[nodiscard]] Tick tick() const { return tick_; }
+    // The running tick phase: the system's own in update(), the publishing one in a handler.
+    [[nodiscard]] TickPhase phase() const { return phase_; }
+    // The tick's input action state (srs.fr.1.14), for the engine's InputApplication system,
+    // which copies it into the InputState component. Gameplay systems read InputState instead
+    // (srs.fr.6.5): a gameplay system's call, or a call outside a tick, throws RunError.
+    [[nodiscard]] const InputActionState& tickInput() const {
+        if (gameplay_) {
+            throw RunError("system " + access_.name +
+                           ": a gameplay system reads input only from the InputState component");
+        }
+        if (input_ == nullptr) {
+            throw RunError("system " + access_.name + ": tickInput() outside a tick");
+        }
+        return *input_;
+    }
     [[nodiscard]] static double fixedDeltaSeconds() { return engine::fixedDeltaSeconds; }
 
     // The gameplay random number generator (srs.fr.7.5). Needs usesRandom().
@@ -111,6 +208,16 @@ public:
 
 private:
     friend class SystemScheduler;
+
+    // Adds the subscription with the system's place in the run order.
+    void addSubscription(const EventTypeInfo& info, EventHandler handler);
+
+    template <typename T>
+    void markIfWrite(Entity e) {
+        if constexpr (!std::is_const_v<T>) {
+            world_.markWritten<T>(e);
+        }
+    }
 
     template <typename T>
     void check(std::string_view operation) const {
@@ -125,7 +232,12 @@ private:
     World& world_;
     const SystemAccess& access_;
     CommandBuffer& commands_;
+    ISystem* system_ = nullptr; // set by the scheduler
+    SystemId systemId_ = 0;
+    bool gameplay_ = false;
+    const InputActionState* input_ = nullptr; // the running tick's
     Tick tick_ = 0;
+    TickPhase phase_ = TickPhase::InputApplication;
 };
 
 } // namespace engine
