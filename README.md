@@ -8,7 +8,7 @@ This page gets you from a clean Windows 11 machine to a running editor. Deeper d
 
 | Tool | Version | How to get it on Windows 11 |
 | --- | --- | --- |
-| Visual Studio (Community is fine) with the **Desktop development with C++** workload | 2022 (17.x) or newer; verified with Visual Studio 2026 (MSVC 19.51) | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/). The workload also installs CMake and the Windows SDK. Build Tools for Visual Studio is enough if you do not want the IDE |
+| MSVC C++ compiler: **Build Tools for Visual Studio** (no IDE needed) or full Visual Studio, with the **Desktop development with C++** workload | 2022 (17.x) or newer; verified with Visual Studio 2026 (MSVC 19.51) | `winget install Microsoft.VisualStudio.2022.BuildTools`, then add the workload in the Visual Studio Installer. It also installs CMake and the Windows SDK. The Windows presets use the Visual Studio generator, so MinGW or a standalone Clang will not work with them |
 | CMake | 3.25 or newer | Comes with Visual Studio, or `winget install Kitware.CMake` |
 | Git | any recent | `winget install Git.Git` |
 | Python (only for `ai-services/`) | 3.12 exactly | [python.org](https://www.python.org/downloads/), with the `py` launcher enabled |
@@ -18,7 +18,7 @@ Linux and macOS are built by CI on every pull request; Windows 11 is the platfor
 
 ## Build and test
 
-Run these in a **Developer PowerShell for VS** (or any terminal where `cmake` is on the path):
+Run these in a **Developer PowerShell for VS** (installed with the Build Tools too) (or any terminal where `cmake` is on the path):
 
 ```powershell
 git clone https://github.com/team1-sp/project.git aegis
