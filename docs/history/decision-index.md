@@ -106,6 +106,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-61.1 | US-5.1: Input Map, agent input, recordings | Accepted | 2026-11-30 |
 | DEC-166.1 | Agent boot budget is 60 KB | Accepted | 2026-12-01 |
 | DEC-173.1 | CI uses ccache (macOS, Ubuntu, bridge benchmark) and a pip cache; Windows has no compiler cache | Accepted | 2026-12-01 |
+| DEC-174.1 | Code, docs and the Editor mode switch say windowed mode, not normal mode | Accepted | 2026-12-01 |
 
 ## Archived
 

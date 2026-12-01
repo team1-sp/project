@@ -9,7 +9,7 @@ Append to the bottom of the area file in [`history/problems/`](../../history/pro
 - **Area:** ECS | Physics | Adapter | Rendering | Input | Gameplay | Telemetry | Headless | Semantic | AI | Build | Tooling | Docs | Process
 - **Status:** Solved | Workaround | Open
 - **Symptom:** what was observed. Paste the exact error text in a code block.
-- **Context:** versions, OS, mode (normal/headless), commit/branch, how to reproduce.
+- **Context:** versions, OS, mode (windowed/headless), commit/branch, how to reproduce.
 - **Root cause:** the real reason (or "unknown" if Status ≠ Solved).
 - **Solution:** exactly what fixed it (code/config/command). Include the minimal diff or snippet.
 - **How verified:** command/test that shows it is fixed.

@@ -217,7 +217,7 @@ engine::ApplicationConfig headlessConfig(engine::Tick maxTicks) {
 
 // srs.fr.1.1: every render frame collects input, runs the due ticks, renders, then presents.
 // 50 ms is exactly 3 ticks.
-TEST_F(ApplicationTest, NormalModeFrame_CollectsInputThenRunsDueTicksThenRendersThenPresents) {
+TEST_F(ApplicationTest, WindowedModeFrame_CollectsInputThenRunsDueTicksThenRendersThenPresents) {
     engine::Application app(simulation_, renderer_, windowFactory({50ms}), timeSource());
     ASSERT_TRUE(app.init(engine::ApplicationConfig{}));
 
@@ -267,8 +267,8 @@ TEST_F(ApplicationTest, OneSecondAtSteadyFrameRates_RunsSixtyTicks) {
     }
 }
 
-// A tick limit ends a normal-mode run inside the render frame, which is still rendered.
-TEST_F(ApplicationTest, NormalModeWithMaxTicks_StopsAfterThatManyTicks) {
+// A tick limit ends a windowed-mode run inside the render frame, which is still rendered.
+TEST_F(ApplicationTest, WindowedModeWithMaxTicks_StopsAfterThatManyTicks) {
     engine::Application app(simulation_, renderer_, windowFactory({50ms, 50ms, 50ms}),
                             timeSource());
     engine::ApplicationConfig config;
@@ -400,7 +400,7 @@ TEST_F(ApplicationTest, HeadlessWithoutMaxTicks_InitFails) {
     EXPECT_FALSE(app.init(headlessConfig(0)));
 }
 
-TEST_F(ApplicationTest, NormalModeWithoutWindowFactory_InitFails) {
+TEST_F(ApplicationTest, WindowedModeWithoutWindowFactory_InitFails) {
     engine::Application app(simulation_);
 
     EXPECT_FALSE(app.init(engine::ApplicationConfig{}));
@@ -486,9 +486,9 @@ TEST_F(ApplicationTest, RunErrorWithStructuredSink_AddsCanonicalErrorWithoutOpen
     EXPECT_EQ(log_, (CallLog{"tick 0", "tick 1", "tick 2"}));
 }
 
-// srs.fr.1.11: in normal mode the run also ends at the failed tick's boundary. The frame is not
+// srs.fr.1.11: in windowed mode the run also ends at the failed tick's boundary. The frame is not
 // rendered or presented; shutdown() still closes the window.
-TEST_F(ApplicationTest, NormalModeTickThrowsRunError_StopsWithoutRenderingThatFrame) {
+TEST_F(ApplicationTest, WindowedModeTickThrowsRunError_StopsWithoutRenderingThatFrame) {
     engine::Application app(simulation_, renderer_, windowFactory({50ms, 50ms}), timeSource());
     simulation_.onTick = [&] {
         if (app.ticksExecuted() == 1) {
@@ -551,7 +551,7 @@ TEST_F(ApplicationTest, WindowClosedByUser_OutcomeIsWindowClosed) {
     EXPECT_EQ(app.outcome(), engine::RunOutcome::WindowClosed);
 }
 
-TEST_F(ApplicationTest, NormalModeWithMaxTicks_OutcomeIsMaxTicks) {
+TEST_F(ApplicationTest, WindowedModeWithMaxTicks_OutcomeIsMaxTicks) {
     engine::Application app(simulation_, renderer_, windowFactory({50ms, 50ms}), timeSource());
     engine::ApplicationConfig config;
     config.maxTicks = 2;
@@ -611,7 +611,7 @@ TEST_F(ApplicationTest, HeadlessTick_RunsTheSevenPhasesInOrder) {
     EXPECT_EQ(simulation_.phases[engine::tickPhaseCount].tick, 1u);
 }
 
-TEST_F(ApplicationTest, NormalModeTick_RunsTheSevenPhasesInOrder) {
+TEST_F(ApplicationTest, WindowedModeTick_RunsTheSevenPhasesInOrder) {
     engine::Application app(simulation_, renderer_, windowFactory({50ms}), timeSource());
     ASSERT_TRUE(app.init(engine::ApplicationConfig{}));
 
@@ -623,9 +623,9 @@ TEST_F(ApplicationTest, NormalModeTick_RunsTheSevenPhasesInOrder) {
     }
 }
 
-// The goal of US-1.3: with the same input source, a headless run and a normal-mode run give the
+// The goal of US-1.3: with the same input source, a headless run and a windowed-mode run give the
 // simulation exactly the same phases, ticks and input states, whatever the render frames do.
-TEST_F(ApplicationTest, SameInputSource_HeadlessAndNormalModeRunIdenticalPhases) {
+TEST_F(ApplicationTest, SameInputSource_HeadlessAndWindowedModeRunIdenticalPhases) {
     const std::map<engine::Tick, std::vector<InputTransition>> script = {
         {0, {down(InputAction::MoveRight)}},
         {3, {down(InputAction::Interact), up(InputAction::Interact)}},
@@ -644,14 +644,14 @@ TEST_F(ApplicationTest, SameInputSource_HeadlessAndNormalModeRunIdenticalPhases)
 
     // Uneven render frames: 0, 1, 3 and 5 ticks per frame.
     simulation_.phases.clear();
-    ScriptedInputSource normalInput(script);
-    engine::ApplicationConfig normal;
-    normal.maxTicks = ticks;
-    normal.inputSource = &normalInput;
-    engine::Application normalApp(simulation_, renderer_, windowFactory({10ms, 10ms, 50ms, 5s, 5s}),
-                                  timeSource());
-    ASSERT_TRUE(normalApp.init(normal));
-    ASSERT_EQ(normalApp.run(), 0);
+    ScriptedInputSource windowedInput(script);
+    engine::ApplicationConfig windowed;
+    windowed.maxTicks = ticks;
+    windowed.inputSource = &windowedInput;
+    engine::Application windowedApp(simulation_, renderer_,
+                                    windowFactory({10ms, 10ms, 50ms, 5s, 5s}), timeSource());
+    ASSERT_TRUE(windowedApp.init(windowed));
+    ASSERT_EQ(windowedApp.run(), 0);
 
     EXPECT_EQ(simulation_.phases.size(), ticks * engine::tickPhaseCount);
     EXPECT_EQ(simulation_.phases, headlessPhases);
@@ -700,7 +700,7 @@ TEST_F(ApplicationTest, HeldAction_StaysHeldInTicksWithoutTransitions) {
     EXPECT_EQ(released, (std::vector<bool>{false, false, false, true, false}));
 }
 
-// srs.fr.1.14 with srs.fr.5.5: in normal mode the keyboard transitions of render frames that run
+// srs.fr.1.14 with srs.fr.5.5: in windowed mode the keyboard transitions of render frames that run
 // no tick stay queued, and the first tick afterwards consumes all of them, in order. 10 ms is
 // 0.6 of a tick, so the first tick runs in the third frame.
 TEST_F(ApplicationTest, KeyboardTransitionsOfFramesWithoutTick_GoToTheNextTick) {
@@ -753,7 +753,7 @@ TEST_F(ApplicationTest, FrameWithSeveralTicks_OnlyTheFirstTickGetsTheKeyboardTra
 }
 
 // srs.fr.5.11: while another input source is active, the keyboard is ignored.
-TEST_F(ApplicationTest, NormalModeWithAnotherSource_IgnoresTheKeyboard) {
+TEST_F(ApplicationTest, WindowedModeWithAnotherSource_IgnoresTheKeyboard) {
     ScriptedInputSource input({});
     engine::Application app(simulation_, renderer_, windowFactory({10ms, 50ms}), timeSource());
     onCollectInput = [&](std::size_t /*frame*/) {
@@ -1055,7 +1055,7 @@ TEST_F(ApplicationTest, StepOrResumeWhileRunning_ChangeNothing) {
     EXPECT_FALSE(app.isPaused());
 }
 
-// Pause belongs to Play mode, which is a normal-mode run: a headless run cannot be paused, and
+// Pause belongs to Play mode, which is a windowed-mode run: a headless run cannot be paused, and
 // outside run() nothing can.
 TEST_F(ApplicationTest, HeadlessRunOrNoRun_CannotBePaused) {
     engine::Application app(simulation_);
@@ -1154,8 +1154,8 @@ TEST_F(ApplicationTest, RequestCloseDuringFrame_EndsRunAfterThatFrame) {
     EXPECT_EQ(log_, (CallLog{"open", "input", "begin", "render", "present"}));
 }
 
-// requestClose() acts only during a normal-mode run.
-TEST_F(ApplicationTest, RequestCloseOutsideNormalRun_ChangesNothing) {
+// requestClose() acts only during a windowed-mode run.
+TEST_F(ApplicationTest, RequestCloseOutsideWindowedRun_ChangesNothing) {
     engine::Application app(simulation_, renderer_, windowFactory({10ms}), timeSource());
     ASSERT_TRUE(app.init(engine::ApplicationConfig{}));
     EXPECT_FALSE(app.requestClose());

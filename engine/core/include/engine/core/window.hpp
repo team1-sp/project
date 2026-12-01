@@ -26,7 +26,7 @@ struct WindowConfig {
     bool escapeClosesWindow = true;
 };
 
-// The application window of normal mode (srs.fr.1.7). engine/core knows only this interface;
+// The application window of windowed mode (srs.fr.1.7). engine/core knows only this interface;
 // the implementation is in engine/rendering-raylib, the one target that may use the graphics
 // framework (R-4). An IWindow object is an open window: destroying it closes the window.
 // Use it only from the thread that opened it.
@@ -57,7 +57,7 @@ public:
 };
 
 // Opens a window, or returns nullptr when it cannot be created. Application calls it once in
-// normal mode and never in headless mode.
+// windowed mode and never in headless mode.
 using WindowFactory = std::function<std::unique_ptr<IWindow>(const WindowConfig&)>;
 
 } // namespace engine

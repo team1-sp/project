@@ -66,7 +66,7 @@ Rendering ──► Screen          (skipped in headless mode)
 ## 4. Operating modes
 
 ```
-Normal : Input → ECS → Physics → Gameplay → Telemetry → Rendering → Window
+Windowed : Input → ECS → Physics → Gameplay → Telemetry → Rendering → Window
 Headless: Agent input → ECS → Physics → Gameplay → Telemetry → Bug detection → Test report
 ```
 
