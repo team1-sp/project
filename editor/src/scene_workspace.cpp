@@ -8,6 +8,7 @@
 
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
+#include "engine/ecs/render_components.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/scene/entity_copy.hpp"
 #include "engine/scene/scene_file.hpp"
@@ -341,8 +342,9 @@ void SceneWorkspace::createNewScene() {
     const engine::Entity camera = world_.createEntity(id.id);
     (void)world_.get<engine::NameComponent>(camera).name.assign("Camera");
     world_.get<engine::EntityInfoComponent>(camera).sourceScene = sceneId_;
-    // The Camera component comes with US-4.2 (DEC-80.2); until then the entity has a position.
+    // The Camera's Position is the authored start point of the view (srs.fr.22.46).
     world_.add(camera, engine::PositionComponent{});
+    world_.add(camera, engine::CameraComponent{});
     highestId_ = id.id;
     // Its Camera is in no file yet, so the new scene has unsaved changes (DEC-80.2).
     unsaved_ = true;

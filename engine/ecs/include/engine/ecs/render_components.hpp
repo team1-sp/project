@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "engine/core/entity_id.hpp"
+#include "engine/core/vec2.hpp"
 #include "engine/ecs/asset_id.hpp"
 
 namespace engine {
@@ -41,7 +43,20 @@ struct UnlockableComponent {
     AssetId unlockedSprite{};
 };
 
-// Registers Sprite and Unlockable with their descriptions.
+// What part of the scene a render frame shows (srs.fr.22.46, US-4.2). The camera entity's Position
+// is the authored start point of the view; the renderer computes the view transform from it each
+// render frame and keeps it outside the ECS (srs.fr.4.25). Bounds are a rectangle in world units;
+// `hasBounds` off means no bounds, as the ECS has no optional field type yet.
+struct CameraComponent {
+    static constexpr std::string_view typeName = "Camera";
+    float zoom = 1.0f;                // 2 shows everything twice as large
+    EntityId followTarget = noEntity; // noEntity: no follow (srs.fr.4.7)
+    bool hasBounds = false;
+    Vec2 boundsMin{};
+    Vec2 boundsMax{};
+};
+
+// Registers Sprite, Unlockable and Camera with their descriptions.
 void registerRenderComponents(TypeRegistry& types);
 
 } // namespace engine

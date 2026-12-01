@@ -163,3 +163,19 @@
 - **Next:** demo gameplay systems and physics join the Editor's World; US-22.x shows live values in the Inspector.
 - **Traps:** Stop recreates the scene's entities, so `engine::Entity` handles go stale; keep `EntityId`s.
 - **Records:** DEC-85.1, HND-85.1.
+
+---
+
+### HND-59.1 — US-4.2: camera view, clear colour, frame rate and texture filter
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-4.2
+- **Work:** #59 (US-4.2) on `feat/us-4.2-camera-view`, stacked on US-4.1 (#180)
+- **Goal:** srs.fr.4.6 to 4.11.
+- **Result:** Done, awaiting review (DEC-59.1). `CameraComponent`; `findActiveCamera`, `cameraView`, `activeView`, `clampToBounds`, `worldToScreen`/`screenToWorld`; `forEachInHierarchyOrder` shared with the draw list; `RenderingSettings`, `applyFrameRate`, `filterFor`; `WindowConfig::vsync`; `SpriteRenderer` clears, uses the view and the filter; `aegis.project` keeps `rendering`; New Scene's Camera has a Camera component; `sandbox/camera_demo`.
+- **Files changed:** `engine/ecs` (render components), `engine/rendering` (`camera_view.*`, `rendering_settings.*`, `scene_order.*`, `sprite_assets.*`, `sprite_draw_list.*`, `sprite_view.*`), `engine/rendering-raylib` (`raylib_window.cpp`, `sprite_renderer.*`), `engine/core/window.hpp`, `editor` (`editor_types.*`, `project_paths.*`, `scene_workspace.cpp`, `main.cpp`), `sandbox/` (`camera_demo.cpp`), tests, docs above.
+- **Verified:** Linux GCC 13 Debug with raylib: build clean, `engine_tests` all pass. Under Xvfb, `camera_demo --clear 203040 --fps 30` showed the clear colour and the view held inside the bounds; `--zoom 2 --no-bounds` showed the view following the player at twice the size.
+- **Not verified:** MSVC, Apple Clang (CI); VSync on a real monitor (Xvfb has none); the texture filter by eye (no image in the repo).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-20.1 hosts `SpriteRenderer` in the Game view (follow off in Edit mode); US-4.3/4.6/4.7 extend `cameraView`; EP-27 edits `RenderingSettings`.
+- **Traps:** `SpriteRenderer` clears the whole target with the clear colour, so a Game view must draw it into its own render texture. The "No active camera" warning is once per `SpriteRenderer`, so make a new one per run.
+- **Records:** DEC-59.1, HND-59.1.

@@ -76,6 +76,9 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     if (config.fullscreen) {
         SetConfigFlags(FLAG_FULLSCREEN_MODE);
     }
+    if (config.vsync) {
+        SetConfigFlags(FLAG_VSYNC_HINT);
+    }
     InitWindow(config.widthPixels, config.heightPixels, config.title.c_str());
     // InitWindow reports a failure only through this flag. CloseWindow must not run for a window
     // that never became ready, so the object is created only after the check.
@@ -86,8 +89,10 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
         SetExitKey(KEY_NULL);
     }
 
-    const double targetFrameSeconds =
-        config.targetFramesPerSecond > 0 ? 1.0 / config.targetFramesPerSecond : 0.0;
+    // With VSync the swap waits for the monitor, so Target FPS is ignored (srs.fr.4.10).
+    const double targetFrameSeconds = !config.vsync && config.targetFramesPerSecond > 0
+                                          ? 1.0 / config.targetFramesPerSecond
+                                          : 0.0;
     // Not make_unique: the constructor is private.
     return std::unique_ptr<IWindow>(new RaylibWindow(targetFrameSeconds));
 }

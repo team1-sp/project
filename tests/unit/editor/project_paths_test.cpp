@@ -10,6 +10,7 @@
 
 #include "editor/project_paths.hpp"
 #include "engine/core/entity_id.hpp"
+#include "engine/rendering/rendering_settings.hpp"
 
 namespace {
 
@@ -112,7 +113,10 @@ TEST_F(ProjectPathsTest, WriteProjectMetadata_UnknownMembers_AreKept) {
     std::ofstream(file) << R"({"format":"aegis-project","version":1,"id":"x","name":"n",)"
                         << R"("buildSettings":{"scenes":[]}})";
 
-    editor::ProjectMetadata metadata{"x", "n", engine::EntityId{7}};
+    editor::ProjectMetadata metadata;
+    metadata.id = "x";
+    metadata.name = "n";
+    metadata.editorIdWatermark = engine::EntityId{7};
     ASSERT_EQ(editor::writeProjectMetadata(file, metadata), "");
 
     EXPECT_NE(readText(file).find("buildSettings"), std::string::npos);
@@ -130,3 +134,48 @@ TEST_F(ProjectPathsTest, MakeProjectId_TwoCalls_GiveDifferentHexIds) {
 }
 
 } // namespace
+
+// US-4.2: a project without Rendering settings uses the factory defaults of srs.fr.27.45.
+TEST_F(ProjectPathsTest, ReadProjectMetadata_NoRenderingMember_GivesFactoryDefaults) {
+    std::filesystem::create_directories(root_);
+    const std::filesystem::path file = root_ / "aegis.project";
+    std::ofstream(file) << R"({"format":"aegis-project","version":1,"id":"x","name":"n"})";
+
+    const editor::ProjectMetadataResult read = editor::readProjectMetadata(file);
+    ASSERT_TRUE(read.succeeded()) << read.error;
+    EXPECT_EQ(read.metadata.rendering, engine::rendering::RenderingSettings{});
+    EXPECT_EQ(read.metadata.rendering.clearColor, 0x000000FFu);
+    EXPECT_TRUE(read.metadata.rendering.vsync);
+    EXPECT_EQ(read.metadata.rendering.targetFramesPerSecond, 60);
+    EXPECT_EQ(read.metadata.rendering.textureFilter, engine::rendering::TextureFilter::Point);
+}
+
+// US-4.2: the Rendering settings are written and read back; an out-of-range Target FPS
+// (srs.fr.27.42) or an unknown filter keeps its default instead of refusing the project.
+TEST_F(ProjectPathsTest, RenderingSettings_WrittenAndRead_RoundTripAndBadValuesKeepDefaults) {
+    std::filesystem::create_directories(root_);
+    const std::filesystem::path file = root_ / "aegis.project";
+    editor::ProjectMetadata metadata;
+    metadata.id = "x";
+    metadata.name = "n";
+    metadata.rendering.clearColor = 0x336699FFu;
+    metadata.rendering.vsync = false;
+    metadata.rendering.targetFramesPerSecond = 0;
+    metadata.rendering.textureFilter = engine::rendering::TextureFilter::Bilinear;
+    ASSERT_EQ(editor::writeProjectMetadata(file, metadata), "");
+    EXPECT_NE(readText(file).find("\"#336699\""), std::string::npos);
+
+    editor::ProjectMetadataResult read = editor::readProjectMetadata(file);
+    ASSERT_TRUE(read.succeeded()) << read.error;
+    EXPECT_EQ(read.metadata.rendering, metadata.rendering);
+
+    std::ofstream(file) << R"({"format":"aegis-project","version":1,"id":"x","name":"n",)"
+                        << R"("rendering":{"clearColor":"red","targetFps":10,)"
+                        << R"("textureFilter":"Trilinear","vsync":false}})";
+    read = editor::readProjectMetadata(file);
+    ASSERT_TRUE(read.succeeded()) << read.error;
+    EXPECT_EQ(read.metadata.rendering.clearColor, 0x000000FFu);
+    EXPECT_EQ(read.metadata.rendering.targetFramesPerSecond, 60);
+    EXPECT_EQ(read.metadata.rendering.textureFilter, engine::rendering::TextureFilter::Point);
+    EXPECT_FALSE(read.metadata.rendering.vsync);
+}

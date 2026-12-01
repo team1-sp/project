@@ -30,3 +30,16 @@ target_link_libraries(box2d_raylib_spike PRIVATE
     raylib
 )
 engine_set_warnings(box2d_raylib_spike)
+
+# US-4.2 hand-test host: sprites drawn through a following, bounded camera with the Rendering
+# settings, until the Editor's Game view exists (US-20.1). Developer tool, not a product.
+add_executable(camera_demo
+    src/camera_demo.cpp
+)
+target_link_libraries(camera_demo PRIVATE
+    engine::core
+    engine::ecs
+    engine::rendering
+    engine::rendering_raylib
+)
+engine_set_warnings(camera_demo)

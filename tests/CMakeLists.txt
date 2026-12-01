@@ -67,6 +67,8 @@ add_executable(engine_tests
     unit/physics-box2d/box2d_physics_adapter_test.cpp
     unit/physics-sync/physics_sync_in_test.cpp
     unit/physics-sync/physics_sync_out_test.cpp
+    unit/rendering/camera_view_test.cpp
+    unit/rendering/rendering_settings_test.cpp
     unit/rendering/sprite_draw_list_test.cpp
     unit/rendering/sprite_view_test.cpp
 )

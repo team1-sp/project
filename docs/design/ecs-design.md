@@ -18,7 +18,7 @@ Words: a **tick** is one fixed simulation step of 1/60 s that runs the seven tic
 | Typed events pushed to subscribed systems at the end of the publishing phase | srs.fr.2.45–2.47 | Event bus |
 | Several independent Worlds per process | ADR-002 | API §5, §16 |
 
-## 2. Phase 1 components (DEC-042, srs.fr.22.34–22.45)
+## 2. Phase 1 components (DEC-042, srs.fr.22.34–22.46)
 
 Units follow [../components.md](../components.md) (DEC-036): meters, seconds, kilograms, radians, y up. The Inspector may show degrees; components store radians. Every component has `static constexpr std::string_view typeName` and a registered description per field (API §11). "Phase 1" is the slice built this semester (DEC-043, API §17).
 
@@ -37,6 +37,7 @@ Units follow [../components.md](../components.md) (DEC-036): meters, seconds, ki
 | `InventoryComponent` (`Inventory`) | `items` (`FixedArray<AssetId, 8>`) | unmanaged in Phase 1 | Collect | Unlock, telemetry |
 | `CollectibleComponent` (`Collectible`) | `itemId` (`AssetId`) | unmanaged | spawn code | Collect |
 | `UnlockableComponent` (`Unlockable`) | `requiredItem` (`AssetId`), `interactionRangeMeters`, `isUnlocked`, `lockedSprite`, `unlockedSprite` | unmanaged | Unlock | PhysicsSyncIn (sensor rule, srs.fr.12.8), renderer |
+| `CameraComponent` (`Camera`) | `zoom`, `followTarget` (`EntityId`, `noEntity` = none), `hasBounds`, `boundsMin`, `boundsMax` (`Vec2`, meters; srs.fr.22.46) | unmanaged | spawn code, Editor | renderer (view transform, srs.fr.4.25) |
 | `ObjectiveComponent` (`Objective`) | none | empty, but a component (not a tag), so it can get its own enabled flag later | spawn code | Objective |
 | `InputStateComponent` (`InputState`, singleton, runtime only) | per action `pressed`, `released`, `held` bits for MoveUp, MoveDown, MoveLeft, MoveRight, Interact; `moveX`, `moveY` (movement vector, srs.fr.5.19) | unmanaged | InputApplication | PlayerMovement, Unlock, agent bridge |
 
@@ -45,6 +46,7 @@ Units follow [../components.md](../components.md) (DEC-036): meters, seconds, ki
 - `Obstacle` is a tag value (`EntityInfo.tag`) from the project's tag list (srs.fr.2.53), not a tag component.
 - The physics components are in `engine/ecs/physics_components.hpp`, registered by `registerPhysicsComponents` (US-3.1). `RigidBody` defaults to Dynamic, 1 kg; the polygon defaults to a 1 m square, and its vertices are separate `Vec2` fields until the ECS has an array field type.
 - Sprite and Unlockable are in `engine/ecs/render_components.hpp`, registered by `registerRenderComponents` (US-4.1, DEC-58.1). The state-sprite list of srs.fr.22.36 is one field per state (Locked, Unlocked) until the ECS has an array field type; the renderer uses it only for an entity with an enabled Unlockable (srs.fr.4.4). US-12.2 adds the Unlock system.
+- Camera is in the same file (US-4.2, DEC-59.1). Its bounds are `hasBounds` plus two corners, as the ECS has no optional field; the camera entity's Position is the authored start of the view. The view transform itself is never stored in the ECS (srs.fr.4.25).
 - Later: managed components. The hierarchy and the entity and component enabled flags are built with US-2.1 and US-2.2 (DEC-46.3).
 
 ### Velocity and position authority (DEC-040)
@@ -125,4 +127,5 @@ Phase 1 items of [ecs-api-design.md](ecs-api-design.md) §15 and [ecs-event-bus-
 | 2026-11-30 | Stable IDs on load and copy (US-2.12, DEC-51.1) | claude-code (US-2.12) |
 | 2026-11-30 | Event bus and reference clearing built (US-2.8, DEC-50.1) | claude-code (US-2.8) |
 | 2026-11-30 | Scenes load from and save to `.scene` files (US-2.4, DEC-49.1) | claude-code (US-2.4) |
+| 2026-12-01 | Camera component added (US-4.2, DEC-59.1) | claude-code (US-4.2) |
 | 2026-11-26 | Polygon collider added; physics components live in `physics_components.hpp` (US-3.1) | Zeynep Ertürk + claude (US-3.1 session) |

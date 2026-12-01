@@ -31,6 +31,7 @@
 #include "editor/assistant_entry_points.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
+#include "editor/editor_types.hpp"
 #include "editor/entity_navigation.hpp"
 #include "editor/external_code_editor.hpp"
 #include "editor/play_mode.hpp"
@@ -44,11 +45,7 @@
 #include "engine/core/tick.hpp"
 #include "engine/core/tick_phase.hpp"
 #include "engine/core/version.hpp"
-#include "engine/ecs/core_components.hpp"
-#include "engine/ecs/input_components.hpp"
 #include "engine/ecs/input_systems.hpp"
-#include "engine/ecs/physics_components.hpp"
-#include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/rendering_raylib/imgui_renderer.hpp"
 #include "engine/rendering_raylib/raylib_window.hpp"
@@ -201,16 +198,6 @@ struct OpenProject {
     editor::RecentScenes recentScenes;
 };
 
-// The component types of the Editor's World.
-engine::TypeRegistry makeEditorTypes() {
-    engine::TypeRegistry types;
-    engine::registerCoreComponents(types);
-    engine::registerPhysicsComponents(types);
-    engine::registerInputComponents(types);
-    types.finalize();
-    return types;
-}
-
 } // namespace
 
 int main(int argc, char** argv) {
@@ -296,7 +283,7 @@ int main(int argc, char** argv) {
 
     // The Editor's ECS World holds the loaded scene (US-15.1). Its systems run only in Play mode
     // (US-17.2); Increment 1's are the input systems, and the demo adds its gameplay systems.
-    const engine::TypeRegistry types = makeEditorTypes();
+    const engine::TypeRegistry types = editor::makeEditorTypes();
     engine::World world(types);
     world.setLogSink(&console);
     engine::addInputSystems(world.systems());

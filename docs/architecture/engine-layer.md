@@ -105,7 +105,8 @@ ECS data → Transform (position, rotation, scale) → vertex data / mesh
 Rules:
 - The renderer **reads** ECS only; it never changes simulation state (srs.fr.4.5). `engine/rendering` takes a `const World&`.
 - `engine::rendering::buildSpriteDrawList` (window-free, tested headless) lists every enabled entity with a Position and an enabled Sprite at its world transform composed through its parents, in draw order: order in layer, scene order, Hierarchy order (srs.fr.4.1, 4.2). It picks the locked or unlocked sprite of an Unlockable entity (srs.fr.4.4). `rendering::toScreen` turns meters into pixels (32 px/m, y up, DEC-036), and `rendering_raylib::SpriteRenderer` draws the list with tint and flips (srs.fr.4.3), loading images through `ISpriteAssets` (DEC-58.1).
-- Camera following a selected entity: should (ip.fr.4.4).
+- Each frame is drawn through the **active camera** (US-4.2, DEC-59.1): `rendering::findActiveCamera` picks the first enabled Camera on an enabled entity in scene order, then Hierarchy order (srs.fr.4.12); `rendering::cameraView` starts at the camera's world position, follows its target (runs only; srs.fr.4.7, 4.26) and clamps to its bounds (srs.fr.4.8). The resulting `ViewTransform` lives outside the ECS (srs.fr.4.25); with no camera the view is (0, 0) at zoom 1 and "No active camera" is logged once (srs.fr.4.15).
+- The project's **Rendering settings** (`rendering::RenderingSettings`: clear colour, VSync, Target FPS, texture filter; srs.fr.4.9 to 4.11) are kept in `aegis.project` and passed to `SpriteRenderer` and, through `applyFrameRate`, to `WindowConfig`. They limit only the render frame rate; ticks stay at 1/60 s (R-5).
 - Rendering is skipped entirely in headless mode (ip.fr.7.1).
 
 ## 6. UI layer

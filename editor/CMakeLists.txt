@@ -10,6 +10,7 @@ add_library(editor_core STATIC
     src/command.cpp
     src/console_model.cpp
     src/editor_session.cpp
+    src/editor_types.cpp
     src/entity_navigation.cpp
     src/external_code_editor.cpp
     src/main_menu.cpp
@@ -27,7 +28,7 @@ find_package(Threads REQUIRED)
 # An open project (DEC-80.1) keeps its aegis.project file as JSON; the loaded scene (US-15.1)
 # lives in an ECS World and is read and written with engine/scene.
 target_link_libraries(editor_core PUBLIC aegis::assistant engine::bridge engine::core engine::ecs
-                      engine::scene
+                      engine::rendering engine::scene
                       PRIVATE Threads::Threads nlohmann_json::nlohmann_json)
 engine_set_warnings(editor_core)
 

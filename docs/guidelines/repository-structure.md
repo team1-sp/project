@@ -26,7 +26,7 @@ project/
 │   ├── physics/              IPhysicsAdapter interface (no Box2D types)
 │   ├── physics-box2d/        the ONLY target that links Box2D (PRIVATE)
 │   ├── physics-sync/         PhysicsSyncIn/Out systems: ECS ↔ IPhysicsAdapter, no Box2D (US-3.1)
-│   ├── rendering/            window-free rendering: sprite draw list, screen mapping, asset lookup (US-4.1)
+│   ├── rendering/            window-free rendering: sprite draw list, screen mapping, asset lookup (US-4.1), camera view, Rendering settings (US-4.2)
 │   ├── rendering-raylib/     the ONLY target that links raylib (PRIVATE)
 │   ├── input/                action layer, scripted replay, agent action source
 │   ├── telemetry/            recording + export (what the semantic layer reads)
@@ -47,7 +47,7 @@ project/
 └── .github/                  workflows, CODEOWNERS, issue forms, PR template, labels
 ```
 
-CMake targets: each engine folder builds `engine_<folder>` (alias `engine::<folder>`, `-` becomes `_`) with public headers under `include/engine/<folder>/`; executables are `editor`, `sandbox` and `engine_tests`. Options: `ENGINE_WITH_RAYLIB` (off in `headless`: no raylib fetch, no `rendering-raylib`, no `editor`, no `sandbox`), `ENGINE_BUILD_TESTS`, `ENGINE_WARNINGS_AS_ERRORS` (on in CI). Build output goes to `build/<preset>/` (git-ignored).
+CMake targets: each engine folder builds `engine_<folder>` (alias `engine::<folder>`, `-` becomes `_`) with public headers under `include/engine/<folder>/`; executables are `editor`, `sandbox`, `camera_demo` (US-4.2 hand-test host) and `engine_tests`. Options: `ENGINE_WITH_RAYLIB` (off in `headless`: no raylib fetch, no `rendering-raylib`, no `editor`, no `sandbox`), `ENGINE_BUILD_TESTS`, `ENGINE_WARNINGS_AS_ERRORS` (on in CI). Build output goes to `build/<preset>/` (git-ignored).
 
 `assistant/` builds `aegis_assistant` (`aegis::assistant`) and depends only on the transport-neutral
 `engine::bridge` seam and the value types of `engine::core` (`EntityId`, `Tick`, `Vec2`; DEC-070).

@@ -30,6 +30,19 @@ void registerRenderComponents(TypeRegistry& types) {
                "Sprite while locked; empty uses the Sprite's state sprite")
         .field("unlockedSprite", &UnlockableComponent::unlockedSprite, Unit::None,
                "Sprite while unlocked; empty uses the Sprite's state sprite");
+
+    types.component<CameraComponent>()
+        .describe("What part of the scene is shown: the view starts at the entity's position.")
+        .field("zoom", &CameraComponent::zoom, Unit::None,
+               "Magnification; 2 shows everything twice as large")
+        .field("followTarget", &CameraComponent::followTarget, Unit::None,
+               "The entity the view follows; empty for none")
+        .field("hasBounds", &CameraComponent::hasBounds, Unit::None,
+               "Keeps the view inside the bounds rectangle")
+        .field("boundsMin", &CameraComponent::boundsMin, Unit::Meters,
+               "Lower-left corner of the bounds")
+        .field("boundsMax", &CameraComponent::boundsMax, Unit::Meters,
+               "Upper-right corner of the bounds");
 }
 
 } // namespace engine
