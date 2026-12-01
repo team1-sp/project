@@ -22,7 +22,7 @@ project/
 ├── engine/                   LAYER 1, C++ static libraries, one CMake target per folder
 │   ├── core/                 game loop, time, config, run modes, logging
 │   ├── ecs/                  world, entities, storage, queries, scheduler, component metadata
-│   ├── scene/                .scene files: save and load the entities of a scene (JSON, DEC-49.1)
+│   ├── scene/                .scene files (JSON, DEC-49.1), Editor entity IDs, entity copies (DEC-51.1)
 │   ├── physics/              IPhysicsAdapter interface (no Box2D types)
 │   ├── physics-box2d/        the ONLY target that links Box2D (PRIVATE)
 │   ├── physics-sync/         PhysicsSyncIn/Out systems: ECS ↔ IPhysicsAdapter, no Box2D (US-3.1)
@@ -82,4 +82,5 @@ Dependency checks: only `physics-box2d` includes Box2D and only `rendering-rayli
 | 2026-11-22 | The AI Assistant chat state lives in `editor_core`, which links `aegis::assistant` (US-33.2, DEC-071) | claude-code/opus-5.5/119-chat |
 | 2026-11-23 | `engine/ecs/` exists: target `engine::ecs`, linking only `engine::core` (US-2.1) | claude-code (US-2.1) |
 | 2026-11-30 | `engine/scene/` exists: target `engine::scene`, linking `engine::ecs` and nlohmann/json (US-2.4, DEC-49.1) | claude-code (US-2.4) |
+| 2026-11-30 | `engine/scene/` also holds the Editor ID allocator and entity copies (US-2.12, DEC-51.1) | claude-code (US-2.12) |
 | 2026-11-26 | `engine/physics-sync/` for the PhysicsSyncIn/Out systems (US-3.1, DEC-53.1) | claude (US-3.1 session) |

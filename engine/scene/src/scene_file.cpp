@@ -1,5 +1,6 @@
 #include "engine/scene/scene_file.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -30,7 +31,6 @@ namespace {
 using Json = nlohmann::ordered_json;
 
 constexpr std::string_view formatName = "aegis-scene";
-constexpr std::uint64_t lastEditorId = (std::uint64_t{1} << 32) - 1;
 constexpr std::uint32_t lastLayer = 31;
 
 std::uint64_t value(EntityId id) {
@@ -225,22 +225,72 @@ std::optional<FieldValue> fromJson(const TypeRegistry& types, const FieldInfo& f
     return std::nullopt;
 }
 
+// Why `document` is not a scene file this build reads, or nothing.
+std::optional<std::string> headerProblem(const Json& document) {
+    if (document.is_discarded()) {
+        return "the file is not valid JSON";
+    }
+    const Json* format = document.is_object() ? member(document, "format") : nullptr;
+    if (format == nullptr || !format->is_string() || format->get<std::string>() != formatName) {
+        return "the file is not an Aegis scene file";
+    }
+    const Json* version = member(document, "version");
+    if (version == nullptr || !version->is_number_unsigned()) {
+        return "the scene file has no format version";
+    }
+    if (version->get<std::uint64_t>() != static_cast<std::uint64_t>(sceneFormatVersion)) {
+        return "the scene file has format version " +
+               std::to_string(version->get<std::uint64_t>()) + "; this build reads " +
+               std::to_string(sceneFormatVersion);
+    }
+    const Json* list = member(document, "entities");
+    if (list == nullptr || !list->is_array()) {
+        return "the scene file has no entity list";
+    }
+    // srs.fr.2.62: every scene file records the highest ID it has used; 0 means none.
+    const Json* highest = member(document, "highestId");
+    if (highest == nullptr) {
+        return "the scene file has no highestId";
+    }
+    if (!highest->is_number_unsigned() ||
+        highest->get<std::uint64_t>() > value(lastEditorEntityId)) {
+        return "the scene file's highestId is not 0 or an Editor-range ID";
+    }
+    return std::nullopt;
+}
+
+bool isEditorId(const Json& json) {
+    return json.is_number_unsigned() && json.get<std::uint64_t>() != 0 &&
+           json.get<std::uint64_t>() <= value(lastEditorEntityId);
+}
+
 // One entity of the file, checked before anything is created.
 struct Entry {
     const Json* json = nullptr;
-    EntityId id = noEntity;
-    EntityId parent = noEntity;
+    EntityId fileId = noEntity; // its ID in the file
+    EntityId id = noEntity;     // its ID in the World: new when the file's ID is in use
+    EntityId parent = noEntity; // the parent's ID in the file
+};
+
+// What the components of a load need to know about the file's IDs (srs.fr.2.64, 2.65).
+struct FileIds {
+    const std::map<EntityId, EntityId>& parentOf; // every entity of the file, by file ID
+    const std::map<EntityId, EntityId>& newIdOf;  // file ID -> new ID, for IDs that were in use
 };
 
 // Collects warnings and writes each to the World's log sink.
 class Warnings {
 public:
-    Warnings(World& world, std::vector<std::string>& out)
+    Warnings(World& world, std::vector<std::string>& out, std::string scene)
         : world_(world)
-        , out_(out) {}
+        , out_(out)
+        , scene_(std::move(scene)) {}
 
-    void add(EntityId id, std::string message) {
-        message = "scene: " + text(id) + ": " + message;
+    void add(EntityId id, std::string message) { addFor(id, text(id) + ": " + message); }
+
+    // A message that names its entities itself; `id` is the entity the log entry is about.
+    void addFor(EntityId id, std::string message) {
+        message = "scene " + scene_ + ": " + message;
         world_.warn(message, id);
         out_.push_back(std::move(message));
     }
@@ -248,9 +298,21 @@ public:
 private:
     World& world_;
     std::vector<std::string>& out_;
+    std::string scene_;
 };
 
-void loadComponents(World& world, Entity e, EntityId id, const Json& list, Warnings& warnings) {
+// A reference read from the file, pointed at the entity's ID in the World. A reference to an
+// entity that is not in the file is emptied (srs.fr.2.65).
+EntityId resolveReference(EntityId target, const FileIds& file) {
+    if (target == noEntity || !file.parentOf.contains(target)) {
+        return noEntity;
+    }
+    const auto moved = file.newIdOf.find(target);
+    return moved == file.newIdOf.end() ? target : moved->second;
+}
+
+void loadComponents(World& world, Entity e, EntityId id, const Json& list, const FileIds& file,
+                    Warnings& warnings, std::vector<EmptiedReference>& emptied) {
     const TypeRegistry& types = world.types();
     for (const Json& component : list) {
         const Json* typeName = component.is_object() ? member(component, "type") : nullptr;
@@ -286,7 +348,19 @@ void loadComponents(World& world, Entity e, EntityId id, const Json& list, Warni
                     if (saved == nullptr) {
                         continue; // a field added since the file was saved keeps its default
                     }
-                    const std::optional<FieldValue> fieldValue = fromJson(types, field, *saved);
+                    std::optional<FieldValue> fieldValue = fromJson(types, field, *saved);
+                    if (fieldValue && field.type == FieldType::EntityRef) {
+                        const EntityId target = std::get<EntityId>(*fieldValue);
+                        const EntityId resolved = resolveReference(target, file);
+                        if (target != noEntity && resolved == noEntity) {
+                            warnings.add(id, name + "." + field.name + " refers to " +
+                                                 text(target) +
+                                                 ", which is not in the scene; it was emptied");
+                            emptied.push_back(
+                                EmptiedReference{id, name + "." + field.name, target});
+                        }
+                        fieldValue = FieldValue{resolved};
+                    }
                     const std::optional<std::string> problem =
                         fieldValue
                             ? writeField(field, raw, *fieldValue)
@@ -322,7 +396,7 @@ void loadComponents(World& world, Entity e, EntityId id, const Json& list, Warni
 
 } // namespace
 
-SceneSaveResult saveScene(const World& world, AssetId scene) {
+SceneSaveResult saveScene(const World& world, AssetId scene, EntityId highestUsed) {
     SceneSaveResult result;
     const TypeRegistry& types = world.types();
 
@@ -345,6 +419,11 @@ SceneSaveResult saveScene(const World& world, AssetId scene) {
         result.problem = "the scene holds entities with runtime IDs (" + runtime +
                          "), which a scene file cannot keep (srs.fr.2.104)";
         return result;
+    }
+    // The highest ID the scene has ever used (srs.fr.2.62): its record and its entities.
+    EntityId highest = highestUsed <= lastEditorEntityId ? highestUsed : noEntity;
+    if (!ids.empty()) {
+        highest = std::max(highest, *ids.rbegin());
     }
 
     // Depth first from the roots: parents before children, children in sibling order, so
@@ -400,7 +479,19 @@ SceneSaveResult saveScene(const World& world, AssetId scene) {
             }
             Json fields = Json::object();
             for (const FieldInfo& field : type.fields) {
-                fields[field.name] = toJson(types, field, readField(field, raw));
+                FieldValue fieldValue = readField(field, raw);
+                if (field.type == FieldType::EntityRef) {
+                    // srs.fr.2.65: a scene file refers only to entities of the same scene.
+                    const EntityId target = std::get<EntityId>(fieldValue);
+                    if (target != noEntity && !ids.contains(target)) {
+                        result.warnings.push_back(
+                            text(world.idOf(e)) + ": " + type.name + "." + field.name +
+                            " refers to " + text(target) +
+                            ", which is not in this scene; it is saved as empty");
+                        fieldValue = FieldValue{noEntity};
+                    }
+                }
+                fields[field.name] = toJson(types, field, fieldValue);
             }
             component["fields"] = std::move(fields);
             components.push_back(std::move(component));
@@ -421,49 +512,31 @@ SceneSaveResult saveScene(const World& world, AssetId scene) {
     Json document;
     document["format"] = std::string(formatName);
     document["version"] = sceneFormatVersion;
+    document["highestId"] = value(highest);
     document["entities"] = std::move(entities);
     // Text that is not valid UTF-8 is replaced instead of failing the save.
     result.text = document.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
     return result;
 }
 
-SceneLoadResult loadScene(World& world, std::string_view sceneText, AssetId scene) {
+SceneLoadResult loadScene(World& world, std::string_view sceneText, AssetId scene,
+                          const SceneLoadOptions& options) {
     SceneLoadResult result;
     const Json document = Json::parse(sceneText.begin(), sceneText.end(), nullptr, false);
-    if (document.is_discarded()) {
-        result.problem = "the file is not valid JSON";
-        return result;
-    }
-    const Json* format = document.is_object() ? member(document, "format") : nullptr;
-    if (format == nullptr || !format->is_string() || format->get<std::string>() != formatName) {
-        result.problem = "the file is not an Aegis scene file";
-        return result;
-    }
-    const Json* version = member(document, "version");
-    if (version == nullptr || !version->is_number_unsigned()) {
-        result.problem = "the scene file has no format version";
-        return result;
-    }
-    if (version->get<std::uint64_t>() != static_cast<std::uint64_t>(sceneFormatVersion)) {
-        result.problem = "the scene file has format version " +
-                         std::to_string(version->get<std::uint64_t>()) + "; this build reads " +
-                         std::to_string(sceneFormatVersion);
+    if (std::optional<std::string> problem = headerProblem(document)) {
+        result.problem = std::move(problem);
         return result;
     }
     const Json* list = member(document, "entities");
-    if (list == nullptr || !list->is_array()) {
-        result.problem = "the scene file has no entity list";
-        return result;
-    }
 
     // Check every entity before the World changes.
     std::vector<Entry> entries;
     std::map<EntityId, EntityId> parentOf;
+    EntityId highest = noEntity;
     for (std::size_t i = 0; i < list->size(); ++i) {
         const Json& json = (*list)[i];
         const Json* id = json.is_object() ? member(json, "id") : nullptr;
-        if (id == nullptr || !id->is_number_unsigned() || id->get<std::uint64_t>() == 0 ||
-            id->get<std::uint64_t>() > lastEditorId) {
+        if (id == nullptr || !isEditorId(*id)) {
             result.problem = "entity number " + std::to_string(i + 1) +
                              " in the file has no Editor-range ID (1 to 2^32 - 1)";
             return result;
@@ -473,19 +546,14 @@ SceneLoadResult loadScene(World& world, std::string_view sceneText, AssetId scen
             result.problem = "the file has two entities with ID " + std::to_string(value(entityId));
             return result;
         }
-        if (world.find(entityId)) {
-            result.problem = "the World already has an entity with ID " +
-                             std::to_string(value(entityId)) +
-                             "; loading over an ID in use comes with srs.fr.2.64 (US-2.12)";
-            return result;
-        }
         EntityId parent = noEntity;
         if (const Json* saved = member(json, "parent");
             saved != nullptr && saved->is_number_unsigned()) {
             parent = EntityId{saved->get<std::uint64_t>()};
         }
-        entries.push_back(Entry{&json, entityId, parent});
+        entries.push_back(Entry{&json, entityId, entityId, parent});
         parentOf[entityId] = parent;
+        highest = std::max(highest, entityId);
     }
     for (const Entry& entry : entries) {
         EntityId at = entry.parent;
@@ -498,8 +566,49 @@ SceneLoadResult loadScene(World& world, std::string_view sceneText, AssetId scen
         }
     }
 
+    // The header check makes highestId present and in range.
+    highest = std::max(highest, EntityId{member(document, "highestId")->get<std::uint64_t>()});
+
+    // srs.fr.2.64: an entity whose ID a loaded entity already uses is a different entity and
+    // gets a new ID. Every new ID is issued before anything is created.
+    std::map<EntityId, EntityId> newIdOf;
+    if (options.editorIds != nullptr) {
+        options.editorIds->raiseTo(highest); // new IDs above every ID the file has used
+    }
+    for (Entry& entry : entries) {
+        if (!world.find(entry.fileId)) {
+            continue;
+        }
+        if (options.editorIds == nullptr) {
+            entry.id = world.allocateRuntimeId();
+        } else {
+            do {
+                const EditorIdResult issued = options.editorIds->next();
+                if (issued.problem) {
+                    result.problem = text(entry.fileId) +
+                                     " needs a new ID, because a loaded entity uses its ID, but "
+                                     "none could be issued: " +
+                                     *issued.problem;
+                    return result;
+                }
+                entry.id = issued.id;
+            } while (world.find(entry.id));
+            highest = std::max(highest, entry.id);
+        }
+        newIdOf[entry.fileId] = entry.id;
+    }
+    result.highestId = highest;
+
     std::vector<std::string>& out = result.warnings;
-    Warnings warnings(world, out);
+    Warnings warnings(world, out, options.sceneName.empty() ? hexOf(scene) : options.sceneName);
+    for (const Entry& entry : entries) {
+        if (entry.id != entry.fileId) {
+            result.changedIds.push_back(EntityIdChange{entry.fileId, entry.id});
+            warnings.addFor(entry.id, text(entry.fileId) + " got the new ID " +
+                                          std::to_string(value(entry.id)) +
+                                          ", because a loaded entity already uses its ID");
+        }
+    }
     // 1. The entities, with their name, flags, tag and layer.
     for (const Entry& entry : entries) {
         const Entity e = world.createEntity(entry.id);
@@ -546,7 +655,9 @@ SceneLoadResult loadScene(World& world, std::string_view sceneText, AssetId scen
                          "its parent " + text(parent) + " is not in the scene; it stays a root");
             continue;
         }
-        world.setParent(result.entities[i], *world.find(parent));
+        const auto moved = newIdOf.find(parent);
+        world.setParent(result.entities[i],
+                        *world.find(moved == newIdOf.end() ? parent : moved->second));
     }
     // 3. Components and field values.
     for (std::size_t i = 0; i < entries.size(); ++i) {
@@ -558,14 +669,30 @@ SceneLoadResult loadScene(World& world, std::string_view sceneText, AssetId scen
             warnings.add(entries[i].id, "the component list is not a list; skipped");
             continue;
         }
-        loadComponents(world, result.entities[i], entries[i].id, *components, warnings);
+        loadComponents(world, result.entities[i], entries[i].id, *components,
+                       FileIds{parentOf, newIdOf}, warnings, result.emptiedReferences);
     }
     return result;
 }
 
-SceneSaveResult saveSceneFile(const World& world, AssetId scene,
-                              const std::filesystem::path& path) {
-    SceneSaveResult result = saveScene(world, scene);
+std::optional<EntityId> sceneHighestId(std::string_view sceneText) {
+    const Json document = Json::parse(sceneText.begin(), sceneText.end(), nullptr, false);
+    if (headerProblem(document)) {
+        return std::nullopt;
+    }
+    EntityId highest{member(document, "highestId")->get<std::uint64_t>()};
+    for (const Json& json : *member(document, "entities")) {
+        const Json* id = json.is_object() ? member(json, "id") : nullptr;
+        if (id != nullptr && isEditorId(*id)) {
+            highest = std::max(highest, EntityId{id->get<std::uint64_t>()});
+        }
+    }
+    return highest;
+}
+
+SceneSaveResult saveSceneFile(const World& world, AssetId scene, const std::filesystem::path& path,
+                              EntityId highestUsed) {
+    SceneSaveResult result = saveScene(world, scene, highestUsed);
     if (result.problem) {
         return result;
     }
@@ -592,7 +719,8 @@ SceneSaveResult saveSceneFile(const World& world, AssetId scene,
     return result;
 }
 
-SceneLoadResult loadSceneFile(World& world, const std::filesystem::path& path, AssetId scene) {
+SceneLoadResult loadSceneFile(World& world, const std::filesystem::path& path, AssetId scene,
+                              SceneLoadOptions options) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
         SceneLoadResult result;
@@ -601,7 +729,10 @@ SceneLoadResult loadSceneFile(World& world, const std::filesystem::path& path, A
     }
     std::ostringstream content;
     content << in.rdbuf();
-    return loadScene(world, content.str(), scene);
+    if (options.sceneName.empty()) {
+        options.sceneName = display(path.filename());
+    }
+    return loadScene(world, content.str(), scene, options);
 }
 
 } // namespace engine

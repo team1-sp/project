@@ -1,6 +1,6 @@
 # Scene File Format
 
-Status: **Accepted with US-2.4** (DEC-49.1). Requirements: srs.fr.2.19 to 2.21, 2.83, 2.104. Code: `engine/scene` (`saveScene`, `loadScene`, `saveSceneFile`, `loadSceneFile` in `engine/scene/scene_file.hpp`). Layer: Engine.
+Status: **Accepted with US-2.4** (DEC-49.1), stable IDs added with US-2.12 (DEC-51.1). Requirements: srs.fr.2.19 to 2.21, 2.62 to 2.65, 2.83, 2.104. Code: `engine/scene` (`saveScene`, `loadScene`, `saveSceneFile`, `loadSceneFile`, `sceneHighestId` in `engine/scene/scene_file.hpp`). Layer: Engine.
 
 A `.scene` file is UTF-8 JSON (DEC-49.1), written with two-space indentation so that it reads well and diffs stay small.
 
@@ -10,6 +10,8 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 
 - **Scene identity.** The scene's asset ID comes from the asset system, not from the file: the caller passes it to both save and load, and every loaded entity gets it as its source scene.
 - **Runtime IDs.** Entities with a runtime-range ID (2^32 and above) are never written. Saving a scene that holds one is refused (srs.fr.2.104).
+- **References** point only at entities of the same file (srs.fr.2.65). Saving writes a reference to another scene's entity or to a runtime entity as 0, with a warning; the World keeps its value.
+- **Highest ID.** The file records the highest entity ID the scene has ever used, for the Editor's ID watermark (srs.fr.2.62).
 - **Derived data.** The built-in `Hierarchy` links are not written as fields; they are rebuilt from `parent` and the order of the entities.
 
 ## 2. Example
@@ -18,6 +20,7 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 {
   "format": "aegis-scene",
   "version": 1,
+  "highestId": 11,
   "entities": [
     {
       "id": 10,
@@ -50,6 +53,7 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 | --- | --- | --- |
 | file | `format` | Always `"aegis-scene"`. |
 | file | `version` | The format version, `1`. A reader refuses any other version. |
+| file | `highestId` | The highest entity ID the scene has used (srs.fr.2.62): the value it was loaded with or its highest entity ID, whichever is higher, so it stays after that entity is deleted. Required: `0` when the scene has used no ID, otherwise an Editor-range ID; a file without it, or with another value, is refused. |
 | file | `entities` | The scene's entities, in the order of §5. |
 | entity | `id` | The entity ID, 1 to 2^32 − 1 (the Editor range). |
 | entity | `name` | At most 64 bytes of UTF-8. A longer name is cut when it is loaded, with a warning. |
@@ -71,7 +75,7 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 | `Float`, `Double` | a number; a float is written as the shortest decimal that reads back exactly | `0.1` |
 | `Vec2` | `[x, y]` | `[0.5, -0.5]` |
 | `Enum` | the registered value name; an unknown value is written as its number | `"Static"` |
-| `EntityRef` | the entity ID, 0 for none | `11` |
+| `EntityRef` | the entity ID of an entity of the same file, 0 for none (srs.fr.2.65) | `11` |
 | `AssetRef` | the asset ID as 16 hexadecimal digits, because a 64-bit hash does not fit a JSON number exactly in most readers | `"0x9e3779b97f4a7c15"` |
 | `Tag` | the tag index | `1` |
 | `FixedString` | a string | `"grumpy"` |
@@ -85,11 +89,14 @@ Saving is deterministic, so saving a loaded scene gives the same text. The roots
 The whole file is checked before the World changes. The load is refused, and nothing is created, when:
 - the text is not valid JSON;
 - `format` is not `"aegis-scene"`, or `version` is not 1;
+- `highestId` is missing, or is not `0` or an Editor-range ID (srs.fr.2.62);
 - an entity has no ID in the Editor range, or two entities have the same ID;
-- a loaded entity already uses one of the IDs: srs.fr.2.64 gives the incoming entity a new ID, which comes with US-2.12;
-- the parent links form a cycle.
+- the parent links form a cycle;
+- in Edit mode, an entity needs a new ID (below) and the Editor's allocator cannot issue one (srs.fr.2.62).
 
 Everything else is recoverable (srs.nfr.5.10): the problem is logged as a warning naming the entity, and loading goes on.
+- **An ID a loaded entity already uses** (srs.fr.2.64): the incoming entity is a different entity and gets a new ID, the next runtime ID at runtime and the next Editor ID in Edit mode, where the allocator is first raised to the file's highest ID. Every new ID is issued before the World changes. Parent links and references in the file follow it, a warning names the scene and both IDs, and the load result lists the change, so the Editor marks the scene as changed and saves the new ID.
+- **A reference to an entity that is not in the file** is emptied, with a warning. The load result lists it, so the Editor can show the field as Missing with the old ID (srs.fr.36.75).
 - **A component of an unregistered type** is kept as its JSON object, a `MissingComponent` of its entity. No system or query sees it, and saving writes it back unchanged (srs.fr.2.21, 2.101).
 - **Field values:** a value of the wrong kind or out of range keeps the field's default. A member that names no field is ignored. A field missing from the file keeps its default, so a field added after the file was saved needs no migration.
 - **A parent that is not in the file** leaves the entity a root.
@@ -104,3 +111,4 @@ Version 1 is the format above. Adding an optional member does not change the ver
 | Date | Change | By |
 | --- | --- | --- |
 | 2026-11-30 | Created with US-2.4 (DEC-49.1) | claude-code (US-2.4) |
+| 2026-11-30 | `highestId`, new IDs for IDs in use, references only inside the scene (US-2.12, DEC-51.1) | claude-code (US-2.12) |

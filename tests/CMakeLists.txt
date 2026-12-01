@@ -33,6 +33,8 @@ add_executable(engine_tests
     unit/ecs/world_components_test.cpp
     unit/ecs/world_entities_test.cpp
     unit/ecs/world_hierarchy_test.cpp
+    unit/scene/editor_ids_test.cpp
+    unit/scene/entity_copy_test.cpp
     unit/scene/scene_file_test.cpp
     unit/ecs/write_tracking_test.cpp
     unit/editor/main_menu_test.cpp
