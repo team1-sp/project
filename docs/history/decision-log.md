@@ -1546,7 +1546,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Context:** DEC-160.1 renames the run mode with a window to "windowed mode" in the requirements and left the code, the architecture docs and the UI as a follow-up.
 - **Decision:** comments, test names (`WindowedMode…`), `Application::runWindowed()` and `runningWindowed_`, the sandbox's `mode:` line, the Editor toolbar's mode switch (Windowed / Headless), the bug report template's mode options and the engineering docs say "windowed mode". "Normal end" (a run that finished without error) and other uses of "normal" are unchanged. The GitHub issues of US-1.1, US-1.2, US-1.3, US-4.1, US-4.2, US-17.2, EP-05 and EP-07 were reworded the same day.
 - **Rationale:** one name for the mode in the requirements, the code and the UI.
-- **Consequences:** none in behaviour. The Figma B-frames still show "Normal" on the mode switch until they are updated.
+- **Consequences:** none in behaviour. The Figma frames were updated the same day: the mode switch shows Windowed / Headless in every frame with the toolbar.
 - **Docs updated:** `history/decision-log.md`, `history/decision-index.md`, and the renamed engineering docs (architecture, design, testing, process, troubleshooting, agents).
 - **Course documents affected (for humans):** none beyond DEC-160.1; any SRS-B figure showing the toolbar mode switch still says "Normal".
 - **Supersedes / Related:** DEC-160.1.
