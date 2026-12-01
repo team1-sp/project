@@ -129,14 +129,104 @@ GameBuildResult writeBuildFiles(const BuildPlan& plan, const std::filesystem::pa
     return result;
 }
 
-GameBuildResult buildGame(const ProjectPaths& paths, const GameBuildRequest& request) {
+std::filesystem::path buildStagingFolder(const ProjectPaths& paths) {
+    return paths.tempFolder() / "Build" / "Staging";
+}
+
+namespace {
+
+class NoProgress final : public IBuildProgress {
+public:
+    void log(std::string /*line*/) override {}
+    void progress(std::size_t /*done*/, std::size_t /*total*/) override {}
+    [[nodiscard]] bool cancelRequested() const override { return false; }
+};
+
+void removeFolder(const std::filesystem::path& folder) {
+    std::error_code ignored;
+    std::filesystem::remove_all(folder, ignored);
+}
+
+// Copies the staged files of `plan` from `staging` into `output`.
+std::vector<std::string> publish(const BuildPlan& plan, const std::filesystem::path& staging,
+                                 const std::filesystem::path& output, IBuildProgress& progress,
+                                 std::size_t& done, std::size_t total) {
+    for (const BuildFile& file : plan.files) {
+        const std::filesystem::path target = output / file.path;
+        std::error_code error;
+        std::filesystem::create_directories(target.parent_path(), error);
+        if (!error) {
+            std::filesystem::copy_file(staging / file.path, target,
+                                       std::filesystem::copy_options::overwrite_existing, error);
+        }
+        if (error) {
+            return {"Cannot write " + target.string() + ": " + error.message()};
+        }
+        progress.progress(++done, total);
+    }
+    return {};
+}
+
+} // namespace
+
+GameBuildResult runGameBuild(const ProjectPaths& paths, const GameBuildRequest& request,
+                             IBuildProgress& progress) {
+    GameBuildResult result;
+    const std::filesystem::path output(request.settings.outputFolder);
+    progress.log("Checking the scenes of the build");
     const BuildPlan plan = planGameBuild(paths, request);
     if (!plan.errors.empty()) {
-        GameBuildResult result;
         result.errors = plan.errors;
         return result;
     }
-    return writeBuildFiles(plan, std::filesystem::path(request.settings.outputFolder));
+    // Staging the files, then copying them into the output folder: two steps per file.
+    const std::size_t total = plan.files.size() * 2;
+    std::size_t done = 0;
+    progress.progress(done, total);
+
+    const std::filesystem::path staging = buildStagingFolder(paths);
+    removeFolder(staging);
+    progress.log("Staging in " + staging.string());
+    for (const BuildFile& file : plan.files) {
+        if (progress.cancelRequested()) {
+            removeFolder(staging);
+            progress.log("Build cancelled");
+            result.cancelled = true;
+            return result;
+        }
+        BuildPlan one;
+        one.files.push_back(file);
+        const GameBuildResult written = writeBuildFiles(one, staging);
+        if (!written.succeeded) {
+            removeFolder(staging);
+            result.errors = written.errors;
+            return result;
+        }
+        progress.log("Wrote " + file.path.generic_string());
+        progress.progress(++done, total);
+    }
+    if (progress.cancelRequested()) {
+        removeFolder(staging);
+        progress.log("Build cancelled");
+        result.cancelled = true;
+        return result;
+    }
+
+    progress.log("Copying the build to " + output.string());
+    result.errors = publish(plan, staging, output, progress, done, total);
+    removeFolder(staging);
+    if (!result.errors.empty()) {
+        return result;
+    }
+    result.succeeded = true;
+    result.executable = output / plan.executable;
+    progress.log("Build succeeded: " + result.executable.string());
+    return result;
+}
+
+GameBuildResult buildGame(const ProjectPaths& paths, const GameBuildRequest& request) {
+    NoProgress none;
+    return runGameBuild(paths, request, none);
 }
 
 } // namespace editor

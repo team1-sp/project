@@ -121,6 +121,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-94.1 | US-20.1: Game view drawn offscreen with window-free controls; keyboard to the game only while captured | Accepted | 2026-12-01 |
 | DEC-109.1 | US-28.1: a build is the prebuilt Aegis player + Data/game.json + scenes; build settings in aegis.project and .aegis/user | Accepted | 2026-12-01 |
 | DEC-125.1 | US-15.2: File menu Build Settings... and Build and Run (no output folder: opens the dialog); no build in Play mode | Accepted | 2026-12-01 |
+| DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 
 ## Archived
 
