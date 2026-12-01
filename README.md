@@ -14,6 +14,17 @@ This page gets you from a clean Windows 11 machine to a running editor. Deeper d
 | Python (only for `ai-services/`) | 3.12 exactly | [python.org](https://www.python.org/downloads/), with the `py` launcher enabled |
 | Internet access on the first configure | | CMake downloads raylib, Box2D, Dear ImGui and GoogleTest at pinned versions, so nothing else needs installing by hand |
 
+Quick install from a PowerShell window (winget comes with Windows 11; accept the prompts):
+
+```powershell
+winget install --id Git.Git -e
+winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+winget install --id Kitware.CMake -e        # optional: the Build Tools already include CMake
+winget install --id Python.Python.3.12 -e   # only for ai-services/
+```
+
+The Build Tools install takes a while (several GB). Afterwards, open **Developer PowerShell for VS 2022** from the Start menu and check: `cl` prints the MSVC version, and `cmake --version` prints 3.25 or newer.
+
 Linux and macOS are built by CI on every pull request; Windows 11 is the platform the team develops and demos on. macOS commands are in [environment-setup.md](docs/troubleshooting/environment-setup.md).
 
 ## Build and test
