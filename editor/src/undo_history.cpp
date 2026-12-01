@@ -2,7 +2,6 @@
 
 #include <cstring>
 #include <map>
-#include <optional>
 #include <utility>
 
 #include "editor/scene_workspace.hpp"
@@ -30,9 +29,9 @@ void UndoHistory::perform(const std::string& name, const std::function<void()>& 
     if (!scenes_.hasScene()) {
         return;
     }
-    Step step{name, capture(), {}};
+    Step step{name, captureScene(world_, scenes_), {}};
     change();
-    step.after = capture();
+    step.after = captureScene(world_, scenes_);
     undo_.push_back(std::move(step));
     redo_.clear();
     scenes_.markChanged();
@@ -52,7 +51,7 @@ void UndoHistory::undo() {
     }
     Step step = std::move(undo_.back());
     undo_.pop_back();
-    restore(step.before);
+    restoreScene(world_, scenes_, step.before);
     redo_.push_back(std::move(step));
     scenes_.markChanged();
 }
@@ -63,7 +62,7 @@ void UndoHistory::redo() {
     }
     Step step = std::move(redo_.back());
     redo_.pop_back();
-    restore(step.after);
+    restoreScene(world_, scenes_, step.after);
     undo_.push_back(std::move(step));
     scenes_.markChanged();
 }
@@ -109,98 +108,6 @@ void UndoHistory::sceneReplaced(const std::vector<engine::EntityIdChange>& remap
 void UndoHistory::clear() {
     undo_.clear();
     redo_.clear();
-}
-
-SceneState UndoHistory::capture() const {
-    SceneState state;
-    const engine::World& world = world_;
-    const engine::TypeRegistry& types = world.types();
-    std::vector<engine::Entity> pending;
-    const std::vector<engine::Entity> entities = scenes_.sceneEntities();
-    // Roots in ascending ID, like the scene file (scene-file-format.md §5); each subtree depth
-    // first in sibling order.
-    for (auto it = entities.rbegin(); it != entities.rend(); ++it) {
-        const engine::EntityId parent = world.get<engine::HierarchyComponent>(*it).parent;
-        const std::optional<engine::Entity> parentEntity =
-            parent == engine::noEntity ? std::nullopt : world.find(parent);
-        if (!parentEntity || world.get<engine::EntityInfoComponent>(*parentEntity).sourceScene !=
-                                 scenes_.sceneId()) {
-            pending.push_back(*it);
-        }
-    }
-    while (!pending.empty()) {
-        const engine::Entity e = pending.back();
-        pending.pop_back();
-        EntityState entity;
-        entity.id = world.idOf(e);
-        entity.name = world.get<engine::NameComponent>(e);
-        entity.info = world.get<engine::EntityInfoComponent>(e);
-        entity.enabled = world.isEnabled(e);
-        entity.parent = world.get<engine::HierarchyComponent>(e).parent;
-        for (const engine::ComponentTypeInfo& type : types.components()) {
-            const void* raw = type.builtIn ? nullptr : world.component(e, type.id);
-            if (raw == nullptr) {
-                continue;
-            }
-            EntityState::Component component;
-            component.type = type.id;
-            component.bytes.resize(type.size);
-            std::memcpy(component.bytes.data(), raw, type.size);
-            component.enabled = world.isComponentEnabled(e, type.id);
-            entity.components.push_back(std::move(component));
-        }
-        const auto missing = world.missingComponents(e);
-        entity.missing.assign(missing.begin(), missing.end());
-        state.push_back(std::move(entity));
-
-        std::vector<engine::Entity> children;
-        for (engine::EntityId child = world.get<engine::HierarchyComponent>(e).firstChild;
-             child != engine::noEntity;
-             child = world.get<engine::HierarchyComponent>(*world.find(child)).nextSibling) {
-            children.push_back(*world.find(child));
-        }
-        pending.insert(pending.end(), children.rbegin(), children.rend());
-    }
-    return state;
-}
-
-void UndoHistory::restore(const SceneState& state) {
-    for (const engine::Entity e : scenes_.sceneEntities()) {
-        if (world_.isAlive(e)) {
-            world_.destroyEntity(e);
-        }
-    }
-    const engine::TypeRegistry& types = world_.types();
-    for (const EntityState& entity : state) {
-        const engine::Entity e = world_.createEntity(entity.id);
-        world_.get<engine::NameComponent>(e) = entity.name;
-        engine::EntityInfoComponent info = entity.info;
-        // The scene may have a new asset ID since: its first save names it.
-        info.sourceScene = scenes_.sceneId();
-        world_.get<engine::EntityInfoComponent>(e) = info;
-        for (const EntityState::Component& component : entity.components) {
-            const engine::ComponentTypeInfo* type = types.find(component.type);
-            if (type == nullptr) {
-                continue;
-            }
-            void* to = world_.addComponent(e, component.type);
-            std::memcpy(to, component.bytes.data(), type->size);
-            if (!component.enabled) {
-                world_.setComponentEnabled(e, component.type, false);
-            }
-        }
-        for (const engine::MissingComponent& missing : entity.missing) {
-            world_.addMissingComponent(e, missing);
-        }
-        if (!entity.enabled) {
-            world_.setEnabled(e, false);
-        }
-        if (entity.parent != engine::noEntity) {
-            if (const std::optional<engine::Entity> parent = world_.find(entity.parent)) {
-                world_.setParent(e, *parent);
-            }
-        }
-    }
 }
 
 } // namespace editor

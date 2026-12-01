@@ -33,6 +33,7 @@
 #include "editor/editor_session.hpp"
 #include "editor/entity_navigation.hpp"
 #include "editor/external_code_editor.hpp"
+#include "editor/play_mode.hpp"
 #include "editor/project_paths.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
@@ -44,8 +45,8 @@
 #include "engine/core/tick_phase.hpp"
 #include "engine/core/version.hpp"
 #include "engine/ecs/core_components.hpp"
-#include "engine/ecs/ecs_simulation.hpp"
 #include "engine/ecs/input_components.hpp"
+#include "engine/ecs/input_systems.hpp"
 #include "engine/ecs/physics_components.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
@@ -85,6 +86,31 @@ public:
 
 private:
     std::optional<editor::AssistantQuestion> pending_;
+};
+
+// Play mode's hold on the game loop: the running Application's pause, resume and step.
+class AppLoopControl final : public editor::IGameLoopControl {
+public:
+    explicit AppLoopControl(engine::Application*& app)
+        : app_(app) {}
+    bool requestPause() override { return app_ != nullptr && app_->requestPause(); }
+    bool resume() override { return app_ != nullptr && app_->resume(); }
+    bool requestStep() override { return app_ != nullptr && app_->requestStep(); }
+
+private:
+    engine::Application*& app_;
+};
+
+// The game loop's simulation: Play mode when a project is open, otherwise nothing runs.
+class EditorSimulation final : public engine::ISimulation {
+public:
+    void runPhase(engine::TickPhase phase, const engine::TickContext& context) override {
+        if (play != nullptr) {
+            play->runPhase(phase, context);
+        }
+    }
+
+    editor::PlayMode* play = nullptr;
 };
 
 // Fills `config` and `projectFolder` from the command line. Returns false, after naming the
@@ -268,17 +294,20 @@ int main(int argc, char** argv) {
         std::printf("%s\n", projectMessage.c_str());
     }
 
-    // The Editor's ECS World holds the loaded scene (US-15.1). In Edit mode it runs no systems;
-    // Play mode (US-17.2) adds them.
+    // The Editor's ECS World holds the loaded scene (US-15.1). Its systems run only in Play mode
+    // (US-17.2); Increment 1's are the input systems, and the demo adds its gameplay systems.
     const engine::TypeRegistry types = makeEditorTypes();
     engine::World world(types);
     world.setLogSink(&console);
-    engine::EcsSimulation simulation(world);
+    engine::addInputSystems(world.systems());
+    AppLoopControl loopControl(runningApp);
+    EditorSimulation simulation;
 
     editor::ToastQueue toasts;
     std::optional<editor::NativeSceneFileDialogs> fileDialogs;
     std::optional<editor::SceneWorkspace> scenes;
     std::optional<editor::UndoHistory> undoHistory;
+    std::optional<editor::PlayMode> playMode;
     if (project) {
         fileDialogs.emplace();
         scenes.emplace(world, project->editorIds, project->paths, *fileDialogs,
@@ -291,6 +320,8 @@ int main(int argc, char** argv) {
                 selection.clear();
                 undoHistory->sceneReplaced(remap);
             });
+        playMode.emplace(world, *scenes, loopControl, status, console, toasts);
+        simulation.play = &*playMode;
     }
 
     editor::MainWindowView mainWindow(
@@ -300,6 +331,7 @@ int main(int argc, char** argv) {
         project ? &project->aiSettings : nullptr);
     mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
+    mainWindow.setPlayMode(playMode ? &*playMode : nullptr);
     engine::rendering_raylib::ImGuiRenderer renderer([&mainWindow] { mainWindow.draw(); },
                                                      editor::applyTheme);
 

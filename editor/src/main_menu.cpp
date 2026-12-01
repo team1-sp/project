@@ -191,13 +191,47 @@ Menu componentMenu() {
                 }};
 }
 
+// Play, Pause and Step, shared by the Run menu and the toolbar (srs.fr.17.16).
+Command playCommand(IEditorActions& actions) {
+    Command command;
+    command.label = "Play";
+    command.shortcut = ctrl(Key::P);
+    command.enabled = [&actions] { return actions.canPlay(); };
+    command.run = [&actions] { actions.play(); };
+    return command;
+}
+
+Command pauseCommand(IEditorActions& actions) {
+    Command command;
+    command.label = "Pause";
+    command.shortcut = ctrlShift(Key::P);
+    command.enabled = [&actions] { return actions.isPlaying(); };
+    command.run = [&actions] { actions.pause(); };
+    return command;
+}
+
+Command stepCommand(IEditorActions& actions) {
+    Command command;
+    command.label = "Step";
+    command.shortcut = Shortcut{Key::P, true, false, true};
+    command.enabled = [&actions] { return actions.canStep(); };
+    command.run = [&actions] { actions.step(); };
+    return command;
+}
+
+MenuEntry entryOf(Command command) {
+    MenuEntry entry;
+    entry.command = std::move(command);
+    return entry;
+}
+
 // D-06.
-Menu runMenu() {
+Menu runMenu(IEditorActions& actions) {
     return Menu{"Run",
                 {
-                    notBuilt("Play", ctrl(Key::P)),
-                    notBuilt("Pause", ctrlShift(Key::P)),
-                    notBuilt("Step", Shortcut{Key::P, true, false, true}),
+                    entryOf(playCommand(actions)),
+                    entryOf(pauseCommand(actions)),
+                    entryOf(stepCommand(actions)),
                     notBuilt("Run Headless...", ctrlShift(Key::H), true),
                     notBuilt("Stop Headless Run", plain(Key::Escape)),
                     notBuilt("Run Playtest Agent...", std::nullopt, true),
@@ -317,7 +351,7 @@ std::vector<Menu> buildMainMenu(IEditorActions& actions) {
     menus.push_back(assetsMenu());
     menus.push_back(entityMenu());
     menus.push_back(componentMenu());
-    menus.push_back(runMenu());
+    menus.push_back(runMenu(actions));
     menus.push_back(aiMenu(actions));
     menus.push_back(windowMenu(actions));
     menus.push_back(helpMenu());
@@ -334,9 +368,9 @@ std::vector<Command> buildToolbar(IEditorActions& actions) {
         toolbarCommand("Pivot", plain(Key::Z)),
         toolbarCommand("Global", plain(Key::X)),
         toolbarCommand("Snap", ctrl(Key::Backslash)),
-        toolbarCommand("Play", ctrl(Key::P)),
-        toolbarCommand("Pause", ctrlShift(Key::P)),
-        toolbarCommand("Step", Shortcut{Key::P, true, false, true}),
+        playCommand(actions),
+        pauseCommand(actions),
+        stepCommand(actions),
         toolbarCommand("AI Assistant", ctrlShift(Key::A)),
     };
     commands.back().enabled = always;

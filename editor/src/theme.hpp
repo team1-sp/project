@@ -34,6 +34,9 @@ inline constexpr unsigned int warningText = 0xFF3CB0E0; // #e0b03c: active debug
 inline constexpr unsigned int onlineDot = 0xFF3CCB6B;   // #6bcb3c: AI service connected
 inline constexpr unsigned int offlineDot = 0xFF6A6A6A;  // #6a6a6a: AI service offline
 inline constexpr unsigned int recordingDot = 0xFF4A4AE0; // #e04a4a: telemetry recording
+// Play mode (srs.fr.17.17, 17.18).
+inline constexpr unsigned int playTint = 0x18BB793A;    // the accent at about 9 % over everything
+inline constexpr unsigned int playModeBar = 0xFF3CC8E8; // #e8c83c: "Changes in Play mode..." bar
 } // namespace themeColor
 
 } // namespace editor

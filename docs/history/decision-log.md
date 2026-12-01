@@ -1619,3 +1619,21 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** none beyond this entry and the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-80.2.
+### DEC-85.1 — Play mode is the Editor's simulation, with a scene snapshot and its own tick counter
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-17.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-17.2 stacked on US-16.1 (2026-12-01); the design is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-17.2
+- **Human's words:** "Better yet, can you work on also US-16.1 and US-17.2 in paralel and as a stack."
+- **Context:** srs.fr.17.9 to 17.18 ask for Play, Pause and Step in the Editor, with every change made during play discarded on Stop. US-1.4 gave `Application` pause, resume and step (DEC-060), and the Editor's World holds the loaded scene (DEC-80.2).
+- **Decision:**
+  1. `editor::PlayMode` (window-free, `editor_core`) is the game loop's simulation whenever a project is open. In Edit mode a tick does nothing; in Play mode it runs the World's systems through an inner `EcsSimulation`.
+  2. Play takes a snapshot of the loaded scene (`captureScene`, shared with US-16.1's undo steps); Stop destroys every entity, runtime ones included, and restores the snapshot with the same IDs.
+  3. Play mode keeps its own tick counter, which starts at 0 for each Play; the toolbar shows "Tick N · M executed · S s" (srs.fr.17.15). The counter keeps its last values after Stop until the next Play.
+  4. Play, Pause and Step are the Run menu's commands; the toolbar buttons call the same commands (Ctrl+P, Ctrl+Shift+P, Ctrl+Alt+P). Play shows the Game panel, turns the Play button blue, tints the main window and puts "Changes in Play mode are not saved" on top of the Inspector.
+  5. During Play, Save, Save As, Undo and Redo are disabled; New Scene, Open Scene, Open Recent and closing the Editor stop Play mode first (srs.fr.15.25).
+  6. The World's systems in Increment 1 are the input systems; physics is not wired into the Editor yet. No compile step exists (US-2.7 is later), so the compile-error check of srs.fr.17.10 has nothing to read and Play is never refused for it.
+- **Rationale:** reusing the scene snapshot keeps one restore path for undo and Stop; a counter of its own makes every Play start at tick 0 while `Application` keeps counting across the whole session.
+- **Consequences:** the Inspector shows live values in Play mode once US-22.x builds it; physics and the demo's gameplay systems are added to the Editor's World by their stories.
+- **Docs updated:** none beyond this entry and the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-060, DEC-80.2, DEC-82.1.
