@@ -89,6 +89,11 @@ if(ENGINE_WITH_RAYLIB)
         GIT_SUBMODULES ""
         SYSTEM
     )
+    # nfd's macOS picker is Objective-C. raylib enables OBJC only in its own directory, so the
+    # language must be enabled here too or CMake has no rule to compile nfd's .m file.
+    if(APPLE)
+        enable_language(OBJC)
+    endif()
     FetchContent_MakeAvailable(nfd)
 endif()
 
