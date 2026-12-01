@@ -50,6 +50,14 @@ public:
     [[nodiscard]] virtual bool canRedo() const { return false; }
     [[nodiscard]] virtual std::string redoLabel() const { return "Redo"; }
     virtual void redo() {}
+    // Run > Play, Pause and Step and the toolbar's buttons (US-17.2, srs.fr.17.16).
+    [[nodiscard]] virtual bool canPlay() const { return false; }
+    [[nodiscard]] virtual bool isPlaying() const { return false; }
+    virtual void play() {}
+    [[nodiscard]] virtual bool isPaused() const { return false; }
+    virtual void pause() {}
+    [[nodiscard]] virtual bool canStep() const { return false; }
+    virtual void step() {}
     // Opens the panel, or brings it to the front if it is open (srs.fr.14.22).
     virtual void showPanel(Panel panel) = 0;
     virtual void openAssistant() = 0;
@@ -88,8 +96,8 @@ struct Menu {
 [[nodiscard]] std::vector<Menu> buildMainMenu(IEditorActions& actions);
 
 // The toolbar buttons of C-01, left to right: the five transform tools, the Pivot, Global and Snap
-// toggles, Play, Pause and Step, and AI Assistant. Only the AI Assistant entry point is enabled;
-// the other controls come with the Scene view and Play mode stories.
+// toggles, Play, Pause and Step, and AI Assistant. Play, Pause and Step are the Run menu's
+// commands (srs.fr.17.16); the transform tools and toggles come with the Scene view stories.
 [[nodiscard]] std::vector<Command> buildToolbar(IEditorActions& actions);
 
 } // namespace editor

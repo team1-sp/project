@@ -6,10 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "engine/core/entity_id.hpp"
-#include "engine/ecs/built_in_components.hpp"
-#include "engine/ecs/missing_component.hpp"
-#include "engine/ecs/type_id.hpp"
+#include "editor/scene_state.hpp"
 #include "engine/scene/editor_ids.hpp"
 
 namespace engine {
@@ -19,29 +16,6 @@ class World;
 namespace editor {
 
 class SceneWorkspace;
-
-// Everything about one entity of the loaded scene that an undo step must bring back: its ID,
-// name, enabled flag, tag, layer, parent, components with their bytes and enabled flags, and the
-// kept components of unregistered types.
-struct EntityState {
-    struct Component {
-        engine::TypeId type{};
-        std::vector<std::byte> bytes;
-        bool enabled = true;
-    };
-
-    engine::EntityId id = engine::noEntity;
-    engine::NameComponent name;
-    engine::EntityInfoComponent info;
-    bool enabled = true;
-    engine::EntityId parent = engine::noEntity;
-    std::vector<Component> components;
-    std::vector<engine::MissingComponent> missing;
-};
-
-// The loaded scene's entities, each parent before its children and children in sibling order,
-// so recreating them in this order rebuilds the hierarchy.
-using SceneState = std::vector<EntityState>;
 
 // The Editor's one undo history for the editing session (US-16.1, srs.fr.16.1 to 16.5,
 // DEC-82.1). Each user action is one step: the scene's state before and after it. Undo and redo
@@ -79,9 +53,6 @@ private:
         SceneState before;
         SceneState after;
     };
-
-    [[nodiscard]] SceneState capture() const;
-    void restore(const SceneState& state);
 
     engine::World& world_;
     SceneWorkspace& scenes_;

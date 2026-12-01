@@ -15,6 +15,7 @@
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
 #include "editor/main_menu.hpp"
+#include "editor/play_mode.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
 #include "editor/undo_history.hpp"
@@ -44,6 +45,8 @@ public:
     void setScenes(SceneWorkspace* scenes, ToastQueue* toasts);
     // The undo history of the open project's scenes (US-16.1); null while no project is open.
     void setUndoHistory(UndoHistory* history) { history_ = history; }
+    // Play mode of the open project's scenes (US-17.2); null while no project is open.
+    void setPlayMode(PlayMode* play) { play_ = play; }
 
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
     void draw();
@@ -63,6 +66,13 @@ public:
     [[nodiscard]] bool canRedo() const override;
     [[nodiscard]] std::string redoLabel() const override;
     void redo() override;
+    [[nodiscard]] bool canPlay() const override;
+    [[nodiscard]] bool isPlaying() const override;
+    void play() override;
+    [[nodiscard]] bool isPaused() const override;
+    void pause() override;
+    [[nodiscard]] bool canStep() const override;
+    void step() override;
     void showPanel(Panel panel) override;
     void openAssistant() override;
     void toggleAssistant() override;
@@ -86,6 +96,10 @@ private:
     // The Unsaved Changes dialog (F-01, srs.fr.15.22) while the scenes ask for it.
     void drawUnsavedChangesDialog();
     void drawToasts();
+    // srs.fr.17.17: the whole main window is tinted during Play mode.
+    void drawPlayTint();
+    // srs.fr.15.25: an action that replaces the scene or closes the Editor stops Play mode first.
+    void stopPlay();
     // Turns an AI-and-Privacy request from the assistant entry points into the settings window.
     void openRequestedProjectSettings();
 
@@ -102,6 +116,7 @@ private:
     SceneWorkspace* scenes_ = nullptr;
     ToastQueue* toasts_ = nullptr;
     UndoHistory* history_ = nullptr;
+    PlayMode* play_ = nullptr;
     struct ShownToast {
         Toast toast;
         std::chrono::steady_clock::time_point until;
