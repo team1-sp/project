@@ -44,7 +44,7 @@ These requirements refine ip.fr.1.1 to ip.fr.1.4. They use the two time units de
 
 ## US-1.3 Simulation tick phases
 
-**Story:** As a game developer, I want every simulation tick to run the same phases in the same order, so that the game behaves the same in normal and headless mode.
+**Story:** As a game developer, I want every simulation tick to run the same phases in the same order, so that the game behaves the same in windowed and headless mode.
 
 - **srs.fr.1.12** The Engine shall execute each simulation tick in this fixed order of tick phases: (1) input application, (2) gameplay input processing, (3) physics synchronization-in, run by the PhysicsSyncIn system, (4) physics step, which holds no systems, (5) physics synchronization-out and collision event collection, run by the PhysicsSyncOut system (srs.fr.3.63), (6) gameplay rules, (7) telemetry recording.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.1, ip.fr.1.2
