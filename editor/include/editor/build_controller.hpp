@@ -61,6 +61,11 @@ public:
 
     // srs.fr.28.7: Build and Build and Run.
     [[nodiscard]] bool canBuild() const;
+    // File > Build and Run, Ctrl+B (srs.fr.15.14): at least one scene is in the build.
+    [[nodiscard]] bool hasSceneInBuild() const;
+    // Builds with the last build settings and starts the game; when no output folder is set yet,
+    // opens the Build Settings dialog instead, so the user can choose one (DEC-125.1).
+    void buildAndRunFromMenu();
     // srs.fr.28.8, 28.9. With unsaved changes they first ask for unsavedPrompt().
     void build();
     void buildAndRun();

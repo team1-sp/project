@@ -44,6 +44,12 @@ public:
     [[nodiscard]] virtual bool canSaveScene() const { return false; }
     virtual void saveScene() {}
     virtual void saveSceneAs() {}
+    // File > Build Settings... and Build and Run (US-15.2, srs.fr.15.13, 15.14). Build Settings
+    // needs an open project; Build and Run at least one scene in the build.
+    [[nodiscard]] virtual bool canOpenBuildSettings() const { return false; }
+    virtual void openBuildSettings() {}
+    [[nodiscard]] virtual bool canBuildAndRun() const { return false; }
+    virtual void buildAndRun() {}
     // Edit > Undo and Redo (US-16.1). The labels name the change (srs.fr.16.4).
     [[nodiscard]] virtual bool canUndo() const { return false; }
     [[nodiscard]] virtual std::string undoLabel() const { return "Undo"; }

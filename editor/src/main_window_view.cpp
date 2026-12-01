@@ -241,6 +241,28 @@ void MainWindowView::saveSceneAs() {
     }
 }
 
+bool MainWindowView::canOpenBuildSettings() const {
+    return build_ != nullptr;
+}
+
+void MainWindowView::openBuildSettings() {
+    if (canOpenBuildSettings()) {
+        build_->openDialog();
+    }
+}
+
+bool MainWindowView::canBuildAndRun() const {
+    // A build reads the saved files, and Save and Build must not save Play mode's state: Stop
+    // first (DEC-125.1).
+    return build_ != nullptr && canOpenScenes() && !isPlaying() && build_->hasSceneInBuild();
+}
+
+void MainWindowView::buildAndRun() {
+    if (canBuildAndRun()) {
+        build_->buildAndRunFromMenu();
+    }
+}
+
 bool MainWindowView::canUndo() const {
     return history_ != nullptr && canOpenScenes() && !isPlaying() && history_->canUndo();
 }
@@ -506,13 +528,17 @@ void MainWindowView::drawBuildSettingsDialog() {
         ImGui::CalcTextSize("Build").x + ImGui::CalcTextSize("Build and Run").x +
         ImGui::GetStyle().FramePadding.x * 4.0F + ImGui::GetStyle().ItemSpacing.x;
     ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - buttonsWidth);
-    ImGui::BeginDisabled(!build_->canBuild());
+    const bool buildable = build_->canBuild() && !isPlaying() && canOpenScenes();
+    ImGui::BeginDisabled(!buildable);
     const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-    const bool buildNow = ImGui::Button("Build") || (focused && build_->canBuild() &&
-                                                     ImGui::IsKeyPressed(ImGuiKey_Enter, false));
+    const bool buildNow = ImGui::Button("Build") ||
+                          (focused && buildable && ImGui::IsKeyPressed(ImGuiKey_Enter, false));
     ImGui::SameLine();
     const bool buildAndRun = ImGui::Button("Build and Run");
     ImGui::EndDisabled();
+    if (isPlaying()) {
+        ImGui::TextDisabled("Stop Play mode to build.");
+    }
     if (focused && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
         open = false;
     }

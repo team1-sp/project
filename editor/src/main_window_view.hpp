@@ -85,6 +85,10 @@ public:
     [[nodiscard]] bool canSaveScene() const override;
     void saveScene() override;
     void saveSceneAs() override;
+    [[nodiscard]] bool canOpenBuildSettings() const override;
+    void openBuildSettings() override;
+    [[nodiscard]] bool canBuildAndRun() const override;
+    void buildAndRun() override;
     [[nodiscard]] bool canUndo() const override;
     [[nodiscard]] std::string undoLabel() const override;
     void undo() override;
