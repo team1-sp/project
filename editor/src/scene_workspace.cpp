@@ -164,6 +164,26 @@ void SceneWorkspace::markChanged() {
     }
 }
 
+std::optional<engine::EntityId> SceneWorkspace::createEntity(NewEntityKind kind,
+                                                             const Placement& placement) {
+    if (!hasScene_) {
+        return std::nullopt;
+    }
+    const engine::EditorIdResult id = editorIds_.next();
+    if (id.problem) {
+        toasts_.push({ToastKind::Error,
+                      std::string("Could not create ") + defaultName(kind),
+                      {*id.problem}});
+        return std::nullopt;
+    }
+    const engine::Entity e = world_.createEntity(id.id);
+    world_.get<engine::EntityInfoComponent>(e).sourceScene = sceneId_;
+    buildNewEntity(world_, id.id, kind, placement);
+    highestId_ = std::max(highestId_, id.id);
+    markChanged();
+    return id.id;
+}
+
 void SceneWorkspace::newScene() {
     runAfterUnsavedCheck([this] { createNewScene(); });
 }

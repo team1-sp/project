@@ -84,6 +84,11 @@ public:
     void click(const HierarchyView& view, engine::EntityId id, RowClick modifiers,
                EntityNavigation& selection);
 
+    // srs.fr.21.1: the entity whose name is open for editing in its row; noEntity when none.
+    void startRename(engine::EntityId id) { renaming_ = id; }
+    [[nodiscard]] engine::EntityId renaming() const { return renaming_; }
+    void stopRename() { renaming_ = engine::noEntity; }
+
     // The rows of every entity in `world` under the root `sceneName`.
     [[nodiscard]] HierarchyView build(const engine::World& world, std::string_view sceneName) const;
 
@@ -93,7 +98,13 @@ private:
     std::set<engine::EntityId> collapsed_;
     // The row a Shift+click extends from (srs.fr.18.10).
     engine::EntityId anchor_ = engine::noEntity;
+    engine::EntityId renaming_ = engine::noEntity;
 };
+
+// Gives `id` the name `name`, as the row's name editing does. False, changing nothing, when the
+// entity does not exist, the name is empty, longer than 64 bytes (the Name component's limit) or
+// already the entity's name.
+bool renameEntity(engine::World& world, engine::EntityId id, std::string_view name);
 
 // The parts of `name` that contain `text`, ignoring ASCII letter case; nothing for empty text.
 [[nodiscard]] std::vector<TextRange> findMatches(std::string_view name, std::string_view text);

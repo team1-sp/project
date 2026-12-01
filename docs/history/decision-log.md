@@ -1710,3 +1710,22 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** none beyond this entry and the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-068 (the navigation seam), DEC-87.1; srs.fr.18.8 to 18.11, 21.13.
+
+### DEC-96.1 — US-21.1 creates Entity menu entities through `SceneWorkspace` with one undo step each; Demo items get fixed component sets
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-21.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-21.1 in the US-4.1 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-21.1
+- **Human's words:** "I want to work on US-4.2, 18.1, 18.2, 18.4, 21.1 in paralel as much as possible."
+- **Context:** srs.fr.21.1 to 21.7 create empty, shaped and demo entities, placed by srs.fr.21.13. The Hierarchy's + button (US-18.4, srs.fr.18.17) shows the same items, so US-21.1 sits below US-18.4 in the stack (the board's "21.1 blocked by 18.4" link points the wrong way). Collectible and Objective had no component type yet, the Inspector (US-22.1) that would edit a name is not built, and no system plays the demo roles until US-12.2.
+- **Decision:**
+  1. `editor::buildCreateEntityEntries()` builds Create Empty (Ctrl+Shift+N) and the 2D Object and Demo submenus once, for the Entity menu and the + button. They call `IEditorActions::createEntity(kind)`, enabled while a scene is loaded and the Editor is in Edit mode: Stop throws play-time changes away (srs.fr.17.25), so creating during play is left out until a story asks for it.
+  2. `SceneWorkspace::createEntity` takes the next Editor ID, marks the entity as the loaded scene's and calls `buildNewEntity`; the view wraps it in one `UndoHistory` step named "Create <Name>", selects the new entity and reveals its row.
+  3. Placement (`entityMenuPlacement`): exactly one selected entity of the active scene becomes the parent, at local position zero; otherwise the scene root at the Scene view camera's centre (DEC-88.1).
+  4. Components: Empty = Position; Sprite = Position, Sprite; Box/Circle/Polygon = Position, Velocity, Sprite, RigidBody (Dynamic) and the matching collider; Camera = Position, Camera. Velocity joins every RigidBody because srs.fr.3.34 requires it. Demo: Player = dynamic body with no gravity and fixed rotation, Box Collider, PlayerInput; Obstacle = Sprite, Box Collider, tag Obstacle and no RigidBody (srs.fr.12.14); Collectible = sensor Circle Collider and Collectible; Unlockable = static body, Box Collider, Unlockable; Objective = sensor Box Collider and Objective. Collectible and Unlockable share one item (`demoItem()`, "item:Key"), so the pair works together. Sprites have no image, so each role has its own tint.
+  5. `CollectibleComponent` (`itemId`) and `ObjectiveComponent` (no fields) are added to `engine/ecs/gameplay_components.hpp` as design/ecs-design.md §2 already describes them, registered in the Editor's types. Inventory waits for US-12.2 (array field), so the Player lacks one component srs.fr.3.34 lists until then.
+  6. "Open its name for editing" (srs.fr.21.1) is done in the Hierarchy row: a text field focused with the name selected; Enter or a click elsewhere renames as one undo step "Rename <old name>", Escape keeps the old name. Names must be 1 to 64 bytes (the Name component's size). The Inspector's Name field (srs.fr.22.3) comes later.
+- **Rationale:** one creation path for every entry point; undo, selection and saving work the same for all kinds.
+- **Consequences:** US-18.4's + button reuses `buildCreateEntityEntries`. US-12.2 adds Inventory to the Player item. If an Editor ID cannot be issued the toast says why, and an empty undo step is left on the history.
+- **Docs updated:** design/ecs-design.md §2.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-88.1, DEC-82.1, DEC-58.1, DEC-042 (tag list); srs.fr.21.1 to 21.7, 21.13, 3.34, 12.14.

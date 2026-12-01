@@ -11,6 +11,7 @@ add_library(editor_core STATIC
     src/console_model.cpp
     src/editor_session.cpp
     src/editor_types.cpp
+    src/entity_creation.cpp
     src/entity_navigation.cpp
     src/external_code_editor.cpp
     src/hierarchy_panel.cpp

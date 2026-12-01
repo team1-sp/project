@@ -287,3 +287,20 @@ TEST_F(HierarchyPanelTest, SceneViewCamera_CentreOn_UsesTheWorldPosition) {
     EXPECT_FALSE(camera.centreOn(world_, EntityId{99}));
     EXPECT_FLOAT_EQ(camera.center().x, 5.0f);
 }
+
+// srs.fr.21.1: the name opened for editing is kept only when it is a valid, new name.
+TEST_F(HierarchyPanelTest, RenameEntity_KeepsOnlyValidNewNames) {
+    buildScene();
+    model_.startRename(EntityId{2});
+    EXPECT_EQ(model_.renaming(), EntityId{2});
+
+    EXPECT_TRUE(editor::renameEntity(world_, EntityId{2}, "Hero"));
+    EXPECT_FALSE(editor::renameEntity(world_, EntityId{2}, "Hero")); // the same name
+    EXPECT_FALSE(editor::renameEntity(world_, EntityId{2}, ""));
+    EXPECT_FALSE(editor::renameEntity(world_, EntityId{2}, std::string(65, 'x')));
+    EXPECT_FALSE(editor::renameEntity(world_, EntityId{99}, "Ghost"));
+    EXPECT_EQ(world_.get<engine::NameComponent>(*world_.find(EntityId{2})).name.view(), "Hero");
+
+    model_.stopRename();
+    EXPECT_EQ(model_.renaming(), engine::noEntity);
+}

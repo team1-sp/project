@@ -211,3 +211,19 @@
 - **Next:** US-22.1 replaces `drawSelectionSummary`; US-19.1 replaces `drawSceneViewSummary` and draws through `SceneViewCamera`.
 - **Traps:** a selected entity destroyed by undo stays in the selection list; skip IDs the World cannot find.
 - **Records:** DEC-88.1, HND-88.1.
+
+---
+
+### HND-96.1 — US-21.1: create empty, shaped and demo entities from the Entity menu
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-21.1
+- **Work:** #96 (US-21.1) on `feat/us-21.1-entity-menu-create`, stacked on US-18.2 (#183)
+- **Goal:** srs.fr.21.1 to 21.7 with the srs.fr.21.13 placement.
+- **Result:** Done, awaiting review (DEC-96.1). Entity ▸ Create Empty (Ctrl+Shift+N), 2D Object and Demo create entities as one undo step each, select them and reveal their row; Create Empty opens its name for editing in the row. `CollectibleComponent` and `ObjectiveComponent` added.
+- **Files changed:** `engine/ecs` (`gameplay_components.*`, CMake), `editor/` (`entity_creation.*`, `editor_types.cpp`, `scene_workspace.*`, `main_menu.*`, `hierarchy_panel.*`, `main_window_view.*`, CMake), tests (`entity_creation_test.cpp`, main menu, scene workspace, hierarchy), `design/ecs-design.md`, decision log and index.
+- **Verified:** Linux GCC 13 Debug: build clean with and without raylib, all tests pass (10 new). Under Xvfb: Ctrl+Shift+N made "Entity" with its name selected, typing "Spawn" + Enter renamed it; 2D Object ▸ Box with Spawn selected became Spawn's child; Demo ▸ Player with Box selected became Box's child; Edit showed "Undo Create Player".
+- **Not verified:** MSVC, Apple Clang (CI); the entities drawn (no Scene view yet, US-19.1).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-18.4 puts `buildCreateEntityEntries` behind the Hierarchy's + button; US-12.2 adds Inventory to the demo Player.
+- **Traps:** xdotool `key ctrl+shift+n` is too fast for ImGui under Xvfb; press and release each key with short sleeps.
+- **Records:** DEC-96.1, HND-96.1.

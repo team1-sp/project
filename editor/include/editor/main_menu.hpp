@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "editor/command.hpp"
+#include "editor/entity_creation.hpp"
 
 namespace editor {
 
@@ -58,6 +59,9 @@ public:
     virtual void pause() {}
     [[nodiscard]] virtual bool canStep() const { return false; }
     virtual void step() {}
+    // Entity > Create Empty, 2D Object and Demo (US-21.1). They need a loaded scene.
+    [[nodiscard]] virtual bool canCreateEntity() const { return false; }
+    virtual void createEntity(NewEntityKind /*kind*/) {}
     // Opens the panel, or brings it to the front if it is open (srs.fr.14.22).
     virtual void showPanel(Panel panel) = 0;
     virtual void openAssistant() = 0;
@@ -94,6 +98,11 @@ struct Menu {
 // D-01 to D-09 (srs.fr.14.4). An item whose feature is not built yet is disabled (srs.fr.14.5).
 // `actions` must outlive the menus.
 [[nodiscard]] std::vector<Menu> buildMainMenu(IEditorActions& actions);
+
+// The Entity menu's creation items (srs.fr.21.1 to 21.7): Create Empty (Ctrl+Shift+N), then the
+// 2D Object and Demo submenus. The Entity menu and the Hierarchy's + button (srs.fr.18.17) show
+// them. `actions` must outlive the entries.
+[[nodiscard]] std::vector<MenuEntry> buildCreateEntityEntries(IEditorActions& actions);
 
 // The toolbar buttons of C-01, left to right: the five transform tools, the Pivot, Global and Snap
 // toggles, Play, Pause and Step, and AI Assistant. Play, Pause and Step are the Run menu's

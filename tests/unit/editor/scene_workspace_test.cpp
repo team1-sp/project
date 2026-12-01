@@ -16,6 +16,7 @@
 #include "editor/scene_workspace.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
+#include "engine/ecs/physics_components.hpp"
 #include "engine/ecs/render_components.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
@@ -352,3 +353,28 @@ TEST_F(SceneWorkspaceTest, HighestSceneIdIn_ProjectWithScenes_ReturnsHighestReco
 }
 
 } // namespace
+
+// US-21.1: a new entity gets the next Editor ID, belongs to the loaded scene and makes it unsaved.
+TEST_F(SceneWorkspaceTest, CreateEntity_AddsSceneEntityWithNextEditorId) {
+    saveNewSceneAs("Level.scene");
+
+    const std::optional<engine::EntityId> id =
+        workspace_->createEntity(editor::NewEntityKind::Box, {engine::noEntity, {2.0f, 1.0f}});
+
+    ASSERT_TRUE(id.has_value());
+    EXPECT_EQ(*id, engine::EntityId{2});
+    EXPECT_TRUE(workspace_->hasUnsavedChanges());
+    const engine::Entity box = entityNamed("Box");
+    EXPECT_EQ(world_.get<engine::EntityInfoComponent>(box).sourceScene, workspace_->sceneId());
+    EXPECT_EQ(world_.get<engine::PositionComponent>(box).xMeters, 2.0f);
+    // It is saved with the scene and comes back when the scene opens again.
+    ASSERT_TRUE(workspace_->save());
+    dialogs_.openAnswer = asset("Level.scene");
+    workspace_->openScene();
+    EXPECT_TRUE(world_.has<engine::BoxColliderComponent>(entityNamed("Box")));
+}
+
+TEST_F(SceneWorkspaceTest, CreateEntity_NoScene_CreatesNothing) {
+    EXPECT_FALSE(workspace_->createEntity(editor::NewEntityKind::Empty, {}).has_value());
+    EXPECT_EQ(world_.entityCount(), 0U);
+}
