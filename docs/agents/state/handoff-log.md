@@ -194,3 +194,19 @@
 - **Next:** US-4.2 adds the Camera component to New Scene's Camera; US-18.x and US-22.x call `SceneWorkspace::markChanged()`; US-15.3 and US-35.3 replace the minimal dialog and toasts.
 - **Traps:** a Linux raylib build needs `libgtk-3-dev`. The file picker blocks the main window, so the Console may say the simulation ran slower than real time.
 - **Records:** DEC-80.1, DEC-80.2, DEC-80.3, HND-80.1.
+
+---
+
+### HND-82.1 — Undo and redo every scene change (US-16.1)
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-16.1
+- **Work:** US-16.1 #82 on `feat/us-16.1-undo-and-redo`, stacked on US-15.1 (#175)
+- **Goal:** srs.fr.16.1 to 16.5.
+- **Result:** Done (DEC-82.1). `UndoHistory` in `editor_core`; Edit > Undo and Redo with named labels; cleared by New, Open and Open Recent, remapped by Save As.
+- **Files changed:** `editor/` (`undo_history.*`, `command.*`, `main_menu.*`, `main_window_view.*`, `main.cpp`, `CMakeLists.txt`), `tests/unit/editor/` (`undo_history_test.cpp`, `main_menu_test.cpp`), `tests/CMakeLists.txt`, decision log and index.
+- **Verified:** `headless` preset: CTest 551/551. Linux raylib build of `editor` clean; under Xvfb the Edit menu shows Undo and Redo disabled with no step.
+- **Not verified:** MSVC and Apple Clang (CI). No Increment 1 command makes a step yet, so undo was not tried by hand.
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-18.4, US-22.x: wrap each user action in `UndoHistory::perform()`.
+- **Traps:** undo recreates entities, so `engine::Entity` handles to scene entities go stale after it; keep `EntityId`s.
+- **Records:** DEC-82.1, HND-82.1.

@@ -43,6 +43,13 @@ public:
     [[nodiscard]] virtual bool canSaveScene() const { return false; }
     virtual void saveScene() {}
     virtual void saveSceneAs() {}
+    // Edit > Undo and Redo (US-16.1). The labels name the change (srs.fr.16.4).
+    [[nodiscard]] virtual bool canUndo() const { return false; }
+    [[nodiscard]] virtual std::string undoLabel() const { return "Undo"; }
+    virtual void undo() {}
+    [[nodiscard]] virtual bool canRedo() const { return false; }
+    [[nodiscard]] virtual std::string redoLabel() const { return "Redo"; }
+    virtual void redo() {}
     // Opens the panel, or brings it to the front if it is open (srs.fr.14.22).
     virtual void showPanel(Panel panel) = 0;
     virtual void openAssistant() = 0;

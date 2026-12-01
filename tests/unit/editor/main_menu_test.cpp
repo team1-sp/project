@@ -29,6 +29,11 @@ public:
     [[nodiscard]] bool canSaveScene() const override { return sceneLoaded; }
     void saveScene() override { calls.push_back("save"); }
     void saveSceneAs() override { calls.push_back("save as"); }
+    [[nodiscard]] bool canUndo() const override { return !undoName.empty(); }
+    [[nodiscard]] std::string undoLabel() const override { return "Undo " + undoName; }
+    void undo() override { calls.push_back("undo"); }
+    [[nodiscard]] bool canRedo() const override { return false; }
+    void redo() override { calls.push_back("redo"); }
     void showPanel(Panel panel) override {
         calls.push_back(std::string("show ") + editor::panelName(panel));
     }
@@ -45,6 +50,7 @@ public:
 
     std::vector<std::string> calls;
     std::vector<std::string> recent;
+    std::string undoName;
     bool projectOpen = false;
     bool sceneLoaded = false;
     bool selectionAvailable = false;
@@ -340,3 +346,26 @@ TEST(EditorSessionTest, ConfirmCloseWithUnsavedItems_KeepsOpenAndRequestsDialog)
     session.clearUnsavedChangesDialogRequest();
     EXPECT_FALSE(session.isUnsavedChangesDialogRequested());
 }
+
+namespace {
+
+// srs.fr.16.2 to 16.4: Edit > Undo names the change it reverts and is enabled only with a step.
+TEST(MainMenuTest, Undo_NamesTheChangeAndFollowsTheHistory) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<MenuEntry>& edit = menuTitled(menus, "Edit").entries;
+    const editor::Command& undo = entryLabelled(edit, "Undo").command;
+    const editor::Command& redo = entryLabelled(edit, "Redo").command;
+
+    EXPECT_FALSE(undo.isEnabled());
+    EXPECT_EQ(redo.shownLabel(), "Redo");
+    actions.undoName = "Move Player";
+    EXPECT_TRUE(undo.isEnabled());
+    EXPECT_EQ(undo.shownLabel(), "Undo Move Player");
+    EXPECT_EQ(editor::shortcutText(*undo.shortcut, Platform::Windows), "Ctrl+Z");
+    EXPECT_EQ(editor::shortcutText(*redo.shortcut, Platform::Windows), "Ctrl+Y");
+    undo.run();
+    EXPECT_EQ(actions.calls, std::vector<std::string>{"undo"});
+}
+
+} // namespace

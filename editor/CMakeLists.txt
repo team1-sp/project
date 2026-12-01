@@ -16,6 +16,7 @@ add_library(editor_core STATIC
     src/project_paths.cpp
     src/scene_workspace.cpp
     src/status_bar.cpp
+    src/undo_history.cpp
 )
 add_library(editor::core ALIAS editor_core)
 target_include_directories(editor_core PUBLIC include)

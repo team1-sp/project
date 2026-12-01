@@ -36,6 +36,7 @@
 #include "editor/project_paths.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
+#include "editor/undo_history.hpp"
 #include "engine/core/application.hpp"
 #include "engine/core/leak_check.hpp"
 #include "engine/core/simulation.hpp"
@@ -277,14 +278,19 @@ int main(int argc, char** argv) {
     editor::ToastQueue toasts;
     std::optional<editor::NativeSceneFileDialogs> fileDialogs;
     std::optional<editor::SceneWorkspace> scenes;
+    std::optional<editor::UndoHistory> undoHistory;
     if (project) {
         fileDialogs.emplace();
         scenes.emplace(world, project->editorIds, project->paths, *fileDialogs,
                        project->recentScenes, session, toasts);
-        // A replaced scene leaves nothing selected (srs.fr.15.3).
-        scenes->onSceneReplaced([&selection](const std::vector<engine::EntityIdChange>& /*remap*/) {
-            selection.clear();
-        });
+        undoHistory.emplace(world, *scenes);
+        // A replaced scene leaves nothing selected (srs.fr.15.3) and clears or, after Save As,
+        // remaps the undo history (srs.fr.16.5).
+        scenes->onSceneReplaced(
+            [&selection, &undoHistory](const std::vector<engine::EntityIdChange>& remap) {
+                selection.clear();
+                undoHistory->sceneReplaced(remap);
+            });
     }
 
     editor::MainWindowView mainWindow(
@@ -293,6 +299,7 @@ int main(int argc, char** argv) {
         [&runningApp](const std::string& title) { runningApp->setWindowTitle(title); },
         project ? &project->aiSettings : nullptr);
     mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
+    mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     engine::rendering_raylib::ImGuiRenderer renderer([&mainWindow] { mainWindow.draw(); },
                                                      editor::applyTheme);
 

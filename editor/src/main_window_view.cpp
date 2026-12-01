@@ -204,6 +204,34 @@ void MainWindowView::saveSceneAs() {
     }
 }
 
+bool MainWindowView::canUndo() const {
+    return history_ != nullptr && canOpenScenes() && history_->canUndo();
+}
+
+std::string MainWindowView::undoLabel() const {
+    return history_ != nullptr ? history_->undoLabel() : std::string("Undo");
+}
+
+void MainWindowView::undo() {
+    if (canUndo()) {
+        history_->undo();
+    }
+}
+
+bool MainWindowView::canRedo() const {
+    return history_ != nullptr && canOpenScenes() && history_->canRedo();
+}
+
+std::string MainWindowView::redoLabel() const {
+    return history_ != nullptr ? history_->redoLabel() : std::string("Redo");
+}
+
+void MainWindowView::redo() {
+    if (canRedo()) {
+        history_->redo();
+    }
+}
+
 void MainWindowView::drawUnsavedChangesDialog() {
     constexpr const char* title = "Unsaved Changes";
     if (scenes_ == nullptr || !scenes_->unsavedPrompt()) {
@@ -400,6 +428,11 @@ void MainWindowView::drawMenuEntries(const std::vector<MenuEntry>& entries) {
         }
         const std::optional<Shortcut> shortcut = entry.command.shortcutOn(platform_);
         const std::string shortcutLabel = shortcut ? shortcutText(*shortcut, platform_) : "";
+        // A changing label ("Undo Move Player") keeps the item's ID through "###".
+        const std::string shownLabel =
+            entry.command.labelSource ? entry.command.shownLabel() + "###" + entry.command.label
+                                      : entry.command.label;
+        label = shownLabel.c_str();
         // A disabled item is drawn in muted text and does not highlight under the mouse
         // (srs.fr.14.5).
         if (ImGui::MenuItem(label, shortcutLabel.c_str(), false, entry.command.isEnabled())) {
