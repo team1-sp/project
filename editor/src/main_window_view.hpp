@@ -101,6 +101,14 @@ private:
     void drawConsolePanel();
     // The Hierarchy panel (C-02): search box and entity tree (US-18.1).
     void drawHierarchyPanel();
+    // US-18.4: drag and drop of the last drawn row (`textX` is where its name starts), applied
+    // after the tree is drawn as one undo step; the entity and empty-area menus (E-01, E-02).
+    void drawRowDragAndDrop(const HierarchyRow& row, const std::string& name, float textX,
+                            bool searching);
+    void applyPendingDrop();
+    void drawEntityContextMenu(engine::EntityId id, const std::string& name);
+    void drawEmptyAreaContextMenu();
+    void selectChildren(engine::EntityId id);
     // Until the Inspector (US-22.1) and the Scene view (US-19.1) are built, they name the selection
     // and the Scene view camera's centre, so selection can be seen (US-18.2).
     void drawSelectionSummary();
@@ -140,6 +148,18 @@ private:
     Platform platform_;
     std::vector<Menu> menus_;
     std::vector<Command> toolbar_;
+    // The Entity menu's creation items, also behind the Hierarchy's + button (srs.fr.18.17).
+    std::vector<MenuEntry> createEntries_;
+    // The empty-area menu's Create ▸ places at the scene root whatever is selected (srs.fr.18.35).
+    bool createAtRoot_ = false;
+    // A Hierarchy drop waiting to be applied after the tree is drawn; target noEntity: the root.
+    struct PendingDrop {
+        engine::EntityId dragged = engine::noEntity;
+        engine::EntityId target = engine::noEntity;
+        DropPlace place = DropPlace::Onto;
+    };
+    std::optional<PendingDrop> pendingDrop_;
+    static constexpr const char* entityPayload = "AEGIS_ENTITY";
     std::string shownTitle_;
     // The panel that showPanel() asked to bring to the front in the next frame.
     std::optional<Panel> panelToFocus_;

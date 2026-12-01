@@ -84,6 +84,63 @@ void World::setParent(Entity child, Entity parent) {
     link(child, parent);
 }
 
+void World::setParent(Entity child, Entity parent, Entity before) {
+    checkNotQuerying("World::setParent");
+    if (const std::optional<std::string> problem = parentProblem(child, parent)) {
+        throw RunError("World::setParent: " + *problem);
+    }
+    if (before != nullEntity) {
+        const EntityId parentId = parent == nullEntity ? noEntity : entities_.idOf(parent);
+        if (before == child || !entities_.isAlive(before) ||
+            hierarchyOf(before).parent != parentId) {
+            throw RunError("World::setParent: entity " +
+                           (entities_.isAlive(before) ? text(before) : std::string("handle")) +
+                           (parent == nullEntity ? " is not another root"
+                                                 : " is not another child of " + text(parent)));
+        }
+    }
+    if (parent != nullEntity) {
+        unlink(child);
+        insertChild(child, parent, before);
+        return;
+    }
+    // Among the roots: renumber them in their new order, `child` just before `before`.
+    unlink(child);
+    std::vector<Entity> order = roots();
+    order.erase(std::find(order.begin(), order.end(), child));
+    order.insert(before == nullEntity ? order.end() : std::find(order.begin(), order.end(), before),
+                 child);
+    for (const Entity root : order) {
+        rootOrder_[root.index] = ++lastRootOrder_;
+    }
+}
+
+std::uint64_t World::rootOrder(Entity e) const {
+    checkAlive(e, "World::rootOrder");
+    return rootOrder_[e.index];
+}
+
+std::vector<Entity> World::roots() const {
+    std::vector<Entity> result;
+    const ComponentPool<HierarchyComponent>& links = *hierarchies_;
+    for (std::size_t pos = 0; pos < links.size(); ++pos) {
+        const Entity e = links.entityAt(pos);
+        if (links.componentAt(pos).parent == noEntity) {
+            result.push_back(e);
+        }
+    }
+    std::sort(result.begin(), result.end(),
+              [this](Entity a, Entity b) { return rootOrder_[a.index] < rootOrder_[b.index]; });
+    return result;
+}
+
+void World::appendToRoots(Entity e) {
+    if (rootOrder_.size() <= e.index) {
+        rootOrder_.resize(e.index + 1, 0);
+    }
+    rootOrder_[e.index] = ++lastRootOrder_;
+}
+
 const IComponentPool* World::pool(TypeId type) const {
     const ComponentTypeInfo* info = types_.find(type);
     return info == nullptr ? nullptr : pools_[info->index].get();
@@ -266,6 +323,7 @@ void World::addBuiltIns(Entity e, EntityId id) {
     typedPool<NameComponent>("World").add(e, id, NameComponent{});
     typedPool<EntityInfoComponent>("World").add(e, id, EntityInfoComponent{});
     hierarchies_->add(e, id, HierarchyComponent{});
+    appendToRoots(e);
 }
 
 void World::destroyTree(Entity root) {
@@ -350,23 +408,37 @@ void World::link(Entity child, Entity parent) {
     if (parent == nullEntity) {
         return;
     }
+    insertChild(child, parent, nullEntity);
+}
+
+void World::insertChild(Entity child, Entity parent, Entity before) {
     const EntityId childId = entities_.idOf(child);
     HierarchyComponent& parentLinks = hierarchyOf(parent);
-    EntityId last = noEntity;
-    for (EntityId sibling = parentLinks.firstChild; sibling != noEntity;
-         sibling = hierarchyOf(linked(sibling)).nextSibling) {
-        last = sibling;
+    // The new neighbours: `before` and the sibling ahead of it, or the last child and nothing.
+    EntityId prev = noEntity;
+    EntityId next = noEntity;
+    if (before != nullEntity) {
+        next = entities_.idOf(before);
+        prev = hierarchyOf(before).prevSibling;
+    } else {
+        for (EntityId sibling = parentLinks.firstChild; sibling != noEntity;
+             sibling = hierarchyOf(linked(sibling)).nextSibling) {
+            prev = sibling;
+        }
     }
-    if (last == noEntity) {
+    if (prev == noEntity) {
         parentLinks.firstChild = childId;
     } else {
-        hierarchyOf(linked(last)).nextSibling = childId;
+        hierarchyOf(linked(prev)).nextSibling = childId;
+    }
+    if (next != noEntity) {
+        hierarchyOf(linked(next)).prevSibling = childId;
     }
     ++parentLinks.childCount;
     HierarchyComponent& childLinks = hierarchyOf(child);
-    childLinks.parent = parentId;
-    childLinks.prevSibling = last;
-    childLinks.nextSibling = noEntity;
+    childLinks.parent = entities_.idOf(parent);
+    childLinks.prevSibling = prev;
+    childLinks.nextSibling = next;
 }
 
 void World::unlink(Entity child) {
@@ -387,6 +459,7 @@ void World::unlink(Entity child) {
     childLinks->parent = noEntity;
     childLinks->prevSibling = noEntity;
     childLinks->nextSibling = noEntity;
+    appendToRoots(child);
 }
 
 Entity World::linked(EntityId id) const {

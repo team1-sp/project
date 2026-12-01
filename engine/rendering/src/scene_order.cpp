@@ -36,16 +36,11 @@ std::size_t sceneSlotOf(const SceneOrder& order, AssetId scene, bool persistent)
 
 void forEachInHierarchyOrder(const World& world, const SceneOrder& sceneOrder,
                              const std::function<void(const OrderedEntity&)>& visit) {
-    // Every entity has EntityInfo, and its pool is sorted by ID (D-3): the roots in ascending ID.
-    const ComponentPool<EntityInfoComponent>& infos = world.pool<EntityInfoComponent>();
     std::size_t hierarchyIndex = 0;
     std::vector<Visit> pending;
-    for (std::size_t pos = 0; pos < infos.size(); ++pos) {
-        const Entity root = infos.entityAt(pos);
-        if (world.get<HierarchyComponent>(root).parent != noEntity) {
-            continue;
-        }
-        const EntityId rootId = infos.idAt(pos);
+    // The roots in root order (DEC-89.1).
+    for (const Entity root : world.roots()) {
+        const EntityId rootId = world.idOf(root);
         const bool persistent =
             std::find(sceneOrder.persistentRoots.begin(), sceneOrder.persistentRoots.end(),
                       rootId) != sceneOrder.persistentRoots.end();

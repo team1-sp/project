@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -101,7 +102,8 @@ MainWindowView::MainWindowView(EditorSession& session, EditorStatus& status, Con
     , setTitle_(std::move(setTitle))
     , platform_(currentPlatform())
     , menus_(buildMainMenu(*this))
-    , toolbar_(buildToolbar(*this)) {
+    , toolbar_(buildToolbar(*this))
+    , createEntries_(buildCreateEntityEntries(*this)) {
 }
 
 void MainWindowView::setScenes(SceneWorkspace* scenes, ToastQueue* toasts) {
@@ -296,7 +298,7 @@ void MainWindowView::createEntity(NewEntityKind kind) {
     }
     const engine::World& world = std::as_const(*scenes_).world();
     const Placement placement =
-        selection_ != nullptr
+        selection_ != nullptr && !createAtRoot_
             ? entityMenuPlacement(world, *selection_, scenes_->sceneId(), sceneCamera_.center())
             : Placement{engine::noEntity, sceneCamera_.center()};
     std::optional<engine::EntityId> created;
@@ -860,8 +862,20 @@ void MainWindowView::drawHierarchyPanel() {
     const engine::World& world = std::as_const(*scenes_).world();
     const ImGuiStyle& style = ImGui::GetStyle();
 
-    // Search box with ✕ (srs.fr.18.3 to 18.6).
+    // + shows the Entity menu's creation items (srs.fr.18.17), then the search box with ✕
+    // (srs.fr.18.3 to 18.6).
     const float clearWidth = ImGui::GetFrameHeight();
+    if (ImGui::Button(ICON_FA_PLUS "##HierarchyCreate", ImVec2(clearWidth, 0.0F))) {
+        ImGui::OpenPopup("##HierarchyCreateMenu");
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Create an entity");
+    }
+    if (ImGui::BeginPopup("##HierarchyCreateMenu")) {
+        drawMenuEntries(createEntries_);
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clearWidth - style.ItemSpacing.x);
     if (ImGui::InputTextWithHint("##HierarchySearch", ICON_FA_MAGNIFYING_GLASS " Search",
                                  hierarchySearch_.data(), hierarchySearch_.size())) {
@@ -949,9 +963,15 @@ void MainWindowView::drawHierarchyPanel() {
                 (void)sceneCamera_.centreOn(world, row.id);
             }
         }
+        const std::string shown = row.name.empty() ? "(unnamed)" : row.name;
+        drawRowDragAndDrop(row, shown, textPos.x, view.searching);
+        // Right-click: the entity context menu (E-01, srs.fr.18.23).
+        if (ImGui::BeginPopupContextItem("##EntityMenu")) {
+            drawEntityContextMenu(row.id, row.name);
+            ImGui::EndPopup();
+        }
         // The name, muted when the entity is disabled (srs.fr.18.2), with the matching text
         // highlighted (srs.fr.18.3).
-        const std::string shown = row.name.empty() ? "(unnamed)" : row.name;
         const ImU32 textColor = row.enabled && !row.name.empty() ? ImGui::GetColorU32(ImGuiCol_Text)
                                                                  : themeColor::mutedText;
         for (const TextRange& range : row.highlights) {
@@ -968,7 +988,176 @@ void MainWindowView::drawHierarchyPanel() {
     if (view.searching && view.rows.empty()) {
         ImGui::TextDisabled("No matching entities");
     }
+    // The empty area under the rows: a drop there makes the entity a root, and a right-click
+    // shows the empty-area menu (E-02, srs.fr.18.23).
+    const ImVec2 rest = ImGui::GetContentRegionAvail();
+    ImGui::InvisibleButton("##HierarchyEmpty",
+                           ImVec2(std::max(rest.x, 1.0F), std::max(rest.y, 1.0F)));
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(entityPayload)) {
+            engine::EntityId dragged{};
+            std::memcpy(&dragged, payload->Data, sizeof dragged);
+            pendingDrop_ = PendingDrop{dragged, engine::noEntity, DropPlace::Onto};
+        }
+        ImGui::EndDragDropTarget();
+    }
+    if (ImGui::BeginPopupContextItem("##EmptyAreaMenu")) {
+        drawEmptyAreaContextMenu();
+        ImGui::EndPopup();
+    }
     ImGui::EndChild();
+    applyPendingDrop();
+}
+
+void MainWindowView::drawRowDragAndDrop(const HierarchyRow& row, const std::string& name,
+                                        float textX, bool searching) {
+    const engine::EntityId id = row.id;
+    // srs.fr.18.18 to 18.20: a row is dragged by its name and dropped above, onto or below
+    // another row. Only the dragged row moves, not the rest of the selection.
+    if (history_ != nullptr && !isPlaying() &&
+        ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
+        ImGui::SetDragDropPayload(entityPayload, &id, sizeof id);
+        ImGui::TextUnformatted(name.c_str());
+        ImGui::EndDragDropSource();
+    }
+    if (!ImGui::BeginDragDropTarget()) {
+        return;
+    }
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    const float height = std::max(max.y - min.y, 1.0F);
+    const DropPlace place = dropPlaceAt((ImGui::GetMousePos().y - min.y) / height);
+    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(
+            entityPayload,
+            ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
+        engine::EntityId dragged{};
+        std::memcpy(&dragged, payload->Data, sizeof dragged);
+        const DropTarget drop = resolveDrop(scenes_->world(), row, place, searching);
+        if (dropProblem(scenes_->world(), dragged, drop.row, drop.place)) {
+            // srs.fr.18.20: a drop into itself or a descendant is refused.
+            ImGui::SetMouseCursor(ImGuiMouseCursor_NotAllowed);
+        } else {
+            ImDrawList& drawList = *ImGui::GetWindowDrawList();
+            if (place == DropPlace::Onto) {
+                drawList.AddRect(ImVec2(textX, min.y), max, themeColor::accent, 2.0F, 0, 2.0F);
+            } else {
+                const float y = place == DropPlace::Above ? min.y : max.y;
+                drawList.AddLine(ImVec2(textX, y), ImVec2(max.x, y), themeColor::accent, 2.0F);
+            }
+            if (payload->IsDelivery()) {
+                pendingDrop_ = PendingDrop{dragged, drop.row, drop.place};
+            }
+        }
+    }
+    ImGui::EndDragDropTarget();
+}
+
+void MainWindowView::applyPendingDrop() {
+    if (!pendingDrop_ || history_ == nullptr) {
+        pendingDrop_.reset();
+        return;
+    }
+    const PendingDrop drop = *pendingDrop_;
+    pendingDrop_.reset();
+    engine::World& world = scenes_->world();
+    const std::optional<engine::Entity> dragged = world.find(drop.dragged);
+    if (!dragged) {
+        return;
+    }
+    const bool toRoot = drop.target == engine::noEntity;
+    if (toRoot ? world.get<engine::HierarchyComponent>(*dragged).parent == engine::noEntity
+               : dropProblem(world, drop.dragged, drop.target, drop.place).has_value()) {
+        return;
+    }
+    const std::string name(world.get<engine::NameComponent>(*dragged).name.view());
+    history_->perform("Move " + name, [&] {
+        if (toRoot) {
+            (void)dropAtRoot(scenes_->world(), drop.dragged);
+        } else {
+            (void)dropEntity(scenes_->world(), drop.dragged, drop.target, drop.place);
+        }
+    });
+    hierarchy_.reveal(world, drop.dragged);
+}
+
+void MainWindowView::drawEntityContextMenu(engine::EntityId id, const std::string& name) {
+    // Right-clicking a row that is not selected selects it alone, so the menu acts on it.
+    if (selection_ != nullptr && !selection_->isSelected(id)) {
+        selection_->selectEntities({id});
+    }
+    const bool editable = history_ != nullptr && !isPlaying();
+    // srs.fr.18.24, 18.29, 18.32 and 18.33 work; the other items come with US-18.5.
+    if (ImGui::MenuItem("Rename", "F2", false, editable)) {
+        hierarchy_.startRename(id);
+        renameBuffer_.fill('\0');
+        std::copy_n(name.begin(), std::min(name.size(), renameBuffer_.size() - 1),
+                    renameBuffer_.begin());
+        renameFocusPending_ = true;
+    }
+    ImGui::MenuItem("Duplicate", "Ctrl+D", false, false);
+    ImGui::MenuItem("Delete", "Del", false, false);
+    ImGui::Separator();
+    ImGui::MenuItem("Copy", "Ctrl+C", false, false);
+    ImGui::MenuItem("Paste as Child", nullptr, false, false);
+    ImGui::Separator();
+    if (ImGui::MenuItem("Create Empty Child", nullptr, false, canCreateEntity())) {
+        if (selection_ != nullptr) {
+            selection_->selectEntities({id});
+        }
+        createEntity(NewEntityKind::Empty);
+    }
+    ImGui::MenuItem("Create Prefab", nullptr, false, false);
+    ImGui::Separator();
+    ImGui::MenuItem("Set as Camera Target", nullptr, false, false);
+    if (ImGui::MenuItem("Select Children", nullptr, false, selection_ != nullptr)) {
+        selectChildren(id);
+    }
+    ImGui::Separator();
+    // srs.fr.18.33: the row is the selection now, which the AI Assistant takes as its context.
+    if (ImGui::MenuItem(ICON_FA_WAND_MAGIC " Ask AI about This", nullptr, false,
+                        canAskAboutSelection())) {
+        askAboutSelection();
+    }
+    ImGui::MenuItem("Show in Semantic Graph", nullptr, false, false);
+}
+
+void MainWindowView::drawEmptyAreaContextMenu() {
+    // srs.fr.18.35: Create ▸ puts the entity at the scene root, so the selection is cleared
+    // first (srs.fr.21.13).
+    if (ImGui::BeginMenu("Create", canCreateEntity())) {
+        if (selection_ != nullptr && !selection_->selectedEntities().empty()) {
+            createAtRoot_ = true;
+        }
+        drawMenuEntries(createEntries_);
+        createAtRoot_ = false;
+        ImGui::EndMenu();
+    }
+    ImGui::MenuItem("Paste", "Ctrl+V", false, false);
+    ImGui::Separator();
+    if (ImGui::MenuItem("Expand All")) {
+        hierarchy_.expandAll();
+    }
+    if (ImGui::MenuItem("Collapse All")) {
+        hierarchy_.collapseAll(scenes_->world());
+    }
+}
+
+void MainWindowView::selectChildren(engine::EntityId id) {
+    const engine::World& world = std::as_const(*scenes_).world();
+    const std::optional<engine::Entity> e = world.find(id);
+    if (!e) {
+        return;
+    }
+    std::vector<engine::EntityId> ids = selection_->selectedEntities();
+    for (engine::EntityId child = world.get<engine::HierarchyComponent>(*e).firstChild;
+         child != engine::noEntity;
+         child = world.get<engine::HierarchyComponent>(*world.find(child)).nextSibling) {
+        if (std::find(ids.begin(), ids.end(), child) == ids.end()) {
+            ids.push_back(child);
+        }
+    }
+    selection_->selectEntities(std::move(ids));
+    hierarchy_.reveal(world, world.get<engine::HierarchyComponent>(*e).firstChild);
 }
 
 void MainWindowView::drawSelectionSummary() {

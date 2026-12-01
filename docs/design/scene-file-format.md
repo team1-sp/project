@@ -82,7 +82,7 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 
 ## 5. Order
 
-Saving is deterministic, so saving a loaded scene gives the same text. The roots come in ascending ID. Each root is followed by its subtree, depth first, with each parent before its children and children in sibling order. Loading entities in file order therefore rebuilds the sibling order (srs.fr.2.20). An entity whose parent belongs to another scene is written as a root, with a warning.
+Saving is deterministic, so saving a loaded scene gives the same text. The roots come in root order: the order the user gives the top-level entities in the Hierarchy (`World::roots()`, RC-89.1, DEC-89.1). Each root is followed by its subtree, depth first, with each parent before its children and children in sibling order. Loading entities in file order therefore rebuilds both the root order and the sibling order (srs.fr.2.20). Files written before DEC-89.1 list the roots in ascending ID, which loads as that order, so they need no change. An entity whose parent belongs to another scene is written as a root, with a warning.
 
 ## 6. Loading
 

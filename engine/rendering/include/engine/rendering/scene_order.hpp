@@ -36,7 +36,7 @@ struct OrderedEntity {
     // 0 the active scene, 1 the persistent entities, then the other loaded scenes; scenes that
     // are not listed come last (srs.fr.4.2, 4.12).
     std::size_t sceneSlot = 0;
-    // Its place in Hierarchy order: roots in ascending ID, each followed by its subtree depth
+    // Its place in Hierarchy order: roots in root order, each followed by its subtree depth
     // first in sibling order (scene-file-format.md).
     std::size_t hierarchyIndex = 0;
 };

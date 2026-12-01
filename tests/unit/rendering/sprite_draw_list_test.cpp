@@ -155,8 +155,8 @@ TEST(SpriteDrawList,
               (std::vector<std::uint64_t>{5, 4, 6, 3, 1, 2}));
 }
 
-// srs.fr.4.2: equal order in layer and scene: Hierarchy order, which is roots in ascending ID,
-// each followed by its subtree depth first in sibling order.
+// srs.fr.4.2: equal order in layer and scene: Hierarchy order, which is the roots in root order
+// (creation order here, DEC-89.1), each followed by its subtree depth first in sibling order.
 TEST(SpriteDrawList, BuildSpriteDrawList_EqualOrderAndScene_SortsInHierarchyOrder) {
     World world{types()};
     const Entity root = spriteEntity(world, 10);
@@ -168,7 +168,7 @@ TEST(SpriteDrawList, BuildSpriteDrawList_EqualOrderAndScene_SortsInHierarchyOrde
     spriteEntity(world, 5);
 
     EXPECT_EQ(idsOf(buildSpriteDrawList(world, SceneOrder{})),
-              (std::vector<std::uint64_t>{5, 10, 30, 40, 20}));
+              (std::vector<std::uint64_t>{10, 30, 40, 20, 5}));
 }
 
 // srs.fr.4.3: the tint and flips reach the draw.
