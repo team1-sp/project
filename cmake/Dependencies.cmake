@@ -1,6 +1,6 @@
 # Third-party libraries, fetched at pinned versions (DEC-023). Changing a version is a
 # decision (coding-standards.md section 6): raylib DEC-033, Box2D DEC-020, GoogleTest DEC-023,
-# Dear ImGui and rlImGui DEC-063, nlohmann/json DEC-49.1.
+# Dear ImGui and rlImGui DEC-063, nlohmann/json DEC-49.1, nativefiledialog-extended DEC-80.3.
 include(FetchContent)
 
 # nlohmann/json v3.12.0 (MIT, DEC-49.1) reads and writes .scene files in engine/scene.
@@ -72,6 +72,24 @@ if(ENGINE_WITH_RAYLIB)
         SYSTEM
     )
     FetchContent_MakeAvailable(rlimgui)
+
+    # nativefiledialog-extended v1.4.1 (zlib, DEC-80.3) opens the operating system's file picker
+    # for File > Open Scene... and Save As... (srs.fr.15.2, 15.9). Only the editor executable
+    # links it; on Linux it needs GTK 3 (libgtk-3-dev).
+    set(NFD_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(NFD_INSTALL OFF CACHE BOOL "" FORCE)
+    # raylib's window is X11 on Linux, so nfd needs no Wayland support (or its submodule).
+    set(NFD_WAYLAND OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        nfd
+        GIT_REPOSITORY https://github.com/btzy/nativefiledialog-extended.git
+        GIT_TAG v1.4.1 # 65b2f070a0fcfee0d453a64e770a217ab0b6ff4f
+        GIT_SHALLOW TRUE
+        # Its only submodule, wayland-protocols, is for the Linux Wayland portal we do not use.
+        GIT_SUBMODULES ""
+        SYSTEM
+    )
+    FetchContent_MakeAvailable(nfd)
 endif()
 
 if(ENGINE_BUILD_TESTS)

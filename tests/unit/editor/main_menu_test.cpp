@@ -21,6 +21,14 @@ using editor::Shortcut;
 class RecordingActions final : public editor::IEditorActions {
 public:
     void exit() override { calls.push_back("exit"); }
+    [[nodiscard]] bool canOpenScenes() const override { return projectOpen; }
+    void newScene() override { calls.push_back("new scene"); }
+    void openScene() override { calls.push_back("open scene"); }
+    [[nodiscard]] std::vector<std::string> recentScenes() const override { return recent; }
+    void openRecentScene(const std::string& name) override { calls.push_back("recent " + name); }
+    [[nodiscard]] bool canSaveScene() const override { return sceneLoaded; }
+    void saveScene() override { calls.push_back("save"); }
+    void saveSceneAs() override { calls.push_back("save as"); }
     void showPanel(Panel panel) override {
         calls.push_back(std::string("show ") + editor::panelName(panel));
     }
@@ -36,6 +44,9 @@ public:
     void openAiPrivacySettings() override { calls.push_back("open AI settings"); }
 
     std::vector<std::string> calls;
+    std::vector<std::string> recent;
+    bool projectOpen = false;
+    bool sceneLoaded = false;
     bool selectionAvailable = false;
     bool runAvailable = false;
     bool assistantOpen = false;
@@ -199,6 +210,53 @@ TEST(MainMenuTest, OpenRecentWithoutRecentScenes_IsEmptySubmenu) {
 
     EXPECT_TRUE(openRecent.isSubmenu);
     EXPECT_TRUE(openRecent.submenu.empty());
+    ASSERT_TRUE(openRecent.submenuSource);
+    EXPECT_TRUE(openRecent.submenuSource().empty());
+}
+
+// srs.fr.15.4: Open Recent lists the recent scenes in order, and each opens its scene.
+TEST(MainMenuTest, OpenRecentWithRecentScenes_ListsAndOpensThem) {
+    RecordingActions actions;
+    actions.recent = {"Assets/B.scene", "Assets/A.scene"};
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const MenuEntry& openRecent = entryLabelled(menuTitled(menus, "File").entries, "Open Recent");
+
+    const std::vector<MenuEntry> entries = openRecent.submenuSource();
+    ASSERT_EQ(entries.size(), 2U);
+    EXPECT_EQ(entries[0].command.label, "Assets/B.scene");
+    entries[1].command.run();
+    EXPECT_EQ(actions.calls, std::vector<std::string>{"recent Assets/A.scene"});
+}
+
+// US-15.1: New Scene and Open Scene need a project; Save and Save As need a loaded scene.
+TEST(MainMenuTest, SceneCommands_FollowProjectAndScene) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<MenuEntry>& file = menuTitled(menus, "File").entries;
+    const editor::Command& newScene = entryLabelled(file, "New Scene").command;
+    const editor::Command& save = entryLabelled(file, "Save").command;
+    const editor::Command& saveAs = entryLabelled(file, "Save As...").command;
+    const editor::Command& open = entryLabelled(file, "Open Scene...").command;
+
+    EXPECT_FALSE(newScene.isEnabled());
+    EXPECT_FALSE(open.isEnabled());
+    EXPECT_FALSE(save.isEnabled());
+    actions.projectOpen = true;
+    EXPECT_TRUE(newScene.isEnabled());
+    EXPECT_TRUE(open.isEnabled());
+    EXPECT_FALSE(save.isEnabled());
+    actions.sceneLoaded = true;
+    EXPECT_TRUE(save.isEnabled());
+    EXPECT_TRUE(saveAs.isEnabled());
+
+    newScene.run();
+    open.run();
+    save.run();
+    saveAs.run();
+    EXPECT_EQ(actions.calls,
+              (std::vector<std::string>{"new scene", "open scene", "save", "save as"}));
+    EXPECT_EQ(editor::shortcutText(*newScene.shortcut, Platform::Windows), "Ctrl+N");
+    EXPECT_EQ(editor::shortcutText(*saveAs.shortcut, Platform::Windows), "Ctrl+Shift+S");
 }
 
 // srs.fr.14.5: only the implemented AI Assistant toolbar control is enabled.

@@ -43,6 +43,7 @@ add_executable(engine_tests
     unit/ecs/write_tracking_test.cpp
     unit/editor/main_menu_test.cpp
     unit/editor/project_paths_test.cpp
+    unit/editor/scene_workspace_test.cpp
     unit/editor/ai_privacy_settings_test.cpp
     unit/editor/assistant_chat_context_test.cpp
     unit/editor/assistant_chat_grounded_test.cpp

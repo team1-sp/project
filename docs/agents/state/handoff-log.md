@@ -178,3 +178,19 @@
 - **Next:** compare `ccache --show-stats` hit rates and job times on the next PRs; if Windows becomes the slowest, try Ninja plus sccache (DEC-173.1 item 2).
 - **Traps:** the cache key uses `github.sha`, so a re-run of the same commit cannot save (a warning only). A PR's caches are visible only to that PR; `main`'s are visible to every PR.
 - **Records:** DEC-173.1, HND-173.1.
+
+---
+
+### HND-80.1 — Create, open and save scenes in the Editor (US-15.1)
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-15.1
+- **Work:** US-15.1 #80 on `feat/us-15.1-create-open-and-save-scenes`; draft pull request; US-16.1 and US-17.2 are stacked on it
+- **Goal:** srs.fr.15.1 to 15.10, with the project-opening enabling step first (DEC-80.1).
+- **Result:** Done. `editor --project <folder>` opens or creates a project (`ProjectPaths`, `openProjectFolder`). The Editor has an ECS World; `SceneWorkspace` does New Scene, Open Scene, Open Recent, Save and Save As with the unsaved-changes check, minimal toasts and the Unsaved Changes dialog (DEC-80.2). `NativeSceneFileDialogs` opens the OS pickers with nativefiledialog-extended (DEC-80.3).
+- **Files changed:** `editor/` (`project_paths.*`, `scene_workspace.*`, `scene_file_dialogs.*`, `main.cpp`, `main_menu.*`, `main_window_view.*`, `CMakeLists.txt`), `cmake/Dependencies.cmake`, `tests/unit/editor/` (`project_paths_test.cpp`, `scene_workspace_test.cpp`, `main_menu_test.cpp`), `tests/CMakeLists.txt`, decision log and index, `current-status.md`.
+- **Verified:** `headless` preset (GCC 13): build clean, CTest 542/542. Linux raylib Debug build of `editor` clean; under Xvfb, `--project` created the project, Ctrl+N gave "Untitled*", a second Ctrl+N showed the Unsaved Changes dialog, Ctrl+S opened the GTK picker and wrote `Assets/Level1.scene`, the recent list and the "Saved" toast. clang-format 19.1.7 clean; `check_ids`, `check_boot`, `check_md_links`, `check_includes`, `check_requirements` pass.
+- **Not verified:** MSVC and Apple Clang (CI); the Windows and macOS pickers; Open Recent and Save As by hand (unit tests only).
+- **Repo state:** builds and tests pass; pushed (cloud copy, DEC-058).
+- **Next:** US-4.2 adds the Camera component to New Scene's Camera; US-18.x and US-22.x call `SceneWorkspace::markChanged()`; US-15.3 and US-35.3 replace the minimal dialog and toasts.
+- **Traps:** a Linux raylib build needs `libgtk-3-dev`. The file picker blocks the main window, so the Console may say the simulation ran slower than real time.
+- **Records:** DEC-80.1, DEC-80.2, DEC-80.3, HND-80.1.

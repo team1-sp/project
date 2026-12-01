@@ -1568,3 +1568,37 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `editor/src/main.cpp` usage comment, `docs/agents/state/current-status.md`.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-048 (the editor hosts the engine), US-33.5, US-13.3.
+
+### DEC-80.2 — How the Editor creates, opens and saves scenes in Increment 1
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-15.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-15.1 (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-15.1
+- **Human's words:** "OKey then can you start on US15-1."
+- **Context:** US-15.1 needs a World in the Editor, a Camera, the Unsaved Changes dialog (F-01, US-15.3) and toasts (US-35.3), and the last two are not Increment 1 stories. The SRS leaves open whether a new scene counts as unsaved and how a never-saved scene takes part in Save As.
+- **Decision:**
+  1. The Editor has one ECS World (core, physics and input components) behind `EcsSimulation`, with no systems in Edit mode. `editor::SceneWorkspace` in `editor_core` holds the loaded scene; Increment 1 loads one scene at a time, so the items of srs.fr.15.24 are that scene or none.
+  2. New Scene's Camera is an entity named "Camera" with a Position; the Camera component comes with US-4.2.
+  3. A new scene starts with unsaved changes ("Untitled*"), because its Camera is in no file; closing or replacing it asks first.
+  4. Open Scene shows the file picker first and applies the unsaved-changes check only when a file was picked, so cancelling the picker never asks. A file that cannot be loaded is checked in a scratch World first, so the loaded scene stays.
+  5. Save As of a scene that was never saved is its first save and keeps the entity IDs; Save As of a saved scene writes copies with new IDs (srs.fr.2.84) and loads them in place of the old scene.
+  6. The recent scenes are kept per user in `<project>/.aegis/user/recent-scenes.json`, by asset name (path relative to the project).
+  7. Until US-15.3 and US-35.3: a minimal Unsaved Changes dialog (item list; Save, Don't Save, Cancel; Save goes on only when every save succeeded) and minimal toasts in the bottom-right corner (3 s, errors 6 s), each also written to the Console. Closing the main window and File > Exit use the same dialog.
+  8. An unsaved scene's asset ID is `assetIdFromName("untitled:<n>")`; a saved scene's is the hash of its asset name.
+- **Rationale:** the smallest set of choices that meets srs.fr.15.1 to 15.10 and never loses unsaved work without asking.
+- **Consequences:** US-15.3 and US-35.3 replace the minimal dialog and toasts. US-18.x and US-22.x call `SceneWorkspace::markChanged()` when they change the scene. A native file picker blocks the main window while it is open, so the Console may report that the simulation ran slower than real time.
+- **Docs updated:** `docs/agents/state/current-status.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-80.1, DEC-49.1 (scene file format), DEC-51.1 (stable IDs).
+
+### DEC-80.3 — nativefiledialog-extended v1.4.1 opens the operating system's file pickers
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-01   **Recorded by:** claude-code/opus-5.5/us-15.1
+- **Human's words:** chose "nativefiledialog-extended" over "tinyfiledialogs" and "No library: in-app picker" on a decision card asking which library should open the OS file picker for Open Scene and Save As.
+- **Context:** srs.fr.15.2 and 15.9 ask for the operating system's file picker; raylib and Dear ImGui have none. A new library is a decision (S-5, coding-standards §6).
+- **Decision:** nativefiledialog-extended v1.4.1 (zlib licence), fetched like the other libraries, only when raylib is on, and linked only into the editor executable (`NativeSceneFileDialogs`). Its submodules are not fetched and its Wayland support is off (raylib's window is X11 on Linux); on Linux it needs GTK 3.
+- **Rationale:** real Windows and macOS dialogs through their native APIs, and a CMake target like the other dependencies.
+- **Consequences:** a Linux build with raylib needs `libgtk-3-dev`. The headless preset does not fetch it.
+- **Docs updated:** `cmake/Dependencies.cmake`, `docs/agents/state/current-status.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-063 (Dear ImGui), DEC-023 (dependencies).

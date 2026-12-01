@@ -2,7 +2,8 @@
 // including the demo game, are built and run inside it; they never host the engine themselves.
 // The main window has the menu bar, toolbar, panels and status bar of srs.fr.14.1 (US-14.1),
 // drawn with Dear ImGui (DEC-063); the status bar shows the Editor's state (US-14.2) and the
-// panels' contents come with their own stories.
+// panels' contents come with their own stories. With a project open (DEC-80.1) the File menu
+// creates, opens and saves scenes in the Editor's ECS World (US-15.1).
 //
 // Usage: editor [--project FOLDER] [--max-ticks N]
 //   --project FOLDER  open the project in FOLDER (DEC-80.1); a folder without aegis.project
@@ -22,6 +23,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "editor/ai_privacy_settings.hpp"
 #include "editor/assistant_chat.hpp"
@@ -32,6 +34,7 @@
 #include "editor/entity_navigation.hpp"
 #include "editor/external_code_editor.hpp"
 #include "editor/project_paths.hpp"
+#include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
 #include "engine/core/application.hpp"
 #include "engine/core/leak_check.hpp"
@@ -39,13 +42,21 @@
 #include "engine/core/tick.hpp"
 #include "engine/core/tick_phase.hpp"
 #include "engine/core/version.hpp"
+#include "engine/ecs/core_components.hpp"
+#include "engine/ecs/ecs_simulation.hpp"
+#include "engine/ecs/input_components.hpp"
+#include "engine/ecs/physics_components.hpp"
+#include "engine/ecs/type_registry.hpp"
+#include "engine/ecs/world.hpp"
 #include "engine/rendering_raylib/imgui_renderer.hpp"
 #include "engine/rendering_raylib/raylib_window.hpp"
+#include "engine/scene/editor_ids.hpp"
 #ifdef AEGIS_WITH_GRPC_BRIDGE
 #include "engine/bridge/grpc_agent_bridge.hpp"
 #endif
 #include "main_window_view.hpp"
 #include "no_project_assistant.hpp"
+#include "scene_file_dialogs.hpp"
 #include "theme.hpp"
 
 namespace {
@@ -54,12 +65,6 @@ constexpr engine::Tick largestMaxTicks = 1'000'000;
 
 constexpr int exitCodeStartFailed = 1;
 constexpr int exitCodeBadOption = 2;
-
-// No project is open yet, so a tick has nothing to simulate.
-class NoProjectSimulation final : public engine::ISimulation {
-public:
-    void runPhase(engine::TickPhase /*phase*/, const engine::TickContext& /*context*/) override {}
-};
 
 class NoLatestRunSource final : public editor::ILatestRunSource {
 public:
@@ -133,20 +138,51 @@ std::unique_ptr<engine::bridge::AgentBridge> makeAgentBridge(const std::string& 
 #endif
 }
 
-// What an open project adds to the Editor: its folders, and this user's AI settings in the
-// project's per-user area (US-33.5).
+// What an open project adds to the Editor: its folders, this user's AI settings in the
+// project's per-user area (US-33.5), the Editor ID watermark kept in aegis.project
+// (srs.fr.2.62) and the recent scenes (srs.fr.15.4).
 struct OpenProject {
-    explicit OpenProject(editor::ProjectPaths projectPaths)
+    OpenProject(editor::ProjectPaths projectPaths, editor::ProjectMetadata projectMetadata)
         : paths(std::move(projectPaths))
+        , metadata(std::move(projectMetadata))
         , aiSettingsStore(paths.userLocalArea())
         , aiRequests([](std::string address) { return makeAgentBridge(address); })
-        , aiSettings(aiSettingsStore, aiRequests) {}
+        , aiSettings(aiSettingsStore, aiRequests)
+        , editorIds(metadata.editorIdWatermark,
+                    [this](engine::EntityId watermark) {
+                        editor::ProjectMetadata updated = metadata;
+                        updated.editorIdWatermark = watermark;
+                        const std::string problem =
+                            editor::writeProjectMetadata(paths.projectFile(), updated);
+                        if (!problem.empty()) {
+                            return false;
+                        }
+                        metadata = std::move(updated);
+                        return true;
+                    })
+        , recentScenes(paths.userLocalArea() / "recent-scenes.json") {
+        // The watermark is at least the highest ID any scene of the project records.
+        editorIds.raiseTo(editor::highestSceneIdIn(paths.root()));
+    }
 
     editor::ProjectPaths paths;
+    editor::ProjectMetadata metadata;
     editor::AiPrivacySettingsStore aiSettingsStore;
     editor::AgentBridgeRequestRunner aiRequests;
     editor::AiPrivacySettingsController aiSettings;
+    engine::EditorIdAllocator editorIds;
+    editor::RecentScenes recentScenes;
 };
+
+// The component types of the Editor's World.
+engine::TypeRegistry makeEditorTypes() {
+    engine::TypeRegistry types;
+    engine::registerCoreComponents(types);
+    engine::registerPhysicsComponents(types);
+    engine::registerInputComponents(types);
+    types.finalize();
+    return types;
+}
 
 } // namespace
 
@@ -171,7 +207,8 @@ int main(int argc, char** argv) {
         session.openProject(opened.metadata.name);
         projectMessage = (opened.created ? "Created project " : "Opened project ") +
                          opened.metadata.name + " in " + opened.paths->root().string();
-        project = std::make_unique<OpenProject>(std::move(*opened.paths));
+        project =
+            std::make_unique<OpenProject>(std::move(*opened.paths), std::move(opened.metadata));
     }
 
     // What the status bar shows (srs.fr.14.7 to 14.11); the Console, Play mode, scene, AI
@@ -230,12 +267,32 @@ int main(int argc, char** argv) {
         std::printf("%s\n", projectMessage.c_str());
     }
 
-    NoProjectSimulation simulation;
+    // The Editor's ECS World holds the loaded scene (US-15.1). In Edit mode it runs no systems;
+    // Play mode (US-17.2) adds them.
+    const engine::TypeRegistry types = makeEditorTypes();
+    engine::World world(types);
+    world.setLogSink(&console);
+    engine::EcsSimulation simulation(world);
+
+    editor::ToastQueue toasts;
+    std::optional<editor::NativeSceneFileDialogs> fileDialogs;
+    std::optional<editor::SceneWorkspace> scenes;
+    if (project) {
+        fileDialogs.emplace();
+        scenes.emplace(world, project->editorIds, project->paths, *fileDialogs,
+                       project->recentScenes, session, toasts);
+        // A replaced scene leaves nothing selected (srs.fr.15.3).
+        scenes->onSceneReplaced([&selection](const std::vector<engine::EntityIdChange>& /*remap*/) {
+            selection.clear();
+        });
+    }
+
     editor::MainWindowView mainWindow(
         session, status, console, assistant, assistantChat, projectSettings, externalEditor,
         selection, [&runningApp] { runningApp->requestClose(); },
         [&runningApp](const std::string& title) { runningApp->setWindowTitle(title); },
         project ? &project->aiSettings : nullptr);
+    mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
     engine::rendering_raylib::ImGuiRenderer renderer([&mainWindow] { mainWindow.draw(); },
                                                      editor::applyTheme);
 
