@@ -319,6 +319,7 @@ int main(int argc, char** argv) {
     mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);
+    mainWindow.setSelection(&selection);
     engine::rendering_raylib::ImGuiRenderer renderer([&mainWindow] { mainWindow.draw(); },
                                                      editor::applyTheme);
 

@@ -1,12 +1,16 @@
-// The Hierarchy panel's tree and search (US-18.1, srs.fr.18.1 to 18.7).
+// The Hierarchy panel's tree and search (US-18.1, srs.fr.18.1 to 18.7) and selection (US-18.2,
+// srs.fr.18.8 to 18.11).
 #include <cstdint>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 #include "editor/editor_types.hpp"
+#include "editor/entity_navigation.hpp"
 #include "editor/hierarchy_panel.hpp"
+#include "editor/scene_view_camera.hpp"
 #include "engine/core/entity_id.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
@@ -67,9 +71,22 @@ protected:
         return view.rows.front();
     }
 
+    std::vector<std::uint64_t> selected() const {
+        std::vector<std::uint64_t> result;
+        for (const EntityId id : selection_.selectedEntities()) {
+            result.push_back(static_cast<std::uint64_t>(id));
+        }
+        return result;
+    }
+
+    void click(std::uint64_t id, editor::RowClick modifiers = {}) {
+        model_.click(model_.build(world_, "Level1"), EntityId{id}, modifiers, selection_);
+    }
+
     engine::TypeRegistry types_ = editor::makeEditorTypes();
     engine::World world_{types_};
     HierarchyPanelModel model_;
+    editor::EntityNavigation selection_;
 };
 
 } // namespace
@@ -199,4 +216,74 @@ TEST_F(HierarchyPanelTest, Reveal_FoldedAncestors_ExpandsThem) {
 
     EXPECT_TRUE(model_.isExpanded(EntityId{2}));
     EXPECT_TRUE(model_.isExpanded(EntityId{5}));
+}
+
+// srs.fr.18.8: a click selects that entity alone; it becomes the primary that the Inspector and
+// the Scene view outline read.
+TEST_F(HierarchyPanelTest, Click_PlainClick_SelectsOnlyThatEntity) {
+    buildScene();
+    selection_.selectEntities({EntityId{1}, EntityId{3}});
+
+    click(5);
+
+    EXPECT_EQ(selected(), std::vector<std::uint64_t>{5});
+    EXPECT_EQ(selection_.selectedEntity(), EntityId{5});
+    EXPECT_TRUE(std::holds_alternative<editor::EntitySelection>(selection_.currentSelection()));
+}
+
+// srs.fr.18.9: Ctrl+click adds an entity, or removes it when it is already selected.
+TEST_F(HierarchyPanelTest, Click_CtrlClick_TogglesTheEntityInTheSelection) {
+    buildScene();
+    click(2);
+    click(6, {true, false});
+    EXPECT_EQ(selected(), (std::vector<std::uint64_t>{2, 6}));
+    EXPECT_EQ(selection_.selectedEntity(), EntityId{6});
+
+    click(2, {true, false});
+    EXPECT_EQ(selected(), std::vector<std::uint64_t>{6});
+    click(6, {true, false});
+    EXPECT_TRUE(selected().empty());
+    EXPECT_FALSE(selection_.selectedEntity().has_value());
+}
+
+// srs.fr.18.10: Shift+click selects every shown row between the last clicked row and this one,
+// either way round; the next Shift+click extends from the same row.
+TEST_F(HierarchyPanelTest, Click_ShiftClick_SelectsTheShownRowsBetween) {
+    buildScene(); // rows: 1, 2, 4, 5, 6, 3
+    click(4);
+    click(3, {false, true});
+    EXPECT_EQ(selected(), (std::vector<std::uint64_t>{4, 5, 6, 3}));
+    EXPECT_EQ(selection_.selectedEntity(), EntityId{3});
+
+    click(1, {false, true});
+    EXPECT_EQ(selected(), (std::vector<std::uint64_t>{4, 2, 1}));
+
+    model_.toggleFold(world_, EntityId{2}, false); // rows: 1, 2, 3; the anchor 4 is hidden
+    click(3, {false, true});
+    EXPECT_EQ(selected(), std::vector<std::uint64_t>{3}); // acts as a plain click
+}
+
+TEST(EntityNavigation, SelectEvent_AfterEntities_ClearsTheEntities) {
+    editor::EntityNavigation selection;
+    selection.selectEntities({EntityId{1}, EntityId{2}});
+    EXPECT_TRUE(selection.isSelected(EntityId{1}));
+
+    selection.selectEvent(editor::EventSelection{1, 2, 3});
+
+    EXPECT_TRUE(selection.selectedEntities().empty());
+    EXPECT_FALSE(selection.isSelected(EntityId{1}));
+}
+
+// srs.fr.18.11: a double-click centres the Scene view camera on the entity's world position.
+TEST_F(HierarchyPanelTest, SceneViewCamera_CentreOn_UsesTheWorldPosition) {
+    buildScene();
+    world_.add(*world_.find(EntityId{2}), engine::PositionComponent{3.0f, 1.0f, 0.0f, 2.0f, 2.0f});
+    world_.add(*world_.find(EntityId{5}), engine::PositionComponent{1.0f, -1.0f, 0.0f, 1.0f, 1.0f});
+    editor::SceneViewCamera camera;
+
+    EXPECT_TRUE(camera.centreOn(world_, EntityId{5}));
+    EXPECT_FLOAT_EQ(camera.center().x, 5.0f);
+    EXPECT_FLOAT_EQ(camera.center().y, -1.0f);
+    EXPECT_FALSE(camera.centreOn(world_, EntityId{99}));
+    EXPECT_FLOAT_EQ(camera.center().x, 5.0f);
 }

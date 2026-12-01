@@ -15,6 +15,14 @@ class World;
 
 namespace editor {
 
+class EntityNavigation;
+
+// The modifier keys held during a click on a row (srs.fr.18.8 to 18.10).
+struct RowClick {
+    bool ctrl = false;
+    bool shift = false;
+};
+
 // A part of a row's name that matches the search text, to highlight (srs.fr.18.3). Byte offsets.
 struct TextRange {
     std::size_t start = 0;
@@ -69,6 +77,13 @@ public:
     // Expands `id`'s ancestors so that its row is shown, such as after it was selected elsewhere.
     void reveal(const engine::World& world, engine::EntityId id);
 
+    // srs.fr.18.8 to 18.10: a click on `id`'s row in `view`. A plain click selects only that
+    // entity; Ctrl+click adds it to the selection or removes it; Shift+click selects every row of
+    // `view` from the last clicked row to this one, or acts as a plain click when the last
+    // clicked row is not in `view`.
+    void click(const HierarchyView& view, engine::EntityId id, RowClick modifiers,
+               EntityNavigation& selection);
+
     // The rows of every entity in `world` under the root `sceneName`.
     [[nodiscard]] HierarchyView build(const engine::World& world, std::string_view sceneName) const;
 
@@ -76,6 +91,8 @@ private:
     std::string search_;
     // Rows start expanded; only the folded ones are kept.
     std::set<engine::EntityId> collapsed_;
+    // The row a Shift+click extends from (srs.fr.18.10).
+    engine::EntityId anchor_ = engine::noEntity;
 };
 
 // The parts of `name` that contain `text`, ignoring ASCII letter case; nothing for empty text.
