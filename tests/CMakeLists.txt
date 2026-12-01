@@ -46,6 +46,7 @@ add_executable(engine_tests
     unit/editor/project_paths_test.cpp
     unit/editor/scene_workspace_test.cpp
     unit/editor/undo_history_test.cpp
+    unit/editor/play_mode_test.cpp
     unit/editor/ai_privacy_settings_test.cpp
     unit/editor/assistant_chat_context_test.cpp
     unit/editor/assistant_chat_grounded_test.cpp

@@ -127,6 +127,10 @@ void MainWindowView::draw() {
         runShortcuts(menu.entries);
     }
     for (const Command& command : toolbar_) {
+        // Play, Pause and Step are the Run menu's commands; their shortcuts run there.
+        if (command.label == "Play" || command.label == "Pause" || command.label == "Step") {
+            continue;
+        }
         const std::optional<Shortcut> shortcut = command.shortcutOn(platform_);
         if (shortcut && command.isEnabled() &&
             ImGui::Shortcut(keyChord(*shortcut), ImGuiInputFlags_RouteGlobal)) {
@@ -143,12 +147,14 @@ void MainWindowView::draw() {
     drawProjectSettings();
     drawUnsavedChangesDialog();
     drawToasts();
+    drawPlayTint();
     if (frameIndex_ < 2) {
         ++frameIndex_;
     }
 }
 
 void MainWindowView::exit() {
+    stopPlay();
     if (scenes_ != nullptr) {
         scenes_->runAfterUnsavedCheck([this] {
             if (closeEditor_) {
@@ -168,12 +174,14 @@ bool MainWindowView::canOpenScenes() const {
 
 void MainWindowView::newScene() {
     if (canOpenScenes()) {
+        stopPlay();
         scenes_->newScene();
     }
 }
 
 void MainWindowView::openScene() {
     if (canOpenScenes()) {
+        stopPlay();
         scenes_->openScene();
     }
 }
@@ -184,12 +192,14 @@ std::vector<std::string> MainWindowView::recentScenes() const {
 
 void MainWindowView::openRecentScene(const std::string& name) {
     if (canOpenScenes()) {
+        stopPlay();
         scenes_->openRecent(name);
     }
 }
 
 bool MainWindowView::canSaveScene() const {
-    return canOpenScenes() && scenes_->hasScene();
+    // Play mode's state is never saved; Stop first.
+    return canOpenScenes() && scenes_->hasScene() && !isPlaying();
 }
 
 void MainWindowView::saveScene() {
@@ -205,7 +215,7 @@ void MainWindowView::saveSceneAs() {
 }
 
 bool MainWindowView::canUndo() const {
-    return history_ != nullptr && canOpenScenes() && history_->canUndo();
+    return history_ != nullptr && canOpenScenes() && !isPlaying() && history_->canUndo();
 }
 
 std::string MainWindowView::undoLabel() const {
@@ -219,7 +229,7 @@ void MainWindowView::undo() {
 }
 
 bool MainWindowView::canRedo() const {
-    return history_ != nullptr && canOpenScenes() && history_->canRedo();
+    return history_ != nullptr && canOpenScenes() && !isPlaying() && history_->canRedo();
 }
 
 std::string MainWindowView::redoLabel() const {
@@ -230,6 +240,60 @@ void MainWindowView::redo() {
     if (canRedo()) {
         history_->redo();
     }
+}
+
+bool MainWindowView::canPlay() const {
+    return play_ != nullptr && canOpenScenes() && play_->canPlay();
+}
+
+bool MainWindowView::isPlaying() const {
+    return play_ != nullptr && play_->isPlaying();
+}
+
+void MainWindowView::play() {
+    if (!canPlay()) {
+        return;
+    }
+    if (play_->togglePlay()) {
+        showPanel(Panel::Game); // srs.fr.17.9
+    }
+}
+
+bool MainWindowView::isPaused() const {
+    return play_ != nullptr && play_->isPaused();
+}
+
+void MainWindowView::pause() {
+    if (play_ != nullptr) {
+        play_->togglePause();
+    }
+}
+
+bool MainWindowView::canStep() const {
+    return play_ != nullptr && play_->canStep();
+}
+
+void MainWindowView::step() {
+    if (play_ != nullptr) {
+        play_->step();
+    }
+}
+
+void MainWindowView::stopPlay() {
+    if (play_ != nullptr) {
+        play_->stop();
+    }
+}
+
+void MainWindowView::drawPlayTint() {
+    if (!isPlaying()) {
+        return;
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::GetForegroundDrawList()->AddRectFilled(
+        viewport->Pos,
+        ImVec2(viewport->Pos.x + viewport->Size.x, viewport->Pos.y + viewport->Size.y),
+        themeColor::playTint);
 }
 
 void MainWindowView::drawUnsavedChangesDialog() {
@@ -475,13 +539,18 @@ void MainWindowView::drawToolbar() {
                                       (named ? " " + command.label : std::string()) + "##" +
                                       command.label;
             ImGui::BeginDisabled(!command.isEnabled());
-            if (index == aiButton) {
-                ImGui::PushStyleColor(ImGuiCol_Button, themeColor::aiButton);
+            // srs.fr.17.9: Play is blue during Play mode; Pause is blue while paused.
+            const bool highlighted = index == aiButton ||
+                                     (index == firstRunButton && isPlaying()) ||
+                                     (index == firstRunButton + 1 && isPaused());
+            if (highlighted) {
+                ImGui::PushStyleColor(ImGuiCol_Button, index == aiButton ? themeColor::aiButton
+                                                                         : themeColor::accent);
             }
             if (ImGui::Button(label.c_str())) {
                 command.run();
             }
-            if (index == aiButton) {
+            if (highlighted) {
                 ImGui::PopStyleColor();
             }
             ImGui::EndDisabled();
@@ -506,9 +575,14 @@ void MainWindowView::drawToolbar() {
 
         // Centre: the Windowed / Headless mode switch, Play, Pause, Step and the tick counter
         // (srs.fr.17.15, before the first tick).
-        const char* tickText = "Tick \xE2\x80\x94 \xC2\xB7 0 executed \xC2\xB7 0.00 s";
+        const std::string tickString =
+            play_ != nullptr ? play_->counterText()
+                             : std::string("Tick \xE2\x80\x94 \xC2\xB7 0 executed \xC2\xB7 0.00 s");
+        const char* tickText = tickString.c_str();
         ImGui::PushFont(themeFonts().mono, 0.0F);
-        const float tickWidth = ImGui::CalcTextSize(tickText).x;
+        // Measured at a fixed sample, so the toolbar does not move as the counter grows.
+        const float tickWidth =
+            ImGui::CalcTextSize("Tick 1 239 \xC2\xB7 1 240 executed \xC2\xB7 20.67 s").x;
         ImGui::PopFont();
         const float centreWidth = ImGui::CalcTextSize("WindowedHeadless").x +
                                   4.0F * style.FramePadding.x + 3.0F * ImGui::GetFrameHeight() +
@@ -714,6 +788,17 @@ void MainWindowView::drawPanels() {
         if (ImGui::Begin(windowName.c_str())) {
             if (panel == Panel::Console) {
                 drawConsolePanel();
+            } else if (panel == Panel::Inspector && isPlaying()) {
+                // srs.fr.17.18.
+                ImGui::PushStyleColor(ImGuiCol_ChildBg, themeColor::playModeBar);
+                ImGui::PushStyleColor(ImGuiCol_Text, 0xFF000000);
+                if (ImGui::BeginChild("##PlayModeBar", ImVec2(0.0F, ImGui::GetFrameHeight()),
+                                      ImGuiChildFlags_None)) {
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextUnformatted(" Changes in Play mode are not saved");
+                }
+                ImGui::EndChild();
+                ImGui::PopStyleColor(2);
             } else {
                 ImGui::TextDisabled("%s", session_.isProjectOpen() ? "" : "No project open");
             }

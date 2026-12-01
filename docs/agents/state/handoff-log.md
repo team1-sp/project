@@ -150,3 +150,16 @@
 - **Next:** US-18.4, US-22.x: wrap each user action in `UndoHistory::perform()`.
 - **Traps:** undo recreates entities, so `engine::Entity` handles to scene entities go stale after it; keep `EntityId`s.
 - **Records:** DEC-82.1, HND-82.1.
+### HND-85.1 — Play, pause and step the game in the Editor (US-17.2)
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-17.2
+- **Work:** US-17.2 #85 on `feat/us-17.2-play-pause-step`, stacked on US-16.1 (#176)
+- **Goal:** srs.fr.17.9 to 17.18.
+- **Result:** Done (DEC-85.1). `PlayMode` and `scene_state` in `editor_core`; Run menu and toolbar Play, Pause, Step; tick counter; tint and Inspector bar during Play.
+- **Files changed:** `editor/` (`play_mode.*`, `scene_state.*`, `undo_history.*`, `main_menu.*`, `main_window_view.*`, `theme.hpp`, `main.cpp`, `CMakeLists.txt`), `tests/unit/editor/` (`play_mode_test.cpp`, `main_menu_test.cpp`), `tests/CMakeLists.txt`, decision log and index.
+- **Verified:** `headless` preset: CTest 561/561. Linux raylib build of `editor` clean; under Xvfb Ctrl+P played (blue Play, Game panel, Inspector bar, counter running), Ctrl+Shift+P paused, Ctrl+Alt+P stepped one tick, Ctrl+P stopped back to Edit mode.
+- **Not verified:** MSVC and Apple Clang (CI). No Increment 1 scene has gameplay systems yet, so restoring changed entities on Stop was only tested in unit tests.
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** demo gameplay systems and physics join the Editor's World; US-22.x shows live values in the Inspector.
+- **Traps:** Stop recreates the scene's entities, so `engine::Entity` handles go stale; keep `EntityId`s.
+- **Records:** DEC-85.1, HND-85.1.

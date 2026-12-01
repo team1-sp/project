@@ -265,7 +265,7 @@ TEST(MainMenuTest, SceneCommands_FollowProjectAndScene) {
     EXPECT_EQ(editor::shortcutText(*saveAs.shortcut, Platform::Windows), "Ctrl+Shift+S");
 }
 
-// srs.fr.14.5: only the implemented AI Assistant toolbar control is enabled.
+// srs.fr.14.5: with no scene to play, only the AI Assistant toolbar control is enabled.
 TEST(MainMenuTest, Toolbar_OnlyAssistantIsEnabled) {
     RecordingActions actions;
     const std::vector<editor::Command> toolbar = editor::buildToolbar(actions);
@@ -366,6 +366,61 @@ TEST(MainMenuTest, Undo_NamesTheChangeAndFollowsTheHistory) {
     EXPECT_EQ(editor::shortcutText(*redo.shortcut, Platform::Windows), "Ctrl+Y");
     undo.run();
     EXPECT_EQ(actions.calls, std::vector<std::string>{"undo"});
+}
+
+} // namespace
+
+namespace {
+
+class PlayActions final : public editor::IEditorActions {
+public:
+    void exit() override {}
+    void showPanel(Panel /*panel*/) override {}
+    void openAssistant() override {}
+    void toggleAssistant() override {}
+    [[nodiscard]] bool canAskAboutSelection() const override { return false; }
+    void askAboutSelection() override {}
+    [[nodiscard]] bool canDiagnoseLastRun() const override { return false; }
+    void diagnoseLastRun() override {}
+    void openAiPrivacySettings() override {}
+    [[nodiscard]] bool canPlay() const override { return true; }
+    [[nodiscard]] bool isPlaying() const override { return playing; }
+    void play() override { calls.push_back("play"); }
+    [[nodiscard]] bool canStep() const override { return paused; }
+    void pause() override { calls.push_back("pause"); }
+    void step() override { calls.push_back("step"); }
+
+    bool playing = false;
+    bool paused = false;
+    std::vector<std::string> calls;
+};
+
+// srs.fr.17.16: Run > Play, Pause and Step behave like the toolbar's buttons.
+TEST(MainMenuTest, RunMenuAndToolbar_PlayPauseStepCallTheSameActions) {
+    PlayActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<editor::Command> toolbar = editor::buildToolbar(actions);
+    const std::vector<MenuEntry>& run = menuTitled(menus, "Run").entries;
+    const editor::Command& play = entryLabelled(run, "Play").command;
+    const editor::Command& pause = entryLabelled(run, "Pause").command;
+    const editor::Command& step = entryLabelled(run, "Step").command;
+
+    EXPECT_TRUE(play.isEnabled());
+    EXPECT_FALSE(pause.isEnabled());
+    EXPECT_FALSE(step.isEnabled());
+    EXPECT_TRUE(toolbar[8].isEnabled());
+    actions.playing = true;
+    actions.paused = true;
+    EXPECT_TRUE(pause.isEnabled());
+    EXPECT_TRUE(toolbar[10].isEnabled());
+
+    play.run();
+    toolbar[8].run();
+    pause.run();
+    toolbar[10].run();
+    step.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"play", "play", "pause", "step", "step"}));
+    EXPECT_EQ(editor::shortcutText(*step.shortcut, Platform::Windows), "Ctrl+Alt+P");
 }
 
 } // namespace
