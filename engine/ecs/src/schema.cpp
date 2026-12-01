@@ -109,6 +109,7 @@ Schema buildSchema(const World& world) {
             entry.declaration.phase = systems.phaseOf(system);
             entry.orderIndex = systems.orderIndex(system);
             entry.enabled = systems.runs(system);
+            entry.gameplay = systems.isGameplay(system);
             for (const DeclaredType& type : entry.declaration.reads) {
                 schema.readBy[type.name].push_back(entry.declaration.name);
             }

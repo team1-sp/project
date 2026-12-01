@@ -50,6 +50,18 @@ void SystemScheduler::defineGroup(std::string_view name, TickPhase phase,
 }
 
 SystemId SystemScheduler::add(const SystemFactory& factory) {
+    return addSystem(factory, false);
+}
+
+SystemId SystemScheduler::addGameplay(const SystemFactory& factory) {
+    return addSystem(factory, true);
+}
+
+bool SystemScheduler::isGameplay(SystemId system) const {
+    return entry(system).gameplay;
+}
+
+SystemId SystemScheduler::addSystem(const SystemFactory& factory, bool gameplay) {
     std::unique_ptr<ISystem> system = factory();
     if (system == nullptr) {
         throw RunError("SystemScheduler::add: the factory made no system");
@@ -82,6 +94,21 @@ SystemId SystemScheduler::add(const SystemFactory& factory) {
     }
     if (*phase == TickPhase::PhysicsStep) {
         throw RunError(where + ": the PhysicsStep phase holds no systems");
+    }
+    if (gameplay) {
+        // srs.fr.6.1: a gameplay system belongs to a group of a gameplay phase.
+        if (declared.group.empty()) {
+            throw RunError(where + ": a gameplay system belongs to a system group");
+        }
+        if (*phase != TickPhase::GameplayInput && *phase != TickPhase::GameplayRules) {
+            throw RunError(where +
+                           ": a gameplay system runs in the GameplayInput or "
+                           "GameplayRules phase, not in " +
+                           tickPhaseName(*phase));
+        }
+        if (!declared.writesUntracked.empty()) {
+            throw RunError(where + ": only engine systems may declare untracked writes");
+        }
     }
 
     const TypeRegistry& types = world_.types();
@@ -132,6 +159,7 @@ SystemId SystemScheduler::add(const SystemFactory& factory) {
     added.system = std::move(system);
     added.declaration = declared;
     added.phase = *phase;
+    added.gameplay = gameplay;
     added.access = std::move(access);
     added.context = std::make_unique<SystemContext>(world_, *added.access, commands_);
     added.context->system_ = added.system.get();

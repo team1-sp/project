@@ -101,6 +101,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-49.1 | US-2.4: JSON .scene files (nlohmann/json) in `engine/scene` | Accepted | 2026-11-30 |
 | DEC-50.1 | US-2.8: event bus, reference clearing | Accepted | 2026-11-30 |
 | DEC-51.1 | US-2.12: stable IDs on load and copy | Accepted | 2026-11-30 |
+| DEC-63.1 | US-6.1: `addGameplay()` | Accepted | 2026-11-30 |
 | DEC-166.1 | Agent boot budget is 60 KB | Accepted | 2026-12-01 |
 
 ## Archived

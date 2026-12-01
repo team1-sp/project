@@ -1459,6 +1459,23 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/scene-file-format.md`, `design/ecs-design.md` §7, `design/ecs-api-design.md` §4, `guidelines/repository-structure.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** extends DEC-49.1; follows DEC-50.1 item 4; DEC-46.3.
+
+### DEC-63.1 — US-6.1 registers gameplay systems through their own path, `addGameplay()`
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-6.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-6.1) for item 1, 2026-11-30; the reviewer of the US-6.1 pull request for items 2 and 3   **Recorded by:** claude-code/opus-5.5/us-6.1
+- **Human's words:** asked how to make srs.fr.6.1 a rule while engine and game systems are registered the same way and project scripts do not exist yet, he chose "Ayrı kayıt yolu" (a separate registration path).
+- **Context:** srs.fr.6.1 defines gameplay systems as systems registered by the game's project scripts that belong to a group of the GameplayInput or GameplayRules phase; srs.fr.6.2 to 6.4 keep gameplay decisions, state and randomness in them. Engine systems such as `PhysicsSyncIn` and `PhysicsSyncOut` belong to no group (srs.fr.2.127) and run in other phases.
+- **Options considered:** a separate registration path for project scripts; a flag every system declares in `describe()`, with engine systems marking themselves; only documented rules and tests.
+- **Decision:**
+  1. `SystemScheduler::addGameplay()` registers a gameplay system. It refuses, like `add()` and also, a system without a group, one whose group is not in the GameplayInput or GameplayRules phase, and one that declares untracked writes (D-27). Engine code keeps using `add()`, and the project scripts' registration interface (srs.fr.2.37) will call `addGameplay()`.
+  2. The schema marks each system `gameplay`, so the Semantic Graph can tell gameplay systems from engine systems.
+  3. srs.fr.6.2 and 6.3 are design rules (`ecs-design.md` §3): C++ cannot check them fully. Each World creates its own system instances (D-23), and a test shows two Worlds keep separate state; srs.fr.6.4 is the access check of `random()` (DEC-48.1).
+- **Rationale:** item 1 is the owner's choice; it changes nothing for engine systems and their tests.
+- **Consequences:** game code and demo systems register with `addGameplay()` inside a group.
+- **Docs updated:** `design/ecs-design.md` §3, `design/ecs-api-design.md` §8.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** D-10, D-23, D-27; DEC-48.1.
 ### DEC-166.1 — The agent boot budget is 60 KB
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by pull request #166, binding once a human merges it, DEC-052)
