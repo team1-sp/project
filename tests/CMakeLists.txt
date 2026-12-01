@@ -7,6 +7,8 @@ add_executable(engine_tests
     unit/core/fixed_timestep_test.cpp
     unit/core/frame_clock_test.cpp
     unit/core/input_actions_test.cpp
+    unit/core/input_map_test.cpp
+    unit/core/input_recording_test.cpp
     unit/core/input_source_test.cpp
     unit/core/run_options_test.cpp
     unit/core/tick_phase_test.cpp

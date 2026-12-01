@@ -1398,6 +1398,24 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/physics-adapter-design.md`, `design/ecs-design.md`, `guidelines/repository-structure.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** refines DEC-049 (the interface); DEC-003, DEC-041.
 
+### DEC-61.1 — US-5.1 turns keys into input actions with an Input Map, adds the agent's input source and writes input recordings; the Input tab, the bridge wiring and the run counter come later
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-5.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-5.1) for items 1 to 3, 2026-11-30; the reviewer of the US-5.1 pull request for items 4 and 5   **Recorded by:** claude-code/opus-5.5/us-5.1
+- **Human's words:** asked how much of the keyboard translation to build, he chose "Map + çeviri + raylib" (the map, the translation and raylib); asked about the Playtest Agent's input, "Kaynak sınıfı, köprü sonra" (a source class, the bridge later); asked about input recordings, "Biçim + güvenli yazma" (the format and safe writing).
+- **Context:** US-5.1 (srs.fr.5.1 to 5.4) asks for keyboard input turned into actions with an Input Map, a new project's default actions and bindings, agent actions through the keyboard's interface and an input recording of every Play mode session and agent run. `engine/core` had `InputAction`, `InputActionState`, `IInputSource` and the keyboard queue, but no key reached the queue. The Input tab (srs.fr.5.22), the recording format's reader (srs.fr.5.12 to 5.17) and the run counter (srs.fr.7.12) belong to other stories.
+- **Options considered:** keyboard: an Input Map type with translation and raylib keys, or only the fixed default keys; agent: a source class, or that plus the AgentBridge wiring; recording: the format with the writing rules of srs.fr.5.18, the format written once at the end, or later.
+- **Decision:**
+  1. `engine/core` gets `Key`, `KeyEvent`, `InputMap` and `KeyTranslator`. `InputMap::defaults()` holds the five actions with the bindings of srs.fr.5.28. The translator ignores key repeat (srs.fr.5.24), holds an action while any of its keys is held and gives a transition for every action a key is bound to (srs.fr.5.25); an action the map lacks never fires (srs.fr.5.26). `IWindow::keyEvents()` reports each render frame's key changes; `RaylibWindow` compares key states after each poll. `ApplicationConfig::inputMap` is the map of the run, which the Editor chooses by srs.fr.5.22; the Input tab and the Player Input asset come with their stories.
+  2. `AgentInputSource` is the Playtest Agent's `IInputSource`: a function gives each tick's transitions, applied by the keyboard's rules (srs.fr.5.3). Turning the AgentBridge's `Action` into transitions comes with the bridge and Playtest Agent stories.
+  3. `InputRecorder` writes the format of `design/input-recording-format.md` (srs.fr.5.12) by the rules of srs.fr.5.18: the header with the completion flag off, an entry per tick with transitions, a marker of the ticks executed every 60 ticks, and the length with the flag on at a normal end; an error end keeps the flag off (srs.fr.5.19), and a write failure stops writing and is logged once (srs.fr.5.21). The host opens it at `Runs/run-<n>.input` with the run number and passes it as `ApplicationConfig::inputRecorder`; the run counter of srs.fr.7.12, Play mode and the headless runner that do so come with their stories.
+  4. The length is padded to 20 characters and the flag to three, so the normal end writes both in place.
+  5. `RaylibWindow` reads key state once per poll, so a key pressed and released between two polls is not seen and the changes of one render frame come in key order. Focus loss (srs.fr.5.8, 5.9) comes with US-5.3.
+- **Rationale:** items 1 to 3 are the owner's choices. Keeping keys, maps and recordings in `engine/core` lets headless runs, tests and the Editor share them without the graphics framework (R-4).
+- **Consequences:** the Editor's Play mode opens a recorder for each session; the headless runner does so for agent runs; the playback story reads the files; the Input tab edits `InputMap`.
+- **Docs updated:** `design/input-recording-format.md` (new), `architecture/engine-layer.md`, `docs/README.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-042 item 4, DEC-051, DEC-059; DEC-038 (AgentBridge).
 ### DEC-49.1 — US-2.4 saves and loads scenes as JSON `.scene` files with nlohmann/json, in `engine/scene`
 - **Date:** 2026-11-30
 - **Status:** Accepted (carried by the US-2.4 pull request, binding once a human merges it, DEC-052)

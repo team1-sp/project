@@ -1,10 +1,13 @@
 #include "engine/core/application.hpp"
 
 #include <cstdio>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "engine/core/fixed_timestep.hpp"
 #include "engine/core/frame_renderer.hpp"
+#include "engine/core/input_recording.hpp"
 #include "engine/core/logging.hpp"
 #include "engine/core/run_error.hpp"
 #include "engine/core/simulation.hpp"
@@ -95,6 +98,7 @@ bool Application::init(const ApplicationConfig& config) {
     }
 
     config_ = config;
+    keyTranslator_ = KeyTranslator(config.inputMap);
     initialised_ = true;
     return true;
 }
@@ -111,6 +115,7 @@ int Application::run() {
     ticksExecuted_ = 0;
     inputState_ = InputActionState{};
     keyboardQueue_.clear();
+    keyTranslator_.reset();
     outcome_ = RunOutcome::NotRun;
     closeRequested_ = false;
     pauseRequested_ = false;
@@ -123,6 +128,12 @@ int Application::run() {
         runningNormal_ = true;
         runNormal();
         runningNormal_ = false;
+    }
+    // srs.fr.5.18, 5.19: a normal end completes the input recording; an error leaves it
+    // incomplete, with what was written so far.
+    if (config_.inputRecorder != nullptr) {
+        config_.inputRecorder->end(ticksExecuted_, outcome_ != RunOutcome::Error);
+        reportRecordingProblem(ticksExecuted_);
     }
     return outcome_ == RunOutcome::Error ? exitCodeError : exitCodeOk;
 }
@@ -236,6 +247,7 @@ void Application::runNormal() {
         // (1) Collect the keyboard input this frame's ticks use. While another input source is
         // active the keyboard is ignored (srs.fr.5.11), so nothing stays queued for later.
         window_->collectInput();
+        collectKeyboard();
         if (&inputSource() != &keyboardQueue_) {
             keyboardQueue_.clear();
         }
@@ -300,6 +312,24 @@ bool Application::runRequestedSteps() {
     return true;
 }
 
+void Application::collectKeyboard() {
+    // srs.fr.5.1: keys become input actions with the run's Input Map, in the order they changed
+    // (srs.fr.5.5).
+    frameTransitions_.clear();
+    for (const KeyEvent& event : window_->keyEvents()) {
+        keyTranslator_.translate(event, frameTransitions_);
+    }
+    for (const InputTransition& transition : frameTransitions_) {
+        keyboardQueue_.push(transition);
+    }
+}
+
+void Application::reportRecordingProblem(Tick tick) {
+    if (const std::optional<std::string> problem = config_.inputRecorder->takeProblem()) {
+        writeLog(config_.logSink, LogSeverity::Error, problem->c_str(), tick);
+    }
+}
+
 void Application::enterPause() {
     pauseRequested_ = false;
     paused_ = true;
@@ -331,6 +361,11 @@ bool Application::runOneTick() {
         return false;
     }
     ++ticksExecuted_;
+    // srs.fr.5.4, 5.12: the transitions the completed tick consumed join the input recording.
+    if (config_.inputRecorder != nullptr) {
+        config_.inputRecorder->tickCompleted(tick, tickTransitions_);
+        reportRecordingProblem(tick);
+    }
     return true;
 }
 
