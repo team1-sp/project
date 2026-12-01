@@ -110,6 +110,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-80.1 | Editor opens a project from --project: aegis.project (ID, name, ID watermark), Assets/, per-user .aegis/user/ | Accepted | 2026-12-01 |
 | DEC-80.2 | Editor scenes: one World, Camera entity, new scene unsaved, picker before check, per-user recent list | Accepted | 2026-12-01 |
 | DEC-80.3 | nativefiledialog-extended v1.4.1 opens the OS file pickers (editor only) | Accepted | 2026-12-01 |
+| DEC-82.1 | Undo steps are before/after snapshots of the loaded scene; New/Open clear, Save As remaps the history | Accepted | 2026-12-01 |
 
 ## Archived
 

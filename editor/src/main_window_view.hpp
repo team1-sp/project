@@ -17,6 +17,7 @@
 #include "editor/main_menu.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
+#include "editor/undo_history.hpp"
 
 namespace editor {
 
@@ -41,6 +42,8 @@ public:
     // The open project's scenes (US-15.1); null while no project is open. `toasts` is where the
     // Editor's toasts come from. Both must outlive the view.
     void setScenes(SceneWorkspace* scenes, ToastQueue* toasts);
+    // The undo history of the open project's scenes (US-16.1); null while no project is open.
+    void setUndoHistory(UndoHistory* history) { history_ = history; }
 
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
     void draw();
@@ -54,6 +57,12 @@ public:
     [[nodiscard]] bool canSaveScene() const override;
     void saveScene() override;
     void saveSceneAs() override;
+    [[nodiscard]] bool canUndo() const override;
+    [[nodiscard]] std::string undoLabel() const override;
+    void undo() override;
+    [[nodiscard]] bool canRedo() const override;
+    [[nodiscard]] std::string redoLabel() const override;
+    void redo() override;
     void showPanel(Panel panel) override;
     void openAssistant() override;
     void toggleAssistant() override;
@@ -92,6 +101,7 @@ private:
     AiPrivacySettingsController* aiSettings_;
     SceneWorkspace* scenes_ = nullptr;
     ToastQueue* toasts_ = nullptr;
+    UndoHistory* history_ = nullptr;
     struct ShownToast {
         Toast toast;
         std::chrono::steady_clock::time_point until;

@@ -117,10 +117,21 @@ Menu editMenu(IEditorActions& actions) {
     projectSettings.command.enabled = always;
     projectSettings.command.run = [&actions] { actions.openAiPrivacySettings(); };
     projectSettings.separatorBefore = true;
+
+    MenuEntry undo = notBuilt("Undo", ctrl(Key::Z));
+    undo.command.enabled = [&actions] { return actions.canUndo(); };
+    undo.command.run = [&actions] { actions.undo(); };
+    undo.command.labelSource = [&actions] { return actions.undoLabel(); };
+
+    MenuEntry redo = notBuilt("Redo", ctrl(Key::Y));
+    redo.command.enabled = [&actions] { return actions.canRedo(); };
+    redo.command.run = [&actions] { actions.redo(); };
+    redo.command.labelSource = [&actions] { return actions.redoLabel(); };
+
     return Menu{"Edit",
                 {
-                    notBuilt("Undo", ctrl(Key::Z)),
-                    notBuilt("Redo", ctrl(Key::Y)),
+                    std::move(undo),
+                    std::move(redo),
                     notBuilt("Cut", ctrl(Key::X), true),
                     notBuilt("Copy", ctrl(Key::C)),
                     notBuilt("Paste", ctrl(Key::V)),

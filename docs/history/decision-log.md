@@ -1602,3 +1602,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `cmake/Dependencies.cmake`, `docs/agents/state/current-status.md`.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-063 (Dear ImGui), DEC-023 (dependencies).
+
+### DEC-82.1 — Undo steps are snapshots of the loaded scene before and after each user action
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-16.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-16.1 stacked on US-15.1 (2026-12-01); the design is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-16.1
+- **Human's words:** "Better yet, can you work on also US-16.1 and US-17.2 in paralel and as a stack."
+- **Context:** srs.fr.16.1 puts every change to entities, components, field values, hierarchy and scene membership on one history; no Increment 1 editing command exists yet (US-18.x and US-22.x add them).
+- **Decision:**
+  1. `editor::UndoHistory` (window-free, `editor_core`) records one step per user action through `perform(name, change)`: the loaded scene's state before and after the change (`SceneState`: each entity's ID, name, flags, tag, layer, parent and component bytes, in hierarchy order). Undo and redo destroy the scene's entities and recreate the other state with the same IDs (srs.fr.2.105), then mark the scene as changed.
+  2. Edit > Undo and Redo (Ctrl+Z, Ctrl+Y) name the step ("Undo Move Player", srs.fr.16.4) and are disabled while their stack is empty.
+  3. New Scene, Open Scene and Open Recent clear the history; Save As remaps every step to the new entity IDs, entity references included (srs.fr.16.5, 16.22).
+  4. Undoing back to the saved state still leaves the scene marked as changed.
+- **Rationale:** one generic step type covers every kind of scene change the later stories make, without a command class per change; Increment 1 scenes are small, so a whole-scene snapshot per step is cheap.
+- **Consequences:** editing stories wrap each user action in `UndoHistory::perform()`. The history has no size limit yet; a later story can cap it or move to per-entity steps if scenes grow. Prefab, data asset and Input Map steps (srs.fr.16.1) come with their stories.
+- **Docs updated:** none beyond this entry and the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-80.2.
