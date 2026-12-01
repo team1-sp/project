@@ -2,10 +2,12 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "editor/build_job.hpp"
 #include "editor/build_settings.hpp"
 #include "editor/game_build.hpp"
 #include "editor/process_launcher.hpp"
@@ -61,6 +63,7 @@ public:
 
     // srs.fr.28.7: Build and Build and Run.
     [[nodiscard]] bool canBuild() const;
+    // While a build runs, nothing else builds and the settings stay as they are.
     // File > Build and Run, Ctrl+B (srs.fr.15.14): at least one scene is in the build.
     [[nodiscard]] bool hasSceneInBuild() const;
     // Builds with the last build settings and starts the game; when no output folder is set yet,
@@ -75,8 +78,29 @@ public:
     }
     void answerUnsavedPrompt(BuildUnsavedChoice choice);
 
-    // The last build's result, when there has been one.
+    // The last build's result, once it has finished.
     [[nodiscard]] const std::optional<GameBuildResult>& lastResult() const { return lastResult_; }
+
+    // The build progress dialog (F-12, US-28.2). A build runs on a thread of its own; call poll()
+    // every render frame to finish it (Build and Run then starts the game, srs.fr.28.9).
+    void poll();
+    [[nodiscard]] bool isBuilding() const { return job_.isRunning(); }
+    [[nodiscard]] BuildStatus buildStatus() const { return job_.status(); }
+    [[nodiscard]] bool isProgressDialogOpen() const { return progressOpen_; }
+    // Closes the dialog once the build has ended.
+    void closeProgressDialog();
+    // srs.fr.28.11.
+    void cancelBuild() { job_.cancel(); }
+    // srs.fr.28.12 to 28.14: after a successful build.
+    void openOutputFolder();
+    void runBuiltGame();
+    // srs.fr.28.15, 28.16: after a failed build, sends each error to `errorSink`, which writes
+    // them to the Console and opens it.
+    using ErrorSink = std::function<void(const std::vector<std::string>& errors)>;
+    void setErrorSink(ErrorSink sink) { errorSink_ = std::move(sink); }
+    void showErrors();
+    // Waits for a running build; for tests.
+    void waitForBuild() { job_.wait(); }
 
 private:
     void start(bool run);
@@ -98,6 +122,10 @@ private:
     std::optional<std::vector<std::string>> prompt_;
     bool pendingRun_ = false;
     std::optional<GameBuildResult> lastResult_;
+    BuildJob job_;
+    bool runWhenBuilt_ = false;
+    bool progressOpen_ = false;
+    ErrorSink errorSink_;
 };
 
 } // namespace editor

@@ -52,9 +52,14 @@ public:
 class FakeLauncher final : public editor::IProcessLauncher {
 public:
     std::vector<std::filesystem::path> started;
+    std::vector<std::filesystem::path> opened;
     bool succeeds = true;
     bool start(const std::filesystem::path& executable) override {
         started.push_back(executable);
+        return succeeds;
+    }
+    bool openFolder(const std::filesystem::path& folder) override {
+        opened.push_back(folder);
         return succeeds;
     }
 };
