@@ -18,6 +18,7 @@
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/field.hpp"
 #include "engine/ecs/fixed_string.hpp"
+#include "engine/ecs/input_components.hpp"
 #include "engine/ecs/system.hpp"
 #include "engine/ecs/system_context.hpp"
 #include "engine/ecs/system_scheduler.hpp"
@@ -79,6 +80,7 @@ inline const engine::TypeRegistry& types() {
     static const engine::TypeRegistry registry = [] {
         engine::TypeRegistry r;
         engine::registerCoreComponents(r);
+        engine::registerInputComponents(r);
         r.enumeration<MoodKind>("MoodKind", "How an entity feels")
             .value(MoodKind::Calm, "Calm", "Not angry")
             .value(MoodKind::Angry, "Angry", "Angry");

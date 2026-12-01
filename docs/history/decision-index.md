@@ -98,11 +98,11 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 ### Still open, no entry yet (do not decide silently)
 
 what "LLM-instructive components" means concretely (Q-013, deferred by the human) · license · GitHub access, visibility and branch protection (see Q-014) · reference hardware for the performance targets · telemetry file format (Proposed in design doc, not yet decided). See `agents/state/open-questions.md`.
-| DEC-61.1 | US-5.1: Input Map, agent input, recordings | Accepted | 2026-11-30 |
 | DEC-49.1 | US-2.4: JSON .scene files (nlohmann/json) in `engine/scene` | Accepted | 2026-11-30 |
 | DEC-50.1 | US-2.8: event bus, reference clearing | Accepted | 2026-11-30 |
 | DEC-51.1 | US-2.12: stable IDs on load and copy | Accepted | 2026-11-30 |
 | DEC-63.1 | US-6.1: `addGameplay()` | Accepted | 2026-11-30 |
+| DEC-61.1 | US-5.1: Input Map, agent input, recordings | Accepted | 2026-11-30 |
 | DEC-166.1 | Agent boot budget is 60 KB | Accepted | 2026-12-01 |
 
 ## Archived

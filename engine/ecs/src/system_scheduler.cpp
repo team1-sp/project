@@ -165,6 +165,7 @@ SystemId SystemScheduler::addSystem(const SystemFactory& factory, bool gameplay)
     added.context->system_ = added.system.get();
     added.context->systemId_ = id;
     added.context->phase_ = *phase;
+    added.context->gameplay_ = gameplay;
     entries_.push_back(std::move(added));
     std::vector<SystemId> manual = manualOrder_;
     manual.push_back(id);
@@ -260,6 +261,7 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
         Entry& running = entries_[system];
         running.context->tick_ = context.tick;
         running.context->phase_ = phase;
+        running.context->input_ = &context.input;
         commands_.setIssuer(running.access.get());
         const auto start = std::chrono::steady_clock::now();
         running.system->update(*running.context);
@@ -286,6 +288,7 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
             owner.deliver(system, handler, info, payload, dispatchPhase, dispatchTick);
         }
     } delivery{*this, phase, context.tick};
+    tickInput_ = &context.input;
     world_.events_.dispatch(delivery);
     commands_.playback();
 }
@@ -295,6 +298,7 @@ void SystemScheduler::deliver(SystemId system, const EventHandler& handler, cons
     Entry& receiving = entries_[system];
     receiving.context->tick_ = tick;
     receiving.context->phase_ = phase;
+    receiving.context->input_ = tickInput_;
     commands_.setIssuer(receiving.access.get());
     const auto start = std::chrono::steady_clock::now();
     handler(info, payload, *receiving.context);

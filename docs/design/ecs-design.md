@@ -66,6 +66,8 @@ Each tick runs the phases of srs.fr.1.12 in order. In each phase: systems run in
 | 6 | GameplayRules | `Unlock` | `InputState`, `Position`, `PlayerInput`, `Inventory` | `Unlockable` | publishes `Unlocked`, `UnlockFailed` (srs.fr.6.3, 6.4, 6.8) |
 | 7 | TelemetryRecording | (later: `AgentObservation`, API §16) | — | — | — |
 
+`InputApplication` and `PlayerMovement` are built (US-6.2, `engine/ecs/input_systems.hpp`, added with `addInputSystems()`); `InputState` keeps the actions as three bit sets, `pressed`, `held` and `released`, with `moveX` and `moveY`, and `PlayerInput` speed defaults to 5 m/s. Only engine systems may read the tick's raw input (`ctx.tickInput()`); gameplay systems read `InputState` (srs.fr.6.5).
+
 `Collect` and `Objective` are declared in phase GameplayRules, but their handlers run at the dispatch point of PhysicsSyncOut, where `Collision` is published. The schema exports this as `runsIn` (D-22). The physics systems are the only simulation code that calls the Physics Adapter (DEC-041); see [physics-adapter-design.md](physics-adapter-design.md) §7.
 
 Guidelines:
@@ -117,6 +119,7 @@ Phase 1 items of [ecs-api-design.md](ecs-api-design.md) §15 and [ecs-event-bus-
 | --- | --- | --- |
 | 2026-11-05 | Rewritten to the PB-010 design and DEC-040 … DEC-043: ticks, pushed events, SRS component set, Phase 1 systems, time/RNG/ids/errors, scenes as spawn code, Q-013 for Phase 1 | claude (PR #28 review) |
 | 2026-11-23 | Hierarchy and enabled flags join Phase 1 (DEC-46.3); entity SRS numbers follow the final SRS | claude-code (US-2.1) |
+| 2026-11-30 | `InputApplication`, `PlayerMovement`, `InputState` and `PlayerInput` built (US-6.2) | claude-code (US-6.2) |
 | 2026-11-30 | Gameplay systems registered with `addGameplay()` (US-6.1, DEC-63.1) | claude-code (US-6.1) |
 | 2026-11-30 | Stable IDs on load and copy (US-2.12, DEC-51.1) | claude-code (US-2.12) |
 | 2026-11-30 | Event bus and reference clearing built (US-2.8, DEC-50.1) | claude-code (US-2.8) |

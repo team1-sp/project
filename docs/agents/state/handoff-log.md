@@ -60,19 +60,6 @@
 
 ---
 
-### HND-61.1 — Turn key presses into named input actions (US-5.1)
-- **Date:** 2026-11-30
-- **Agent:** claude-code/opus-5.5/us-5.1
-- **Work:** US-5.1 #61 on `feat/us-5.1-input-actions`, from `main`; pull request not opened yet
-- **Goal:** srs.fr.5.1 to 5.4: keys turned into input actions with an Input Map, a new project's default actions and bindings, the Playtest Agent's actions through the keyboard's interface, and input recordings.
-- **Result:** Done. New in `engine/core`: `keys.hpp` (`Key`, `KeyEvent`), `input_map.hpp` (`InputMap`, `KeyTranslator`), `input_recording.hpp` (`InputRecorder`, `inputRecordingPath`), `AgentInputSource`; `IWindow::keyEvents()`, `ApplicationConfig::inputMap` and `inputRecorder`. `RaylibWindow` reports key changes. Format: `docs/design/input-recording-format.md`.
-- **Files changed:** `engine/core/**` (headers and sources above, `application.*`, `window.hpp`, `input_source.*`, `CMakeLists.txt`), `engine/rendering-raylib/` (`raylib_window.*`), `tests/unit/core/` (`input_map_test.cpp`, `input_recording_test.cpp`, `application_test.cpp`), `tests/CMakeLists.txt`, docs listed in DEC-61.1.
-- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 473/473 and 460/460; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
-- **Not verified:** GCC and Apple Clang (CI); real keys in a window (no interactive check was made). `tools/check_boot.py` fails: the DEC-61.1 index row does not fit the 50 KB agent boot budget (DEC-152.1).
-- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
-- **Next:** US-6.1 and US-6.2 read the input actions; the Editor's Play mode and the headless runner open an `InputRecorder` with the run number (srs.fr.7.12); US-5.3 adds focus loss.
-- **Traps:** in the Editor, keys typed into panels also reach the game while Play mode runs, until focus handling (US-5.3) exists. `RaylibWindow` sees key state once per poll.
-- **Records:** DEC-61.1, HND-61.1.
 ### HND-49.1 — Save a scene to a `.scene` file and load it back (US-2.4)
 - **Date:** 2026-11-30
 - **Agent:** claude-code/opus-5.5/us-2.4
@@ -134,6 +121,35 @@
 - **Next:** US-6.2 (Player Input, movement from input actions).
 - **Traps:** engine systems keep `add()`; only project scripts and game code use `addGameplay()`.
 - **Records:** DEC-63.1, HND-63.1.
+### HND-61.1 — Turn key presses into named input actions (US-5.1)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-5.1
+- **Work:** US-5.1 #61 on `feat/us-5.1-input-actions`, from `main`; pull request not opened yet
+- **Goal:** srs.fr.5.1 to 5.4: keys turned into input actions with an Input Map, a new project's default actions and bindings, the Playtest Agent's actions through the keyboard's interface, and input recordings.
+- **Result:** Done. New in `engine/core`: `keys.hpp` (`Key`, `KeyEvent`), `input_map.hpp` (`InputMap`, `KeyTranslator`), `input_recording.hpp` (`InputRecorder`, `inputRecordingPath`), `AgentInputSource`; `IWindow::keyEvents()`, `ApplicationConfig::inputMap` and `inputRecorder`. `RaylibWindow` reports key changes. Format: `docs/design/input-recording-format.md`.
+- **Files changed:** `engine/core/**` (headers and sources above, `application.*`, `window.hpp`, `input_source.*`, `CMakeLists.txt`), `engine/rendering-raylib/` (`raylib_window.*`), `tests/unit/core/` (`input_map_test.cpp`, `input_recording_test.cpp`, `application_test.cpp`), `tests/CMakeLists.txt`, docs listed in DEC-61.1.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 473/473 and 460/460; no leak report in Debug; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py` and `check_requirements.py` pass.
+- **Not verified:** GCC and Apple Clang (CI); real keys in a window (no interactive check was made). `tools/check_boot.py` fails: the DEC-61.1 index row does not fit the 50 KB agent boot budget (DEC-152.1).
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** US-6.1 and US-6.2 read the input actions; the Editor's Play mode and the headless runner open an `InputRecorder` with the run number (srs.fr.7.12); US-5.3 adds focus loss.
+- **Traps:** in the Editor, keys typed into panels also reach the game while Play mode runs, until focus handling (US-5.3) exists. `RaylibWindow` sees key state once per poll.
+- **Records:** DEC-61.1, HND-61.1.
+
+---
+
+### HND-64.1 — Read gameplay input only through input actions and Player Input (US-6.2)
+- **Date:** 2026-11-30
+- **Agent:** claude-code/opus-5.5/us-6.2
+- **Work:** US-6.2 #64 on `feat/us-6.2-player-input`, stacked on US-6.1 with US-5.1 merged in; pull request not opened yet
+- **Goal:** srs.fr.6.5, 6.6: gameplay reads input only as the tick's input action states, and the Engine moves every enabled Player Input entity from the movement vector times its speed.
+- **Result:** Done, as designed in `ecs-design.md` §2 and §3 (DEC-042); no new decision. New in `engine/ecs`: `InputStateComponent`, `PlayerInputComponent` and `registerInputComponents()` (`input_components.hpp`), `InputApplicationSystem`, `PlayerMovementSystem` and `addInputSystems()` (`input_systems.hpp`), `SystemContext::tickInput()` for engine systems only. `engine::movementVector()` (srs.fr.5.23) is in `engine/core`.
+- **Files changed:** `engine/core/` (`input_actions.*`), `engine/ecs/` (the files above, `system_context.hpp`, `system_scheduler.*`, `CMakeLists.txt`), `tests/unit/ecs/` (`input_systems_test.cpp`, `ecs_test_helpers.hpp`), `tests/CMakeLists.txt`, `docs/design/ecs-design.md`.
+- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 526/526 and 513/513; no leak report in Debug; clang-format 19.1.7 dry run clean; repository checks pass except `tools/check_boot.py` (agent boot budget, DEC-152.1).
+- **Not verified:** GCC and Apple Clang (CI); a player moved by real keys in a window.
+- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
+- **Next:** the demo loop (US-12.2) spawns a player with Player Input; hosts call `addInputSystems()`.
+- **Traps:** the InputState entity is a runtime entity, so the host destroys runtime entities before the next `World::beginRun()`. PlayerMovement needs InputApplication in the same World.
+- **Records:** HND-64.1.
 ### HND-166.1 — Raise the agent boot budget to 60 KB (#166)
 - **Date:** 2026-12-01
 - **Agent:** claude-code/opus-5.5/166

@@ -166,6 +166,7 @@ private:
     std::vector<SystemId> manualOrder_;
     PhaseOrder runOrder_;
     Tick timingTick_ = 0;
+    const InputActionState* tickInput_ = nullptr; // the input of the tick being dispatched
     bool timingStarted_ = false;
 };
 
