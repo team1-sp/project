@@ -1257,6 +1257,36 @@ TEST_F(ApplicationTest, KeysUseTheInputMapOfTheRun) {
               (std::vector<bool>{true}));
 }
 
+// srs.fr.20.8: a key change the host refuses does not reach the Input Map, so the game does not
+// see it. Here presses are refused in the first frame and accepted from the second, so only E
+// pressed in the second frame becomes Interact.
+TEST_F(ApplicationTest, KeyChangesTheHostRefuses_DoNotReachTheTicks) {
+    engine::Application app(simulation_, renderer_, windowFactory({20ms, 20ms}), timeSource());
+    keysOfFrame = [](std::size_t frame) -> std::vector<engine::KeyEvent> {
+        if (frame == 0) {
+            return {{engine::Key::W, true}};
+        }
+        if (frame == 1) {
+            return {{engine::Key::W, false}, {engine::Key::E, true}};
+        }
+        return {};
+    };
+    std::size_t frame = 0;
+    onCollectInput = [&frame](std::size_t index) { frame = index; };
+    engine::ApplicationConfig config;
+    config.acceptKey = [&frame](const engine::KeyEvent&) { return frame >= 1; };
+    ASSERT_TRUE(app.init(config));
+
+    ASSERT_EQ(app.run(), 0);
+
+    EXPECT_EQ(traceOf(simulation_.phases, InputAction::MoveUp).pressed,
+              (std::vector<bool>{false, false}));
+    EXPECT_EQ(traceOf(simulation_.phases, InputAction::MoveUp).released,
+              (std::vector<bool>{false, false}));
+    EXPECT_EQ(traceOf(simulation_.phases, InputAction::Interact).pressed,
+              (std::vector<bool>{true, false}));
+}
+
 // srs.fr.5.3: the Playtest Agent's actions come through the same action interface as the
 // keyboard's and give the ticks the same input action states.
 TEST_F(ApplicationTest, AgentActions_GiveTheSameStatesAsTheSameTransitionsFromAnotherSource) {

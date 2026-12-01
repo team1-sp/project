@@ -15,6 +15,7 @@
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
 #include "editor/entity_navigation.hpp"
+#include "editor/game_view.hpp"
 #include "editor/hierarchy_panel.hpp"
 #include "editor/main_menu.hpp"
 #include "editor/play_mode.hpp"
@@ -22,6 +23,15 @@
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
 #include "editor/undo_history.hpp"
+#include "engine/rendering/rendering_settings.hpp"
+
+namespace engine::rendering {
+struct SceneOrder;
+}
+
+namespace engine::rendering_raylib {
+class GameViewRenderer;
+}
 
 namespace editor {
 
@@ -52,6 +62,13 @@ public:
     void setPlayMode(PlayMode* play) { play_ = play; }
     // The Editor's selection, which the Hierarchy changes (US-18.2); null in views without one.
     void setSelection(EntityNavigation* selection) { selection_ = selection; }
+    // The Game view (US-20.1): its controls and keyboard capture, the renderer that draws the
+    // World into it, the scene order it draws in (kept to the loaded scene here) and the project's
+    // Rendering settings, for the Stats overlay's target rate. Null while no project is open; all
+    // must outlive the view.
+    void setGameView(GameViewModel* model, engine::rendering_raylib::GameViewRenderer* renderer,
+                     engine::rendering::SceneOrder* sceneOrder,
+                     engine::rendering::RenderingSettings settings);
 
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
     void draw();
@@ -113,6 +130,15 @@ private:
     // and the Scene view camera's centre, so selection can be seen (US-18.2).
     void drawSelectionSummary();
     void drawSceneViewSummary();
+    // The Game view (C-04, US-20.1): Resolution ▾, Scale, Maximize on Play, Mute and Stats above
+    // the game image, the Custom… dialog and the Stats overlay.
+    void drawGameViewPanel();
+    void drawGameViewControls();
+    void drawCustomResolutionDialog();
+    void drawGameImage();
+    void drawStatsOverlay(float left, float top, int drawCalls);
+    // srs.fr.20.5: during Play mode with Maximize on Play, the Game view covers the panels.
+    void drawMaximizedGameView();
     void drawProjectSettings();
     // The Unsaved Changes dialog (F-01, srs.fr.15.22) while the scenes ask for it.
     void drawUnsavedChangesDialog();
@@ -173,6 +199,15 @@ private:
     bool renameFocusPending_ = false;
     std::array<char, 512> serviceAddress_{};
     bool projectSettingsOpen_ = false;
+    GameViewModel* gameView_ = nullptr;
+    engine::rendering_raylib::GameViewRenderer* gameRenderer_ = nullptr;
+    engine::rendering::SceneOrder* sceneOrder_ = nullptr;
+    engine::rendering::RenderingSettings renderingSettings_{};
+    GameViewStats gameStats_;
+    std::array<char, 16> customWidth_{};
+    std::array<char, 16> customHeight_{};
+    bool customDialogPending_ = false;
+    bool maximizedFocusPending_ = true;
     // Render frames drawn so far, counted up to 2.
     int frameIndex_ = 0;
 };

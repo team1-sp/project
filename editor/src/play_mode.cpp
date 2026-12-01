@@ -1,5 +1,6 @@
 #include "editor/play_mode.hpp"
 
+#include <chrono>
 #include <cstdio>
 #include <utility>
 #include <vector>
@@ -45,7 +46,15 @@ void PlayMode::runPhase(engine::TickPhase phase, const engine::TickContext& cont
     }
     // Systems see Play mode's own tick number, which starts at 0 with every Play.
     const engine::TickContext playContext{executed_, context.input};
+    if (phase == engine::TickPhase::PhysicsSyncIn) {
+        physicsStart_ = clock_();
+    }
     simulation_.runPhase(phase, playContext);
+    if (phase == engine::TickPhase::PhysicsSyncOut) {
+        // srs.fr.20.7: shown in the Stats overlay only.
+        physicsMilliseconds_ =
+            std::chrono::duration<double, std::milli>(clock_() - physicsStart_).count();
+    }
     if (phase == engine::tickPhases.back()) {
         ++executed_;
     }
@@ -78,6 +87,7 @@ void PlayMode::start() {
     world_.beginRun();
     (void)loop_.resume();
     executed_ = 0;
+    physicsMilliseconds_ = 0.0;
     paused_ = false;
     playing_ = true;
     status_.mode = EditorMode::Play;

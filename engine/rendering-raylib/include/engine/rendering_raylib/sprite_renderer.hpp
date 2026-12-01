@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "engine/core/frame_renderer.hpp"
+#include "engine/core/vec2.hpp"
 #include "engine/rendering/camera_view.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 
@@ -46,8 +47,14 @@ public:
     SpriteRenderer(const SpriteRenderer&) = delete;
     SpriteRenderer& operator=(const SpriteRenderer&) = delete;
 
+    // Clears and draws the World on the whole window.
     void renderFrame() override;
     void releaseGraphics() override;
+
+    // Clears and draws the World on a target of `targetPixels` (the window, or the offscreen image
+    // of a GameViewRenderer that is being drawn into), with `follow`. Returns the sprites drawn,
+    // the draw calls of the Stats overlay (srs.fr.20.7).
+    int drawWorld(Vec2 targetPixels, rendering::CameraFollow follow);
 
 private:
     struct Textures; // raylib types stay in the .cpp file

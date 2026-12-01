@@ -1,5 +1,6 @@
 # The only target that links raylib (R-4). Never built in the headless preset.
 add_library(engine_rendering_raylib STATIC
+    src/game_view_renderer.cpp
     src/imgui_renderer.cpp
     src/raylib_info.cpp
     src/raylib_window.cpp
