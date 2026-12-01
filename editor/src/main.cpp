@@ -4,19 +4,26 @@
 // drawn with Dear ImGui (DEC-063); the status bar shows the Editor's state (US-14.2) and the
 // panels' contents come with their own stories.
 //
-// Usage: editor [--max-ticks N]
-//   --max-ticks N  close the window after N ticks (1 to 1 000 000); without it, the editor runs
-//                  until the window is closed
+// Usage: editor [--project FOLDER] [--max-ticks N]
+//   --project FOLDER  open the project in FOLDER (DEC-80.1); a folder without aegis.project
+//                     becomes a new project. Without it no project is open. The Project Hub
+//                     (EP-13) replaces this option later.
+//   --max-ticks N     close the window after N ticks (1 to 1 000 000); without it, the editor
+//                     runs until the window is closed
 #include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
 
+#include "editor/ai_privacy_settings.hpp"
 #include "editor/assistant_chat.hpp"
 #include "editor/assistant_chat_services.hpp"
 #include "editor/assistant_entry_points.hpp"
@@ -24,6 +31,7 @@
 #include "editor/editor_session.hpp"
 #include "editor/entity_navigation.hpp"
 #include "editor/external_code_editor.hpp"
+#include "editor/project_paths.hpp"
 #include "editor/status_bar.hpp"
 #include "engine/core/application.hpp"
 #include "engine/core/leak_check.hpp"
@@ -33,6 +41,9 @@
 #include "engine/core/version.hpp"
 #include "engine/rendering_raylib/imgui_renderer.hpp"
 #include "engine/rendering_raylib/raylib_window.hpp"
+#ifdef AEGIS_WITH_GRPC_BRIDGE
+#include "engine/bridge/grpc_agent_bridge.hpp"
+#endif
 #include "main_window_view.hpp"
 #include "no_project_assistant.hpp"
 #include "theme.hpp"
@@ -70,12 +81,15 @@ private:
     std::optional<editor::AssistantQuestion> pending_;
 };
 
-// Fills `config` from the command line. Returns false, after naming the option on the standard
-// error output, when an option is unknown or its value is not valid.
-bool parseOptions(int argc, char** argv, engine::ApplicationConfig& config) {
+// Fills `config` and `projectFolder` from the command line. Returns false, after naming the
+// option on the standard error output, when an option is unknown or its value is not valid.
+bool parseOptions(int argc, char** argv, engine::ApplicationConfig& config,
+                  std::optional<std::filesystem::path>& projectFolder) {
     for (int i = 1; i < argc; ++i) {
         const std::string_view option(argv[i]);
-        if (option == "--max-ticks" && i + 1 < argc) {
+        if (option == "--project" && i + 1 < argc) {
+            projectFolder = std::filesystem::path(argv[++i]);
+        } else if (option == "--max-ticks" && i + 1 < argc) {
             const std::string_view text(argv[++i]);
             std::uint64_t value = 0;
             const char* const end = text.data() + text.size();
@@ -108,12 +122,58 @@ std::string configuredCodeEditor() {
 #endif
 }
 
+// The AI service connection behind AI and Privacy (US-33.5): the gRPC AgentBridge when the build
+// has it, otherwise none, so Test Connection reports the service as unavailable.
+std::unique_ptr<engine::bridge::AgentBridge> makeAgentBridge(const std::string& address) {
+#ifdef AEGIS_WITH_GRPC_BRIDGE
+    return engine::bridge::makeGrpcAgentBridge(address);
+#else
+    (void)address;
+    return nullptr;
+#endif
+}
+
+// What an open project adds to the Editor: its folders, and this user's AI settings in the
+// project's per-user area (US-33.5).
+struct OpenProject {
+    explicit OpenProject(editor::ProjectPaths projectPaths)
+        : paths(std::move(projectPaths))
+        , aiSettingsStore(paths.userLocalArea())
+        , aiRequests([](std::string address) { return makeAgentBridge(address); })
+        , aiSettings(aiSettingsStore, aiRequests) {}
+
+    editor::ProjectPaths paths;
+    editor::AiPrivacySettingsStore aiSettingsStore;
+    editor::AgentBridgeRequestRunner aiRequests;
+    editor::AiPrivacySettingsController aiSettings;
+};
+
 } // namespace
 
 int main(int argc, char** argv) {
     engine::enableLeakReportAtExit();
 
+    engine::ApplicationConfig config;
+    std::optional<std::filesystem::path> projectFolder;
+    if (!parseOptions(argc, argv, config, projectFolder)) {
+        return exitCodeBadOption;
+    }
+
     editor::EditorSession session;
+    std::unique_ptr<OpenProject> project;
+    std::string projectMessage;
+    if (projectFolder) {
+        editor::OpenedProject opened = editor::openProjectFolder(*projectFolder);
+        if (!opened.paths) {
+            std::fprintf(stderr, "error: %s\n", opened.error.c_str());
+            return exitCodeStartFailed;
+        }
+        session.openProject(opened.metadata.name);
+        projectMessage = (opened.created ? "Created project " : "Opened project ") +
+                         opened.metadata.name + " in " + opened.paths->root().string();
+        project = std::make_unique<OpenProject>(std::move(*opened.paths));
+    }
+
     // What the status bar shows (srs.fr.14.7 to 14.11); the Console, Play mode, scene, AI
     // service, telemetry and debug flag stories fill it in.
     editor::EditorStatus status;
@@ -130,13 +190,20 @@ int main(int argc, char** argv) {
     editor::ProjectSettingsState projectSettings;
     editor::AssistantEntryPoints assistant(selection, latestRun, questions, projectSettings);
 
-    // AI Assistant chat (US-33.2) over US-11.1's GroundedAssistant and US-11.2's ChatStore. No
-    // project is open yet to supply US-33.5's configured bridge, so the bridge is null and every
-    // send is refused with the assistant's reason; the draft and chips stay.
-    const editor::no_project::NoUserArea chatArea;
-    aegis::assistant::ChatStore chatStore(chatArea);
+    // AI Assistant chat (US-33.2) over US-11.1's GroundedAssistant and US-11.2's ChatStore. Chats
+    // live in the open project's per-user area and follow its AI and Privacy settings; without a
+    // project there is no area and nothing may be sent. The chat has no configured bridge yet,
+    // so every send is refused with the assistant's reason; the draft and chips stay.
+    const editor::no_project::NoUserArea noChatArea;
+    aegis::assistant::ChatStore chatStore(
+        project ? static_cast<const aegis::assistant::UserProjectPaths&>(project->paths)
+                : noChatArea);
     const editor::no_project::AssistantSources assistantSources;
-    const editor::no_project::SendNothing dataPolicy;
+    const editor::no_project::SendNothing sendNothing;
+    const aegis::assistant::DataTransmissionPolicy& dataPolicy =
+        project ? static_cast<const aegis::assistant::DataTransmissionPolicy&>(
+                      project->aiSettings.settings())
+                : sendNothing;
     editor::GroundedChatQuestionSender chatSender(chatStore, nullptr, assistantSources.view(),
                                                   dataPolicy, {});
     const editor::ChatStoreLoader chatLoader(chatStore);
@@ -148,7 +215,6 @@ int main(int argc, char** argv) {
             return editor::makeChatId(std::chrono::system_clock::now(), ++chatCounter);
         });
 
-    engine::ApplicationConfig config;
     config.window.widthPixels = 1280;
     config.window.heightPixels = 720;
     config.window.title = session.mainWindowTitle();
@@ -157,18 +223,19 @@ int main(int argc, char** argv) {
     // Closing the main window applies the unsaved-changes check first (srs.fr.14.3).
     config.confirmClose = [&session] { return session.confirmClose(); };
     config.logSink = &console;
-    if (!parseOptions(argc, argv, config)) {
-        return exitCodeBadOption;
-    }
 
     const engine::Version version = engine::engineVersion();
     std::printf("editor %d.%d.%d\n", version.major, version.minor, version.patch);
+    if (!projectMessage.empty()) {
+        std::printf("%s\n", projectMessage.c_str());
+    }
 
     NoProjectSimulation simulation;
     editor::MainWindowView mainWindow(
         session, status, console, assistant, assistantChat, projectSettings, externalEditor,
         selection, [&runningApp] { runningApp->requestClose(); },
-        [&runningApp](const std::string& title) { runningApp->setWindowTitle(title); });
+        [&runningApp](const std::string& title) { runningApp->setWindowTitle(title); },
+        project ? &project->aiSettings : nullptr);
     engine::rendering_raylib::ImGuiRenderer renderer([&mainWindow] { mainWindow.draw(); },
                                                      editor::applyTheme);
 

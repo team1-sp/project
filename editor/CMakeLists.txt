@@ -13,14 +13,16 @@ add_library(editor_core STATIC
     src/entity_navigation.cpp
     src/external_code_editor.cpp
     src/main_menu.cpp
+    src/project_paths.cpp
     src/status_bar.cpp
 )
 add_library(editor::core ALIAS editor_core)
 target_include_directories(editor_core PUBLIC include)
 # The AI Assistant chat (US-33.2) uses US-11.1/US-11.2's window-free assistant core.
 find_package(Threads REQUIRED)
+# An open project (DEC-80.1) keeps its aegis.project file as JSON.
 target_link_libraries(editor_core PUBLIC aegis::assistant engine::bridge engine::core
-                      PRIVATE Threads::Threads)
+                      PRIVATE Threads::Threads nlohmann_json::nlohmann_json)
 engine_set_warnings(editor_core)
 
 # Editor app: hosts engine::Application and owns the main window (DEC-048). It opens a window,
@@ -41,6 +43,12 @@ if(ENGINE_WITH_RAYLIB)
         rlimgui_icons
     )
     engine_set_warnings(editor)
+    # AI and Privacy's Test Connection reaches the AI service through the gRPC AgentBridge when
+    # the build has it (US-33.5); otherwise it reports the service as unavailable.
+    if(AEGIS_WITH_GRPC_BRIDGE)
+        target_link_libraries(editor PRIVATE engine::bridge_grpc)
+        target_compile_definitions(editor PRIVATE AEGIS_WITH_GRPC_BRIDGE)
+    endif()
     # The fonts of the UI design live inside the executable (DEC-064).
     embed_file(editor interRegularTtf ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/Inter-Regular.ttf)
     embed_file(editor interSemiBoldTtf ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/Inter-SemiBold.ttf)

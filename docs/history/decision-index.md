@@ -107,6 +107,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-166.1 | Agent boot budget is 60 KB | Accepted | 2026-12-01 |
 | DEC-173.1 | CI uses ccache (macOS, Ubuntu, bridge benchmark) and a pip cache; Windows has no compiler cache | Accepted | 2026-12-01 |
 | DEC-174.1 | Code, docs and the Editor mode switch say windowed mode, not normal mode | Accepted | 2026-12-01 |
+| DEC-80.1 | Editor opens a project from --project: aegis.project (ID, name, ID watermark), Assets/, per-user .aegis/user/ | Accepted | 2026-12-01 |
 
 ## Archived
 

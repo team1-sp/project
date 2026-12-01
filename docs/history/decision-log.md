@@ -1550,3 +1550,21 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `history/decision-log.md`, `history/decision-index.md`, and the renamed engineering docs (architecture, design, testing, process, troubleshooting, agents).
 - **Course documents affected (for humans):** none beyond DEC-160.1; any SRS-B figure showing the toolbar mode switch still says "Normal".
 - **Supersedes / Related:** DEC-160.1.
+
+### DEC-80.1 — The Editor opens a project from `--project <folder>`, with `aegis.project`, `Assets/` and a per-user area `.aegis/user/`
+- **Date:** 2026-12-01
+- **Status:** Accepted (the per-user area decided by a human; the rest carried by the US-15.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger: do the enabling step as the first commit of the US-15.1 branch (2026-11-23), per-user area inside the project (2026-11-22)   **Recorded by:** claude-code/opus-5.5/us-15.1
+- **Human's words:** chose "Inside the project: .aegis/user/" over "OS app-data folder" on a decision card (2026-11-22); "OKey then can you start on US15-1" (2026-12-01).
+- **Context:** no Increment 1 story opens a project (EP-13 is not in Increment 1), but srs.fr.15.1, 14.1, 17.9 and 33.21 assume one is open, and the AI Assistant had no per-user area for its chats and settings.
+- **Decision:**
+  1. `editor --project <folder>` opens the project in the folder. A folder without `aegis.project`, also one that does not exist yet, becomes a new project named after the folder, with a random 32-digit hexadecimal ID. Without the option no project is open. The Project Hub (US-13.3) replaces the option later.
+  2. `aegis.project` (srs.fr.13.29) is JSON: `format` `"aegis-project"`, `version` 1, `id`, `name` and `editorIdWatermark`, the project's Editor ID watermark of srs.fr.2.62. Members a build does not know are kept when it rewrites the file, which it does through a temporary file.
+  3. `<project>/Assets/` holds the project's assets; the scene file pickers start there.
+  4. `<project>/.aegis/user/` is this user's area of the project (AI and Privacy settings, chats, recent scenes). The Editor writes a `.gitignore` of `*` into it, so git never picks it up.
+  5. Window-free `editor::ProjectPaths` (implements `aegis::assistant::UserProjectPaths`) and `openProjectFolder()` in `editor_core`. With a project open, the AI Assistant's chats live in its per-user area, the chat follows its AI and Privacy settings, and Project Settings shows the AI and Privacy controls (US-33.5's store, request runner and controller). Test Connection uses the gRPC AgentBridge when the build has `AEGIS_WITH_GRPC_BRIDGE`, otherwise it reports the service as unavailable.
+- **Rationale:** the smallest step that gives US-15.1 and the AI settings a real project without building the Project Hub, and without an SRS-B scope change.
+- **Consequences:** to try the Editor with a project, start it with `--project`. srs.fr.13.20 ("Not an Aegis project") applies to the Hub, not to this developer option.
+- **Docs updated:** `editor/src/main.cpp` usage comment, `docs/agents/state/current-status.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-048 (the editor hosts the engine), US-33.5, US-13.3.
