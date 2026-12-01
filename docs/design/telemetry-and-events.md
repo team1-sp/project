@@ -20,7 +20,7 @@ One JSON object per line. The first two records are always the run header and th
 
 | Record `type` | When | Content | Req |
 | --- | --- | --- | --- |
-| `run` | first line | run ID, mode (normal/headless), scene, seed, input source, build, format version, sample every N ticks | srs.fr.8.10 |
+| `run` | first line | run ID, mode (windowed/headless), scene, seed, input source, build, format version, sample every N ticks | srs.fr.8.10 |
 | `schema` | second line | the ECS schema: phases, components with fields, units, layout and descriptions, events, enums, systems with declarations and `runsIn`, derived readBy/writtenBy (`ecs-api-design.md` §12) | ip.fr.10.*, Q-013 |
 | `entity` | at creation, destruction, enable and disable | tick, `EntityId`, change, issuing system | srs.fr.8.28 |
 | `event` | at publication | seq, tick, phase, name, publisher, entity IDs, payload | srs.fr.2.81, 8.2 |

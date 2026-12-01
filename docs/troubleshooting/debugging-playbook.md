@@ -22,7 +22,7 @@ Input action ─► Velocity/State in ECS ─► Body state in physics (after sy
 - Telemetry dump of a frame range (entities, positions, velocities, events).
 - A per-frame state hash for equivalence comparisons.
 - Assertions: entity↔body mapping consistent; every entity with a Collider flagged solid has a body.
-- Optional debug overlay drawing colliders and velocities (normal mode only; must not alter simulation).
+- Optional debug overlay drawing colliders and velocities (windowed mode only; must not alter simulation).
 - Run with physics-only (no gameplay) and gameplay-only (mock physics) to isolate.
 
 ## 3. Symptom → likely cause
@@ -60,7 +60,7 @@ Input action ─► Velocity/State in ECS ─► Body state in physics (after sy
 
 | Symptom | Check first |
 | --- | --- |
-| Headless ≠ normal | Simulation touching render/time; telemetry mutating state |
+| Headless ≠ windowed | Simulation touching render/time; telemetry mutating state |
 | Headless crash at start | Graphics framework initialised unconditionally |
 | Telemetry overhead too high | Allocations per frame, string formatting in hot path, writing every frame to disk synchronously |
 

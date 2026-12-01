@@ -86,7 +86,7 @@ bool Application::init(const ApplicationConfig& config) {
     } else {
         if (frameRenderer_ == nullptr || !createWindow_) {
             writeLog(config.logSink, LogSeverity::Error,
-                     "normal mode needs a frame renderer and a window factory");
+                     "windowed mode needs a frame renderer and a window factory");
             return false;
         }
         window_ = createWindow_(config.window);
@@ -125,9 +125,9 @@ int Application::run() {
     if (config_.headless) {
         runHeadless();
     } else {
-        runningNormal_ = true;
-        runNormal();
-        runningNormal_ = false;
+        runningWindowed_ = true;
+        runWindowed();
+        runningWindowed_ = false;
     }
     // srs.fr.5.18, 5.19: a normal end completes the input recording; an error leaves it
     // incomplete, with what was written so far.
@@ -155,7 +155,7 @@ KeyboardQueue& Application::keyboardQueue() {
 }
 
 bool Application::requestClose() {
-    if (!runningNormal_) {
+    if (!runningWindowed_) {
         return false;
     }
     closeRequested_ = true;
@@ -171,7 +171,7 @@ bool Application::setWindowTitle(const std::string& title) {
 }
 
 bool Application::requestPause() {
-    if (!runningNormal_) {
+    if (!runningWindowed_) {
         return false;
     }
     if (!paused_) {
@@ -227,7 +227,7 @@ void Application::runHeadless() {
     outcome_ = RunOutcome::MaxTicks;
 }
 
-void Application::runNormal() {
+void Application::runWindowed() {
     FixedTimestep timestep;
     frameClock_.start();
 
@@ -348,7 +348,7 @@ bool Application::runOneTick() {
         inputSource().takeTransitions(tick, tickTransitions_);
         inputState_.applyTick(tickTransitions_);
 
-        // The seven tick phases of srs.fr.1.12, in order. Headless and normal mode both come
+        // The seven tick phases of srs.fr.1.12, in order. Headless and windowed mode both come
         // here, so they run the same phases in the same order.
         const TickContext context{tick, inputState_};
         for (const TickPhase phase : tickPhases) {

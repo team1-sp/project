@@ -1557,3 +1557,15 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/ecs-design.md` §2, `architecture/engine-layer.md` §5, `guidelines/repository-structure.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-007, DEC-015, DEC-036, DEC-042 item 7, DEC-046, DEC-48.1, DEC-49.1; srs.fr.4.1 to 4.5, 22.36, 22.44.
+### DEC-174.1 — Code, project docs and the Editor's mode switch say "windowed mode" instead of "normal mode"
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by pull request #174, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (saved point, 2026-11-17; asked for in the project thread, 2026-12-01)   **Recorded by:** claude-code/opus-5.5/174
+- **Human's words:** after DEC-160.1 renamed the requirements: "Can you rename them now aswell" (the code, the project docs and the GitHub issues).
+- **Context:** DEC-160.1 renames the run mode with a window to "windowed mode" in the requirements and left the code, the architecture docs and the UI as a follow-up.
+- **Decision:** comments, test names (`WindowedMode…`), `Application::runWindowed()` and `runningWindowed_`, the sandbox's `mode:` line, the Editor toolbar's mode switch (Windowed / Headless), the bug report template's mode options and the engineering docs say "windowed mode". "Normal end" (a run that finished without error) and other uses of "normal" are unchanged. The GitHub issues of US-1.1, US-1.2, US-1.3, US-4.1, US-4.2, US-17.2, EP-05 and EP-07 were reworded the same day.
+- **Rationale:** one name for the mode in the requirements, the code and the UI.
+- **Consequences:** none in behaviour. The Figma frames were updated the same day: the mode switch shows Windowed / Headless in every frame with the toolbar.
+- **Docs updated:** `history/decision-log.md`, `history/decision-index.md`, and the renamed engineering docs (architecture, design, testing, process, troubleshooting, agents).
+- **Course documents affected (for humans):** none beyond DEC-160.1; any SRS-B figure showing the toolbar mode switch still says "Normal".
+- **Supersedes / Related:** DEC-160.1.

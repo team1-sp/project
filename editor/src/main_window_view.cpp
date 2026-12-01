@@ -314,13 +314,13 @@ void MainWindowView::drawToolbar() {
             }
         }
 
-        // Centre: the Normal / Headless mode switch, Play, Pause, Step and the tick counter
+        // Centre: the Windowed / Headless mode switch, Play, Pause, Step and the tick counter
         // (srs.fr.17.15, before the first tick).
         const char* tickText = "Tick \xE2\x80\x94 \xC2\xB7 0 executed \xC2\xB7 0.00 s";
         ImGui::PushFont(themeFonts().mono, 0.0F);
         const float tickWidth = ImGui::CalcTextSize(tickText).x;
         ImGui::PopFont();
-        const float centreWidth = ImGui::CalcTextSize("NormalHeadless").x +
+        const float centreWidth = ImGui::CalcTextSize("WindowedHeadless").x +
                                   4.0F * style.FramePadding.x + 3.0F * ImGui::GetFrameHeight() +
                                   tickWidth + 8.0F * style.ItemSpacing.x;
         const float centreX = (ImGui::GetWindowWidth() - centreWidth) * 0.5F;
@@ -329,7 +329,7 @@ void MainWindowView::drawToolbar() {
         }
         ImGui::BeginDisabled();
         ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetColorU32(ImGuiCol_Header));
-        ImGui::Button("Normal");
+        ImGui::Button("Windowed");
         ImGui::PopStyleColor();
         ImGui::SameLine(0.0F, 0.0F);
         ImGui::Button("Headless");

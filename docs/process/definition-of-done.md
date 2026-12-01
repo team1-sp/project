@@ -13,7 +13,7 @@ A task is `Done` only if **all** applicable items hold.
 - [ ] The chain was verified link by link where relevant (Input → ECS → Physics → ECS → Rendering).
 - [ ] Architecture invariants R-1…R-9 respected (reviewer checked).
 - [ ] No library/framework types leaked outside adapter / rendering implementation.
-- [ ] Headless and normal mode produce identical simulation results for the affected feature (if applicable).
+- [ ] Headless and windowed mode produce identical simulation results for the affected feature (if applicable).
 - [ ] Telemetry updated for new state/events; overhead considered (ip.nfr.1.3).
 - [ ] No new compiler warnings; C++ formatted with clang-format 19 (`.clang-format`, checked by CI).
 - [ ] No secrets, no stray files, no large binaries.
