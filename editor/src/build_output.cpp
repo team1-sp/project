@@ -26,6 +26,11 @@ bool staysInside(const std::filesystem::path& file) {
     });
 }
 
+// `file` of `output` as an error message shows it, with the platform's separators.
+std::string shown(const std::filesystem::path& output, const std::filesystem::path& file) {
+    return (output / file).lexically_normal().make_preferred().string();
+}
+
 std::string key(const std::filesystem::path& file) {
     return file.lexically_normal().generic_string();
 }
@@ -121,7 +126,7 @@ std::vector<std::string> outputConflicts(const std::filesystem::path& output,
         std::error_code error;
         if (listed.count(key(file)) == 0 && std::filesystem::exists(output / file, error)) {
             errors.push_back("The build would overwrite a file it did not write: " +
-                             (output / file).string());
+                             shown(output, file));
         }
     }
     return errors;
@@ -174,8 +179,7 @@ public:
                 error = files_.copy(folders_.output / file, copy);
             }
             if (error) {
-                return "Cannot back up " + (folders_.output / file).string() + ": " +
-                       error.message();
+                return "Cannot back up " + shown(folders_.output, file) + ": " + error.message();
             }
             backedUp_.insert(key(file));
         }
@@ -185,7 +189,7 @@ public:
     std::string remove(const std::filesystem::path& file) {
         changed_.push_back(file);
         if (const std::error_code error = files_.remove(folders_.output / file)) {
-            return "Cannot delete " + (folders_.output / file).string() + ": " + error.message();
+            return "Cannot delete " + shown(folders_.output, file) + ": " + error.message();
         }
         removeEmptyParents(folders_.output, folders_.output / file);
         return {};
@@ -199,7 +203,7 @@ public:
             error = files_.copy(folders_.staging / file, target);
         }
         if (error) {
-            return "Cannot write " + target.string() + ": " + error.message();
+            return "Cannot write " + shown(folders_.output, file) + ": " + error.message();
         }
         return {};
     }
@@ -332,7 +336,7 @@ std::vector<std::string> publishBuild(const PublishFolders& folders,
         std::error_code ignored = fileSystem.remove(output / buildManifestFileName);
         (void)ignored;
         for (const std::filesystem::path& file : failed) {
-            errors.push_back("Build output is incomplete: " + (output / file).string());
+            errors.push_back("Build output is incomplete: " + shown(output, file));
         }
     }
     errors.push_back(std::move(problem));
