@@ -1538,6 +1538,25 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** PB-004.2 (dependency cache), DEC-029 (CI platforms).
 
+### DEC-58.1 — US-4.1 draws sprites from a window-free draw list in `engine/rendering`, finds images through an injected lookup and adds the Sprite and Unlockable components
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-4.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (owner of US-4.1) for items 1 to 3, 2026-12-01; the reviewer of the US-4.1 pull request for items 4 to 6   **Recorded by:** claude-code/opus-5.5/8c89
+- **Human's words:** asked how the renderer gets a sprite's image, she chose "Lookup seam + placeholder"; asked what US-4.1 builds for srs.fr.4.4, "Both components, data only"; asked how far srs.fr.4.2 goes, "Full rule via a scene-order input".
+- **Context:** US-4.1 (srs.fr.4.1 to 4.5) draws entities from their Sprite and Position. No asset registry or image loading exists (EP-23 is not in Increment 1), the Sprite and Unlockable components were designed (`ecs-design.md` §2) but not built, state sprites were marked "Later", and the World has no list of loaded scenes or persistent entities.
+- **Options considered:** images: an injected lookup with a placeholder, or placeholders only; srs.fr.4.4: both components now (data only), or Sprite only with srs.fr.4.4 moved to US-12.2; srs.fr.4.2: the full rule with the scene order as an input, or order in layer and Hierarchy order only.
+- **Decision:**
+  1. `engine::rendering::ISpriteAssets` gives the image file of a sprite asset; `MapSpriteAssets` registers files by asset name (the AssetId is the name's hash, DEC-042 item 7). The host fills it; the asset database of EP-23 replaces it. A renderer draws a sprite whose asset is unknown or whose image does not load as a 1 m square in its tint and logs a warning once per asset.
+  2. `SpriteComponent` (sprite, tint as RGBA `uint32` with red in the highest byte, order in layer, flips, `lockedStateSprite`, `unlockedStateSprite`) and `UnlockableComponent` (the fields of srs.fr.22.44) are data-only components in `engine/ecs/render_components.hpp`, registered by `registerRenderComponents`. The state-sprite list of srs.fr.22.36 is one field per state until the ECS has array fields, so it never holds two entries for one state. US-12.2 adds the gameplay system that unlocks.
+  3. `buildSpriteDrawList(const World&, const SceneOrder&)` gives a frame's sprites in draw order. `SceneOrder` lists the active scene and the other loaded scenes in load order plus the persistent roots; persistent roots and their descendants are the second slot, and an entity of a scene not listed comes last. The host that loads scenes fills it (US-15.1, Play mode).
+  4. The window-free part lives in the new target `engine/rendering` (`engine::rendering`, links only `engine::ecs`), as `repository-structure.md` planned; `rendering-raylib`'s `SpriteRenderer` (an `IFrameRenderer`) only places and draws what it gives, so the rules are tested headless (R-4, R-6).
+  5. Hierarchy order is the order of `scene-file-format.md`: roots in ascending ID, each followed by its subtree depth first in sibling order. An entity is drawn when its own enabled flag is on (DEC-48.1: a disabled parent does not hide its children). An entity without a Position passes its parent's transform on, as in PhysicsSyncIn.
+  6. Until the camera (US-4.2), the world origin is the screen centre. An image is drawn at its own pixel size times the world scale (32 px/m, DEC-036, so a 32-pixel image is 1 m at scale 1); a negative scale mirrors it on top of the flips.
+- **Rationale:** items 1 to 3 are the owner's choices. A const `World&` makes srs.fr.4.5 a compile-time rule, and keeping sorting, transforms and sprite choice out of raylib lets every rule run in the headless tests.
+- **Consequences:** the editor's Game view (US-20.1, US-17.2) and the camera (US-4.2) build on `SpriteRenderer` and `toScreen`; US-15.1 fills `SceneOrder`; EP-23 implements `ISpriteAssets`; US-12.2 writes `isUnlocked`.
+- **Docs updated:** `design/ecs-design.md` §2, `architecture/engine-layer.md` §5, `guidelines/repository-structure.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-007, DEC-015, DEC-036, DEC-042 item 7, DEC-046, DEC-48.1, DEC-49.1; srs.fr.4.1 to 4.5, 22.36, 22.44.
 ### DEC-174.1 — Code, project docs and the Editor's mode switch say "windowed mode" instead of "normal mode"
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by pull request #174, binding once a human merges it, DEC-052)

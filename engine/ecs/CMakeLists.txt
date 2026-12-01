@@ -10,6 +10,7 @@ add_library(engine_ecs STATIC
     src/gameplay_random.cpp
     src/input_systems.cpp
     src/physics_components.cpp
+    src/render_components.cpp
     src/schema.cpp
     src/system.cpp
     src/system_access.cpp

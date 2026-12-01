@@ -4,78 +4,6 @@
 
 ---
 
-### HND-153.1 — Requirement changes batched through pending change files
-- **Date:** 2026-11-24
-- **Agent:** claude-code/opus-5.5/6r0a
-- **Work:** PR #153 (no issue)
-- **Goal:** take requirement editing and renumbering out of feature PRs while keeping continuous ids, as Işık Dönger asked (DEC-153.1).
-- **Result:** Done, awaiting review. `tools/apply_requirement_changes.py` (new) applies `docs/requirements/changes/<n>.md` files, rewrites `RC-` ids and removed ids, and runs the renumber script; CI runs its `--check`. Playbook, README, P-13 and the protocol updated.
-- **Verified:** on a copy, one change file (2 adds, NFR add, reword, remove with replacement, cross-epic move) applied: 12 ids renumbered in 8 files, every reference rewritten, the file deleted; `check_requirements.py`, `renumber_requirements.py --check`, `apply_requirement_changes.py --check`, `check_md_links.py`, `check_boot.py` pass on the branch.
-- **Not verified:** CI on the PR until its checks finish; the docs-repository warning for pending files (follow-up there).
-- **Next:** the docs repository's `sync_from_project.py --check` should warn while project change files are pending.
-- **Traps:** an apply PR renumbers; branches open during it fail CI until they use the final ids from `renumbering.md`.
-- **Records:** DEC-153.1, HND-153.1.
-
----
-
-### HND-158.1 — Merge commits for PRs with stacked PRs, and a reminder workflow
-- **Date:** 2026-11-24
-- **Agent:** claude-code/opus-5.5/158-stacks
-- **Work:** PR #158 (no issue)
-- **Goal:** stop stacked PRs from conflicting with `main` after the PR below them is squash-merged, as Işık Dönger chose (DEC-158.1).
-- **Result:** Done, awaiting review. New `tools/flag_stacks.py` and `.github/workflows/stack-flag.yml` (label `has-stacked-prs` plus one comment per stacked PR); the rule is in `git-workflow.md` §4, CONTRIBUTING, AGENT-PROTOCOL 23a and the PR template.
-- **Files changed:** `tools/flag_stacks.py`, `.github/workflows/stack-flag.yml`, `.github/labels.yml`, `.github/pull_request_template.md`, `CONTRIBUTING.md`, `docs/guidelines/git-workflow.md`, `docs/agents/AGENT-PROTOCOL.md`, `docs/history/{decision-log,decision-index}.md`.
-- **Verified:** `flag_stacks.py` dry run against the repository (no stacks open now); its stack detection on a fake list (two PRs on one base, a chain, a fork head ignored); `check_ids.py`, `check_boot.py`, `check_md_links.py`.
-- **Not verified:** the workflow on GitHub until a stacked PR is opened (it can also be run by hand from the Actions tab).
-- **Next:** the `Protect Main` ruleset must allow the "Merge" method (it allows only squash now); the repository's default merge commit title should be the PR title. Both are admin settings.
-- **Traps:** the agent boot files sit at the 50 KB budget; 23a and two index rows were shortened to fit. DEC-46.1 to DEC-48.1 rows had landed below the "Still open" paragraph of the index (outside the table) after the ECS stack merges; moved back into Active.
-- **Records:** DEC-158.1, HND-158.1.
-
----
-
-### HND-53.1 — US-3.1: Box2D Physics Adapter, physics components and PhysicsSyncIn
-- **Date:** 2026-11-26
-- **Agent:** claude (US-3.1 session), working with Zeynep Ertürk
-- **Work:** #53 (US-3.1), one PR in three parts: (1) adapter, (2) components, (3) PhysicsSyncIn.
-- **Result:** Ready for review. (1) Interface split into bodies and shapes plus `setBodyType` (DEC-53.1); `Box2DPhysicsAdapter` implements every operation: mass per srs.fr.3.46, friction, restitution, sensors, gravity scale, damping, fixed rotation, offset boxes and circles, convex polygons (3 to 8 vertices; concave refused), basic begin/end contacts and closest-hit raycast; errors go to an optional `ILogSink`. (2) `RigidBody`, `BoxCollider`, `CircleCollider`, `PolygonCollider` in `engine/ecs/physics_components.hpp`, registered by `registerPhysicsComponents`. (3) `engine/physics-sync`: `PhysicsSync` (observer and body map) and `PhysicsSyncInSystem` create, reshape, retype and destroy bodies from the components (srs.fr.3.2, 3.8).
-- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 422/422 (15 adapter, 3 component, 8 PhysicsSyncIn tests new); clang-format 19.1.7 clean; `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py` and the requirement checks pass.
-- **Not verified:** Windows and macOS builds and the windowed (raylib) preset (CI).
-- **Next:** US-3.2 (#54): PhysicsStep in the game loop, PhysicsSyncOut write-back, gravity from the Physics settings. US-3.3 refines events and raycast; US-3.6 handles disabled entities and components (each() skips them, so PhysicsSyncIn creates no body for them yet).
-- **Traps:** `b2Rot_GetAngle` is approximate (research/box2d.md). The adapter always uses density 1 and overrides the mass. Changes to RigidBody or collider fields after the body exists are not applied yet (srs.fr.3.25, 3.57). The boot files were at the 50 KB budget: two current-status bullets were reworded shorter to fit the new index row.
-- **Records:** DEC-53.1, HND-53.1.
-
----
-
-### HND-54.1 — US-3.2: the ECS and the physics world in step
-- **Date:** 2026-11-26
-- **Agent:** claude (US-3.2 session), working with Zeynep Ertürk
-- **Work:** #54 (US-3.2), stacked on the US-3.1 PR (#161).
-- **Result:** Ready for review once #161 is merged. ECS write tracking as designed in D-27: `tracksWrites()` on Position and Velocity, a `pending_` array in `ComponentPool`, marks from a system's non-const `get`/`tryGet`/`each`, `writesUntracked<…>()` and `ctx.writeUntracked`, `hasPendingWrite`/`clearPendingWrite`. `engine/ecs/transform.hpp`: `compose` (srs.fr.3.49) and `localFromWorld`. PhysicsSyncIn creates bodies at world transforms with their Velocity, applies pending Position and Velocity writes and clears the marks, and moves static and kinematic children with their parent. New PhysicsSyncOutSystem writes position (local to the parent) and velocity back untracked, skipping marked components. `connectPhysics()` wires the observer, both systems and the 1/60 s PhysicsStep.
-- **Decided by Zeynep:** parents are handled in this story (local conversion of srs.fr.3.12 and children following their parent), not left to US-3.7.
-- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 441/441 (6 write-tracking, 4 transform, 9 sync tests new); clang-format 19.1.7 clean; doc and id checks pass.
-- **Not verified:** Windows, macOS and windowed builds (CI). Gravity from the project's Physics settings (srs.fr.3.9): the settings do not exist yet (EP-27); gravity comes from `Box2DPhysicsConfig`.
-- **Next:** US-3.4 (#56) and US-3.3 (#55), both unblocked once this merges.
-- **Traps:** the CI blocker check fails for this PR until #53 closes. Merge #161 with a merge commit (it has a PR stacked on it, DEC-158.1). Spawn code that changes Position or Velocity after a body exists must call `World::markWritten` for the change to reach the body.
-- **Records:** HND-54.1.
-
----
-
-### HND-49.1 — Save a scene to a `.scene` file and load it back (US-2.4)
-- **Date:** 2026-11-30
-- **Agent:** claude-code/opus-5.5/us-2.4
-- **Work:** US-2.4 #49 on `feat/us-2.4-save-load-scene`; pull request not opened yet
-- **Goal:** srs.fr.2.19 to 2.21: a documented, text-based `.scene` file with the entities, components, field values and parent-child relations of a scene, loaded back with the saved IDs, and unregistered component types kept as placeholders.
-- **Result:** Done. New target `engine::scene` (`saveScene`, `loadScene`, `saveSceneFile`, `loadSceneFile`) on nlohmann/json v3.12.0; the format is `docs/design/scene-file-format.md`. `World` gained type-erased `addComponent`, `component`, `setComponentEnabled`, `isComponentEnabled`, `MissingComponent` placeholders and a public `warn()`; `assetIdFromName()` hashes asset names.
-- **Files changed:** `engine/scene/**`, `engine/ecs/` (`asset_id.hpp`, `component_pool.hpp`, `missing_component.hpp`, `world.hpp`, `world.cpp`), `engine/CMakeLists.txt`, `cmake/Dependencies.cmake`, `tests/unit/scene/scene_file_test.cpp`, `tests/CMakeLists.txt`, docs listed in DEC-49.1.
-- **Verified:** `windows-debug` (MSVC 19.44) and `headless` presets with `-DENGINE_WARNINGS_AS_ERRORS=ON` build clean; CTest 464/464 and 451/451; save, load and save again gives the same text; clang-format 19.1.7 dry run clean; `tools/check_ids.py`, `check_md_links.py`, `check_includes.py`, `check_boot.py`, `check_requirements.py` and `renumber_requirements.py --check` pass.
-- **Not verified:** GCC and Apple Clang (CI).
-- **Repo state:** builds and tests pass; committed only after the member approves (DEC-058).
-- **Next:** US-2.8 (references, event bus), then US-2.12, which adds ID remapping on load (srs.fr.2.64) and the scene's highest-ID record (srs.fr.2.62).
-- **Traps:** the agent boot files are at the 50 KB budget; the US-2.x index rows were shortened again to fit DEC-49.1. A scene's asset ID comes from the caller (the asset system), not from the file.
-- **Records:** DEC-49.1, HND-49.1.
-
----
-
 ### HND-50.1 — Safe entity references and the event bus (US-2.8)
 - **Date:** 2026-11-30
 - **Agent:** claude-code/opus-5.5/us-2.8
@@ -181,6 +109,18 @@
 
 ---
 
+### HND-58.1 — US-4.1: sprites drawn from a window-free draw list
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/8c89, working with Elifnur Özçelik on her computer (DEC-061)
+- **Work:** #58 (US-4.1), branch `feat/us-4.1-draw-sprites`
+- **Goal:** draw every enabled entity with Position and an enabled Sprite, sorted, tinted, flipped, with the Unlockable sprite choice, reading the ECS only (srs.fr.4.1 to 4.5).
+- **Result:** Done, awaiting review. `SpriteComponent` and `UnlockableComponent` (`engine/ecs/render_components.hpp`); new window-free target `engine/rendering`: `buildSpriteDrawList`, `spriteToDraw`, `toScreen`, `ISpriteAssets`/`MapSpriteAssets`; `rendering_raylib::SpriteRenderer` draws the list, loads images once and draws a tinted 1 m placeholder for unknown assets (DEC-58.1).
+- **Verified (Windows, MSVC, `windows-debug`):** builds with no warnings; `ctest --preset windows-debug` 542/542 (16 new: 2 component, 11 draw list and assets, 3 screen mapping); clang-format 19.1.7; `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py`, `check_requirements.py` pass. On screen: a throwaway harness in the git-ignored `build/sprite-check/` (not committed) ran `SpriteRenderer` through `Application` and `RaylibWindow` and saved a screenshot. It showed flips, a 45° turn at 2× scale with tint, a child turned with its 90° parent, order in layer, the locked sprite of an Unlockable, gold placeholders for an unknown asset with one warning, and no disabled sprite.
+- **Not verified:** macOS and headless Linux builds (CI). The editor does not host `SpriteRenderer` yet (Game view stories).
+- **Repo state:** three commits on `feat/us-4.1-draw-sprites` (components, draw list, raylib renderer), each approved by the member before it was made (DEC-058); `origin/main` merged in afterwards.
+- **Next:** the Game view (US-20.1, US-17.2) and the camera (US-4.2) host `SpriteRenderer` and replace the fixed view (world origin at the screen centre); US-15.1 fills `SceneOrder`; US-12.2 adds the Unlock system that writes `isUnlocked`.
+- **Traps:** a disabled parent does not hide its children (DEC-48.1). `SpriteRenderer` keeps references to the World, assets and scene order; they must outlive it. Rows of the decision index from DEC-49.1 on sit below the "Still open" paragraph, outside the Active table (as noted in HND-158.1); this entry's row follows them. On Windows the pre-commit hook can fail because `python3` is the Microsoft Store alias (PRB-58.1); never skip it.
+- **Records:** DEC-58.1, HND-58.1, PRB-58.1.
 ### HND-80.1 — Create, open and save scenes in the Editor (US-15.1)
 - **Date:** 2026-12-01
 - **Agent:** claude-code/opus-5.5/us-15.1

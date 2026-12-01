@@ -13,7 +13,7 @@ Increment 1 (prototype): the Increment 1 stories (SRS B) are the issues in the I
 | Engine core | `engine/core` | Fixed game loop with the seven tick phases, windowed and headless runs, pause/resume/step, input sources, structured logging. |
 | ECS | `engine/ecs`, `engine/scene` | Entities, components, systems, queries, `.scene` files; `EcsSimulation` (US-2.1 to 2.4). |
 | Physics | `engine/physics`, `-box2d`, `-sync` | Box2D adapter; PhysicsSyncIn/Out (US-3.1, 3.2). |
-| Rendering | `engine/rendering-raylib` | Raylib window behind the rendering abstraction; never initialised headless. |
+| Rendering | `engine/rendering`, `engine/rendering-raylib` | Window-free sprite draw list and screen mapping (US-4.1); raylib window and `SpriteRenderer` behind the rendering abstraction, never initialised headless. |
 | AgentBridge | `engine/bridge`, `proto/` | Engine side of the gRPC/protobuf contract to the Python AI service (localhost only for the prototype). |
 | Editor | `editor/` | Hosts `Application` and owns the main window (DEC-048). Dear ImGui + rlImGui (DEC-063): menus, toolbar, panels, status bar, Console, AI Assistant panel and AI and Privacy settings. Opens a project with `--project <folder>` (DEC-80.1); one ECS World and the File menu's scene commands (DEC-80.2); OS file pickers through nativefiledialog-extended (DEC-80.3). Undo/redo (DEC-82.1); Play, Pause, Step (DEC-85.1). |
 | Assistant | `assistant/` | Read-only assistant core, grounded answers with typed citations, user-local chat history. |

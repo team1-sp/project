@@ -26,7 +26,7 @@ project/
 │   ├── physics/              IPhysicsAdapter interface (no Box2D types)
 │   ├── physics-box2d/        the ONLY target that links Box2D (PRIVATE)
 │   ├── physics-sync/         PhysicsSyncIn/Out systems: ECS ↔ IPhysicsAdapter, no Box2D (US-3.1)
-│   ├── rendering/            renderer interface + null renderer
+│   ├── rendering/            window-free rendering: sprite draw list, screen mapping, asset lookup (US-4.1)
 │   ├── rendering-raylib/     the ONLY target that links raylib (PRIVATE)
 │   ├── input/                action layer, scripted replay, agent action source
 │   ├── telemetry/            recording + export (what the semantic layer reads)

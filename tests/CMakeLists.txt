@@ -27,6 +27,7 @@ add_executable(engine_tests
     unit/ecs/gameplay_random_test.cpp
     unit/ecs/physics_components_test.cpp
     unit/ecs/query_test.cpp
+    unit/ecs/render_components_test.cpp
     unit/ecs/schema_test.cpp
     unit/ecs/system_access_test.cpp
     unit/ecs/system_order_test.cpp
@@ -66,6 +67,8 @@ add_executable(engine_tests
     unit/physics-box2d/box2d_physics_adapter_test.cpp
     unit/physics-sync/physics_sync_in_test.cpp
     unit/physics-sync/physics_sync_out_test.cpp
+    unit/rendering/sprite_draw_list_test.cpp
+    unit/rendering/sprite_view_test.cpp
 )
 target_link_libraries(engine_tests PRIVATE
     editor::core
@@ -78,6 +81,7 @@ target_link_libraries(engine_tests PRIVATE
     engine::physics
     engine::physics_box2d
     engine::physics_sync
+    engine::rendering
     GTest::gtest_main
 )
 engine_set_warnings(engine_tests)

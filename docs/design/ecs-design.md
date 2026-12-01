@@ -32,7 +32,7 @@ Units follow [../components.md](../components.md) (DEC-036): meters, seconds, ki
 | `BoxColliderComponent` (`BoxCollider`) | `widthMeters`, `heightMeters`, `offsetXMeters`, `offsetYMeters`, `friction`, `restitution`, `isSensor` | unmanaged | spawn code | PhysicsSyncIn |
 | `CircleColliderComponent` (`CircleCollider`) | `radiusMeters`, `offsetXMeters`, `offsetYMeters`, `friction`, `restitution`, `isSensor` | unmanaged | spawn code | PhysicsSyncIn |
 | `PolygonColliderComponent` (`PolygonCollider`) | `vertexCount` (3 to 8), `vertex0` … `vertex7`, `offsetXMeters`, `offsetYMeters`, `friction`, `restitution`, `isSensor` | unmanaged | spawn code | PhysicsSyncIn |
-| `SpriteComponent` (`Sprite`) | `sprite` (`AssetId`), `tint` (RGBA `uint32`), `orderInLayer`, `flipX`, `flipY` | unmanaged | spawn code | renderer |
+| `SpriteComponent` (`Sprite`) | `sprite` (`AssetId`), `tint` (RGBA `uint32`, red in the highest byte), `orderInLayer`, `flipX`, `flipY`, `lockedStateSprite`, `unlockedStateSprite` (`AssetId`, srs.fr.22.36) | unmanaged | spawn code | renderer |
 | `PlayerInputComponent` (`PlayerInput`) | `inputMap` (`AssetId`, empty = project map), `speedMetersPerSecond` | unmanaged | spawn code | PlayerMovement, Collect, Unlock, Objective |
 | `InventoryComponent` (`Inventory`) | `items` (`FixedArray<AssetId, 8>`) | unmanaged in Phase 1 | Collect | Unlock, telemetry |
 | `CollectibleComponent` (`Collectible`) | `itemId` (`AssetId`) | unmanaged | spawn code | Collect |
@@ -44,7 +44,8 @@ Units follow [../components.md](../components.md) (DEC-036): meters, seconds, ki
 - The player is the enabled entity with a `PlayerInputComponent`, lowest `EntityId` first (srs.fr.9.22). There is no separate player tag.
 - `Obstacle` is a tag value (`EntityInfo.tag`) from the project's tag list (srs.fr.2.53), not a tag component.
 - The physics components are in `engine/ecs/physics_components.hpp`, registered by `registerPhysicsComponents` (US-3.1). `RigidBody` defaults to Dynamic, 1 kg; the polygon defaults to a 1 m square, and its vertices are separate `Vec2` fields until the ECS has an array field type.
-- Later: state sprites, managed components. The hierarchy and the entity and component enabled flags are built with US-2.1 and US-2.2 (DEC-46.3).
+- Sprite and Unlockable are in `engine/ecs/render_components.hpp`, registered by `registerRenderComponents` (US-4.1, DEC-58.1). The state-sprite list of srs.fr.22.36 is one field per state (Locked, Unlocked) until the ECS has an array field type; the renderer uses it only for an entity with an enabled Unlockable (srs.fr.4.4). US-12.2 adds the Unlock system.
+- Later: managed components. The hierarchy and the entity and component enabled flags are built with US-2.1 and US-2.2 (DEC-46.3).
 
 ### Velocity and position authority (DEC-040)
 
