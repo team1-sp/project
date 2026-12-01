@@ -7,6 +7,7 @@
 #include <system_error>
 #include <utility>
 
+#include "editor/entity_navigation.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/component_pool.hpp"
 #include "engine/ecs/type_registry.hpp"
@@ -180,6 +181,42 @@ void HierarchyPanelModel::reveal(const engine::World& world, engine::EntityId id
         }
         collapsed_.erase(parent);
         e = world.find(parent);
+    }
+}
+
+void HierarchyPanelModel::click(const HierarchyView& view, engine::EntityId id, RowClick modifiers,
+                                EntityNavigation& selection) {
+    const auto indexOf = [&view](engine::EntityId target) -> std::optional<std::size_t> {
+        for (std::size_t i = 0; i < view.rows.size(); ++i) {
+            if (view.rows[i].id == target) {
+                return i;
+            }
+        }
+        return std::nullopt;
+    };
+    if (modifiers.shift) {
+        const std::optional<std::size_t> from = indexOf(anchor_);
+        const std::optional<std::size_t> to = indexOf(id);
+        if (from && to) {
+            // From the last clicked row to this one, so this one is the primary. The anchor
+            // stays, so the next Shift+click extends from the same row.
+            std::vector<engine::EntityId> range;
+            const bool down = *from <= *to;
+            for (std::size_t i = *from;; down ? ++i : --i) {
+                range.push_back(view.rows[i].id);
+                if (i == *to) {
+                    break;
+                }
+            }
+            selection.selectEntities(std::move(range));
+            return;
+        }
+    }
+    anchor_ = id;
+    if (modifiers.ctrl) {
+        selection.toggleEntity(id);
+    } else {
+        selection.navigateTo(id);
     }
 }
 

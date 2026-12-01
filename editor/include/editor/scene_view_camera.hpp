@@ -1,0 +1,31 @@
+#pragma once
+
+#include "engine/core/entity_id.hpp"
+#include "engine/core/vec2.hpp"
+
+namespace engine {
+class World;
+}
+
+namespace editor {
+
+// The Scene view's own camera: the world point at the view's centre and its zoom. It is editor
+// state only, never part of the scene or the game (the game's camera is the Camera component,
+// US-4.2). US-18.2 centres it on an entity (srs.fr.18.11); US-19.1 adds pan and zoom, and the Scene
+// view draws through it. New entities from the Entity menu go to its centre (srs.fr.21.13).
+class SceneViewCamera {
+public:
+    [[nodiscard]] engine::Vec2 center() const { return center_; }
+    [[nodiscard]] float zoom() const { return zoom_; }
+    void setCenter(engine::Vec2 center) { center_ = center; }
+
+    // srs.fr.18.11: centres the view on the entity's world position, keeping the zoom. Returns
+    // false, leaving the view unchanged, when the World has no entity `id`.
+    bool centreOn(const engine::World& world, engine::EntityId id);
+
+private:
+    engine::Vec2 center_{};
+    float zoom_ = 1.0f;
+};
+
+} // namespace editor

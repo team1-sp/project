@@ -14,9 +14,11 @@
 #include "editor/command.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
+#include "editor/entity_navigation.hpp"
 #include "editor/hierarchy_panel.hpp"
 #include "editor/main_menu.hpp"
 #include "editor/play_mode.hpp"
+#include "editor/scene_view_camera.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
 #include "editor/undo_history.hpp"
@@ -48,6 +50,8 @@ public:
     void setUndoHistory(UndoHistory* history) { history_ = history; }
     // Play mode of the open project's scenes (US-17.2); null while no project is open.
     void setPlayMode(PlayMode* play) { play_ = play; }
+    // The Editor's selection, which the Hierarchy changes (US-18.2); null in views without one.
+    void setSelection(EntityNavigation* selection) { selection_ = selection; }
 
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
     void draw();
@@ -95,6 +99,10 @@ private:
     void drawConsolePanel();
     // The Hierarchy panel (C-02): search box and entity tree (US-18.1).
     void drawHierarchyPanel();
+    // Until the Inspector (US-22.1) and the Scene view (US-19.1) are built, they name the selection
+    // and the Scene view camera's centre, so selection can be seen (US-18.2).
+    void drawSelectionSummary();
+    void drawSceneViewSummary();
     void drawProjectSettings();
     // The Unsaved Changes dialog (F-01, srs.fr.15.22) while the scenes ask for it.
     void drawUnsavedChangesDialog();
@@ -135,6 +143,8 @@ private:
     std::optional<Panel> panelToFocus_;
     std::array<char, 256> consoleSearch_{};
     HierarchyPanelModel hierarchy_;
+    EntityNavigation* selection_ = nullptr;
+    SceneViewCamera sceneCamera_;
     std::array<char, 256> hierarchySearch_{};
     std::array<char, 512> serviceAddress_{};
     bool projectSettingsOpen_ = false;

@@ -18,6 +18,7 @@ add_library(editor_core STATIC
     src/play_mode.cpp
     src/project_paths.cpp
     src/scene_state.cpp
+    src/scene_view_camera.cpp
     src/scene_workspace.cpp
     src/status_bar.cpp
     src/undo_history.cpp

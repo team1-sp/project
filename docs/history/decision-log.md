@@ -1693,3 +1693,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** none beyond this entry and the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-80.2, DEC-48.1; srs.fr.18.1 to 18.7.
+
+### DEC-88.1 — US-18.2 keeps a multi-entity selection in `EntityNavigation` and centres an editor-only Scene view camera
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-18.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-18.2 in the US-4.1 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-18.2
+- **Human's words:** "I want to work on US-4.2, 18.1, 18.2, 18.4, 21.1 in paralel as much as possible."
+- **Context:** srs.fr.18.8 to 18.11 select one or several entities, show the selection in the Inspector, outline it in the Scene view and centre the Scene view camera. The selection seam (`EntityNavigation`, US-24.1) held one entity; the Inspector (US-22.1) and the Scene view (US-19.1) are not built.
+- **Decision:**
+  1. `EntityNavigation` holds a list of selected entities in selection order; the last one is the primary, which `currentSelection()` and `selectedEntity()` give, so single-entity readers (Console links, the AI Assistant's context) keep working. Selecting an event or a finding clears the entities.
+  2. `HierarchyPanelModel::click` applies srs.fr.18.8 to 18.10 to the rows as shown: a plain click selects one entity and sets the anchor; Ctrl+click toggles one and moves the anchor; Shift+click selects the shown rows from the anchor to the clicked row, keeping the anchor, and acts as a plain click when the anchor row is hidden.
+  3. `editor::SceneViewCamera` (window-free, editor state only) holds the Scene view's centre and zoom; a double-click centres it on the entity's world position (srs.fr.18.11). US-19.1 adds pan and zoom and draws the Scene view through it; srs.fr.21.13 places new entities at its centre.
+  4. Until US-22.1 and US-19.1, the Inspector lists the selected entities (primary marked) and the Scene view shows its camera's centre, so the selection and srs.fr.18.11 can be checked by hand. Those stories replace both lines; the Scene view outline (srs.fr.18.8) comes with US-19.x.
+- **Rationale:** one shared selection for every panel, without breaking its single-entity users.
+- **Consequences:** US-22.1 shows the primary (or the shared values of several) from `selectedEntities()`; US-19.x outlines them. A stale ID (an entity destroyed by undo) stays in the list until the next click; panels skip IDs the World does not have.
+- **Docs updated:** none beyond this entry and the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-068 (the navigation seam), DEC-87.1; srs.fr.18.8 to 18.11, 21.13.

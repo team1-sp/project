@@ -195,3 +195,19 @@
 - **Next:** US-18.2 makes the rows selectable; US-18.3 adds the eye, lock and badges.
 - **Traps:** the icon font is merged into the regular font only, so an icon drawn with `themeFonts().semiBold` shows "?".
 - **Records:** DEC-87.1, HND-87.1.
+
+---
+
+### HND-88.1 — US-18.2: select one or several entities in the Hierarchy
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-18.2
+- **Work:** #88 (US-18.2) on `feat/us-18.2-hierarchy-selection`, stacked on US-18.1 (#182)
+- **Goal:** srs.fr.18.8 to 18.11.
+- **Result:** Done, awaiting review (DEC-88.1). `EntityNavigation` holds several entities; `HierarchyPanelModel::click` (plain, Ctrl, Shift); `SceneViewCamera::centreOn`; Hierarchy rows are selectable; the Inspector lists the selection and the Scene view names its camera centre until their stories.
+- **Files changed:** `editor/` (`entity_navigation.*`, `hierarchy_panel.*`, `scene_view_camera.*`, `main_window_view.*`, `main.cpp`, `CMakeLists.txt`), `tests/unit/editor/hierarchy_panel_test.cpp`, decision log and index.
+- **Verified:** Linux GCC 13 Debug with raylib: build clean, `engine_tests` pass (5 new). Under Xvfb: click Sword then Ctrl+click Gem listed both in the Inspector with Gem as primary; click Camera then Shift+click Shield selected Camera, Player, Sword, Shield; a double-click on Gem selected it alone.
+- **Not verified:** MSVC, Apple Clang (CI); the double-click centre by hand with a positioned entity (unit test only).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-22.1 replaces `drawSelectionSummary`; US-19.1 replaces `drawSceneViewSummary` and draws through `SceneViewCamera`.
+- **Traps:** a selected entity destroyed by undo stays in the selection list; skip IDs the World cannot find.
+- **Records:** DEC-88.1, HND-88.1.

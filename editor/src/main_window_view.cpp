@@ -6,12 +6,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/world.hpp"
 #include "theme.hpp"
 #include <IconsFontAwesome6.h>
@@ -791,6 +795,11 @@ void MainWindowView::drawPanels() {
                 drawConsolePanel();
             } else if (panel == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene()) {
                 drawHierarchyPanel();
+            } else if (panel == Panel::Scene && scenes_ != nullptr && scenes_->hasScene()) {
+                drawSceneViewSummary();
+            } else if (panel == Panel::Inspector && !isPlaying() && scenes_ != nullptr &&
+                       scenes_->hasScene()) {
+                drawSelectionSummary();
             } else if (panel == Panel::Inspector && isPlaying()) {
                 // srs.fr.17.18.
                 ImGui::PushStyleColor(ImGuiCol_ChildBg, themeColor::playModeBar);
@@ -865,12 +874,24 @@ void MainWindowView::drawHierarchyPanel() {
             ImGui::Dummy(ImVec2(arrowWidth, ImGui::GetTextLineHeight()));
         }
         ImGui::SameLine(0.0F, 0.0F);
+        const ImVec2 textPos = ImGui::GetCursorScreenPos();
+        // The row selects on click: Ctrl adds or removes, Shift selects a range, and a double
+        // click centres the Scene view camera on the entity (srs.fr.18.8 to 18.11).
+        const bool selected = selection_ != nullptr && selection_->isSelected(row.id);
+        if (ImGui::Selectable("##Row", selected, ImGuiSelectableFlags_AllowDoubleClick,
+                              ImVec2(0.0F, ImGui::GetTextLineHeight())) &&
+            selection_ != nullptr) {
+            const ImGuiIO& io = ImGui::GetIO();
+            hierarchy_.click(view, row.id, RowClick{io.KeyCtrl, io.KeyShift}, *selection_);
+            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+                (void)sceneCamera_.centreOn(world, row.id);
+            }
+        }
         // The name, muted when the entity is disabled (srs.fr.18.2), with the matching text
         // highlighted (srs.fr.18.3).
         const std::string shown = row.name.empty() ? "(unnamed)" : row.name;
         const ImU32 textColor = row.enabled && !row.name.empty() ? ImGui::GetColorU32(ImGuiCol_Text)
                                                                  : themeColor::mutedText;
-        const ImVec2 textPos = ImGui::GetCursorScreenPos();
         for (const TextRange& range : row.highlights) {
             const char* begin = shown.c_str() + range.start;
             const float x0 = ImGui::CalcTextSize(shown.c_str(), begin).x;
@@ -879,15 +900,38 @@ void MainWindowView::drawHierarchyPanel() {
                                    ImVec2(textPos.x + x1, textPos.y + ImGui::GetTextLineHeight()),
                                    themeColor::searchHighlight);
         }
-        ImGui::PushStyleColor(ImGuiCol_Text, textColor);
-        ImGui::TextUnformatted(shown.c_str());
-        ImGui::PopStyleColor();
+        drawList.AddText(textPos, textColor, shown.c_str());
         ImGui::PopID();
     }
     if (view.searching && view.rows.empty()) {
         ImGui::TextDisabled("No matching entities");
     }
     ImGui::EndChild();
+}
+
+void MainWindowView::drawSelectionSummary() {
+    if (selection_ == nullptr || selection_->selectedEntities().empty()) {
+        return;
+    }
+    const engine::World& world = scenes_->world();
+    const std::vector<engine::EntityId>& ids = selection_->selectedEntities();
+    ImGui::TextDisabled("%zu selected", ids.size());
+    for (const engine::EntityId id : ids) {
+        const std::optional<engine::Entity> e = world.find(id);
+        if (!e) {
+            continue;
+        }
+        const std::string_view name = world.get<engine::NameComponent>(*e).name.view();
+        const bool primary = selection_->selectedEntity() == id;
+        ImGui::Text("%s%.*s  (ID %llu)", primary ? "> " : "  ", static_cast<int>(name.size()),
+                    name.data(), static_cast<unsigned long long>(id));
+    }
+}
+
+void MainWindowView::drawSceneViewSummary() {
+    const engine::Vec2 center = sceneCamera_.center();
+    ImGui::TextDisabled("Scene view centre: (%.2f, %.2f) m", static_cast<double>(center.x),
+                        static_cast<double>(center.y));
 }
 
 void MainWindowView::drawAssistantPanel() {
