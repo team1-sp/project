@@ -43,7 +43,7 @@ import sys
 REQ = "docs/requirements"
 LOG = f"{REQ}/renumbering.md"
 SKIP = ("docs/history/", "docs/agents/state/handoff-log.md", "docs/research/", "tools/renumber_requirements.py", f"{REQ}/README.md", LOG,
-        "tools/apply_requirement_changes.py")  # history and human-only notes; pending change files ARE rewritten
+        "tools/apply_requirement_changes.py", "tools/tests/")  # tool tests use their own example ids  # history and human-only notes; pending change files ARE rewritten
 TEXT = {".md", ".cpp", ".hpp", ".h", ".c", ".py", ".proto", ".txt", ".cmake", ".json", ".yml", ".yaml", ".toml",
         ".ini", ".cfg"}
 ID = re.compile(r"\bsrs\.(n?fr)\.(\d+)\.(\w+)\b")
