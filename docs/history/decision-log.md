@@ -1530,9 +1530,9 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Options considered:** a fixed job count per core; `CMAKE_BUILD_PARALLEL_LEVEL`; for Windows, Ninja plus sccache (DEC-173.1 item 2) or MSVC's `/MP`.
 - **Decision:**
   1. The `build` job passes the runner's core count to `cmake --build --parallel` (`sysctl -n hw.ncpu` on macOS, `NUMBER_OF_PROCESSORS` on Windows, `nproc` on Linux); `bridge-benchmark` passes `nproc`.
-  2. The Windows build step sets `CL=-MP` (MSVC's `/MP`, written with a dash because Git Bash rewrites `/MP` into a path), so MSVC compiles the files of each project side by side. The presets developers use do not change.
-- **Rationale:** a compile per core keeps a cache miss at normal compile speed instead of swapping; `/MP` is one environment variable, where Ninja plus sccache needs a CI-only preset and different debug-info flags.
-- **Consequences:** a cold macOS build should take minutes, not a quarter of an hour; the PR's own runs show the new times. Windows may use up to cores × cores compilers at once (msbuild projects × `/MP`), which its 16 GB runner holds.
+  2. The Windows build step set `CL=-MP` (MSVC's `/MP`) on the PR's first runs, which took Windows from 6 to 8 minutes to 4m11 (run 46968870864); DEC-196.3 replaces it with the compiler cache and msbuild's `UseMultiToolTask`.
+- **Rationale:** a compile per core keeps a cache miss at normal compile speed instead of swapping.
+- **Consequences:** a cold macOS build should take minutes, not a quarter of an hour; the PR's own runs show the new times. Windows may use up to cores × cores compilers at once (msbuild projects × parallel files), which its 16 GB runner holds.
 - **Docs updated:** `.github/workflows/ci.yml`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-173.1 (compiler cache), DEC-029 (CI platforms).
@@ -1553,6 +1553,24 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `.github/workflows/ci.yml`, `tools/check_blockers.py`, `guidelines/git-workflow.md` §3 and §4.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-158.1 (stacked PRs), DEC-196.1, DEC-029 (CI platforms).
+
+### DEC-196.3 — The Windows CI build uses ccache through the Visual Studio generator
+- **Date:** 2026-12-02
+- **Status:** Accepted (carried by pull request #196, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger, 2026-12-02   **Recorded by:** claude-code/opus-5.5/196
+- **Human's words:** asked "Is it also possible us to switch windows build in a way it can be cached", then "you can wait and add after seeing the current time".
+- **Context:** with `/MP` (DEC-196.1) the Windows job took 4m11 and was still the slowest; macOS with a warm cache took 2m34. DEC-173.1 item 2 left Windows uncached because the Visual Studio generator ignores compiler launchers.
+- **Options considered:** Ninja plus sccache or ccache with a CI-only generator; ccache behind the Visual Studio generator (ccache's documented `CLToolExe` setup).
+- **Decision:**
+  1. The Windows `build` job downloads ccache 4.11.3 (checked against its SHA-256), copies `ccache.exe` as `cl.exe`, and configures `windows-debug` with `CMAKE_VS_GLOBALS` `CLToolExe=cl.exe;CLToolPath=<that folder>;TrackFileAccess=false;UseMultiToolTask=true`, so msbuild calls ccache, which calls MSVC.
+  2. CI sets `CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded` (`/Z7`): each object holds its debug info, which ccache can store; a shared PDB (`/Zi`) cannot be cached.
+  3. `UseMultiToolTask` compiles a project's files in parallel and replaces `CL=-MP`, which hands MSVC several files per call that ccache cannot cache.
+  4. Windows uses the same cache steps as macOS and Ubuntu (`ccache-Windows-windows-debug-<sha>`, 500 MB).
+- **Rationale:** the generator, preset and build folder stay what developers use; only CI adds the cache settings.
+- **Consequences:** CI's Windows objects carry `/Z7` debug info while local builds use PDBs; the two only differ in where debug info lives. Another up to 500 MB of cache per push.
+- **Docs updated:** `.github/workflows/ci.yml`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-173.1 item 2, DEC-196.1 item 2.
 ### DEC-173.1 — CI compiles with ccache on macOS, Ubuntu and the bridge benchmark, and caches pip; Windows stays without a compiler cache
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by pull request #173, binding once a human merges it, DEC-052)

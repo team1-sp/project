@@ -105,8 +105,9 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-63.1 | US-6.1: `addGameplay()` | Accepted | 2026-11-30 |
 | DEC-61.1 | US-5.1: Input Map, agent input, recordings | Accepted | 2026-11-30 |
 | DEC-166.1 | Agent boot budget is 60 KB | Accepted | 2026-12-01 |
-| DEC-196.1 | CI builds run one compile per core; MSVC compiles a project's files in parallel (/MP) | Accepted | 2026-12-02 |
+| DEC-196.1 | CI builds run one compile per core | Accepted | 2026-12-02 |
 | DEC-196.2 | PRs stacked on another PR run only quick CI checks and warn on open blockers until they target main | Accepted | 2026-12-02 |
+| DEC-196.3 | Windows CI build uses ccache through the Visual Studio generator (CLToolExe, /Z7) | Accepted | 2026-12-02 |
 | DEC-173.1 | CI uses ccache (macOS, Ubuntu, bridge benchmark) and a pip cache; Windows has no compiler cache | Accepted | 2026-12-01 |
 | DEC-58.1 | US-4.1: sprite draw list in `engine/rendering`, image lookup seam, Sprite and Unlockable | Accepted | 2026-12-01 |
 | DEC-174.1 | Code, docs and the Editor mode switch say windowed mode, not normal mode | Accepted | 2026-12-01 |
