@@ -166,5 +166,5 @@ This group covers the Project panel (C-07), its context menu (E-03), the Assets 
 
 **Story:** As a game developer, I want sprite references to survive re-slicing, so that changing a grid never silently swaps the sprites my entities use.
 
-- **srs.fr.23.53** Apply in the Sprite Slicer shall name the slices <asset name>_<n>, where n counts from 0 row by row from the top-left, and a sprite reference shall name the asset and n; after a re-slice, a reference to an n that still exists shall use that slice's new rectangle and pivot, and a reference to an n that no longer exists shall be kept, drawn as a missing sprite (srs.nfr.5.5) and named, with its entity or prefab, in a Console warning.
+- **srs.fr.23.53** Apply in the Sprite Slicer shall name the slices <asset name>_<n>, where n counts from 0 row by row from the top-left, and a sprite reference shall name the asset and n; after a re-slice, a reference to an n that still exists shall use that slice's new rectangle and pivot, and a reference to an n that no longer exists shall be kept, drawn as a missing sprite (srs.nfr.7.21) and named, with its entity or prefab, in a Console warning.
   - Use cases: UC-03; Initial Plan: ip.fr.4.1

@@ -126,7 +126,7 @@ This group covers the Project Settings window (F-04 to F-04f, except the AI and 
   - Use cases: UC-04; Initial Plan: —
 - **srs.fr.27.34** The Shortcuts list shall show every command with its shortcut; clicking a shortcut and pressing keys shall rebind it.
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.35** When a new shortcut is already used by another command in the same context, Preferences shall name that command and ask whether to move the shortcut; if the user agrees, the other command shall lose the shortcut, and otherwise the change shall be cancelled, so that no two commands share a shortcut; when the other command is one that srs.nfr.1.1 requires to have a shortcut, Preferences shall instead refuse the move with "<command> needs a shortcut: give it another one first".
+- **srs.fr.27.35** When a new shortcut is already used by another command in the same context, Preferences shall name that command and ask whether to move the shortcut; if the user agrees, the other command shall lose the shortcut, and otherwise the change shall be cancelled, so that no two commands share a shortcut; when the other command is one that srs.nfr.7.1 requires to have a shortcut, Preferences shall instead refuse the move with "<command> needs a shortcut: give it another one first".
   - Use cases: UC-04; Initial Plan: —
 - **srs.fr.27.36** When the user clicks Reset in the Shortcuts list, the Editor shall restore the default shortcuts.
   - Use cases: UC-04; Initial Plan: —
