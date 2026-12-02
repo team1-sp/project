@@ -168,3 +168,18 @@
 - **Next:** the US-28.x / US-15.2 stack is complete; review and merge bottom up.
 - **Traps:** `FailingFiles` in the test counts copies per file name, and the backup copy of a file is its first copy.
 - **Records:** DEC-112.1, HND-112.1.
+
+---
+
+### HND-196.1 — Faster CI builds for stacked PRs
+- **Date:** 2026-12-02
+- **Agent:** claude-code/opus-5.5/196
+- **Work:** PR #196 (no issue)
+- **Goal:** cut the time the human waits for checks while merging a stack one PR at a time (DEC-196.1).
+- **Result:** Done, awaiting review. The `build` and `bridge-benchmark` jobs compile one file per core; Windows builds through ccache (DEC-196.3). A PR stacked on another PR builds only `headless`, and `check_blockers.py` only warns for it, until it targets `main` (DEC-196.2, the human's choice).
+- **Files changed:** `.github/workflows/ci.yml`, `tools/check_blockers.py`, `docs/guidelines/git-workflow.md`, `docs/history/{decision-log,decision-index}.md`, this log.
+- **Verified:** the workflow parses as YAML; the matrix step gives 3 platforms for base `main` and 1 for another base; `check_ids.py`, `check_boot.py`, `check_md_links.py` pass. Diagnosis from the logs of runs 46957179058, 46957843929 and 46518025593 (a 15 to 35 minute gap after dozens of compiles started at once).
+- **Not verified:** the new job times until this PR's own CI runs (it changes `ci.yml`, so every build job runs).
+- **Next:** watch the first stack after merge: an upper PR's Windows/macOS result appears only after GitHub retargets it to `main`.
+- **Traps:** a bare `--parallel` means "unlimited" for make; always pass a number. Git Bash rewrites `/X` switches into paths unless `MSYS_NO_PATHCONV=1`.
+- **Records:** DEC-196.1, DEC-196.2, DEC-196.3, HND-196.1.

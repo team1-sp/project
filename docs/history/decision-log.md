@@ -1520,6 +1520,57 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `tools/check_boot.py`, `docs/agents/README.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** amends DEC-152.1 item 6 (the 50 KB budget).
+
+### DEC-196.1 — CI builds run one compile per core, and MSVC compiles a project's files in parallel
+- **Date:** 2026-12-02
+- **Status:** Accepted (carried by pull request #196, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (speed up the checks of stacked PRs), 2026-12-02   **Recorded by:** claude-code/opus-5.5/196
+- **Human's words:** "Is there a way to speed up github actions and checks workflow for stacks? I find myself waiting a lot for checks to pass when reviewing/merging stacks one-by-one."
+- **Context:** on stack #194 the macOS `build` job took 17 to 18 minutes whenever an editor file missed the compiler cache (main run 46957179058, PR run 46957843929), and 1 to 3 minutes otherwise. Its log shows every compile finished within a minute, then nothing for 15 minutes before the link. `cmake --build --parallel` with no number lets make start every file at once: 77 compilers started within two seconds on the 3-core, 7 GB `macos-latest` runner, so the runner ran out of memory and swapped. A run on 2026-11-30 (46518025593) stalled the same way for 35 minutes. Windows took 6 to 8 minutes because the Visual Studio generator compiles a project's files one at a time (`engine_tests` alone about 3 minutes).
+- **Options considered:** a fixed job count per core; `CMAKE_BUILD_PARALLEL_LEVEL`; for Windows, Ninja plus sccache (DEC-173.1 item 2) or MSVC's `/MP`.
+- **Decision:**
+  1. The `build` job passes the runner's core count to `cmake --build --parallel` (`sysctl -n hw.ncpu` on macOS, `NUMBER_OF_PROCESSORS` on Windows, `nproc` on Linux); `bridge-benchmark` passes `nproc`.
+  2. The Windows build step set `CL=-MP` (MSVC's `/MP`) on the PR's first runs, which took Windows from 6 to 8 minutes to 4m11 (run 46968870864); DEC-196.3 replaces it with the compiler cache and msbuild's `UseMultiToolTask`.
+- **Rationale:** a compile per core keeps a cache miss at normal compile speed instead of swapping.
+- **Consequences:** a cold macOS build should take minutes, not a quarter of an hour; the PR's own runs show the new times. Windows may use up to cores × cores compilers at once (msbuild projects × parallel files), which its 16 GB runner holds.
+- **Docs updated:** `.github/workflows/ci.yml`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-173.1 (compiler cache), DEC-029 (CI platforms).
+
+### DEC-196.2 — A PR stacked on another PR runs only the quick CI checks until it targets main
+- **Date:** 2026-12-02
+- **Status:** Accepted (carried by pull request #196, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger, 2026-12-02   **Recorded by:** claude-code/opus-5.5/196
+- **Human's words:** chose "Quick checks while stacked" when asked "Run only quick checks on PRs stacked on another PR?"
+- **Context:** each merge in a stack restarts CI on every PR above it (GitHub rebases or retargets them), and each run asks for a macOS runner. On stack #194 macOS jobs queued 5 to 10 minutes behind each other, ahead of the PR about to be merged. The upper PRs' Windows and macOS results are thrown away anyway when they rerun after the merge below. The `dependencies` job also failed on upper PRs whose blockers were the stories below them (US-28.3, US-28.4).
+- **Options considered:** quick checks while stacked; full checks on every PR.
+- **Decision:**
+  1. The `changes` job builds the `build` matrix: a pull request whose base is not the default branch gets only `headless`; every other run gets Windows, macOS and `headless`. All other jobs run as before.
+  2. GitHub retargets a stacked PR to `main` when the PR below merges; the `edited` (base change) or `synchronize` event starts a full run, so `ci-ok` on a PR that targets `main` always includes Windows and macOS.
+  3. `tools/check_blockers.py` reports open blockers as warnings and passes while the PR is stacked; it fails as before once the PR targets `main`.
+- **Rationale:** the human's choice; it frees the macOS runners for the PR being merged and keeps the full gate where the merge to `main` happens.
+- **Consequences:** an upper stack PR shows no Windows or macOS result until it reaches the bottom of the stack, so a platform-only break surfaces one merge later.
+- **Docs updated:** `.github/workflows/ci.yml`, `tools/check_blockers.py`, `guidelines/git-workflow.md` §3 and §4.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-158.1 (stacked PRs), DEC-196.1, DEC-029 (CI platforms).
+
+### DEC-196.3 — The Windows CI build uses ccache through the Visual Studio generator
+- **Date:** 2026-12-02
+- **Status:** Accepted (carried by pull request #196, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger, 2026-12-02   **Recorded by:** claude-code/opus-5.5/196
+- **Human's words:** asked "Is it also possible us to switch windows build in a way it can be cached", then "you can wait and add after seeing the current time".
+- **Context:** with `/MP` (DEC-196.1) the Windows job took 4m11 and was still the slowest; macOS with a warm cache took 2m34. DEC-173.1 item 2 left Windows uncached because the Visual Studio generator ignores compiler launchers.
+- **Options considered:** Ninja plus sccache or ccache with a CI-only generator; ccache behind the Visual Studio generator (ccache's documented `CLToolExe` setup).
+- **Decision:**
+  1. The Windows `build` job downloads ccache 4.11.3 (checked against its SHA-256), copies `ccache.exe` as `cl.exe`, and configures `windows-debug` with `CMAKE_VS_GLOBALS` `CLToolExe=cl.exe;CLToolPath=<that folder>;TrackFileAccess=false;UseMultiToolTask=true`, so msbuild calls ccache, which calls MSVC.
+  2. CI sets `CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded` (`/Z7`): each object holds its debug info, which ccache can store; a shared PDB (`/Zi`) cannot be cached.
+  3. `UseMultiToolTask` compiles a project's files in parallel and replaces `CL=-MP`, which hands MSVC several files per call that ccache cannot cache.
+  4. Windows uses the same cache steps as macOS and Ubuntu (`ccache-Windows-windows-debug-<sha>`, 500 MB).
+- **Rationale:** the generator, preset and build folder stay what developers use; only CI adds the cache settings.
+- **Consequences:** CI's Windows objects carry `/Z7` debug info while local builds use PDBs; the two only differ in where debug info lives. Another up to 500 MB of cache per push.
+- **Docs updated:** `.github/workflows/ci.yml`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-173.1 item 2, DEC-196.1 item 2.
 ### DEC-173.1 — CI compiles with ccache on macOS, Ubuntu and the bridge benchmark, and caches pip; Windows stays without a compiler cache
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by pull request #173, binding once a human merges it, DEC-052)

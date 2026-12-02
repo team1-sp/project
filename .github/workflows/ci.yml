@@ -25,8 +25,25 @@ jobs:
       build: ${{ steps.filter.outputs.build }}
       bridge: ${{ steps.filter.outputs.bridge }}
       python: ${{ steps.filter.outputs.python }}
+      build-matrix: ${{ steps.platforms.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Quick checks while stacked (DEC-196.2): a PR whose base is another PR's branch builds
+      # only `headless`. Windows and macOS run once it targets main: GitHub retargets it when the
+      # PR below merges (an `edited` or `synchronize` event), which starts a full run.
+      - id: platforms
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          full='[{"os":"windows-latest","preset":"windows-debug"},{"os":"macos-latest","preset":"macos-debug"},{"os":"ubuntu-latest","preset":"headless"}]'
+          quick='[{"os":"ubuntu-latest","preset":"headless"}]'
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            echo "::notice::Stacked on $BASE_REF: Windows and macOS builds run once this PR targets $DEFAULT_BRANCH."
+            echo "matrix={\"include\":$quick}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":$full}" >> "$GITHUB_OUTPUT"
+          fi
       - id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
@@ -159,14 +176,7 @@ jobs:
     if: needs.changes.outputs.build == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            preset: windows-debug
-          - os: macos-latest
-            preset: macos-debug
-          - os: ubuntu-latest
-            preset: headless
+      matrix: ${{ fromJSON(needs.changes.outputs.build-matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -181,23 +191,35 @@ jobs:
             build/${{ matrix.preset }}/_deps
             !build/${{ matrix.preset }}/_deps/*-build
           key: deps-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('cmake/Dependencies.cmake') }}
-      # Compiler cache (DEC-173.1): ccache on macOS and Ubuntu keeps compiled objects between
-      # runs, so a change rebuilds only the files it touches (our code and the dependencies).
-      # Each run restores the newest cache of its OS and preset (a PR also sees main's) and
-      # saves a new one under its commit. Windows is left out: the Visual Studio generator of
-      # windows-debug cannot use a compiler launcher, and that job is the fastest one.
+      # Compiler cache (DEC-173.1, DEC-196.3): ccache keeps compiled objects between runs, so a
+      # change rebuilds only the files it touches (our code and the dependencies). Each run
+      # restores the newest cache of its OS and preset (a PR also sees main's) and saves a new
+      # one under its commit. On Windows the Visual Studio generator stays: msbuild runs a copy of
+      # ccache.exe named cl.exe (CLToolExe/CLToolPath), and objects carry their own debug info
+      # (/Z7), which ccache can store; a shared PDB (/Zi) cannot be cached.
       - name: Install ccache
-        if: runner.os != 'Windows'
+        shell: bash
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
+          CCACHE_WINDOWS_ZIP: https://github.com/ccache/ccache/releases/download/v4.11.3/ccache-4.11.3-windows-x86_64.zip
+          CCACHE_WINDOWS_SHA256: bfd031cad091b7db7e68c3303be542b0f7fee7a3e716d76ec6f7e6c7ef4b3526
         run: |
-          if [ "$RUNNER_OS" = macOS ]; then
-            brew install ccache
-          else
-            sudo apt-get update
-            sudo apt-get install --yes ccache
-          fi
+          case "$RUNNER_OS" in
+            macOS) brew install ccache ;;
+            Windows)
+              curl -sSfL -o "$RUNNER_TEMP/ccache.zip" "$CCACHE_WINDOWS_ZIP"
+              echo "$CCACHE_WINDOWS_SHA256  $RUNNER_TEMP/ccache.zip" | sha256sum -c -
+              unzip -q -j "$RUNNER_TEMP/ccache.zip" '*/ccache.exe' -d "$RUNNER_TEMP/ccache"
+              cp "$RUNNER_TEMP/ccache/ccache.exe" "$RUNNER_TEMP/ccache/cl.exe"
+              cygpath -w "$RUNNER_TEMP/ccache" >> "$GITHUB_PATH"
+              echo "CCACHE_TOOL_DIR=$(cygpath -w "$RUNNER_TEMP/ccache")" >> "$GITHUB_ENV"
+              ;;
+            *)
+              sudo apt-get update
+              sudo apt-get install --yes ccache
+              ;;
+          esac
           {
             echo "CCACHE_DIR=${{ github.workspace }}/.ccache"
             echo "CCACHE_BASEDIR=${{ github.workspace }}"
@@ -205,28 +227,45 @@ jobs:
             echo "CCACHE_COMPRESS=1"
           } >> "$GITHUB_ENV"
       - name: Restore compiler cache
-        if: runner.os != 'Windows'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-${{ runner.os }}-${{ matrix.preset }}-${{ github.sha }}
           restore-keys: ccache-${{ runner.os }}-${{ matrix.preset }}-
+      # MSYS_NO_PATHCONV keeps Git Bash from rewriting MSVC switches such as /Z7 into paths.
       - name: Configure
         shell: bash
+        env:
+          MSYS_NO_PATHCONV: '1'
         run: |
-          launcher=()
-          if [ "$RUNNER_OS" != Windows ]; then
-            launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+          if [ "$RUNNER_OS" = Windows ]; then
+            # UseMultiToolTask compiles a project's files in parallel without /MP, which would
+            # hand ccache several files in one call (uncacheable).
+            cache=("-DCMAKE_VS_GLOBALS=CLToolExe=cl.exe;CLToolPath=$CCACHE_TOOL_DIR;TrackFileAccess=false;UseMultiToolTask=true"
+                   -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded)
+          else
+            cache=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
           fi
-          cmake --preset ${{ matrix.preset }} -DENGINE_WARNINGS_AS_ERRORS=ON "${launcher[@]}"
+          cmake --preset ${{ matrix.preset }} -DENGINE_WARNINGS_AS_ERRORS=ON "${cache[@]}"
+      # One compile per core (DEC-196.1). A bare `--parallel` lets make start every file at once:
+      # on the 3-core, 7 GB macOS runner a cold editor build started 77 compilers in two seconds
+      # and swapped for 15 minutes. On Windows, msbuild runs one project per core.
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }} --parallel
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS) jobs=$(sysctl -n hw.ncpu) ;;
+            Windows) jobs=$NUMBER_OF_PROCESSORS ;;
+            *) jobs=$(nproc) ;;
+          esac
+          cmake --build --preset ${{ matrix.preset }} --parallel "$jobs"
       - name: Compiler cache statistics
-        if: always() && runner.os != 'Windows'
+        if: always()
+        shell: bash
         run: ccache --show-stats
       # Saved before the tests, and also when the build fails, so the next push reuses what compiled.
       - name: Save compiler cache
-        if: always() && runner.os != 'Windows'
+        if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
@@ -306,7 +345,7 @@ jobs:
             -DAEGIS_WITH_GRPC_BRIDGE=ON \
             -DAEGIS_BUILD_BRIDGE_BENCHMARKS=ON \
             -DAEGIS_BRIDGE_PYTHON_EXECUTABLE="$(command -v python)"
-          cmake --build build/bridge-ci --parallel
+          cmake --build build/bridge-ci --parallel "$(nproc)"
       - name: Save compiler cache
         if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
