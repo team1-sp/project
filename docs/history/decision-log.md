@@ -1411,3 +1411,19 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `tools/check_boot.py`, `docs/agents/README.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** amends DEC-152.1 item 6 (the 50 KB budget).
+
+### DEC-196.1 — CI builds run one compile per core, and MSVC compiles a project's files in parallel
+- **Date:** 2026-12-02
+- **Status:** Accepted (carried by pull request #196, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (speed up the checks of stacked PRs), 2026-12-02   **Recorded by:** claude-code/opus-5.5/196
+- **Human's words:** "Is there a way to speed up github actions and checks workflow for stacks? I find myself waiting a lot for checks to pass when reviewing/merging stacks one-by-one."
+- **Context:** on stack #194 the macOS `build` job took 17 to 18 minutes whenever an editor file missed the compiler cache (main run 46957179058, PR run 46957843929), and 1 to 3 minutes otherwise. Its log shows every compile finished within a minute, then nothing for 15 minutes before the link. `cmake --build --parallel` with no number lets make start every file at once: 77 compilers started within two seconds on the 3-core, 7 GB `macos-latest` runner, so the runner ran out of memory and swapped. A run on 2026-11-30 (46518025593) stalled the same way for 35 minutes. Windows took 6 to 8 minutes because the Visual Studio generator compiles a project's files one at a time (`engine_tests` alone about 3 minutes).
+- **Options considered:** a fixed job count per core; `CMAKE_BUILD_PARALLEL_LEVEL`; for Windows, Ninja plus sccache (DEC-173.1 item 2) or MSVC's `/MP`.
+- **Decision:**
+  1. The `build` job passes the runner's core count to `cmake --build --parallel` (`sysctl -n hw.ncpu` on macOS, `NUMBER_OF_PROCESSORS` on Windows, `nproc` on Linux); `bridge-benchmark` passes `nproc`.
+  2. The Windows build step sets `CL=/MP`, so MSVC compiles the files of each project side by side. The presets developers use do not change.
+- **Rationale:** a compile per core keeps a cache miss at normal compile speed instead of swapping; `/MP` is one environment variable, where Ninja plus sccache needs a CI-only preset and different debug-info flags.
+- **Consequences:** a cold macOS build should take minutes, not a quarter of an hour; the PR's own runs show the new times. Windows may use up to cores × cores compilers at once (msbuild projects × `/MP`), which its 16 GB runner holds.
+- **Docs updated:** `.github/workflows/ci.yml`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-173.1 (compiler cache), DEC-029 (CI platforms).

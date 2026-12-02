@@ -153,3 +153,18 @@
 - **Next:** the waiting story pull requests (US-2.8, US-2.12, US-5.1, US-6.1, US-6.2) merge `main` and open.
 - **Traps:** the index still grows with every decision; see DEC-166.1 for what to do when the budget fills again.
 - **Records:** DEC-166.1, HND-166.1.
+
+---
+
+### HND-196.1 — Faster CI builds for stacked PRs
+- **Date:** 2026-12-02
+- **Agent:** claude-code/opus-5.5/196
+- **Work:** PR #196 (no issue)
+- **Goal:** cut the time the human waits for checks while merging a stack one PR at a time (DEC-196.1).
+- **Result:** Done, awaiting review. The `build` and `bridge-benchmark` jobs compile one file per core; the Windows build sets `CL=/MP`.
+- **Files changed:** `.github/workflows/ci.yml`, `docs/history/{decision-log,decision-index}.md`, this log.
+- **Verified:** the workflow parses as YAML; `check_ids.py`, `check_boot.py`, `check_md_links.py` pass. Diagnosis from the logs of runs 46957179058, 46957843929 and 46518025593 (a 15 to 35 minute gap after dozens of compiles started at once).
+- **Not verified:** the new job times until this PR's own CI runs (it changes `ci.yml`, so every build job runs).
+- **Next:** stacked PRs still wait for macOS runners when a merge restarts CI on the whole stack; the human was asked whether PRs whose base is another PR's branch should run only the quick checks.
+- **Traps:** a bare `--parallel` means "unlimited" for make; always pass a number.
+- **Records:** DEC-196.1, HND-196.1.

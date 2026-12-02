@@ -179,8 +179,21 @@ jobs:
           key: deps-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('cmake/Dependencies.cmake') }}
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DENGINE_WARNINGS_AS_ERRORS=ON
+      # One compile per core (DEC-196.1). A bare `--parallel` lets make start every file at once:
+      # on the 3-core, 7 GB macOS runner a cold editor build started 77 compilers in two seconds
+      # and swapped for 15 minutes. On Windows, msbuild already runs one project per core, and
+      # CL=/MP lets MSVC compile a project's files side by side instead of one after another.
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }} --parallel
+        shell: bash
+        env:
+          CL: ${{ runner.os == 'Windows' && '/MP' || '' }}
+        run: |
+          case "$RUNNER_OS" in
+            macOS) jobs=$(sysctl -n hw.ncpu) ;;
+            Windows) jobs=$NUMBER_OF_PROCESSORS ;;
+            *) jobs=$(nproc) ;;
+          esac
+          cmake --build --preset ${{ matrix.preset }} --parallel "$jobs"
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
@@ -236,7 +249,7 @@ jobs:
             -DAEGIS_WITH_GRPC_BRIDGE=ON \
             -DAEGIS_BUILD_BRIDGE_BENCHMARKS=ON \
             -DAEGIS_BRIDGE_PYTHON_EXECUTABLE="$(command -v python)"
-          cmake --build build/bridge-ci --parallel
+          cmake --build build/bridge-ci --parallel "$(nproc)"
       - name: Test bridge request/reply and concurrency
         run: ctest --test-dir build/bridge-ci --output-on-failure
 

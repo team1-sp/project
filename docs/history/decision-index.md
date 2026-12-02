@@ -99,6 +99,7 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 
 what "LLM-instructive components" means concretely (Q-013, deferred by the human) · license · GitHub access, visibility and branch protection (see Q-014) · reference hardware for the performance targets · telemetry file format (Proposed in design doc, not yet decided). See `agents/state/open-questions.md`.
 | DEC-166.1 | Agent boot budget is 60 KB | Accepted | 2026-12-01 |
+| DEC-196.1 | CI builds run one compile per core; MSVC compiles a project's files in parallel (/MP) | Accepted | 2026-12-02 |
 
 ## Archived
 
