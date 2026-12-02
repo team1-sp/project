@@ -224,6 +224,6 @@
 - **Verified:** see the PR.
 - **Not verified:** the story sync creating its issue (runs after the change is applied on main).
 - **Repo state:** pushed; draft PR.
-- **Next:** the human confirms the button's place (menu bar vs a custom title bar) and edits SRS-A/SRS-B. US-2.7 (in part) for the demo may be added to this file once the human decides.
+- **Next:** the human edits SRS-A/SRS-B. No new button: the title bar's Maximize button works once the window is resizable. US-2.7 (in part) for the demo may be added to this file once the human decides.
 - **Traps:** merge #195 first (merge commit, DEC-158.1).
 - **Records:** DEC-197.1, HND-197.1.
