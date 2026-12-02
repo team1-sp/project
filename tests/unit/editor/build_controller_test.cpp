@@ -227,3 +227,39 @@ TEST_F(BuildControllerTest, Cancel_ChangesNothing) {
 }
 
 } // namespace
+
+// US-15.2: File > Build and Run (srs.fr.15.14).
+namespace {
+
+using BuildFromMenuTest = BuildControllerTest;
+
+TEST_F(BuildFromMenuTest, HasSceneInBuild_NeedsATickedScene) {
+    EXPECT_FALSE(controller_->hasSceneInBuild());
+    saveScene("Level1.scene");
+    controller_->addOpenScene();
+    EXPECT_TRUE(controller_->hasSceneInBuild());
+    controller_->setIncluded(0, false);
+    EXPECT_FALSE(controller_->hasSceneInBuild());
+}
+
+TEST_F(BuildFromMenuTest, BuildAndRunFromMenu_BuildsWithTheLastSettingsAndStartsTheGame) {
+    readyToBuild();
+    makeController(); // a later Editor session: the last settings are read back
+
+    controller_->buildAndRunFromMenu();
+
+    EXPECT_FALSE(controller_->isDialogOpen());
+    EXPECT_EQ(launcher_.started, (std::vector<std::filesystem::path>{builtExe()}));
+}
+
+TEST_F(BuildFromMenuTest, BuildAndRunFromMenu_NoOutputFolder_OpensBuildSettings) {
+    saveScene("Level1.scene");
+    controller_->addOpenScene();
+
+    controller_->buildAndRunFromMenu();
+
+    EXPECT_TRUE(controller_->isDialogOpen());
+    EXPECT_FALSE(controller_->lastResult());
+}
+
+} // namespace

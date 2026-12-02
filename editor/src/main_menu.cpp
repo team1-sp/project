@@ -94,6 +94,15 @@ Menu fileMenu(IEditorActions& actions) {
     saveAs.command.enabled = canSave;
     saveAs.command.run = [&actions] { actions.saveSceneAs(); };
 
+    // srs.fr.15.13, 15.14.
+    MenuEntry buildSettings = notBuilt("Build Settings...", ctrlShift(Key::B), true);
+    buildSettings.command.enabled = [&actions] { return actions.canOpenBuildSettings(); };
+    buildSettings.command.run = [&actions] { actions.openBuildSettings(); };
+
+    MenuEntry buildAndRun = notBuilt("Build and Run", ctrl(Key::B));
+    buildAndRun.command.enabled = [&actions] { return actions.canBuildAndRun(); };
+    buildAndRun.command.run = [&actions] { actions.buildAndRun(); };
+
     return Menu{"File",
                 {
                     std::move(newScene),
@@ -104,8 +113,8 @@ Menu fileMenu(IEditorActions& actions) {
                     std::move(saveAs),
                     notBuilt("New Project...", std::nullopt, true),
                     notBuilt("Open Project..."),
-                    notBuilt("Build Settings...", ctrlShift(Key::B), true),
-                    notBuilt("Build and Run", ctrl(Key::B)),
+                    std::move(buildSettings),
+                    std::move(buildAndRun),
                     std::move(exit),
                 }};
 }

@@ -460,3 +460,52 @@ TEST(MainMenuTest, EntityCreateItems_FollowSceneAndCreate) {
     EXPECT_EQ(actions.calls, (std::vector<std::string>{"create Create Empty", "create Circle",
                                                        "create Objective"}));
 }
+
+// US-15.2: File > Build Settings... and Build and Run (srs.fr.15.13, 15.14).
+namespace {
+
+class BuildActions final : public editor::IEditorActions {
+public:
+    void exit() override {}
+    [[nodiscard]] bool canOpenBuildSettings() const override { return projectOpen; }
+    void openBuildSettings() override { calls.push_back("build settings"); }
+    [[nodiscard]] bool canBuildAndRun() const override { return sceneInBuild; }
+    void buildAndRun() override { calls.push_back("build and run"); }
+    void showPanel(Panel /*panel*/) override {}
+    void openAssistant() override {}
+    void toggleAssistant() override {}
+    [[nodiscard]] bool canAskAboutSelection() const override { return false; }
+    void askAboutSelection() override {}
+    [[nodiscard]] bool canDiagnoseLastRun() const override { return false; }
+    void diagnoseLastRun() override {}
+    void openAiPrivacySettings() override {}
+
+    std::vector<std::string> calls;
+    bool projectOpen = false;
+    bool sceneInBuild = false;
+};
+
+} // namespace
+
+TEST(MainMenuTest, BuildCommands_FollowProjectAndBuildSettings) {
+    BuildActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<MenuEntry>& file = menuTitled(menus, "File").entries;
+    const editor::Command& settings = entryLabelled(file, "Build Settings...").command;
+    const editor::Command& buildAndRun = entryLabelled(file, "Build and Run").command;
+
+    EXPECT_FALSE(settings.isEnabled());
+    EXPECT_FALSE(buildAndRun.isEnabled());
+    actions.projectOpen = true;
+    EXPECT_TRUE(settings.isEnabled());
+    EXPECT_FALSE(buildAndRun.isEnabled()); // no scene in the build yet
+    actions.sceneInBuild = true;
+    EXPECT_TRUE(buildAndRun.isEnabled());
+
+    settings.run();
+    buildAndRun.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"build settings", "build and run"}));
+    EXPECT_EQ(editor::shortcutText(*settings.shortcut, Platform::Windows), "Ctrl+Shift+B");
+    EXPECT_EQ(editor::shortcutText(*buildAndRun.shortcut, Platform::Windows), "Ctrl+B");
+    EXPECT_EQ(editor::shortcutText(*buildAndRun.shortcut, Platform::MacOS), "Cmd+B");
+}
