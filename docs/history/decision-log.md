@@ -1865,3 +1865,19 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-109.1; srs.fr.15.13, 15.14, 28.7 to 28.9.
+
+### DEC-197.1 — Fullscreen for the Editor's main window (new story at the end of EP-14, Increment 1)
+- **Date:** 2026-12-02
+- **Status:** Accepted (decided in the conversation; binding once a human merges PR #197, DEC-052)
+- **Decided by:** Işık Dönger (in the conversation "Project and prototype scope changes", 2026-12-02)   **Recorded by:** claude-code/opus-5.5/scope
+- **Human's words:** "When will the fullscreen functionality will be added?" then "I meant the editor." and "I want F11 and also fullscreen button of the app, in the right corner with minimize and close button."
+- **Context:** no requirement makes the Editor's main window fullscreen. srs.fr.14.17 maximizes one panel, srs.fr.20.5 maximizes the Game view on Play, and srs.fr.27.23 is the built game's setting. The engine opens a window fullscreen only at start (`WindowConfig::fullscreen`, US-1.2), so switching while running needs a small window function.
+- **Decision:**
+  1. A new story at the end of EP-14, "Fullscreen main window", 2 points, milestone Increment 1 (changes/197.md, RC-197.1 to RC-197.4): F11 and a Fullscreen button switch the main window between windowed and borderless fullscreen, keeping layout, scenes and Play mode.
+  2. The button sits at the right end of the Editor's menu bar. The minimize and close buttons belong to the Windows title bar, which the Editor does not draw; a button inside it needs a custom-drawn title bar (dragging, resizing, snapping), and the title bar is gone in fullscreen, where the button must still be reachable. To be confirmed by the human; a custom title bar would be its own story of about 5 points.
+  3. F11 works in Play mode too and never reaches the game; the Editor always starts windowed.
+- **Rationale:** the user asked for it; it is small and fits the remaining Increment 1 capacity.
+- **Consequences:** the story sync creates its issue after the change is applied (Issue `new` in stories.md); Increment 1 grows by 2 points.
+- **Docs updated:** `requirements/changes/197.md` (new).
+- **Course documents affected (for humans):** SRS-A (EP-14 stories and requirements) and SRS-B (Increment 1 story list and points). The human edits them.
+- **Supersedes / Related:** srs.fr.14.17, 14.41, 20.5, 27.23; US-1.2; DEC-195.2.

@@ -125,6 +125,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-195.3 | `sync_stories.py` syncs story and epic issues with the files after merges | Accepted | 2026-12-02 |
 | DEC-195.4 | Stories may be added and removed from the docs repo too | Accepted | 2026-12-02 |
 | DEC-125.1 | US-15.2: File menu Build Settings... and Build and Run (no output folder: opens the dialog); no build in Play mode | Accepted | 2026-12-01 |
+| DEC-197.1 | New story "Fullscreen main window" (F11 + menu-bar button), EP-14, Increment 1, 2 SP | Accepted | 2026-12-02 |
 
 ## Archived
 

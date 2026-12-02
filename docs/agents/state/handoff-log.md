@@ -214,3 +214,16 @@
 - **Next:** US-28.2 (progress dialog) is stacked on this branch.
 - **Traps:** under Xvfb (no window manager) the first click after a GTK dialog closes is lost; click once elsewhere first.
 - **Records:** DEC-125.1, HND-125.1.
+### HND-197.1 — Scope change: fullscreen for the Editor's main window
+- **Date:** 2026-12-02
+- **Agent:** claude-code/opus-5.5/scope
+- **Work:** PR #197 (no issue), branch `ci/196-editor-fullscreen-scope` (opened as #197: #196 was taken), stacked on #195
+- **Goal:** record the user's scope change as a story change file (DEC-197.1), using the story workflow of #195.
+- **Result:** Done, awaiting review. `requirements/changes/197.md` adds the story "Fullscreen main window" at the end of EP-14 (2 points, Increment 1).
+- **Files changed:** `docs/requirements/changes/197.md`, decision log and index, this log.
+- **Verified:** see the PR.
+- **Not verified:** the story sync creating its issue (runs after the change is applied on main).
+- **Repo state:** pushed; draft PR.
+- **Next:** the human confirms the button's place (menu bar vs a custom title bar) and edits SRS-A/SRS-B. US-2.7 (in part) for the demo may be added to this file once the human decides.
+- **Traps:** merge #195 first (merge commit, DEC-158.1).
+- **Records:** DEC-197.1, HND-197.1.
