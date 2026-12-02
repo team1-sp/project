@@ -162,3 +162,15 @@ Non-functional requirements moved to `non-functional/internal-quality.md` (DEC-1
 | srs.fr.2.128 | srs.fr.2.129 |
 
 Applied change files: #89, #94, #160.
+
+## 2026-12-02
+
+| Old | New |
+| --- | --- |
+| srs.fr.14.rc197x1 | srs.fr.14.42 |
+| srs.fr.14.rc197x2 | srs.fr.14.43 |
+| srs.fr.14.rc197x3 | srs.fr.14.44 |
+| srs.fr.14.rc197x4 | srs.fr.14.45 |
+| US-14.new1971 | US-14.7 |
+
+Applied change files: #197.
