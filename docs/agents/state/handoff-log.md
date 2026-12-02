@@ -201,3 +201,16 @@
 - **Next:** the user applies the docs-repository patch for DEC-195.4. After the first sync, check a renamed issue and an epic's "Later stories".
 - **Traps:** the sync puts back issue text edited on GitHub. A removed story's id is reused by the next story, so never cite a story id in history without its date.
 - **Records:** DEC-195.1 to DEC-195.4, HND-195.1.
+### HND-125.1 — US-15.2: File ▸ Build Settings… and Build and Run
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-15.2
+- **Work:** #125 (US-15.2, in part) on `feat/us-15.2-build-from-file-menu`, stacked on US-28.1 (#109)
+- **Goal:** srs.fr.15.13, 15.14.
+- **Result:** Done, awaiting review (DEC-125.1). File ▸ Build Settings... (Ctrl+Shift+B) and Build and Run (Ctrl+B) through `IEditorActions`; `BuildController::hasSceneInBuild`/`buildAndRunFromMenu`; no build during Play mode.
+- **Files changed:** `editor/` (`main_menu.*`, `build_controller.*`, `main_window_view.*`), tests (`main_menu_test.cpp`, `build_controller_test.cpp`), `design/game-build.md`, decision log and index.
+- **Verified:** Linux GCC 13 Debug with raylib: build clean, all `engine_tests` pass (4 new). Under Xvfb with a project holding `Assets/Level1.scene` (Camera + Box): File showed Build Settings... enabled and Build and Run disabled; Ctrl+Shift+B opened the dialog; Add Open Scene listed `Assets/Level1.scene` as 0; Development build ticked; Browse... (GTK folder picker, Ctrl+L + path) set the folder; Build and Run wrote `My Game`, `Data/game.json`, `Data/Assets/Level1.scene` and started the game, which drew the Box placeholder with the stats overlay.
+- **Not verified:** MSVC, Apple Clang (CI); the Windows console and message box of the player.
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-28.2 (progress dialog) is stacked on this branch.
+- **Traps:** under Xvfb (no window manager) the first click after a GTK dialog closes is lost; click once elsewhere first.
+- **Records:** DEC-125.1, HND-125.1.

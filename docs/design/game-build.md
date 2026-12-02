@@ -52,10 +52,13 @@ The output folder of a build holds:
 
 `BuildController` (`editor/build_controller.hpp`) is the window-free side of the Build Settings dialog (F-06): Add Open Scene (saving a never-saved scene first, srs.fr.28.3), Browse… (`IFolderDialog`, nativefiledialog-extended's folder picker), Build and Build and Run (enabled per srs.fr.28.7), and the Save and Build / Build Saved Version / Cancel question when something is unsaved (srs.fr.28.8; Save and Build saves as step 1 of srs.fr.29.21 says). Build and Run starts the built game with `IProcessLauncher` (srs.fr.28.9).
 
+File ▸ Build Settings... (Ctrl+Shift+B) opens the dialog while a project is open; File ▸ Build and Run (Ctrl+B) builds with the stored settings and starts the game while a scene is ticked, or opens Build Settings when no output folder is set yet (US-15.2, DEC-125.1). No build starts during Play mode.
+
 In US-28.1 the build writes straight into the output folder and reports its result in a toast. US-28.2 adds the progress dialog, US-28.3 the staging folder and manifest, US-28.4 the put-back on a failed publish.
 
 ## Change table
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-01 | File menu entry points (US-15.2, DEC-125.1) | claude-code/opus-5.5/us-15.2 |
 | 2026-12-01 | Created: Aegis player, game package, build settings, building (US-28.1, DEC-109.1) | claude-code/opus-5.5/us-28.1 |

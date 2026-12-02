@@ -1850,3 +1850,18 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `requirements/README.md`; docs repository `AGENTS.md` and `tools/propose_to_project.py` (patch).
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** extends DEC-152.4; DEC-195.2.
+### DEC-125.1 — US-15.2 opens Build Settings and runs Build and Run from the File menu; no build during Play mode
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-15.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for the US-28.x / US-15.2 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-15.2
+- **Human's words:** "I want you to start working on my remaining task in product backlog and work on them in parallel and in a stack. US-28.1/28.2/28.3/28.4/15.2."
+- **Context:** srs.fr.15.13 and 15.14 (#125, the Increment 1 part of US-15.2) put Build Settings... (Ctrl+Shift+B) and Build and Run (Ctrl+B) in the File menu. srs.fr.15.14 says "build with the last build settings", which needs an output folder that a first build may not have yet; a build during Play mode could save Play mode's state through Save and Build.
+- **Decision:**
+  1. File ▸ Build Settings... is enabled while a project is open and opens the F-06 window of DEC-109.1.
+  2. File ▸ Build and Run is enabled while at least one scene is ticked in the build. It builds with the stored settings and starts the game; when no output folder is set yet, it opens Build Settings instead, so the user can choose one.
+  3. Build and Run and the dialog's Build buttons are disabled during Play mode (the dialog says "Stop Play mode to build."), because a build reads the saved files and Save and Build must not save Play mode's state.
+- **Rationale:** the smallest reading of srs.fr.15.14 that never fails silently on a first build, and the Unity behaviour (no build in Play mode).
+- **Consequences:** none for other stories; US-28.2 replaces the result toast with the F-12 dialog for both entry points.
+- **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-109.1; srs.fr.15.13, 15.14, 28.7 to 28.9.
