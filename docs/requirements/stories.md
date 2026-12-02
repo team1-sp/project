@@ -25,7 +25,7 @@ A later story (no issue) is a checklist line in its epic issue's "Later stories"
 | US-2.4 | 3 | Increment 1 | #49 | all |
 | US-2.5 | 5 | — | — | all |
 | US-2.6 | 8 | — | — | all |
-| US-2.7 | 5 | — | — | all |
+| US-2.7 | 5 | Increment 1 | new | all |
 | US-2.8 | 5 | Increment 1 | #50 | all |
 | US-2.9 | 5 | — | — | all |
 | US-2.10 | 5 | — | — | all |

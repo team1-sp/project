@@ -1881,6 +1881,21 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `requirements/changes/197.md` (new).
 - **Course documents affected (for humans):** SRS-A (EP-14 stories and requirements) and SRS-B (Increment 1 story list and points). The human edits them.
 - **Supersedes / Related:** srs.fr.14.17, 14.41, 20.5, 27.23; US-1.2; DEC-195.2.
+### DEC-197.2 — US-2.7 (custom component and system types) joins Increment 1, with a demo script
+- **Date:** 2026-12-02
+- **Status:** Accepted (decided in the conversation; binding once a human merges PR #197, DEC-052)
+- **Decided by:** Işık Dönger (in the conversation "Project and prototype scope changes", 2026-12-01 and 2026-12-02)   **Recorded by:** claude-code/opus-5.5/scope
+- **Human's words:** "I would like to know what pulling US-2.7 would cost. Because our milestone is already at %68 done." then "I need to be able to show it in demo with a minimal script that moves a object back and forth between two edges of the screen. We are way ahead and both members for this part of the project is avaliable. So effort is not a worry."
+- **Context:** Increment 1 left US-2.7 out, so the demo's gameplay was planned as C++ systems compiled into the Editor through `addGameplay()`. The registration checks of srs.fr.2.38 and 2.39 already exist (`TypeRegistry::finalize`, `SystemScheduler::add`), `MissingComponent` keeps data of unknown types, and ecs-api-design.md D-7 already plans for project-script DLLs. What is missing is loading code from the project folder, reloading it after a rebuild and moving field values (srs.fr.2.40, 2.41).
+- **Decision:**
+  1. US-2.7, all of it (srs.fr.2.36 to 2.41, 5 points), moves to Increment 1 (stories.md: milestone Increment 1, Issue `new`; the story sync creates the issue).
+  2. Project scripts are C++ built into a library in the project folder that the Editor loads; its entry point registers the project's component and system types (gameplay systems through `addGameplay()`).
+  3. The demo shows it with a minimal project script: a gameplay system that moves an entity back and forth between the left and right edges of the screen. US-12.2's rules may then be written the same way.
+- **Rationale:** a Unity-like way to add game logic is what the demo should show, and the team has the capacity (Increment 1 was about 68% done on 2026-12-01).
+- **Consequences:** Increment 1 grows by 5 points. srs.fr.2.40 points to srs.fr.2.100 (US-2.22, no reload during a run); the implementation keeps reloads out of Play mode, and US-2.22 itself stays a later story. Estimated cost (2026-12-01): about 3 to 4 points of work for loading alone, about 8 to 11 for the whole story with reload and field migration; the main risk is building the library with the same compiler and settings as the Editor, since the engine libraries are static.
+- **Docs updated:** `requirements/stories.md` (US-2.7 row).
+- **Course documents affected (for humans):** SRS-B (Increment 1 story list and points). The human edits it.
+- **Supersedes / Related:** srs.fr.2.36 to 2.41, 2.100; US-12.2, US-2.22; DEC-195.1; ecs-api-design.md D-7.
 ### DEC-110.1 — US-28.2 runs a build on a background thread with a progress dialog; cancel works until publish starts
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by the US-28.2 pull request, binding once a human merges it, DEC-052)

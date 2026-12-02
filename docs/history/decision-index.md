@@ -126,6 +126,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-195.4 | Stories may be added and removed from the docs repo too | Accepted | 2026-12-02 |
 | DEC-125.1 | US-15.2: File menu Build Settings... and Build and Run (no output folder: opens the dialog); no build in Play mode | Accepted | 2026-12-01 |
 | DEC-197.1 | New story "Fullscreen main window" (title-bar Maximize works, F11), EP-14, Increment 1, 2 SP | Accepted | 2026-12-02 |
+| DEC-197.2 | US-2.7 (project-script component and system types) joins Increment 1; demo script moves an entity | Accepted | 2026-12-02 |
 | DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 | DEC-111.1 | US-28.3: aegis-build.json manifest; replace only listed files; else fail | Accepted | 2026-12-01 |
 | DEC-112.1 | US-28.4: back up to Temp/Build/Backup; failed copy puts it back; else incomplete | Accepted | 2026-12-01 |

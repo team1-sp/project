@@ -126,19 +126,19 @@
 - **Next:** US-28.2 (progress dialog) is stacked on this branch.
 - **Traps:** under Xvfb (no window manager) the first click after a GTK dialog closes is lost; click once elsewhere first.
 - **Records:** DEC-125.1, HND-125.1.
-### HND-197.1 — Scope change: fullscreen for the Editor's main window
+### HND-197.1 — Scope changes: Editor fullscreen and US-2.7 in Increment 1
 - **Date:** 2026-12-02
 - **Agent:** claude-code/opus-5.5/scope
 - **Work:** PR #197 (no issue), branch `ci/196-editor-fullscreen-scope` (opened as #197: #196 was taken), stacked on #195
-- **Goal:** record the user's scope change as a story change file (DEC-197.1), using the story workflow of #195.
-- **Result:** Done, awaiting review. `requirements/changes/197.md` adds the story "Fullscreen main window" at the end of EP-14 (2 points, Increment 1).
-- **Files changed:** `docs/requirements/changes/197.md`, decision log and index, this log.
+- **Goal:** record the user's scope changes with the story workflow of #195: Editor fullscreen (DEC-197.1) and US-2.7 in Increment 1 (DEC-197.2).
+- **Result:** Done, awaiting review. `requirements/changes/197.md` adds the story "Fullscreen main window" at the end of EP-14 (2 points, Increment 1); `requirements/stories.md` plans US-2.7 for Increment 1 (Issue `new`).
+- **Files changed:** `docs/requirements/changes/197.md`, `docs/requirements/stories.md`, decision log and index, this log.
 - **Verified:** see the PR.
 - **Not verified:** the story sync creating its issue (runs after the change is applied on main).
 - **Repo state:** pushed; draft PR.
-- **Next:** the human edits SRS-A/SRS-B. No new button: the title bar's Maximize button works once the window is resizable. US-2.7 (in part) for the demo may be added to this file once the human decides.
+- **Next:** the human edits SRS-A/SRS-B. No new button: the title bar's Maximize button works once the window is resizable. US-2.7 is built with a demo script that moves an entity between the screen edges.
 - **Traps:** merge #195 first (merge commit, DEC-158.1).
-- **Records:** DEC-197.1, HND-197.1.
+- **Records:** DEC-197.1, DEC-197.2, HND-197.1.
 
 ### HND-110.1 — US-28.2: build progress, log, cancel and result buttons
 - **Date:** 2026-12-01
