@@ -142,6 +142,20 @@
 - **Traps:** an output folder written by a US-28.1/28.2 build has no manifest, so the next build fails on its files until they are deleted (intended, DEC-111.1 point 2).
 - **Records:** DEC-111.1, HND-111.1.
 
+### HND-112.1 — US-28.4: put the previous build back when the copy fails
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-28.4
+- **Work:** #112 (US-28.4) on `feat/us-28.4-publish-rollback`, stacked on US-28.3 (#111)
+- **Goal:** srs.fr.28.18.
+- **Result:** Done, awaiting review (DEC-112.1). `publishBuild(PublishFolders, files, onFile, IOutputFiles&)` backs up, records each change and puts it back on failure; `buildBackupFolder()` = `Temp/Build/Backup`.
+- **Files changed:** `editor/` (`build_output.*`, `game_build.*`), tests (`build_output_test.cpp`), `design/game-build.md`, decision log and index.
+- **Verified:** Linux GCC 13 Debug with raylib: build clean, all 726 `engine_tests` pass (5 new `PublishRollbackTest`: failure part way, first copy fails, backup fails, put-back fails, locked executable).
+- **Not verified:** a real locked executable on Windows (the PR's hand test covers it); MSVC, Apple Clang (CI).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** the US-28.x / US-15.2 stack is complete; review and merge bottom up.
+- **Traps:** `FailingFiles` in the test counts copies per file name, and the backup copy of a file is its first copy.
+- **Records:** DEC-112.1, HND-112.1.
+
 ---
 
 ### HND-196.1 — Faster CI builds for stacked PRs
@@ -156,16 +170,3 @@
 - **Next:** watch the first stack after merge: an upper PR's Windows/macOS result appears only after GitHub retargets it to `main`.
 - **Traps:** a bare `--parallel` means "unlimited" for make; always pass a number. Git Bash rewrites `/X` switches into paths unless `MSYS_NO_PATHCONV=1`.
 - **Records:** DEC-196.1, DEC-196.2, DEC-196.3, HND-196.1.
-### HND-112.1 — US-28.4: put the previous build back when the copy fails
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-28.4
-- **Work:** #112 (US-28.4) on `feat/us-28.4-publish-rollback`, stacked on US-28.3 (#111)
-- **Goal:** srs.fr.28.18.
-- **Result:** Done, awaiting review (DEC-112.1). `publishBuild(PublishFolders, files, onFile, IOutputFiles&)` backs up, records each change and puts it back on failure; `buildBackupFolder()` = `Temp/Build/Backup`.
-- **Files changed:** `editor/` (`build_output.*`, `game_build.*`), tests (`build_output_test.cpp`), `design/game-build.md`, decision log and index.
-- **Verified:** Linux GCC 13 Debug with raylib: build clean, all 726 `engine_tests` pass (5 new `PublishRollbackTest`: failure part way, first copy fails, backup fails, put-back fails, locked executable).
-- **Not verified:** a real locked executable on Windows (the PR's hand test covers it); MSVC, Apple Clang (CI).
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** the US-28.x / US-15.2 stack is complete; review and merge bottom up.
-- **Traps:** `FailingFiles` in the test counts copies per file name, and the backup copy of a file is its first copy.
-- **Records:** DEC-112.1, HND-112.1.
