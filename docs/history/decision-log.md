@@ -1386,6 +1386,19 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Revisit when:** stacks become rare enough that the reminder is noise, or GitHub lets a ruleset pick the merge method per PR.
 - **Supersedes / Related:** refines DEC-032 (squash-only `main`) and DEC-055 (merge conflicts).
 
+### DEC-160.1 — The run mode with a window is called "windowed mode" in the requirements
+- **Date:** 2026-11-24
+- **Status:** Accepted (decided in the conversation; carried by PR #160, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (saved point, 2026-11-17; asked for in the project chat, 2026-11-24)   **Recorded by:** claude-code/srs-v2 thread
+- **Human's words:** "I want you to add it to requirement change md." (project chat, 2026-11-24, about this rename and the srs.fr.14.15 rewording of DEC-065)
+- **Context:** the requirements call the run mode that opens a window and runs render frames "normal mode", against headless mode. The word says nothing about what the mode is. "Editor mode" was rejected, because exported games and the sandbox run in this mode too.
+- **Decision:** the requirements say "windowed mode" (and "windowed-mode") instead of "normal mode"; the Editor's mode switch offers Windowed and Headless. The change is queued in `requirements/changes/160.md` (srs.fr.1.1, 1.3, 1.7, 1.9, 1.10, 1.14, 4.1, 4.10, 4.20, 5.5, 5.7, 5.11, 5.13, 7.6, 17.9, 17.19) with the srs.fr.14.15 rewording of DEC-065, and the render frame convention in `requirements/conventions.md` and the story sentences of US-1.3, US-5.4 and US-7.1 are reworded now (a change file holds requirement lines only).
+- **Rationale:** names the mode by what it does, and fits every host that runs it.
+- **Consequences:** code, architecture docs and UI frames still say "normal mode" / "Normal" until a follow-up renames them (for example `Application` comments and the B-frames' mode switch).
+- **Docs updated:** `requirements/changes/160.md`, `requirements/conventions.md`, `requirements/README.md` (example), `requirements/functional/ep-01-…`, `ep-05-…`, `ep-07-…` (story sentences), `history/decision-log.md`, `history/decision-index.md`.
+- **Course documents affected (for humans):** SRS A 6.1 (the listed ids, the three story sentences and the Conventions), through the next docs sync.
+- **Revisit when:** a third run mode with a window is added.
+- **Supersedes / Related:** DEC-065, DEC-153.1.
 ### DEC-53.1 — Physics bodies are created without shapes; the ECS link lives in `engine/physics-sync`
 - **Date:** 2026-11-26
 - **Status:** Accepted (decided in the conversation; carried by the US-3.1 PR, binding once a human merges it, DEC-052)
@@ -1398,6 +1411,102 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/physics-adapter-design.md`, `design/ecs-design.md`, `guidelines/repository-structure.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** refines DEC-049 (the interface); DEC-003, DEC-041.
 
+### DEC-49.1 — US-2.4 saves and loads scenes as JSON `.scene` files with nlohmann/json, in `engine/scene`
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-2.4 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-2.4) for items 1 to 3, 2026-11-23 and 2026-11-30; the reviewer of the US-2.4 pull request for items 4 to 6   **Recorded by:** claude-code/opus-5.5/us-2.4
+- **Human's words:** asked for the scene file format, he chose "JSON + nlohmann/json"; asked where the code goes, "Yeni engine/scene hedefi" (a new engine/scene target); asked what saving a scene writes, "O sahnenin varlıkları" (the entities of that scene).
+- **Context:** US-2.4 (srs.fr.2.19 to 2.21) needs a documented, text-based `.scene` file. DEC-042 item 6 had left the `.scene` format "for the Editor" and made Phase 1 scenes C++ spawn code. `ecs-api-design.md` §12 keeps file I/O out of `engine/ecs`.
+- **Options considered:** format: JSON with nlohmann/json, JSON with our own reader, or our own line format like the chat store (DEC-067); place: a new `engine/scene` target or `engine/ecs`; contents: the entities of the scene (by `EntityInfo.sourceScene`) or every Editor entity of the World.
+- **Decision:**
+  1. `.scene` files are UTF-8 JSON read and written with **nlohmann/json v3.12.0** (MIT, header-only), fetched as a shallow clone of tag `v3.12.0` (commit `55f93686`), like the other libraries (the release asset download failed on the macOS CI runner with HTTP 618). This widens DEC-042 item 6: scene files exist before the Editor's scene stories.
+  2. The code is the new target `engine/scene` (`engine::scene`), which links `engine::ecs` publicly and nlohmann/json privately; `engine/ecs` stays free of file I/O and JSON.
+  3. Saving a scene writes the entities whose source scene is that scene; loading gives every entity the scene's asset ID as its source scene (srs.fr.2.83). An entity with a runtime-range ID refuses the save (srs.fr.2.104).
+  4. The format is `docs/design/scene-file-format.md`: entity members (`id`, `name`, `enabled`, `tag` as an index, `layer`, `parent`) and a component list in registration order; enums by name, floats as their shortest exact decimal, asset IDs as hexadecimal text; parents before children, siblings in order, so saving is deterministic.
+  5. A load checks the whole file before it changes the World. Until US-2.12 remaps colliding IDs (srs.fr.2.64), an ID a loaded entity already uses refuses the load; so do invalid JSON, another format or version, an entity without an Editor-range ID, duplicate IDs and parent cycles. Other problems are warnings to the World's log sink, naming the entity.
+  6. A component of an unregistered type is kept in the World as a `MissingComponent` (its type name and JSON text), invisible to systems and queries, and written back unchanged (srs.fr.2.21, 2.101). For this and for loaders, `World` gets type-erased `addComponent`, `component`, `setComponentEnabled` and `isComponentEnabled` by `TypeId`, and `warn()` becomes public.
+- **Rationale:** items 1 to 3 are the owner's choices; JSON is readable by the Python semantic layer and by tools, and the telemetry files are JSON too. Items 4 to 6 meet srs.fr.2.19 to 2.21 with the designed World API.
+- **Consequences:** every preset fetches nlohmann/json (a shallow clone of about 29 MB, header-only build). US-2.12 adds the collision remapping and the scene's highest-ID record (srs.fr.2.62, 2.64). The Editor's scene stories (US-15.1) call `saveSceneFile` and `loadSceneFile`.
+- **Docs updated:** `design/scene-file-format.md` (new), `design/ecs-design.md` §7, `design/ecs-api-design.md` §1, `guidelines/repository-structure.md`, `architecture/tech-stack.md`, `docs/README.md`, `cmake/Dependencies.cmake`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** amends DEC-042 item 6; DEC-022, DEC-043, DEC-46.3; S-5.
+
+### DEC-50.1 — US-2.8 builds the event bus (E-1 to E-5) and clears references to destroyed entities; copy remapping waits for US-2.12
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-2.8 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-2.8) for items 1, 3 and 4, 2026-11-30; the reviewer of the US-2.8 pull request for items 2 and 5 to 8   **Recorded by:** claude-code/opus-5.5/us-2.8
+- **Human's words:** asked how much of the event bus to build, whether to clear references now, and where copy and duplicate remapping goes, he took the first option each time ("hepsini 1 seçtim"): "Kriterler + kapalı aboneler" (the criteria plus the disabled-subscriber rule), "Şimdi yap" (now), "US-2.12'de" (in US-2.12).
+- **Context:** US-2.8 (srs.fr.2.42 to 2.47) asks for entity references and an event bus. `ecs-event-bus-design.md` gives the full bus, and its §11 Phase 1 slice leaves the disabled-subscriber rule for later; `ecs-api-design.md` §17 lists eager reference clearing (D-18) as later. DEC-46.2 left the event bus choices E-1 to E-5 to be recorded with US-2.8. The second half of srs.fr.2.43 (references between copies, srs.fr.2.66) is a criterion of US-2.12.
+- **Options considered:** bus scope: the criteria plus srs.fr.2.76, 2.77 and 2.113, the whole design, or Phase 1 only; reference clearing: now or later; copy remapping: US-2.12 or US-2.8.
+- **Decision:**
+  1. The bus covers srs.fr.2.45 to 2.47 with 2.75 to 2.77, 2.113 and 2.115: typed publish and subscribe through `SystemContext`, sequence numbers per run from 1, the publication tick and phase in `EventInfo`, dispatch at the end of every tick phase before command playback, in sequence order, then system run order, then subscription order; handler-published events wait for the next dispatch point, after the last phase the first phase of the next tick. Later: the 10,000-per-tick limit (2.78), final statuses (2.79, 2.81), run-end drops (2.99), unsubscribing (2.114), engine publishers and the telemetry observer (E-2), managed payloads.
+  2. E-1 to E-5 of `ecs-event-bus-design.md` §2 are accepted. Event types register with `TypeRegistry::event<E>()` like components (description and fields required, member count checked); systems declare `publishes<…>` and `subscribes<…>`, registration refuses unregistered event types, and an undeclared publish or subscribe throws `RunError`. For E-5, each queue keeps one reused byte buffer and payloads are copied in and out, which needs no allocation once warm while payloads are unmanaged.
+  3. Reference clearing (D-18, srs.fr.2.44, runtime part): after every command playback and every direct `World::destroyEntity`, every `EntityId` field of a component type that refers to a destroyed entity becomes `noEntity`, including entities created and destroyed in one phase. The built-in Hierarchy links are kept by the hierarchy code; event payloads keep their IDs (srs.fr.2.115). The Edit-mode states of srs.fr.36.75 ("Missing (was ID n)") belong to the Inspector.
+  4. Copy, paste and duplicate remapping (srs.fr.2.43 second half, 2.66) comes with US-2.12. The first half of srs.fr.2.43 holds because `.scene` files keep entity IDs (DEC-49.1).
+  5. A subscription is a member function of the subscribing system's own class, bound to its instance. It may be made at any time; one made during a dispatch takes effect after that dispatch point. There is no `unsubscribe` until srs.fr.2.114, so `subscribe` returns nothing.
+  6. `World::beginRun()` restarts the sequence numbers, discards events still queued from the earlier run and lets every existing subscription receive the new run's events.
+  7. The schema lists the event types with their fields, and each subscription with the phases its handler can run in (D-22): its publishers' phases, plus the next dispatch point after a publisher's own handlers, also across the end of the tick.
+  8. A handler's time is added to its system's time in that tick (srs.fr.2.17).
+- **Rationale:** items 1, 3 and 4 are the owner's choices. The disabled-subscriber rule costs one check now that systems and groups can be disabled (DEC-48.1). Clearing in direct destroys as well keeps one rule for every runtime destroy, the Editor's Play mode included.
+- **Consequences:** systems communicate through events from now on; gameplay stories add their event types with `types.event<E>()`. The telemetry story adds the event observer and the final statuses. US-2.12 adds copy remapping.
+- **Docs updated:** `design/ecs-event-bus-design.md` (final SRS numbers, built items), `design/ecs-api-design.md` §9, §12, §13, §17, `design/ecs-design.md` §4.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** completes DEC-46.2 for E-1 to E-5; D-18, D-22; DEC-48.1, DEC-49.1.
+
+### DEC-51.1 — US-2.12 keeps entity IDs stable across loads and copies; the project metadata file and prefab IDs come later
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-2.12 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-2.12) for items 1, 4 and 5, 2026-11-30; the reviewer of the US-2.12 pull request for items 2, 3 and 6   **Recorded by:** claude-code/opus-5.5/us-2.12
+- **Human's words:** asked how much of the Editor watermark (srs.fr.2.62) to build, he chose "Motor tarafı + kanca" (the engine side with a hook); asked about prefab-local IDs (srs.fr.2.67), "Prefab hikâyelerine bırak" (leave them to the prefab stories); asked what saving does with a reference outside the scene (srs.fr.2.65), "Boş yaz + uyarı" (write it empty, with a warning).
+- **Context:** US-2.12 (srs.fr.2.62 to 2.67) asks for stable entity IDs across saving, loading, additive scenes, copies and prefabs. Runtime IDs (2.63) exist since US-2.1. The project has no metadata file and no prefabs yet (EP-36). `ecs-api-design.md` §4 leaves Editor IDs to the Editor and collisions to the scene loader. DEC-50.1 moved copy remapping of references (srs.fr.2.43, 2.66) here.
+- **Options considered:** watermark: the engine side with a hook to save it, the same plus a project metadata file, or only the scene's highest ID; prefab-local IDs: with the prefab stories or as unused types now; a reference outside the scene when saving: written empty with a warning, or the save refused.
+- **Decision:**
+  1. `EditorIdAllocator` in `engine/scene` holds the project's watermark: `next()` returns the watermark plus 1 after the caller's save function has stored the new value, and refuses without issuing an ID when no Editor ID remains or saving fails; `raiseTo()` never lowers it. The Editor's project stories store it in the project's metadata.
+  2. Every `.scene` file records `highestId`, the highest ID the scene has used: the value from its load or its highest entity ID, whichever is higher. It is required: `0` when the scene has used no ID, otherwise an Editor-range ID, and a file without it or with another value is refused. No file was saved between US-2.4 and US-2.12, so the format stays version 1. `sceneHighestId()` reads it when a project opens. Işık Dönger (reviewer) chose required over optional on 2026-12-01: an optional member would let an old file give out a deleted entity's ID again.
+  3. On load, an entity whose ID a loaded entity already uses gets a new ID (srs.fr.2.64): the next runtime ID at runtime, the next Editor ID in Edit mode after the allocator is raised to the file's highest ID. Every new ID is issued before the World changes, and in Edit mode a refused one refuses the load. Parent links and references in the file follow; a warning names the scene and both IDs; the load result lists the changes, so the Editor marks the scene as changed. Persistent entities (srs.fr.2.69) come with their story.
+  4. A scene file refers only to its own entities (srs.fr.2.65). Saving writes a reference to another scene's entity or to a runtime entity as empty, with a warning, and the World keeps it; loading empties a reference to an entity that is not in the file, with a warning, and lists it so the Editor can show the field as Missing (srs.fr.36.75).
+  5. Prefab-local IDs (srs.fr.2.67) and instantiating prefabs (srs.fr.2.66, prefab part) come with the prefab stories of EP-36.
+  6. `copyEntities()` in `engine/scene` copies entities with their descendants (srs.fr.2.66): new Editor IDs from the allocator or runtime IDs, the same name, flags, tag, layer, components and kept placeholders; references between copies point to the copies, other references stay only when their target is in the copy's scene; a copied root joins its original's parent when that parent is in the copy's scene. Every new ID is issued first, so a refused one copies nothing.
+- **Rationale:** items 1, 4 and 5 are the owner's choices. Issuing every new ID before the World changes keeps a refused load or copy from leaving half of it behind.
+- **Consequences:** the Editor's project and scene stories create the allocator with their saved watermark, raise it with `sceneHighestId()` of every scene when a project opens, pass it to `loadScene` and `copyEntities` in Edit mode, and keep each scene's `highestId` for its next save.
+- **Docs updated:** `design/scene-file-format.md`, `design/ecs-design.md` §7, `design/ecs-api-design.md` §4, `guidelines/repository-structure.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** extends DEC-49.1; follows DEC-50.1 item 4; DEC-46.3.
+
+### DEC-63.1 — US-6.1 registers gameplay systems through their own path, `addGameplay()`
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-6.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-6.1) for item 1, 2026-11-30; the reviewer of the US-6.1 pull request for items 2 and 3   **Recorded by:** claude-code/opus-5.5/us-6.1
+- **Human's words:** asked how to make srs.fr.6.1 a rule while engine and game systems are registered the same way and project scripts do not exist yet, he chose "Ayrı kayıt yolu" (a separate registration path).
+- **Context:** srs.fr.6.1 defines gameplay systems as systems registered by the game's project scripts that belong to a group of the GameplayInput or GameplayRules phase; srs.fr.6.2 to 6.4 keep gameplay decisions, state and randomness in them. Engine systems such as `PhysicsSyncIn` and `PhysicsSyncOut` belong to no group (srs.fr.2.127) and run in other phases.
+- **Options considered:** a separate registration path for project scripts; a flag every system declares in `describe()`, with engine systems marking themselves; only documented rules and tests.
+- **Decision:**
+  1. `SystemScheduler::addGameplay()` registers a gameplay system. It refuses, like `add()` and also, a system without a group, one whose group is not in the GameplayInput or GameplayRules phase, and one that declares untracked writes (D-27). Engine code keeps using `add()`, and the project scripts' registration interface (srs.fr.2.37) will call `addGameplay()`.
+  2. The schema marks each system `gameplay`, so the Semantic Graph can tell gameplay systems from engine systems.
+  3. srs.fr.6.2 and 6.3 are design rules (`ecs-design.md` §3): C++ cannot check them fully. Each World creates its own system instances (D-23), and a test shows two Worlds keep separate state; srs.fr.6.4 is the access check of `random()` (DEC-48.1).
+- **Rationale:** item 1 is the owner's choice; it changes nothing for engine systems and their tests.
+- **Consequences:** game code and demo systems register with `addGameplay()` inside a group.
+- **Docs updated:** `design/ecs-design.md` §3, `design/ecs-api-design.md` §8.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** D-10, D-23, D-27; DEC-48.1.
+### DEC-61.1 — US-5.1 turns keys into input actions with an Input Map, adds the agent's input source and writes input recordings; the Input tab, the bridge wiring and the run counter come later
+- **Date:** 2026-11-30
+- **Status:** Accepted (carried by the US-5.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Karabulut (owner of US-5.1) for items 1 to 3, 2026-11-30; the reviewer of the US-5.1 pull request for items 4 and 5   **Recorded by:** claude-code/opus-5.5/us-5.1
+- **Human's words:** asked how much of the keyboard translation to build, he chose "Map + çeviri + raylib" (the map, the translation and raylib); asked about the Playtest Agent's input, "Kaynak sınıfı, köprü sonra" (a source class, the bridge later); asked about input recordings, "Biçim + güvenli yazma" (the format and safe writing).
+- **Context:** US-5.1 (srs.fr.5.1 to 5.4) asks for keyboard input turned into actions with an Input Map, a new project's default actions and bindings, agent actions through the keyboard's interface and an input recording of every Play mode session and agent run. `engine/core` had `InputAction`, `InputActionState`, `IInputSource` and the keyboard queue, but no key reached the queue. The Input tab (srs.fr.5.22), the recording format's reader (srs.fr.5.12 to 5.17) and the run counter (srs.fr.7.12) belong to other stories.
+- **Options considered:** keyboard: an Input Map type with translation and raylib keys, or only the fixed default keys; agent: a source class, or that plus the AgentBridge wiring; recording: the format with the writing rules of srs.fr.5.18, the format written once at the end, or later.
+- **Decision:**
+  1. `engine/core` gets `Key`, `KeyEvent`, `InputMap` and `KeyTranslator`. `InputMap::defaults()` holds the five actions with the bindings of srs.fr.5.28. The translator ignores key repeat (srs.fr.5.24), holds an action while any of its keys is held and gives a transition for every action a key is bound to (srs.fr.5.25); an action the map lacks never fires (srs.fr.5.26). `IWindow::keyEvents()` reports each render frame's key changes; `RaylibWindow` compares key states after each poll. `ApplicationConfig::inputMap` is the map of the run, which the Editor chooses by srs.fr.5.22; the Input tab and the Player Input asset come with their stories.
+  2. `AgentInputSource` is the Playtest Agent's `IInputSource`: a function gives each tick's transitions, applied by the keyboard's rules (srs.fr.5.3). Turning the AgentBridge's `Action` into transitions comes with the bridge and Playtest Agent stories.
+  3. `InputRecorder` writes the format of `design/input-recording-format.md` (srs.fr.5.12) by the rules of srs.fr.5.18: the header with the completion flag off, an entry per tick with transitions, a marker of the ticks executed every 60 ticks, and the length with the flag on at a normal end; an error end keeps the flag off (srs.fr.5.19), and a write failure stops writing and is logged once (srs.fr.5.21). The host opens it at `Runs/run-<n>.input` with the run number and passes it as `ApplicationConfig::inputRecorder`; the run counter of srs.fr.7.12, Play mode and the headless runner that do so come with their stories.
+  4. The length is padded to 20 characters and the flag to three, so the normal end writes both in place.
+  5. `RaylibWindow` reads key state once per poll, so a key pressed and released between two polls is not seen and the changes of one render frame come in key order. Focus loss (srs.fr.5.8, 5.9) comes with US-5.3.
+- **Rationale:** items 1 to 3 are the owner's choices. Keeping keys, maps and recordings in `engine/core` lets headless runs, tests and the Editor share them without the graphics framework (R-4).
+- **Consequences:** the Editor's Play mode opens a recorder for each session; the headless runner does so for agent runs; the playback story reads the files; the Input tab edits `InputMap`.
+- **Docs updated:** `design/input-recording-format.md` (new), `architecture/engine-layer.md`, `docs/README.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-042 item 4, DEC-051, DEC-059; DEC-038 (AgentBridge).
 ### DEC-166.1 — The agent boot budget is 60 KB
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by pull request #166, binding once a human merges it, DEC-052)
@@ -1427,3 +1536,307 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `.github/workflows/ci.yml`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-173.1 (compiler cache), DEC-029 (CI platforms).
+### DEC-173.1 — CI compiles with ccache on macOS, Ubuntu and the bridge benchmark, and caches pip; Windows stays without a compiler cache
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by pull request #173, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (add caching to the CI jobs), 2026-12-01   **Recorded by:** claude-code/opus-5.5/173
+- **Human's words:** asked for "caching in ci jobs" in a CI pull request opened after stack #172 and PR #168 merged, then "does any other ci require caching?"
+- **Context:** the `build` job caches only the FetchContent sources (PB-004.2); every run compiles our code and Box2D, raylib, GoogleTest and Dear ImGui from scratch. The macOS job of PR #167 compiled for 17.5 minutes; `main` runs take 7 to 10 minutes, Windows about 4.
+- **Options considered:** ccache on macOS and Ubuntu; sccache on all three (MSVC included); also caching the whole `build/<preset>` folder.
+- **Decision:**
+  1. On macOS and Ubuntu the `build` job installs ccache and configures with `CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER=ccache`. `.ccache` (500 MB, compressed) is restored from the newest `ccache-<OS>-<preset>-` cache (a PR also sees `main`'s) and saved under the commit before the tests, also when the build fails. The job prints `ccache --show-stats`.
+  2. Windows gets no compiler cache: `windows-debug` uses the Visual Studio generator, which ignores compiler launchers, and the job is already the fastest. Revisit if it becomes the slowest (Ninja plus sccache).
+  3. The `build/<preset>` folder itself is not cached: stale CMake state could hide configure errors, while ccache checks each compile by its inputs.
+  4. The `bridge-benchmark` job uses the same ccache setup (cache `ccache-bridge-`, 300 MB); it and the `python` job cache pip downloads with `actions/setup-python`'s `cache: pip`. Jobs under 15 seconds get no cache.
+- **Rationale:** ccache needs no change to the presets developers use, and a cache miss only costs the normal compile.
+- **Consequences:** each push stores up to about 1.3 GB of cache (three jobs); GitHub evicts the oldest entries past the repository's 10 GB limit.
+- **Docs updated:** `.github/workflows/ci.yml`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** PB-004.2 (dependency cache), DEC-029 (CI platforms).
+
+### DEC-58.1 — US-4.1 draws sprites from a window-free draw list in `engine/rendering`, finds images through an injected lookup and adds the Sprite and Unlockable components
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-4.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (owner of US-4.1) for items 1 to 3, 2026-12-01; the reviewer of the US-4.1 pull request for items 4 to 6   **Recorded by:** claude-code/opus-5.5/8c89
+- **Human's words:** asked how the renderer gets a sprite's image, she chose "Lookup seam + placeholder"; asked what US-4.1 builds for srs.fr.4.4, "Both components, data only"; asked how far srs.fr.4.2 goes, "Full rule via a scene-order input".
+- **Context:** US-4.1 (srs.fr.4.1 to 4.5) draws entities from their Sprite and Position. No asset registry or image loading exists (EP-23 is not in Increment 1), the Sprite and Unlockable components were designed (`ecs-design.md` §2) but not built, state sprites were marked "Later", and the World has no list of loaded scenes or persistent entities.
+- **Options considered:** images: an injected lookup with a placeholder, or placeholders only; srs.fr.4.4: both components now (data only), or Sprite only with srs.fr.4.4 moved to US-12.2; srs.fr.4.2: the full rule with the scene order as an input, or order in layer and Hierarchy order only.
+- **Decision:**
+  1. `engine::rendering::ISpriteAssets` gives the image file of a sprite asset; `MapSpriteAssets` registers files by asset name (the AssetId is the name's hash, DEC-042 item 7). The host fills it; the asset database of EP-23 replaces it. A renderer draws a sprite whose asset is unknown or whose image does not load as a 1 m square in its tint and logs a warning once per asset.
+  2. `SpriteComponent` (sprite, tint as RGBA `uint32` with red in the highest byte, order in layer, flips, `lockedStateSprite`, `unlockedStateSprite`) and `UnlockableComponent` (the fields of srs.fr.22.44) are data-only components in `engine/ecs/render_components.hpp`, registered by `registerRenderComponents`. The state-sprite list of srs.fr.22.36 is one field per state until the ECS has array fields, so it never holds two entries for one state. US-12.2 adds the gameplay system that unlocks.
+  3. `buildSpriteDrawList(const World&, const SceneOrder&)` gives a frame's sprites in draw order. `SceneOrder` lists the active scene and the other loaded scenes in load order plus the persistent roots; persistent roots and their descendants are the second slot, and an entity of a scene not listed comes last. The host that loads scenes fills it (US-15.1, Play mode).
+  4. The window-free part lives in the new target `engine/rendering` (`engine::rendering`, links only `engine::ecs`), as `repository-structure.md` planned; `rendering-raylib`'s `SpriteRenderer` (an `IFrameRenderer`) only places and draws what it gives, so the rules are tested headless (R-4, R-6).
+  5. Hierarchy order is the order of `scene-file-format.md`: roots in ascending ID, each followed by its subtree depth first in sibling order. An entity is drawn when its own enabled flag is on (DEC-48.1: a disabled parent does not hide its children). An entity without a Position passes its parent's transform on, as in PhysicsSyncIn.
+  6. Until the camera (US-4.2), the world origin is the screen centre. An image is drawn at its own pixel size times the world scale (32 px/m, DEC-036, so a 32-pixel image is 1 m at scale 1); a negative scale mirrors it on top of the flips.
+- **Rationale:** items 1 to 3 are the owner's choices. A const `World&` makes srs.fr.4.5 a compile-time rule, and keeping sorting, transforms and sprite choice out of raylib lets every rule run in the headless tests.
+- **Consequences:** the editor's Game view (US-20.1, US-17.2) and the camera (US-4.2) build on `SpriteRenderer` and `toScreen`; US-15.1 fills `SceneOrder`; EP-23 implements `ISpriteAssets`; US-12.2 writes `isUnlocked`.
+- **Docs updated:** `design/ecs-design.md` §2, `architecture/engine-layer.md` §5, `guidelines/repository-structure.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-007, DEC-015, DEC-036, DEC-042 item 7, DEC-046, DEC-48.1, DEC-49.1; srs.fr.4.1 to 4.5, 22.36, 22.44.
+### DEC-174.1 — Code, project docs and the Editor's mode switch say "windowed mode" instead of "normal mode"
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by pull request #174, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (saved point, 2026-11-17; asked for in the project thread, 2026-12-01)   **Recorded by:** claude-code/opus-5.5/174
+- **Human's words:** after DEC-160.1 renamed the requirements: "Can you rename them now aswell" (the code, the project docs and the GitHub issues).
+- **Context:** DEC-160.1 renames the run mode with a window to "windowed mode" in the requirements and left the code, the architecture docs and the UI as a follow-up.
+- **Decision:** comments, test names (`WindowedMode…`), `Application::runWindowed()` and `runningWindowed_`, the sandbox's `mode:` line, the Editor toolbar's mode switch (Windowed / Headless), the bug report template's mode options and the engineering docs say "windowed mode". "Normal end" (a run that finished without error) and other uses of "normal" are unchanged. The GitHub issues of US-1.1, US-1.2, US-1.3, US-4.1, US-4.2, US-17.2, EP-05 and EP-07 were reworded the same day.
+- **Rationale:** one name for the mode in the requirements, the code and the UI.
+- **Consequences:** none in behaviour. The Figma frames were updated the same day: the mode switch shows Windowed / Headless in every frame with the toolbar.
+- **Docs updated:** `history/decision-log.md`, `history/decision-index.md`, and the renamed engineering docs (architecture, design, testing, process, troubleshooting, agents).
+- **Course documents affected (for humans):** none beyond DEC-160.1; any SRS-B figure showing the toolbar mode switch still says "Normal".
+- **Supersedes / Related:** DEC-160.1.
+
+### DEC-80.1 — The Editor opens a project from `--project <folder>`, with `aegis.project`, `Assets/` and a per-user area `.aegis/user/`
+- **Date:** 2026-12-01
+- **Status:** Accepted (the per-user area decided by a human; the rest carried by the US-15.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger: do the enabling step as the first commit of the US-15.1 branch (2026-11-23), per-user area inside the project (2026-11-22)   **Recorded by:** claude-code/opus-5.5/us-15.1
+- **Human's words:** chose "Inside the project: .aegis/user/" over "OS app-data folder" on a decision card (2026-11-22); "OKey then can you start on US15-1" (2026-12-01).
+- **Context:** no Increment 1 story opens a project (EP-13 is not in Increment 1), but srs.fr.15.1, 14.1, 17.9 and 33.21 assume one is open, and the AI Assistant had no per-user area for its chats and settings.
+- **Decision:**
+  1. `editor --project <folder>` opens the project in the folder. A folder without `aegis.project`, also one that does not exist yet, becomes a new project named after the folder, with a random 32-digit hexadecimal ID. Without the option no project is open. The Project Hub (US-13.3) replaces the option later.
+  2. `aegis.project` (srs.fr.13.29) is JSON: `format` `"aegis-project"`, `version` 1, `id`, `name` and `editorIdWatermark`, the project's Editor ID watermark of srs.fr.2.62. Members a build does not know are kept when it rewrites the file, which it does through a temporary file.
+  3. `<project>/Assets/` holds the project's assets; the scene file pickers start there.
+  4. `<project>/.aegis/user/` is this user's area of the project (AI and Privacy settings, chats, recent scenes). The Editor writes a `.gitignore` of `*` into it, so git never picks it up.
+  5. Window-free `editor::ProjectPaths` (implements `aegis::assistant::UserProjectPaths`) and `openProjectFolder()` in `editor_core`. With a project open, the AI Assistant's chats live in its per-user area, the chat follows its AI and Privacy settings, and Project Settings shows the AI and Privacy controls (US-33.5's store, request runner and controller). Test Connection uses the gRPC AgentBridge when the build has `AEGIS_WITH_GRPC_BRIDGE`, otherwise it reports the service as unavailable.
+- **Rationale:** the smallest step that gives US-15.1 and the AI settings a real project without building the Project Hub, and without an SRS-B scope change.
+- **Consequences:** to try the Editor with a project, start it with `--project`. srs.fr.13.20 ("Not an Aegis project") applies to the Hub, not to this developer option.
+- **Docs updated:** `editor/src/main.cpp` usage comment, `docs/agents/state/current-status.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-048 (the editor hosts the engine), US-33.5, US-13.3.
+
+### DEC-80.2 — How the Editor creates, opens and saves scenes in Increment 1
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-15.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-15.1 (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-15.1
+- **Human's words:** "OKey then can you start on US15-1."
+- **Context:** US-15.1 needs a World in the Editor, a Camera, the Unsaved Changes dialog (F-01, US-15.3) and toasts (US-35.3), and the last two are not Increment 1 stories. The SRS leaves open whether a new scene counts as unsaved and how a never-saved scene takes part in Save As.
+- **Decision:**
+  1. The Editor has one ECS World (core, physics and input components) behind `EcsSimulation`, with no systems in Edit mode. `editor::SceneWorkspace` in `editor_core` holds the loaded scene; Increment 1 loads one scene at a time, so the items of srs.fr.15.24 are that scene or none.
+  2. New Scene's Camera is an entity named "Camera" with a Position; the Camera component comes with US-4.2.
+  3. A new scene starts with unsaved changes ("Untitled*"), because its Camera is in no file; closing or replacing it asks first.
+  4. Open Scene shows the file picker first and applies the unsaved-changes check only when a file was picked, so cancelling the picker never asks. A file that cannot be loaded is checked in a scratch World first, so the loaded scene stays.
+  5. Save As of a scene that was never saved is its first save and keeps the entity IDs; Save As of a saved scene writes copies with new IDs (srs.fr.2.84) and loads them in place of the old scene.
+  6. The recent scenes are kept per user in `<project>/.aegis/user/recent-scenes.json`, by asset name (path relative to the project).
+  7. Until US-15.3 and US-35.3: a minimal Unsaved Changes dialog (item list; Save, Don't Save, Cancel; Save goes on only when every save succeeded) and minimal toasts in the bottom-right corner (3 s, errors 6 s), each also written to the Console. Closing the main window and File > Exit use the same dialog.
+  8. An unsaved scene's asset ID is `assetIdFromName("untitled:<n>")`; a saved scene's is the hash of its asset name.
+- **Rationale:** the smallest set of choices that meets srs.fr.15.1 to 15.10 and never loses unsaved work without asking.
+- **Consequences:** US-15.3 and US-35.3 replace the minimal dialog and toasts. US-18.x and US-22.x call `SceneWorkspace::markChanged()` when they change the scene. A native file picker blocks the main window while it is open, so the Console may report that the simulation ran slower than real time.
+- **Docs updated:** `docs/agents/state/current-status.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-80.1, DEC-49.1 (scene file format), DEC-51.1 (stable IDs).
+
+### DEC-80.3 — nativefiledialog-extended v1.4.1 opens the operating system's file pickers
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-01   **Recorded by:** claude-code/opus-5.5/us-15.1
+- **Human's words:** chose "nativefiledialog-extended" over "tinyfiledialogs" and "No library: in-app picker" on a decision card asking which library should open the OS file picker for Open Scene and Save As.
+- **Context:** srs.fr.15.2 and 15.9 ask for the operating system's file picker; raylib and Dear ImGui have none. A new library is a decision (S-5, coding-standards §6).
+- **Decision:** nativefiledialog-extended v1.4.1 (zlib licence), fetched like the other libraries, only when raylib is on, and linked only into the editor executable (`NativeSceneFileDialogs`). Its submodules are not fetched and its Wayland support is off (raylib's window is X11 on Linux); on Linux it needs GTK 3.
+- **Rationale:** real Windows and macOS dialogs through their native APIs, and a CMake target like the other dependencies.
+- **Consequences:** a Linux build with raylib needs `libgtk-3-dev`. The headless preset does not fetch it.
+- **Docs updated:** `cmake/Dependencies.cmake`, `docs/agents/state/current-status.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-063 (Dear ImGui), DEC-023 (dependencies).
+
+### DEC-82.1 — Undo steps are snapshots of the loaded scene before and after each user action
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-16.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-16.1 stacked on US-15.1 (2026-12-01); the design is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-16.1
+- **Human's words:** "Better yet, can you work on also US-16.1 and US-17.2 in paralel and as a stack."
+- **Context:** srs.fr.16.1 puts every change to entities, components, field values, hierarchy and scene membership on one history; no Increment 1 editing command exists yet (US-18.x and US-22.x add them).
+- **Decision:**
+  1. `editor::UndoHistory` (window-free, `editor_core`) records one step per user action through `perform(name, change)`: the loaded scene's state before and after the change (`SceneState`: each entity's ID, name, flags, tag, layer, parent and component bytes, in hierarchy order). Undo and redo destroy the scene's entities and recreate the other state with the same IDs (srs.fr.2.105), then mark the scene as changed.
+  2. Edit > Undo and Redo (Ctrl+Z, Ctrl+Y) name the step ("Undo Move Player", srs.fr.16.4) and are disabled while their stack is empty.
+  3. New Scene, Open Scene and Open Recent clear the history; Save As remaps every step to the new entity IDs, entity references included (srs.fr.16.5, 16.22).
+  4. Undoing back to the saved state still leaves the scene marked as changed.
+- **Rationale:** one generic step type covers every kind of scene change the later stories make, without a command class per change; Increment 1 scenes are small, so a whole-scene snapshot per step is cheap.
+- **Consequences:** editing stories wrap each user action in `UndoHistory::perform()`. The history has no size limit yet; a later story can cap it or move to per-entity steps if scenes grow. Prefab, data asset and Input Map steps (srs.fr.16.1) come with their stories.
+- **Docs updated:** none beyond this entry and the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-80.2.
+### DEC-85.1 — Play mode is the Editor's simulation, with a scene snapshot and its own tick counter
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-17.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-17.2 stacked on US-16.1 (2026-12-01); the design is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-17.2
+- **Human's words:** "Better yet, can you work on also US-16.1 and US-17.2 in paralel and as a stack."
+- **Context:** srs.fr.17.9 to 17.18 ask for Play, Pause and Step in the Editor, with every change made during play discarded on Stop. US-1.4 gave `Application` pause, resume and step (DEC-060), and the Editor's World holds the loaded scene (DEC-80.2).
+- **Decision:**
+  1. `editor::PlayMode` (window-free, `editor_core`) is the game loop's simulation whenever a project is open. In Edit mode a tick does nothing; in Play mode it runs the World's systems through an inner `EcsSimulation`.
+  2. Play takes a snapshot of the loaded scene (`captureScene`, shared with US-16.1's undo steps); Stop destroys every entity, runtime ones included, and restores the snapshot with the same IDs.
+  3. Play mode keeps its own tick counter, which starts at 0 for each Play; the toolbar shows "Tick N · M executed · S s" (srs.fr.17.15). The counter keeps its last values after Stop until the next Play.
+  4. Play, Pause and Step are the Run menu's commands; the toolbar buttons call the same commands (Ctrl+P, Ctrl+Shift+P, Ctrl+Alt+P). Play shows the Game panel, turns the Play button blue, tints the main window and puts "Changes in Play mode are not saved" on top of the Inspector.
+  5. During Play, Save, Save As, Undo and Redo are disabled; New Scene, Open Scene, Open Recent and closing the Editor stop Play mode first (srs.fr.15.25).
+  6. The World's systems in Increment 1 are the input systems; physics is not wired into the Editor yet. No compile step exists (US-2.7 is later), so the compile-error check of srs.fr.17.10 has nothing to read and Play is never refused for it.
+- **Rationale:** reusing the scene snapshot keeps one restore path for undo and Stop; a counter of its own makes every Play start at tick 0 while `Application` keeps counting across the whole session.
+- **Consequences:** the Inspector shows live values in Play mode once US-22.x builds it; physics and the demo's gameplay systems are added to the Editor's World by their stories.
+- **Docs updated:** none beyond this entry and the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-060, DEC-80.2, DEC-82.1.
+
+### DEC-59.1 — US-4.2 draws through the active camera's view, adds the Camera component and keeps the Rendering settings in `aegis.project`
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-4.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-4.2 stacked on US-4.1 (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-4.2
+- **Human's words:** "I want to work on US-4.2, 18.1, 18.2, 18.4, 21.1 in paralel as much as possible. This stack should also include already made pr#180 US-4.1."
+- **Context:** srs.fr.4.6 to 4.11 need a camera, a view transform, a clear colour, a frame-rate rule and a texture filter. The Camera component (srs.fr.22.46), the active camera rule (srs.fr.4.12, US-4.3), the view transform rule (srs.fr.4.25, US-4.5) and the Rendering tab of Project Settings (EP-27) are not built, and none of US-4.3, US-4.5 or EP-27 is in Increment 1. No Game view hosts `SpriteRenderer` yet (US-20.1).
+- **Decision:**
+  1. `CameraComponent` (`zoom`, `followTarget` as an entity reference, `hasBounds`, `boundsMin`, `boundsMax`) joins `render_components.hpp`. Bounds are a flag plus two corners, as the ECS has no optional field.
+  2. `engine::rendering` gets the minimum of srs.fr.4.12 and 4.25 that srs.fr.4.6 needs: `findActiveCamera` (first enabled Camera on an enabled entity in scene order, then Hierarchy order) and `cameraView` (camera world position, then follow when on, then bounds), with `ViewTransform` kept outside the ECS. A zoom that is not above 0 counts as 1. A lost follow target leaves the view at the camera's position; the retained position, the warnings and the Info log of srs.fr.4.13, 4.16, 4.27 and 4.28 stay with US-4.3, US-4.6 and US-4.7. With no camera the default view is used and "No active camera" is logged once per renderer (srs.fr.4.15).
+  3. The Hierarchy walk of US-4.1's draw list moves into `forEachInHierarchyOrder` (`scene_order.hpp`), shared by the draw list and the camera search; the draw order is unchanged.
+  4. `rendering::RenderingSettings` (clear colour, VSync, Target FPS, texture filter, with the factory defaults of srs.fr.27.45) is kept as the `rendering` member of `aegis.project` (srs.fr.27.5) and read into `ProjectMetadata`. A missing or invalid value keeps its default rather than refusing the project. EP-27 adds the window that edits it.
+  5. `WindowConfig` gets `vsync`; `applyFrameRate` sets VSync and ignores Target FPS when VSync is on, otherwise waits for Target FPS with 0 as no limit. `SpriteRenderer` clears with the clear colour and sets each texture's filter from `ISpriteAssets::filterOf` and the project setting.
+  6. The Editor's World registers the rendering components (`editor::makeEditorTypes`), and New Scene's Camera gets a Camera component (DEC-80.2 item 2).
+  7. Until the Game view exists, `sandbox/camera_demo` is the hand-test host: a grid of placeholder sprites, a circling player and a following, bounded camera, with options for zoom, follow, bounds, Target FPS, clear colour, an image and the filter.
+- **Rationale:** the smallest set that makes srs.fr.4.6 to 4.11 testable headless without building the other camera stories; keeping the settings in the project file is where srs.fr.27.5 puts them.
+- **Consequences:** the Game view (US-20.1) hosts `SpriteRenderer` with `CameraFollow::Off` in Edit mode (srs.fr.4.26) and `On` in Play mode, and applies the project's Rendering settings. US-4.3, US-4.6 and US-4.7 extend `cameraView`. EP-23 implements `filterOf` from the image import settings.
+- **Docs updated:** `design/ecs-design.md` §2, `architecture/engine-layer.md` §5, `guidelines/repository-structure.md`, `agents/state/current-status.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-58.1 item 6 (the fixed view), DEC-80.2 item 2, DEC-036, DEC-046; srs.fr.4.6 to 4.12, 4.15, 4.25, 22.46, 27.5, 27.42, 27.45.
+
+### DEC-87.1 — US-18.1 builds the Hierarchy from a window-free model with rows that start expanded and flat t: and id: results
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-18.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-18.1 in the US-4.1 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-18.1
+- **Human's words:** "I want to work on US-4.2, 18.1, 18.2, 18.4, 21.1 in paralel as much as possible."
+- **Context:** srs.fr.18.1 to 18.7 describe the tree and its search, but not whether rows start folded, how `t:` and `id:` results are laid out, how a component name is matched or what an unnamed entity shows.
+- **Decision:**
+  1. `editor::HierarchyPanelModel` (window-free, `editor_core`) keeps the search text and the folded rows and builds the rows from the World each frame: roots in ascending ID, each followed by its children in sibling order (scene-file-format.md), under the scene name. It shows every entity of the World, so runtime entities appear during Play mode. `SceneWorkspace::world()` gives the panels the World.
+  2. Rows start expanded; only folded rows are remembered, for the session. A text search ignores the fold state, keeps the parents of matches and highlights each match; the fold state returns when the search is cleared.
+  3. `t:<component>` and `id:<number>` list the qualifying entities flat, without their parents, because "show only" (srs.fr.18.4, 18.5) leaves no room for parents. The component name ignores letter case and spaces, so `t:box collider` finds `BoxCollider`. An `id:` that is not a number shows nothing.
+  4. An entity with an empty name shows "(unnamed)" in muted text and matches no text search.
+- **Rationale:** the smallest layout that meets the requirements and keeps the logic testable without a window.
+- **Consequences:** US-18.2 adds selection to the same rows, US-18.3 the row icons and badges, US-18.4 the + button, drag and drop and context menus. `reveal()` expands a row's parents for selection made elsewhere.
+- **Docs updated:** none beyond this entry and the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-80.2, DEC-48.1; srs.fr.18.1 to 18.7.
+
+### DEC-88.1 — US-18.2 keeps a multi-entity selection in `EntityNavigation` and centres an editor-only Scene view camera
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-18.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-18.2 in the US-4.1 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-18.2
+- **Human's words:** "I want to work on US-4.2, 18.1, 18.2, 18.4, 21.1 in paralel as much as possible."
+- **Context:** srs.fr.18.8 to 18.11 select one or several entities, show the selection in the Inspector, outline it in the Scene view and centre the Scene view camera. The selection seam (`EntityNavigation`, US-24.1) held one entity; the Inspector (US-22.1) and the Scene view (US-19.1) are not built.
+- **Decision:**
+  1. `EntityNavigation` holds a list of selected entities in selection order; the last one is the primary, which `currentSelection()` and `selectedEntity()` give, so single-entity readers (Console links, the AI Assistant's context) keep working. Selecting an event or a finding clears the entities.
+  2. `HierarchyPanelModel::click` applies srs.fr.18.8 to 18.10 to the rows as shown: a plain click selects one entity and sets the anchor; Ctrl+click toggles one and moves the anchor; Shift+click selects the shown rows from the anchor to the clicked row, keeping the anchor, and acts as a plain click when the anchor row is hidden.
+  3. `editor::SceneViewCamera` (window-free, editor state only) holds the Scene view's centre and zoom; a double-click centres it on the entity's world position (srs.fr.18.11). US-19.1 adds pan and zoom and draws the Scene view through it; srs.fr.21.13 places new entities at its centre.
+  4. Until US-22.1 and US-19.1, the Inspector lists the selected entities (primary marked) and the Scene view shows its camera's centre, so the selection and srs.fr.18.11 can be checked by hand. Those stories replace both lines; the Scene view outline (srs.fr.18.8) comes with US-19.x.
+- **Rationale:** one shared selection for every panel, without breaking its single-entity users.
+- **Consequences:** US-22.1 shows the primary (or the shared values of several) from `selectedEntities()`; US-19.x outlines them. A stale ID (an entity destroyed by undo) stays in the list until the next click; panels skip IDs the World does not have.
+- **Docs updated:** none beyond this entry and the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-068 (the navigation seam), DEC-87.1; srs.fr.18.8 to 18.11, 21.13.
+
+### DEC-96.1 — US-21.1 creates Entity menu entities through `SceneWorkspace` with one undo step each; Demo items get fixed component sets
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-21.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for US-21.1 in the US-4.1 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-21.1
+- **Human's words:** "I want to work on US-4.2, 18.1, 18.2, 18.4, 21.1 in paralel as much as possible."
+- **Context:** srs.fr.21.1 to 21.7 create empty, shaped and demo entities, placed by srs.fr.21.13. The Hierarchy's + button (US-18.4, srs.fr.18.17) shows the same items, so US-21.1 sits below US-18.4 in the stack (the board's "21.1 blocked by 18.4" link points the wrong way). Collectible and Objective had no component type yet, the Inspector (US-22.1) that would edit a name is not built, and no system plays the demo roles until US-12.2.
+- **Decision:**
+  1. `editor::buildCreateEntityEntries()` builds Create Empty (Ctrl+Shift+N) and the 2D Object and Demo submenus once, for the Entity menu and the + button. They call `IEditorActions::createEntity(kind)`, enabled while a scene is loaded and the Editor is in Edit mode: Stop throws play-time changes away (srs.fr.17.25), so creating during play is left out until a story asks for it.
+  2. `SceneWorkspace::createEntity` takes the next Editor ID, marks the entity as the loaded scene's and calls `buildNewEntity`; the view wraps it in one `UndoHistory` step named "Create <Name>", selects the new entity and reveals its row.
+  3. Placement (`entityMenuPlacement`): exactly one selected entity of the active scene becomes the parent, at local position zero; otherwise the scene root at the Scene view camera's centre (DEC-88.1).
+  4. Components: Empty = Position; Sprite = Position, Sprite; Box/Circle/Polygon = Position, Velocity, Sprite, RigidBody (Dynamic) and the matching collider; Camera = Position, Camera. Velocity joins every RigidBody because srs.fr.3.34 requires it. Demo: Player = dynamic body with no gravity and fixed rotation, Box Collider, PlayerInput; Obstacle = Sprite, Box Collider, tag Obstacle and no RigidBody (srs.fr.12.14); Collectible = sensor Circle Collider and Collectible; Unlockable = static body, Box Collider, Unlockable; Objective = sensor Box Collider and Objective. Collectible and Unlockable share one item (`demoItem()`, "item:Key"), so the pair works together. Sprites have no image, so each role has its own tint.
+  5. `CollectibleComponent` (`itemId`) and `ObjectiveComponent` (no fields) are added to `engine/ecs/gameplay_components.hpp` as design/ecs-design.md §2 already describes them, registered in the Editor's types. Inventory waits for US-12.2 (array field), so the Player lacks one component srs.fr.3.34 lists until then.
+  6. "Open its name for editing" (srs.fr.21.1) is done in the Hierarchy row: a text field focused with the name selected; Enter or a click elsewhere renames as one undo step "Rename <old name>", Escape keeps the old name. Names must be 1 to 64 bytes (the Name component's size). The Inspector's Name field (srs.fr.22.3) comes later.
+- **Rationale:** one creation path for every entry point; undo, selection and saving work the same for all kinds.
+- **Consequences:** US-18.4's + button reuses `buildCreateEntityEntries`. US-12.2 adds Inventory to the Player item. If an Editor ID cannot be issued the toast says why, and an empty undo step is left on the history.
+- **Docs updated:** design/ecs-design.md §2.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-88.1, DEC-82.1, DEC-58.1, DEC-042 (tag list); srs.fr.21.1 to 21.7, 21.13, 3.34, 12.14.
+
+### DEC-89.1 — US-18.4 gives top-level entities a saved order, builds Hierarchy drag and drop on it, and adds the + button and the E-01/E-02 menus
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-18.4 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger chose "Save a top-level order" over keeping roots in ID order (2026-12-01); the other choices are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-18.4
+- **Human's words:** "Then I definitely want "Save a top-level order" option. Either also include the docs changes in the 18.4 pr or open a seperate docs pr for it."
+- **Context:** srs.fr.18.18 moves a dragged entity among its siblings. Roots had no order of their own: the Hierarchy, the renderer's Hierarchy order and scene files all listed them in ascending ID, so top-level rows could not be reordered. Unity keeps a free root order and saves it in the scene.
+- **Decision:**
+  1. **Root order (RC-89.1).** `World` keeps a sort key per entity slot (`rootOrder()`): a new entity, or one that becomes a root, gets a key after every other root; `setParent(child, nullEntity, before)` places a root before another root (or last) and renumbers the roots. `World::roots()` lists them in that order. Children keep their sibling links; `setParent(child, parent, before)` places a child before a sibling.
+  2. **Everything that walked roots in ID order now uses root order:** Hierarchy rows, `forEachInHierarchyOrder` (sprite draw order of srs.fr.4.2), scene saving, the undo and Play-mode snapshots, and Save As copies. Saving writes the roots in root order and loading creates them in file order, so the order survives with no new field; older files (roots in ascending ID) load unchanged.
+  3. **Drag and drop (srs.fr.18.18 to 18.20):** a row is split in quarters: top quarter = above (blue line), bottom quarter = below (blue line), middle = onto (highlight, last child). Just below an expanded parent means above its first child. The empty area under the rows makes the entity a root. A drop into itself or a descendant is refused (no line, not-allowed cursor) and changes nothing. Each drop is one undo step "Move <Name>". Only the dragged row moves, not the rest of the selection. Drag and drop is off in Play mode.
+  4. **+ button (srs.fr.18.17):** left of the search box; it shows `buildCreateEntityEntries()` (DEC-96.1).
+  5. **Context menus (srs.fr.18.23):** E-01 and E-02 show all their items. The ones whose stories exist work: Rename (in-row editing of DEC-96.1), Create Empty Child, Select Children, Ask AI about This (E-01); Create ▸ at the scene root, Expand All, Collapse All (E-02). The rest are disabled until US-18.5/US-18.6 (not in Increment 1). Right-clicking an unselected row selects it alone.
+  6. **Not doable yet:** srs.fr.18.21 and 18.22 drag prefab and sprite assets from the Project panel, which EP-23 builds after Increment 1. They stay unchecked on #89.
+  7. **Hand-test follow-ups (Işık Dönger's hand test, 2026-12-01):** a click on the empty area under the rows clears the selection; `t:` matches part of a component name (`t:box` finds Box Collider; srs.fr.18.4 does not ask for the full name); a bare `t:` or `id:` keeps the full tree and shows a hint of what to type instead of an empty list.
+- **Rationale:** the Unity behaviour the human asked for, with the smallest format impact (order in the file, no new field).
+- **Consequences:** requirement change file `requirements/changes/89.md` (reword srs.fr.18.18, add RC-89.1 after srs.fr.2.20). Code that needs "the roots" should call `World::roots()`, not filter the EntityInfo pool. Queries still return ascending ID (srs.fr.7.14); only Hierarchy order changed.
+- **Docs updated:** design/scene-file-format.md §5, design/ecs-api-design.md, requirements/changes/89.md.
+- **Course documents affected (for humans):** SRS-A srs.fr.18.18 wording and the new RC-89.1 once the change file is applied.
+- **Supersedes / Related:** DEC-96.1, DEC-88.1, DEC-87.1, DEC-153.1; srs.fr.18.17 to 18.23, 2.20, 4.2.
+
+### DEC-94.1 — US-20.1 draws the Game view into an offscreen image and gives the game the keyboard only while the Game view has captured it
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-20.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger took over US-20.1 and asked for it (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-20.1
+- **Human's words:** "Can you start on the task US-20.1. I have created the branch."
+- **Context:** srs.fr.20.1 to 20.8 need the World drawn inside a docked panel at a chosen size, a Stats overlay, Mute, Maximize on Play and keyboard capture. `SpriteRenderer` (US-4.1, US-4.2) clears and draws the whole window; the game loop gave every key to the game; the engine has no audio playback; nothing measured physics time or draw calls; no design screen of C-04 exists in the repository.
+- **Decision:**
+  1. **Offscreen image.** `rendering_raylib::GameViewRenderer` draws the World with a `SpriteRenderer` into a raylib render texture of the render size and adds it to the Game panel's Dear ImGui draw list; raylib stays in `engine/rendering-raylib` (R-4). `SpriteRenderer::drawWorld(size, follow)` is the old `renderFrame()` with an explicit target size and the number of sprites drawn. Follow is off in Edit mode and on in Play mode (srs.fr.4.26, DEC-59.1). The editor's frame renderer releases the image before Dear ImGui and the window.
+  2. **Controls without a window.** `editor::GameViewModel` (in `editor_core`) holds Resolution ▾, the Custom size, Scale, Maximize on Play, Mute, Stats and the keyboard capture; `letterbox` and `magnify` place the image (srs.fr.20.2, 20.4). Custom… opens a "Custom Resolution" dialog with Width and Height fields, the reason in red under a refused field and Apply disabled until both are accepted (srs.fr.20.3). The toggles sit in one row above the image and are blue while on. The settings last for the session.
+  3. **Keyboard capture (srs.fr.20.8).** `ApplicationConfig::acceptKey` lets the host refuse a key change before the Input Map sees it. The Editor's answer comes from `GameViewModel::acceptKey`: while captured every change reaches the game except Esc going down, which ends the capture and does not reach the game; while not captured presses are refused and releases pass, so an action held when the capture ended is released. A click on the image during Play mode captures; Stop releases. While captured, a hint "Keyboard captured by the game · Esc to release" shows in the panel's corner. Play mode does not capture by itself: srs.fr.17.9 focuses the Game tab, and srs.fr.20.8 starts capture with a click.
+  4. **Maximize on Play (srs.fr.20.5)** covers the area between the toolbar and the status bar with the Game view, so Play, Pause, Step and Stop stay in reach (requirement change RC: reword srs.fr.20.5 in `requirements/changes/94.md`).
+  5. **Mute (srs.fr.20.6)** keeps a volume factor (`gameVolume()`: 0 muted, 1 otherwise). The engine plays no audio yet (the Audio Source component is not built), so the audio system multiplies by it when it comes; until then Mute changes nothing audible.
+  6. **Stats (srs.fr.20.7).** FPS and render frame time are averages over half a second of the Editor's render frames; physics step time is the real time of the last Play mode tick's phases PhysicsSyncIn to PhysicsSyncOut, measured by `PlayMode` for display only (R-6); entity count is `World::entityCount()`; draw calls are the sprites the Game view drew. The target rate follows srs.fr.20.7 with `targetFrameRate`; "VSync provided" is the window's VSync request, because raylib cannot tell whether the driver honours it. The FPS is red when its rounded value is below the target.
+  7. **Frame rate.** With a project open the Editor's main window takes VSync and Target FPS from the project's Rendering settings (`applyFrameRate`, srs.fr.4.10), because the Game view is drawn in the main window's render frames.
+  8. Sprite images still come from an empty `MapSpriteAssets` until the asset database (EP-23), so every sprite shows its placeholder (DEC-58.1). The "No active camera" warning is logged once per Editor session.
+- **Rationale:** the smallest set that meets srs.fr.20.1 to 20.8 with the logic testable headless, reusing the renderer of US-4.1/4.2 so the Game view shows what a run's window shows.
+- **Consequences:** the audio stories read `GameViewModel::gameVolume()`; EP-27's Rendering tab changes the settings the Editor passes at start (a restart applies them until it pushes them live); a saved layout story can keep the Game view settings.
+- **Docs updated:** this entry, the index, `requirements/changes/94.md`, `agents/state/current-status.md` (Rendering row), the handoff.
+- **Course documents affected (for humans):** SRS-A srs.fr.20.5 wording once the change file is applied.
+- **Supersedes / Related:** DEC-59.1, DEC-58.1, DEC-85.1, DEC-063; srs.fr.20.1 to 20.8, 4.10, 4.18, 4.26, 17.9, 22.58.
+
+### DEC-109.1 — US-28.1 builds a game as the prebuilt Aegis player plus a Data folder; build settings split between aegis.project and the per-user area
+- **Date:** 2026-12-01
+- **Status:** Accepted (item 1 decided by the human; items 2 to 7 carried by the US-28.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (item 1, decision card, 2026-12-01); the rest are the agent's choices, for review   **Recorded by:** claude-code/opus-5.5/us-28.1
+- **Human's words:** chose "Prebuilt Aegis player" on the card "Choose how Build makes the Windows game executable" (the other option was compiling a C++ project with CMake and MSVC on the user's PC), after asking whether a prebuilt player limits what can be built: it does not, since everything a scene uses is in the player and project code (US-2.7) would be a library the player loads.
+- **Context:** srs.fr.28.8 asks for "a Windows executable of the ticked scenes". No runtime host existed besides the Editor (DEC-048), and no story said how a build makes the executable or where build settings live.
+- **Decision:**
+  1. **Prebuilt player.** A new executable target `player` (`player/`, file `aegis_player`), built next to the editor, is the program every built game runs. Build copies it as `<Game>.exe` with `Data/game.json` and the ticked scenes; nothing is compiled. It runs the start scene with the same systems as Play mode and the project's Rendering settings (`docs/design/game-build.md`).
+  2. **`engine/game`** (target `engine::game`) holds what the Editor and the player share: `makeStandardTypes()` (the Editor's `makeEditorTypes()` now returns it), the Rendering settings JSON (moved out of `project_paths.cpp`, public nlohmann/json link) and the `game.json` manifest. `engine::currentExecutablePath()` is in `engine/core`.
+  3. **Package layout:** `<Game>.exe`, `Data/game.json`, `Data/<asset name>` per scene. The executable name is the project name with characters Windows refuses replaced by `_`.
+  4. **Where settings live:** the scene list and Development build in the `build` member of `aegis.project` (shared by the team); the output folder in `.aegis/user/build.json` (a path on one computer). Every change is written at once.
+  5. **Development build (srs.fr.28.5):** stats overlay (FPS, frame time, tick, entities) and log to the standard output, in a console window on Windows. Other builds have no log and no console window (`WIN32_EXECUTABLE`).
+  6. **Builds use the saved files (srs.fr.28.8)**; every ticked scene is loaded into a scratch World first, so a missing or damaged scene fails the build before anything is written. Save and Build saves the loaded scene (the Increment 1 set of srs.fr.15.24) and, when the save fails or is cancelled, keeps the question open.
+  7. **Project Temp folder:** `ProjectPaths::tempFolder()` is `<root>/Temp`, for the staging folder of US-28.3 and later recovery copies.
+- **Rationale:** the way Unity's Mono player, Godot's export templates and Unreal's Blueprint-only projects build: seconds per build, no compiler on the user's PC, and cancel/staging stay simple. A project scripts library (US-2.7) becomes one more copied file.
+- **Consequences:** the built game ships the whole engine; a project cannot change engine code. The player links the MSVC runtime dynamically like every target, so a PC without the Visual C++ Redistributable needs it (a static runtime would change every target; not done). Sprite images wait for EP-23. US-15.2 opens the dialog from the File menu; US-28.2 to 28.4 add the progress dialog, staging and put-back.
+- **Docs updated:** `design/game-build.md` (new), `guidelines/repository-structure.md`, `agents/state/current-status.md`, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none required; SDD sections on the build pipeline, when written, should describe the Aegis player.
+- **Supersedes / Related:** DEC-048, DEC-80.1, DEC-80.3, DEC-59.1, DEC-58.1, DEC-94.1; srs.fr.28.1 to 28.9.
+
+### DEC-125.1 — US-15.2 opens Build Settings and runs Build and Run from the File menu; no build during Play mode
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-15.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for the US-28.x / US-15.2 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-15.2
+- **Human's words:** "I want you to start working on my remaining task in product backlog and work on them in parallel and in a stack. US-28.1/28.2/28.3/28.4/15.2."
+- **Context:** srs.fr.15.13 and 15.14 (#125, the Increment 1 part of US-15.2) put Build Settings... (Ctrl+Shift+B) and Build and Run (Ctrl+B) in the File menu. srs.fr.15.14 says "build with the last build settings", which needs an output folder that a first build may not have yet; a build during Play mode could save Play mode's state through Save and Build.
+- **Decision:**
+  1. File ▸ Build Settings... is enabled while a project is open and opens the F-06 window of DEC-109.1.
+  2. File ▸ Build and Run is enabled while at least one scene is ticked in the build. It builds with the stored settings and starts the game; when no output folder is set yet, it opens Build Settings instead, so the user can choose one.
+  3. Build and Run and the dialog's Build buttons are disabled during Play mode (the dialog says "Stop Play mode to build."), because a build reads the saved files and Save and Build must not save Play mode's state.
+- **Rationale:** the smallest reading of srs.fr.15.14 that never fails silently on a first build, and the Unity behaviour (no build in Play mode).
+- **Consequences:** none for other stories; US-28.2 replaces the result toast with the F-12 dialog for both entry points.
+- **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-109.1; srs.fr.15.13, 15.14, 28.7 to 28.9.
+
+### DEC-110.1 — US-28.2 runs a build on a background thread with a progress dialog; cancel works until publish starts
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-28.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for the US-28.x / US-15.2 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-28.2
+- **Human's words:** "I want you to start working on my remaining task in product backlog and work on them in parallel and in a stack. US-28.1/28.2/28.3/28.4/15.2."
+- **Context:** srs.fr.28.10 to 28.16 (#110) ask for a progress bar and log while a build runs, Cancel that leaves the output folder as it was, Open Folder and Run after success, and an error count with Show Errors after failure. Cancel needs somewhere to write that is not the output folder, which srs.fr.28.17 (US-28.3) names: the staging folder in the project's Temp folder.
+- **Decision:**
+  1. `BuildJob` runs the build on one background thread; the UI reads a `BuildStatus` copy (state, progress, log, result) under a mutex each frame. Cancel sets an atomic flag. Only one build runs at a time; closing the Editor cancels and joins it.
+  2. `runGameBuild` writes every file into `<project>/Temp/Build/Staging` first, then copies the staging folder into the output folder and deletes the staging folder. US-28.3 builds its manifest rules on this step.
+  3. Cancel is checked before each staged file and once more before the copy into the output folder starts; once that copy starts the build finishes, so Cancel never leaves a half-written output folder.
+  4. The modal "Build" dialog shows the state line, a progress bar and the log (errors in red). Running: Cancel. Succeeded: Open Folder, Run, Close. Failed: "Build failed · N errors", Show Errors, Close. Cancelled: Close. Build and Run still starts the game itself when the build succeeds.
+  5. Show Errors writes each error as an Error entry "Build: <error>" to the Console and opens the Console. The result toasts of US-28.1 are replaced by the dialog.
+- **Rationale:** a single worker thread is the smallest thing that keeps the Editor responsive; staging first is what makes Cancel safe and is needed by US-28.3 anyway.
+- **Consequences:** US-28.3 adds the manifest checks to the publish step; US-28.4 adds put-back to it.
+- **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-109.1, DEC-125.1; srs.fr.28.10 to 28.17.

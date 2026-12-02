@@ -12,7 +12,7 @@ These requirements refine ip.fr.7.1 to ip.fr.7.5. The Editor side of headless ru
 
 ## US-7.1 Headless simulation
 
-**Story:** As a game developer, I want the headless run to behave exactly like a normal run, so that results from automated runs are trustworthy.
+**Story:** As a game developer, I want the headless run to behave exactly like a windowed run, so that results from automated runs are trustworthy.
 
 - **srs.fr.7.1** In headless mode, the Engine shall run the complete simulation (input, ECS, physics, gameplay and telemetry) without opening a window and without calling any rendering function.
   - Use cases: UC-07; Initial Plan: ip.fr.7.1

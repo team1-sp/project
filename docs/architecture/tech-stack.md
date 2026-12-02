@@ -22,6 +22,7 @@
 | Engine to AI-service protocol | **gRPC/protobuf** behind the engine's `AgentBridge` interface; production contract in `proto/agent_bridge.proto`, optional `engine::bridge_grpc`; optional pybind11 local-RL path only if profiling justifies it | DEC-038, DEC-067 (ADR-002) |
 | Language models | **No own model.** Users supply their own provider account, subscription and API key; only free-tier or local use is guaranteed. Which providers are supported is PB-068 | DEC-045 |
 | Editor UI | **Dear ImGui v1.93.0 (docking branch)** with the **rlImGui** raylib backend (commit 5c17e70), the backend only inside `engine/rendering-raylib` | DEC-063 |
+| Scene files | **JSON** read and written with **nlohmann/json v3.12.0** (MIT, header-only), only inside `engine/scene` | DEC-49.1 |
 | Scope | **2D only.** 3D is future work; keep the seams (adapter, rendering abstraction, ECS) so it stays possible, build nothing 3D | DEC-016 |
 
 ## 2. Still open (ask the human; do not decide)
@@ -74,3 +75,4 @@ The engine is not directly coupled to Box2D or Raylib. The Physics Adapter and t
 | 2026-11-04 | gRPC/protobuf protocol accepted and moved to Decided (DEC-038) | claude (PR #23 review) |
 | 2026-11-22 | Recorded the production streaming Answer contract and optional gRPC client (DEC-067) | codex/gpt-5/us112 |
 | 2026-11-16 | Editor UI: Dear ImGui with rlImGui (DEC-063, US-14.1) | claude (US-14.1 thread) |
+| 2026-11-30 | Scene files: JSON with nlohmann/json v3.12.0 (DEC-49.1, US-2.4) | claude-code (US-2.4) |

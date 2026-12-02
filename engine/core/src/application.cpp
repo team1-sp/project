@@ -1,10 +1,13 @@
 #include "engine/core/application.hpp"
 
 #include <cstdio>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "engine/core/fixed_timestep.hpp"
 #include "engine/core/frame_renderer.hpp"
+#include "engine/core/input_recording.hpp"
 #include "engine/core/logging.hpp"
 #include "engine/core/run_error.hpp"
 #include "engine/core/simulation.hpp"
@@ -83,7 +86,7 @@ bool Application::init(const ApplicationConfig& config) {
     } else {
         if (frameRenderer_ == nullptr || !createWindow_) {
             writeLog(config.logSink, LogSeverity::Error,
-                     "normal mode needs a frame renderer and a window factory");
+                     "windowed mode needs a frame renderer and a window factory");
             return false;
         }
         window_ = createWindow_(config.window);
@@ -95,6 +98,7 @@ bool Application::init(const ApplicationConfig& config) {
     }
 
     config_ = config;
+    keyTranslator_ = KeyTranslator(config.inputMap);
     initialised_ = true;
     return true;
 }
@@ -111,6 +115,7 @@ int Application::run() {
     ticksExecuted_ = 0;
     inputState_ = InputActionState{};
     keyboardQueue_.clear();
+    keyTranslator_.reset();
     outcome_ = RunOutcome::NotRun;
     closeRequested_ = false;
     pauseRequested_ = false;
@@ -120,9 +125,15 @@ int Application::run() {
     if (config_.headless) {
         runHeadless();
     } else {
-        runningNormal_ = true;
-        runNormal();
-        runningNormal_ = false;
+        runningWindowed_ = true;
+        runWindowed();
+        runningWindowed_ = false;
+    }
+    // srs.fr.5.18, 5.19: a normal end completes the input recording; an error leaves it
+    // incomplete, with what was written so far.
+    if (config_.inputRecorder != nullptr) {
+        config_.inputRecorder->end(ticksExecuted_, outcome_ != RunOutcome::Error);
+        reportRecordingProblem(ticksExecuted_);
     }
     return outcome_ == RunOutcome::Error ? exitCodeError : exitCodeOk;
 }
@@ -144,7 +155,7 @@ KeyboardQueue& Application::keyboardQueue() {
 }
 
 bool Application::requestClose() {
-    if (!runningNormal_) {
+    if (!runningWindowed_) {
         return false;
     }
     closeRequested_ = true;
@@ -160,7 +171,7 @@ bool Application::setWindowTitle(const std::string& title) {
 }
 
 bool Application::requestPause() {
-    if (!runningNormal_) {
+    if (!runningWindowed_) {
         return false;
     }
     if (!paused_) {
@@ -216,7 +227,7 @@ void Application::runHeadless() {
     outcome_ = RunOutcome::MaxTicks;
 }
 
-void Application::runNormal() {
+void Application::runWindowed() {
     FixedTimestep timestep;
     frameClock_.start();
 
@@ -236,6 +247,7 @@ void Application::runNormal() {
         // (1) Collect the keyboard input this frame's ticks use. While another input source is
         // active the keyboard is ignored (srs.fr.5.11), so nothing stays queued for later.
         window_->collectInput();
+        collectKeyboard();
         if (&inputSource() != &keyboardQueue_) {
             keyboardQueue_.clear();
         }
@@ -300,6 +312,27 @@ bool Application::runRequestedSteps() {
     return true;
 }
 
+void Application::collectKeyboard() {
+    // srs.fr.5.1: keys become input actions with the run's Input Map, in the order they changed
+    // (srs.fr.5.5).
+    frameTransitions_.clear();
+    for (const KeyEvent& event : window_->keyEvents()) {
+        if (config_.acceptKey && !config_.acceptKey(event)) {
+            continue; // the host keeps this change from the game (srs.fr.20.8)
+        }
+        keyTranslator_.translate(event, frameTransitions_);
+    }
+    for (const InputTransition& transition : frameTransitions_) {
+        keyboardQueue_.push(transition);
+    }
+}
+
+void Application::reportRecordingProblem(Tick tick) {
+    if (const std::optional<std::string> problem = config_.inputRecorder->takeProblem()) {
+        writeLog(config_.logSink, LogSeverity::Error, problem->c_str(), tick);
+    }
+}
+
 void Application::enterPause() {
     pauseRequested_ = false;
     paused_ = true;
@@ -318,7 +351,7 @@ bool Application::runOneTick() {
         inputSource().takeTransitions(tick, tickTransitions_);
         inputState_.applyTick(tickTransitions_);
 
-        // The seven tick phases of srs.fr.1.12, in order. Headless and normal mode both come
+        // The seven tick phases of srs.fr.1.12, in order. Headless and windowed mode both come
         // here, so they run the same phases in the same order.
         const TickContext context{tick, inputState_};
         for (const TickPhase phase : tickPhases) {
@@ -331,6 +364,11 @@ bool Application::runOneTick() {
         return false;
     }
     ++ticksExecuted_;
+    // srs.fr.5.4, 5.12: the transitions the completed tick consumed join the input recording.
+    if (config_.inputRecorder != nullptr) {
+        config_.inputRecorder->tickCompleted(tick, tickTransitions_);
+        reportRecordingProblem(tick);
+    }
     return true;
 }
 

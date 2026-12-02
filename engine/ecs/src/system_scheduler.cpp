@@ -15,7 +15,17 @@ std::size_t indexOf(TickPhase phase) {
     return static_cast<std::size_t>(phase);
 }
 
+double millisecondsSince(std::chrono::steady_clock::time_point start) {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
+        .count();
+}
+
 } // namespace
+
+void SystemContext::addSubscription(const EventTypeInfo& info, EventHandler handler) {
+    world_.events_.subscribe(info, systemId_, world_.systems_->orderIndex(systemId_),
+                             std::move(handler));
+}
 
 SystemScheduler::SystemScheduler(World& world)
     : world_(world)
@@ -40,6 +50,18 @@ void SystemScheduler::defineGroup(std::string_view name, TickPhase phase,
 }
 
 SystemId SystemScheduler::add(const SystemFactory& factory) {
+    return addSystem(factory, false);
+}
+
+SystemId SystemScheduler::addGameplay(const SystemFactory& factory) {
+    return addSystem(factory, true);
+}
+
+bool SystemScheduler::isGameplay(SystemId system) const {
+    return entry(system).gameplay;
+}
+
+SystemId SystemScheduler::addSystem(const SystemFactory& factory, bool gameplay) {
     std::unique_ptr<ISystem> system = factory();
     if (system == nullptr) {
         throw RunError("SystemScheduler::add: the factory made no system");
@@ -73,6 +95,21 @@ SystemId SystemScheduler::add(const SystemFactory& factory) {
     if (*phase == TickPhase::PhysicsStep) {
         throw RunError(where + ": the PhysicsStep phase holds no systems");
     }
+    if (gameplay) {
+        // srs.fr.6.1: a gameplay system belongs to a group of a gameplay phase.
+        if (declared.group.empty()) {
+            throw RunError(where + ": a gameplay system belongs to a system group");
+        }
+        if (*phase != TickPhase::GameplayInput && *phase != TickPhase::GameplayRules) {
+            throw RunError(where +
+                           ": a gameplay system runs in the GameplayInput or "
+                           "GameplayRules phase, not in " +
+                           tickPhaseName(*phase));
+        }
+        if (!declared.writesUntracked.empty()) {
+            throw RunError(where + ": only engine systems may declare untracked writes");
+        }
+    }
 
     const TypeRegistry& types = world_.types();
     auto access = std::make_unique<SystemAccess>();
@@ -96,6 +133,21 @@ SystemId SystemScheduler::add(const SystemFactory& factory) {
     mark(declared.reads, nullptr);
     mark(declared.writes, &access->writes);
     mark(declared.writesUntracked, &access->writesUntracked);
+    access->publishes.assign(types.events().size(), 0);
+    access->subscribes.assign(types.events().size(), 0);
+    const auto markEvents = [&](const std::vector<DeclaredType>& list,
+                                std::vector<std::uint8_t>& flags) {
+        for (const DeclaredType& type : list) {
+            const EventTypeInfo* info = types.findEvent(type.id);
+            if (info == nullptr || info->name != type.name) {
+                throw RunError(where + " declares the event type " + type.name +
+                               ", which is not registered");
+            }
+            flags[info->index] = 1;
+        }
+    };
+    markEvents(declared.publishes, access->publishes);
+    markEvents(declared.subscribes, access->subscribes);
     access->createsEntities = declared.createsEntities;
     access->destroysEntities = declared.destroysEntities;
     access->togglesEnabled = declared.togglesEnabled;
@@ -107,8 +159,13 @@ SystemId SystemScheduler::add(const SystemFactory& factory) {
     added.system = std::move(system);
     added.declaration = declared;
     added.phase = *phase;
+    added.gameplay = gameplay;
     added.access = std::move(access);
     added.context = std::make_unique<SystemContext>(world_, *added.access, commands_);
+    added.context->system_ = added.system.get();
+    added.context->systemId_ = id;
+    added.context->phase_ = *phase;
+    added.context->gameplay_ = gameplay;
     entries_.push_back(std::move(added));
     std::vector<SystemId> manual = manualOrder_;
     manual.push_back(id);
@@ -119,6 +176,7 @@ SystemId SystemScheduler::add(const SystemFactory& factory) {
     }
     manualOrder_ = std::move(manual);
     runOrder_ = std::move(order);
+    reorderSubscriptions();
     Entry& placed = entries_.back();
     placed.system->setup(*placed.context);
     return id;
@@ -179,6 +237,7 @@ OrderResult SystemScheduler::setManualOrder(std::span<const SystemId> order) {
     }
     manualOrder_.assign(order.begin(), order.end());
     runOrder_ = std::move(computed);
+    reorderSubscriptions();
     return {};
 }
 
@@ -201,15 +260,62 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
         }
         Entry& running = entries_[system];
         running.context->tick_ = context.tick;
+        running.context->phase_ = phase;
+        running.context->input_ = &context.input;
         commands_.setIssuer(running.access.get());
         const auto start = std::chrono::steady_clock::now();
         running.system->update(*running.context);
-        const auto end = std::chrono::steady_clock::now();
+        running.lastMilliseconds += millisecondsSince(start);
         commands_.setIssuer(nullptr);
-        running.lastMilliseconds = std::chrono::duration<double, std::milli>(end - start).count();
         running.ranLastTick = true;
     }
+
+    // The dispatch point at the end of the phase (srs.fr.2.46): handlers run here, before the
+    // playback, and record their structural changes in the same buffer.
+    struct Delivery final : EventBus::Receivers {
+        SystemScheduler& owner;
+        TickPhase dispatchPhase;
+        Tick dispatchTick;
+
+        Delivery(SystemScheduler& scheduler, TickPhase atPhase, Tick atTick)
+            : owner(scheduler)
+            , dispatchPhase(atPhase)
+            , dispatchTick(atTick) {}
+
+        [[nodiscard]] bool receives(SystemId system) const override { return owner.runs(system); }
+        void deliver(SystemId system, const EventHandler& handler, const EventInfo& info,
+                     const void* payload) override {
+            owner.deliver(system, handler, info, payload, dispatchPhase, dispatchTick);
+        }
+    } delivery{*this, phase, context.tick};
+    tickInput_ = &context.input;
+    world_.events_.dispatch(delivery);
     commands_.playback();
+}
+
+void SystemScheduler::deliver(SystemId system, const EventHandler& handler, const EventInfo& info,
+                              const void* payload, TickPhase phase, Tick tick) {
+    Entry& receiving = entries_[system];
+    receiving.context->tick_ = tick;
+    receiving.context->phase_ = phase;
+    receiving.context->input_ = tickInput_;
+    commands_.setIssuer(receiving.access.get());
+    const auto start = std::chrono::steady_clock::now();
+    handler(info, payload, *receiving.context);
+    receiving.lastMilliseconds += millisecondsSince(start);
+    commands_.setIssuer(nullptr);
+    receiving.ranLastTick = true;
+}
+
+void SystemScheduler::reorderSubscriptions() {
+    std::vector<std::uint32_t> rankOf(entries_.size(), 0);
+    std::uint32_t rank = 0;
+    for (const TickPhase phase : tickPhases) {
+        for (const SystemId system : runOrder_[indexOf(phase)]) {
+            rankOf[system] = rank++;
+        }
+    }
+    world_.events_.reorder(rankOf);
 }
 
 std::optional<SystemId> SystemScheduler::find(std::string_view name) const {

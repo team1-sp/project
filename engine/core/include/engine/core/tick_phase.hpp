@@ -6,7 +6,7 @@
 
 namespace engine {
 
-// The tick phases of srs.fr.1.12, in the order every simulation tick runs them, in normal and
+// The tick phases of srs.fr.1.12, in the order every simulation tick runs them, in windowed and
 // in headless mode alike. The game loop owns this order: Application::runOneTick() calls
 // ISimulation::runPhase() once for each phase, in this order, and nothing else runs a phase.
 // The ECS places systems in these phases (design/ecs-api-design.md §8).

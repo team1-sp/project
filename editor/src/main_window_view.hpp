@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
@@ -10,11 +11,28 @@
 #include "editor/ai_privacy_settings.hpp"
 #include "editor/assistant_chat.hpp"
 #include "editor/assistant_entry_points.hpp"
+#include "editor/build_controller.hpp"
 #include "editor/command.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
+#include "editor/entity_navigation.hpp"
+#include "editor/game_view.hpp"
+#include "editor/hierarchy_panel.hpp"
 #include "editor/main_menu.hpp"
+#include "editor/play_mode.hpp"
+#include "editor/scene_view_camera.hpp"
+#include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
+#include "editor/undo_history.hpp"
+#include "engine/rendering/rendering_settings.hpp"
+
+namespace engine::rendering {
+struct SceneOrder;
+}
+
+namespace engine::rendering_raylib {
+class GameViewRenderer;
+}
 
 namespace editor {
 
@@ -36,10 +54,56 @@ public:
                    IEntityNavigator& entityNavigator, CloseEditor closeEditor, SetTitle setTitle,
                    AiPrivacySettingsController* aiSettings = nullptr);
 
+    // The open project's scenes (US-15.1); null while no project is open. `toasts` is where the
+    // Editor's toasts come from. Both must outlive the view.
+    void setScenes(SceneWorkspace* scenes, ToastQueue* toasts);
+    // The undo history of the open project's scenes (US-16.1); null while no project is open.
+    void setUndoHistory(UndoHistory* history) { history_ = history; }
+    // Play mode of the open project's scenes (US-17.2); null while no project is open.
+    void setPlayMode(PlayMode* play) { play_ = play; }
+    // Build Settings and Build of the open project (US-28.1); null while no project is open.
+    void setBuild(BuildController* build);
+    // The Editor's selection, which the Hierarchy changes (US-18.2); null in views without one.
+    void setSelection(EntityNavigation* selection) { selection_ = selection; }
+    // The Game view (US-20.1): its controls and keyboard capture, the renderer that draws the
+    // World into it, the scene order it draws in (kept to the loaded scene here) and the project's
+    // Rendering settings, for the Stats overlay's target rate. Null while no project is open; all
+    // must outlive the view.
+    void setGameView(GameViewModel* model, engine::rendering_raylib::GameViewRenderer* renderer,
+                     engine::rendering::SceneOrder* sceneOrder,
+                     engine::rendering::RenderingSettings settings);
+
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
     void draw();
 
     void exit() override;
+    [[nodiscard]] bool canOpenScenes() const override;
+    void newScene() override;
+    void openScene() override;
+    [[nodiscard]] std::vector<std::string> recentScenes() const override;
+    void openRecentScene(const std::string& name) override;
+    [[nodiscard]] bool canSaveScene() const override;
+    void saveScene() override;
+    void saveSceneAs() override;
+    [[nodiscard]] bool canOpenBuildSettings() const override;
+    void openBuildSettings() override;
+    [[nodiscard]] bool canBuildAndRun() const override;
+    void buildAndRun() override;
+    [[nodiscard]] bool canUndo() const override;
+    [[nodiscard]] std::string undoLabel() const override;
+    void undo() override;
+    [[nodiscard]] bool canRedo() const override;
+    [[nodiscard]] std::string redoLabel() const override;
+    void redo() override;
+    [[nodiscard]] bool canPlay() const override;
+    [[nodiscard]] bool isPlaying() const override;
+    void play() override;
+    [[nodiscard]] bool isPaused() const override;
+    void pause() override;
+    [[nodiscard]] bool canStep() const override;
+    void step() override;
+    [[nodiscard]] bool canCreateEntity() const override;
+    void createEntity(NewEntityKind kind) override;
     void showPanel(Panel panel) override;
     void openAssistant() override;
     void toggleAssistant() override;
@@ -59,7 +123,43 @@ private:
     void drawPanels();
     void drawAssistantPanel();
     void drawConsolePanel();
+    // The Hierarchy panel (C-02): search box and entity tree (US-18.1).
+    void drawHierarchyPanel();
+    // US-18.4: drag and drop of the last drawn row (`textX` is where its name starts), applied
+    // after the tree is drawn as one undo step; the entity and empty-area menus (E-01, E-02).
+    void drawRowDragAndDrop(const HierarchyRow& row, const std::string& name, float textX,
+                            bool searching);
+    void applyPendingDrop();
+    void drawEntityContextMenu(engine::EntityId id, const std::string& name);
+    void drawEmptyAreaContextMenu();
+    void selectChildren(engine::EntityId id);
+    // Until the Inspector (US-22.1) and the Scene view (US-19.1) are built, they name the selection
+    // and the Scene view camera's centre, so selection can be seen (US-18.2).
+    void drawSelectionSummary();
+    void drawSceneViewSummary();
+    // The Game view (C-04, US-20.1): Resolution ▾, Scale, Maximize on Play, Mute and Stats above
+    // the game image, the Custom… dialog and the Stats overlay.
+    void drawGameViewPanel();
+    void drawGameViewControls();
+    void drawCustomResolutionDialog();
+    void drawGameImage();
+    void drawStatsOverlay(float left, float top, int drawCalls);
+    // srs.fr.20.5: during Play mode with Maximize on Play, the Game view covers the panels.
+    void drawMaximizedGameView();
     void drawProjectSettings();
+    // The Build Settings dialog (F-06, US-28.1) while it is open, and the unsaved-changes question
+    // a build asks first (srs.fr.28.8).
+    void drawBuildSettingsDialog();
+    void drawBuildUnsavedDialog();
+    // The build progress and result dialog (F-12 to F-12c, US-28.2).
+    void drawBuildProgressDialog();
+    // The Unsaved Changes dialog (F-01, srs.fr.15.22) while the scenes ask for it.
+    void drawUnsavedChangesDialog();
+    void drawToasts();
+    // srs.fr.17.17: the whole main window is tinted during Play mode.
+    void drawPlayTint();
+    // srs.fr.15.25: an action that replaces the scene or closes the Editor stops Play mode first.
+    void stopPlay();
     // Turns an AI-and-Privacy request from the assistant entry points into the settings window.
     void openRequestedProjectSettings();
 
@@ -73,17 +173,55 @@ private:
     IExternalCodeEditor& externalEditor_;
     IEntityNavigator& entityNavigator_;
     AiPrivacySettingsController* aiSettings_;
+    SceneWorkspace* scenes_ = nullptr;
+    ToastQueue* toasts_ = nullptr;
+    UndoHistory* history_ = nullptr;
+    PlayMode* play_ = nullptr;
+    BuildController* build_ = nullptr;
+    struct ShownToast {
+        Toast toast;
+        std::chrono::steady_clock::time_point until;
+    };
+    std::vector<ShownToast> shownToasts_;
     CloseEditor closeEditor_;
     SetTitle setTitle_;
     Platform platform_;
     std::vector<Menu> menus_;
     std::vector<Command> toolbar_;
+    // The Entity menu's creation items, also behind the Hierarchy's + button (srs.fr.18.17).
+    std::vector<MenuEntry> createEntries_;
+    // The empty-area menu's Create ▸ places at the scene root whatever is selected (srs.fr.18.35).
+    bool createAtRoot_ = false;
+    // A Hierarchy drop waiting to be applied after the tree is drawn; target noEntity: the root.
+    struct PendingDrop {
+        engine::EntityId dragged = engine::noEntity;
+        engine::EntityId target = engine::noEntity;
+        DropPlace place = DropPlace::Onto;
+    };
+    std::optional<PendingDrop> pendingDrop_;
+    static constexpr const char* entityPayload = "AEGIS_ENTITY";
     std::string shownTitle_;
     // The panel that showPanel() asked to bring to the front in the next frame.
     std::optional<Panel> panelToFocus_;
     std::array<char, 256> consoleSearch_{};
+    HierarchyPanelModel hierarchy_;
+    EntityNavigation* selection_ = nullptr;
+    SceneViewCamera sceneCamera_;
+    std::array<char, 256> hierarchySearch_{};
+    // The name being edited in a Hierarchy row (srs.fr.21.1): 64 bytes and the terminator.
+    std::array<char, 65> renameBuffer_{};
+    bool renameFocusPending_ = false;
     std::array<char, 512> serviceAddress_{};
     bool projectSettingsOpen_ = false;
+    GameViewModel* gameView_ = nullptr;
+    engine::rendering_raylib::GameViewRenderer* gameRenderer_ = nullptr;
+    engine::rendering::SceneOrder* sceneOrder_ = nullptr;
+    engine::rendering::RenderingSettings renderingSettings_{};
+    GameViewStats gameStats_;
+    std::array<char, 16> customWidth_{};
+    std::array<char, 16> customHeight_{};
+    bool customDialogPending_ = false;
+    bool maximizedFocusPending_ = true;
     // Render frames drawn so far, counted up to 2.
     int frameIndex_ = 0;
 };

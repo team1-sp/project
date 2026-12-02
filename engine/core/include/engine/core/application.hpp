@@ -8,6 +8,7 @@
 
 #include "engine/core/frame_clock.hpp"
 #include "engine/core/input_actions.hpp"
+#include "engine/core/input_map.hpp"
 #include "engine/core/input_source.hpp"
 #include "engine/core/tick.hpp"
 #include "engine/core/window.hpp"
@@ -16,6 +17,7 @@ namespace engine {
 
 class FixedTimestep;
 class IFrameRenderer;
+class InputRecorder;
 class ILogSink;
 class ISimulation;
 
@@ -24,7 +26,7 @@ class ISimulation;
 enum class RunOutcome {
     // run() has not been called since init(), or init() did not succeed.
     NotRun,
-    // Normal mode: the user closed the window (srs.fr.1.10).
+    // Windowed mode: the user closed the window (srs.fr.1.10).
     WindowClosed,
     // The tick counter reached the run's maximum number of ticks (srs.fr.7.7).
     MaxTicks,
@@ -41,16 +43,30 @@ struct ApplicationConfig {
     // Headless mode opens no window and runs ticks back to back (srs.fr.1.7, 7.1, 7.4).
     bool headless = false;
     // The run ends once this many ticks have been executed (srs.fr.7.7). 0 means no limit, which
-    // only normal mode accepts: a headless run has no window to close.
+    // only windowed mode accepts: a headless run has no window to close.
     Tick maxTicks = 0;
-    // Used in normal mode only.
+    // Used in windowed mode only.
     WindowConfig window;
     // The run's input source (srs.fr.5.11): a recording or the agent. Not owned; it must outlive
-    // the run. nullptr selects the default: the keyboard queue in normal mode, None in headless
+    // the run. nullptr selects the default: the keyboard queue in windowed mode, None in headless
     // mode, which has no keyboard (srs.fr.7.3). While another source is given, the keyboard is
     // ignored.
     IInputSource* inputSource = nullptr;
-    // Normal mode: asked each time the user asks to close the window (srs.fr.1.10). It returns
+    // Windowed mode: the Input Map that turns the keys of each render frame into input actions
+    // (srs.fr.5.1). The host passes the one srs.fr.5.22 chooses: the Input Map asset of the
+    // player's Player Input when set, the project's Input Map otherwise.
+    InputMap inputMap = InputMap::defaults();
+    // Windowed mode: asked for each key change of a render frame before the Input Map sees it.
+    // A change it refuses is dropped, as if the key had not changed. The Editor uses it to give
+    // the keyboard to the game only while the Game view has captured it (srs.fr.20.8). Empty:
+    // every key change is used.
+    std::function<bool(const KeyEvent&)> acceptKey;
+    // Where the run's input recording is written (srs.fr.5.4): the host opens it with the run's
+    // number for every Play mode session and every headless run of the Playtest Agent. The game
+    // loop records each completed tick's transitions and ends the recording when the run ends.
+    // Not owned; it must outlive the run. nullptr: no recording.
+    InputRecorder* inputRecorder = nullptr;
+    // Windowed mode: asked each time the user asks to close the window (srs.fr.1.10). It returns
     // true to close the window and end the run, or false to keep running; the Editor applies its
     // unsaved-changes check here (srs.fr.14.3). Empty: the window always closes.
     std::function<bool()> confirmClose;
@@ -63,7 +79,7 @@ struct ApplicationConfig {
 // Use: construct, init(), run(), shutdown(). The simulation and the frame renderer are not
 // owned and must outlive the Application.
 //
-// Normal mode runs render frames in the order of srs.fr.1.1: each one collects the keyboard
+// Windowed mode runs render frames in the order of srs.fr.1.1: each one collects the keyboard
 // input, runs the ticks that are due, at most 5, then renders and presents the state the last
 // completed tick left. While paused, a render frame runs only the steps asked for and adds no
 // real time to the accumulator (srs.fr.1.16 to 1.18). Headless mode runs one tick after the
@@ -74,7 +90,7 @@ class Application {
 public:
     // An application that can only run headless: it cannot reach a window or a renderer (R-6).
     explicit Application(ISimulation& simulation);
-    // An application for normal mode. A headless run of it never calls `createWindow` or
+    // An application for windowed mode. A headless run of it never calls `createWindow` or
     // `frameRenderer`, so the graphics framework is not initialised (R-4). `realTime` replaces
     // the steady clock that measures render frames; tests use it to script time.
     Application(ISimulation& simulation, IFrameRenderer& frameRenderer, WindowFactory createWindow,
@@ -84,7 +100,7 @@ public:
     Application(const Application&) = delete;
     Application& operator=(const Application&) = delete;
 
-    // Checks the settings and, in normal mode, opens the window. Returns false, after writing
+    // Checks the settings and, in windowed mode, opens the window. Returns false, after writing
     // the reason to the standard error output, when the run cannot start.
     [[nodiscard]] bool init(const ApplicationConfig& config);
 
@@ -104,7 +120,7 @@ public:
     void shutdown();
 
     // Pause, resume and step (srs.fr.1.16 to 1.18, 17.12 to 17.14). They act only on a running
-    // normal-mode run, in which Play mode's Pause and Step and Error Pause call them, from the
+    // windowed-mode run, in which Play mode's Pause and Step and Error Pause call them, from the
     // render frame's input collection or from inside a tick; they return false and change nothing
     // in headless mode or outside run(). A new run starts unpaused.
     //
@@ -126,9 +142,9 @@ public:
     // True from the tick boundary at which a pause took effect until resume().
     [[nodiscard]] bool isPaused() const;
 
-    // Ends a normal-mode run after the current render frame, as closing the window does, without
+    // Ends a windowed-mode run after the current render frame, as closing the window does, without
     // asking confirmClose: the caller has made its checks (File > Exit, srs.fr.15.15). The
-    // outcome is WindowClosed. Returns false, changing nothing, outside a normal-mode run.
+    // outcome is WindowClosed. Returns false, changing nothing, outside a windowed-mode run.
     bool requestClose();
     // Changes the title of the application window (srs.fr.14.2). Returns false when no window is
     // open: in headless mode or before init().
@@ -142,14 +158,14 @@ public:
     // Why the last run ended; NotRun before the first run.
     [[nodiscard]] RunOutcome outcome() const;
 
-    // The keyboard queue of normal mode (srs.fr.5.5). Keyboard input collection, step 1 of a
-    // render frame, pushes the frame's action transitions here; the next tick takes them all.
-    // Turning keys into actions is the Input Map's job (srs.fr.5.1, US-5.1).
+    // The keyboard queue of windowed mode (srs.fr.5.5). Keyboard input collection, step 1 of a
+    // render frame, turns the window's key changes into action transitions with the run's Input
+    // Map and pushes them here (srs.fr.5.1); the next tick takes them all.
     [[nodiscard]] KeyboardQueue& keyboardQueue();
 
 private:
     void runHeadless();
-    void runNormal();
+    void runWindowed();
     // Runs one tick: builds its input action state from the run's input source, then runs the
     // tick phases in order. Returns false, after logging the error, when the tick threw RunError.
     [[nodiscard]] bool runOneTick();
@@ -158,6 +174,10 @@ private:
     // Step (2) of a running and of a paused render frame.
     [[nodiscard]] bool runDueTicks(FixedTimestep& timestep, std::chrono::nanoseconds frameTime);
     [[nodiscard]] bool runRequestedSteps();
+    // Step (1) of a render frame: the window's key changes as action transitions in the queue.
+    void collectKeyboard();
+    // Writes a failure of the input recording to the log once (srs.fr.5.21).
+    void reportRecordingProblem(Tick tick);
     // Makes a pending pause request take effect at this tick boundary.
     void enterPause();
 
@@ -169,6 +189,9 @@ private:
     std::unique_ptr<IWindow> window_;
     KeyboardQueue keyboardQueue_;
     NoInputSource noInput_;
+    KeyTranslator keyTranslator_;
+    // Reused by every render frame's keyboard collection.
+    std::vector<InputTransition> frameTransitions_;
     // The input action state of the running or last completed tick; held actions carry over
     // from tick to tick (srs.fr.5.7).
     InputActionState inputState_;
@@ -177,8 +200,8 @@ private:
     Tick ticksExecuted_ = 0;
     RunOutcome outcome_ = RunOutcome::NotRun;
     bool initialised_ = false;
-    // True while run() runs the normal-mode loop: only then can it pause.
-    bool runningNormal_ = false;
+    // True while run() runs the windowed-mode loop: only then can it pause.
+    bool runningWindowed_ = false;
     bool closeRequested_ = false;
     bool pauseRequested_ = false;
     bool paused_ = false;

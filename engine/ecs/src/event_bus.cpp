@@ -1,0 +1,112 @@
+#include "engine/ecs/event_bus.hpp"
+
+#include <algorithm>
+#include <cstring>
+#include <utility>
+
+namespace engine {
+
+namespace {
+
+template <typename S>
+bool deliveryLess(const S& a, const S& b) {
+    return a.rank != b.rank ? a.rank < b.rank : a.order < b.order;
+}
+
+} // namespace
+
+void EventBus::Queue::clear() {
+    events.clear();
+    bytes.clear();
+}
+
+EventBus::EventBus(const TypeRegistry& types)
+    : subscribers_(types.events().size()) {
+}
+
+EventSeq EventBus::publish(const EventTypeInfo& type, const void* payload, Tick tick,
+                           TickPhase phase, std::string_view publisher) {
+    const EventSeq seq{++lastSeq_};
+    Queue& target = dispatching_ ? deferred_ : queue_;
+    const auto at = static_cast<std::uint32_t>(target.bytes.size());
+    target.bytes.resize(target.bytes.size() + type.size);
+    std::memcpy(target.bytes.data() + at, payload, type.size);
+    target.events.push_back(
+        Queued{EventInfo{seq, tick, phase, type.id, publisher}, type.index, at});
+    return seq;
+}
+
+void EventBus::subscribe(const EventTypeInfo& type, SystemId system, std::uint32_t rank,
+                         EventHandler handler) {
+    Subscription subscription{system, rank, ++subscriptionCount_, EventSeq{lastSeq_},
+                              std::move(handler)};
+    if (dispatching_) {
+        // The subscribers of a dispatch point are fixed while it runs.
+        pending_.push_back(PendingSubscription{type.index, std::move(subscription)});
+        return;
+    }
+    add(type.index, std::move(subscription));
+}
+
+void EventBus::dispatch(Receivers& receivers) {
+    if (queue_.events.empty()) {
+        return;
+    }
+    // Take the queue first: every event leaves it before it is delivered (srs.fr.2.81), and the
+    // events handlers publish now collect in deferred_ for the next dispatch point.
+    std::swap(batch_, queue_);
+    dispatching_ = true;
+    struct Finish {
+        EventBus& bus;
+        ~Finish() { bus.finishDispatch(); }
+    } finish{*this};
+    for (const Queued& event : batch_.events) {
+        const void* payload = batch_.bytes.data() + event.bytesAt;
+        for (const Subscription& subscription : subscribers_[event.typeIndex]) {
+            if (subscription.after >= event.info.seq || !receivers.receives(subscription.system)) {
+                continue; // published before it subscribed (2.77), or disabled (2.113)
+            }
+            receivers.deliver(subscription.system, subscription.handler, event.info, payload);
+        }
+    }
+}
+
+void EventBus::finishDispatch() {
+    dispatching_ = false;
+    batch_.clear();
+    std::swap(queue_, deferred_); // queue_ was empty: it was taken as the batch
+    deferred_.clear();
+    for (PendingSubscription& pending : pending_) {
+        add(pending.typeIndex, std::move(pending.subscription));
+    }
+    pending_.clear();
+}
+
+void EventBus::reorder(std::span<const std::uint32_t> rankOf) {
+    for (std::vector<Subscription>& subscriptions : subscribers_) {
+        for (Subscription& subscription : subscriptions) {
+            subscription.rank = rankOf[subscription.system];
+        }
+        std::sort(subscriptions.begin(), subscriptions.end(), deliveryLess<Subscription>);
+    }
+}
+
+void EventBus::beginRun() {
+    lastSeq_ = 0;
+    queue_.clear();
+    deferred_.clear();
+    for (std::vector<Subscription>& subscriptions : subscribers_) {
+        for (Subscription& subscription : subscriptions) {
+            subscription.after = EventSeq{0};
+        }
+    }
+}
+
+void EventBus::add(std::uint32_t typeIndex, Subscription subscription) {
+    std::vector<Subscription>& subscriptions = subscribers_[typeIndex];
+    const auto at = std::upper_bound(subscriptions.begin(), subscriptions.end(), subscription,
+                                     deliveryLess<Subscription>);
+    subscriptions.insert(at, std::move(subscription));
+}
+
+} // namespace engine

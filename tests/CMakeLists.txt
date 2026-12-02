@@ -7,6 +7,8 @@ add_executable(engine_tests
     unit/core/fixed_timestep_test.cpp
     unit/core/frame_clock_test.cpp
     unit/core/input_actions_test.cpp
+    unit/core/input_map_test.cpp
+    unit/core/input_recording_test.cpp
     unit/core/input_source_test.cpp
     unit/core/run_options_test.cpp
     unit/core/tick_phase_test.cpp
@@ -15,12 +17,17 @@ add_executable(engine_tests
     unit/ecs/command_buffer_test.cpp
     unit/ecs/component_pool_test.cpp
     unit/ecs/ecs_simulation_test.cpp
+    unit/ecs/entity_reference_test.cpp
     unit/ecs/entity_table_test.cpp
+    unit/ecs/event_bus_test.cpp
     unit/ecs/field_test.cpp
+    unit/ecs/gameplay_system_test.cpp
+    unit/ecs/input_systems_test.cpp
     unit/ecs/fixed_string_test.cpp
     unit/ecs/gameplay_random_test.cpp
     unit/ecs/physics_components_test.cpp
     unit/ecs/query_test.cpp
+    unit/ecs/render_components_test.cpp
     unit/ecs/schema_test.cpp
     unit/ecs/system_access_test.cpp
     unit/ecs/system_order_test.cpp
@@ -31,8 +38,23 @@ add_executable(engine_tests
     unit/ecs/world_components_test.cpp
     unit/ecs/world_entities_test.cpp
     unit/ecs/world_hierarchy_test.cpp
+    unit/game/game_manifest_test.cpp
+    unit/scene/editor_ids_test.cpp
+    unit/scene/entity_copy_test.cpp
+    unit/scene/scene_file_test.cpp
     unit/ecs/write_tracking_test.cpp
+    unit/editor/build_controller_test.cpp
+    unit/editor/build_job_test.cpp
+    unit/editor/build_settings_test.cpp
+    unit/editor/entity_creation_test.cpp
+    unit/editor/game_build_test.cpp
+    unit/editor/game_view_test.cpp
+    unit/editor/hierarchy_panel_test.cpp
     unit/editor/main_menu_test.cpp
+    unit/editor/project_paths_test.cpp
+    unit/editor/scene_workspace_test.cpp
+    unit/editor/undo_history_test.cpp
+    unit/editor/play_mode_test.cpp
     unit/editor/ai_privacy_settings_test.cpp
     unit/editor/assistant_chat_context_test.cpp
     unit/editor/assistant_chat_grounded_test.cpp
@@ -53,16 +75,24 @@ add_executable(engine_tests
     unit/physics-box2d/box2d_physics_adapter_test.cpp
     unit/physics-sync/physics_sync_in_test.cpp
     unit/physics-sync/physics_sync_out_test.cpp
+    unit/rendering/camera_view_test.cpp
+    unit/rendering/rendering_settings_test.cpp
+    unit/rendering/sprite_draw_list_test.cpp
+    unit/rendering/sprite_view_test.cpp
 )
 target_link_libraries(engine_tests PRIVATE
     editor::core
     aegis::assistant
     engine::core
     engine::ecs
+    engine::game
+    engine::scene
+    nlohmann_json::nlohmann_json
     engine::bridge
     engine::physics
     engine::physics_box2d
     engine::physics_sync
+    engine::rendering
     GTest::gtest_main
 )
 engine_set_warnings(engine_tests)

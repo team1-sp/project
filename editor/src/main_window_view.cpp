@@ -6,12 +6,20 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "engine/ecs/built_in_components.hpp"
+#include "engine/ecs/world.hpp"
+#include "engine/rendering/scene_order.hpp"
+#include "engine/rendering_raylib/game_view_renderer.hpp"
 #include "theme.hpp"
 #include <IconsFontAwesome6.h>
 
@@ -96,7 +104,39 @@ MainWindowView::MainWindowView(EditorSession& session, EditorStatus& status, Con
     , setTitle_(std::move(setTitle))
     , platform_(currentPlatform())
     , menus_(buildMainMenu(*this))
-    , toolbar_(buildToolbar(*this)) {
+    , toolbar_(buildToolbar(*this))
+    , createEntries_(buildCreateEntityEntries(*this)) {
+}
+
+void MainWindowView::setGameView(GameViewModel* model,
+                                 engine::rendering_raylib::GameViewRenderer* renderer,
+                                 engine::rendering::SceneOrder* sceneOrder,
+                                 engine::rendering::RenderingSettings settings) {
+    gameView_ = model;
+    gameRenderer_ = renderer;
+    sceneOrder_ = sceneOrder;
+    renderingSettings_ = settings;
+}
+
+void MainWindowView::setBuild(BuildController* build) {
+    build_ = build;
+    if (build_ != nullptr) {
+        // srs.fr.28.16: Show Errors sends each build error to the Console and opens it.
+        build_->setErrorSink([this](const std::vector<std::string>& errors) {
+            for (const std::string& error : errors) {
+                engine::LogEntry entry;
+                entry.severity = engine::LogSeverity::Error;
+                entry.message = "Build: " + error;
+                console_.write(std::move(entry));
+            }
+            showPanel(Panel::Console);
+        });
+    }
+}
+
+void MainWindowView::setScenes(SceneWorkspace* scenes, ToastQueue* toasts) {
+    scenes_ = scenes;
+    toasts_ = toasts;
 }
 
 void MainWindowView::draw() {
@@ -112,11 +152,26 @@ void MainWindowView::draw() {
                                 ? AiServiceState::Connected
                                 : AiServiceState::Offline;
     }
+    // Closing the main window asked for the unsaved-changes check (srs.fr.14.3).
+    if (session_.isUnsavedChangesDialogRequested()) {
+        session_.clearUnsavedChangesDialogRequest();
+        exit();
+    }
     updateTitle();
+    // srs.fr.20.7: every render frame counts towards the Stats overlay's FPS.
+    gameStats_.frameRendered(static_cast<double>(ImGui::GetIO().DeltaTime));
+    // srs.fr.20.8: the game's keyboard capture ends with Play mode.
+    if (gameView_ != nullptr && !isPlaying()) {
+        gameView_->playStopped();
+    }
     for (const Menu& menu : menus_) {
         runShortcuts(menu.entries);
     }
     for (const Command& command : toolbar_) {
+        // Play, Pause and Step are the Run menu's commands; their shortcuts run there.
+        if (command.label == "Play" || command.label == "Pause" || command.label == "Step") {
+            continue;
+        }
         const std::optional<Shortcut> shortcut = command.shortcutOn(platform_);
         if (shortcut && command.isEnabled() &&
             ImGui::Shortcut(keyChord(*shortcut), ImGuiInputFlags_RouteGlobal)) {
@@ -131,14 +186,586 @@ void MainWindowView::draw() {
     drawPanels();
     openRequestedProjectSettings();
     drawProjectSettings();
+    if (build_ != nullptr) {
+        build_->poll();
+    }
+    drawBuildSettingsDialog();
+    drawBuildUnsavedDialog();
+    drawBuildProgressDialog();
+    drawUnsavedChangesDialog();
+    drawToasts();
+    drawPlayTint();
     if (frameIndex_ < 2) {
         ++frameIndex_;
     }
 }
 
 void MainWindowView::exit() {
+    stopPlay();
+    if (scenes_ != nullptr) {
+        scenes_->runAfterUnsavedCheck([this] {
+            if (closeEditor_) {
+                closeEditor_();
+            }
+        });
+        return;
+    }
     if (session_.confirmClose() && closeEditor_) {
         closeEditor_();
+    }
+}
+
+bool MainWindowView::canOpenScenes() const {
+    return scenes_ != nullptr && !scenes_->unsavedPrompt();
+}
+
+void MainWindowView::newScene() {
+    if (canOpenScenes()) {
+        stopPlay();
+        scenes_->newScene();
+    }
+}
+
+void MainWindowView::openScene() {
+    if (canOpenScenes()) {
+        stopPlay();
+        scenes_->openScene();
+    }
+}
+
+std::vector<std::string> MainWindowView::recentScenes() const {
+    return scenes_ != nullptr ? scenes_->recentScenes() : std::vector<std::string>{};
+}
+
+void MainWindowView::openRecentScene(const std::string& name) {
+    if (canOpenScenes()) {
+        stopPlay();
+        scenes_->openRecent(name);
+    }
+}
+
+bool MainWindowView::canSaveScene() const {
+    // Play mode's state is never saved; Stop first.
+    return canOpenScenes() && scenes_->hasScene() && !isPlaying();
+}
+
+void MainWindowView::saveScene() {
+    if (canSaveScene()) {
+        (void)scenes_->save();
+    }
+}
+
+void MainWindowView::saveSceneAs() {
+    if (canSaveScene()) {
+        scenes_->saveAs();
+    }
+}
+
+bool MainWindowView::canOpenBuildSettings() const {
+    return build_ != nullptr;
+}
+
+void MainWindowView::openBuildSettings() {
+    if (canOpenBuildSettings()) {
+        build_->openDialog();
+    }
+}
+
+bool MainWindowView::canBuildAndRun() const {
+    // A build reads the saved files, and Save and Build must not save Play mode's state: Stop
+    // first (DEC-125.1).
+    return build_ != nullptr && canOpenScenes() && !isPlaying() && build_->hasSceneInBuild();
+}
+
+void MainWindowView::buildAndRun() {
+    if (canBuildAndRun()) {
+        build_->buildAndRunFromMenu();
+    }
+}
+
+bool MainWindowView::canUndo() const {
+    return history_ != nullptr && canOpenScenes() && !isPlaying() && history_->canUndo();
+}
+
+std::string MainWindowView::undoLabel() const {
+    return history_ != nullptr ? history_->undoLabel() : std::string("Undo");
+}
+
+void MainWindowView::undo() {
+    if (canUndo()) {
+        history_->undo();
+    }
+}
+
+bool MainWindowView::canRedo() const {
+    return history_ != nullptr && canOpenScenes() && !isPlaying() && history_->canRedo();
+}
+
+std::string MainWindowView::redoLabel() const {
+    return history_ != nullptr ? history_->redoLabel() : std::string("Redo");
+}
+
+void MainWindowView::redo() {
+    if (canRedo()) {
+        history_->redo();
+    }
+}
+
+bool MainWindowView::canPlay() const {
+    return play_ != nullptr && canOpenScenes() && play_->canPlay();
+}
+
+bool MainWindowView::isPlaying() const {
+    return play_ != nullptr && play_->isPlaying();
+}
+
+void MainWindowView::play() {
+    if (!canPlay()) {
+        return;
+    }
+    if (play_->togglePlay()) {
+        showPanel(Panel::Game); // srs.fr.17.9
+    }
+}
+
+bool MainWindowView::isPaused() const {
+    return play_ != nullptr && play_->isPaused();
+}
+
+void MainWindowView::pause() {
+    if (play_ != nullptr) {
+        play_->togglePause();
+    }
+}
+
+bool MainWindowView::canStep() const {
+    return play_ != nullptr && play_->canStep();
+}
+
+void MainWindowView::step() {
+    if (play_ != nullptr) {
+        play_->step();
+    }
+}
+
+bool MainWindowView::canCreateEntity() const {
+    // Stop throws away what changed during play (srs.fr.17.25), so the Entity menu edits the scene
+    // only in Edit mode (DEC-96.1).
+    return scenes_ != nullptr && scenes_->hasScene() && history_ != nullptr && !isPlaying();
+}
+
+void MainWindowView::createEntity(NewEntityKind kind) {
+    if (!canCreateEntity()) {
+        return;
+    }
+    const engine::World& world = std::as_const(*scenes_).world();
+    const Placement placement =
+        selection_ != nullptr && !createAtRoot_
+            ? entityMenuPlacement(world, *selection_, scenes_->sceneId(), sceneCamera_.center())
+            : Placement{engine::noEntity, sceneCamera_.center()};
+    std::optional<engine::EntityId> created;
+    history_->perform(std::string("Create ") + defaultName(kind),
+                      [&] { created = scenes_->createEntity(kind, placement); });
+    if (!created) {
+        return;
+    }
+    // The new entity is selected and its row shown (srs.fr.21.1).
+    if (selection_ != nullptr) {
+        selection_->selectEntities({*created});
+    }
+    hierarchy_.reveal(world, *created);
+    if (kind == NewEntityKind::Empty) {
+        hierarchy_.startRename(*created);
+        renameBuffer_.fill('\0');
+        const std::string_view name = defaultName(kind);
+        std::copy(name.begin(), name.end(), renameBuffer_.begin());
+        renameFocusPending_ = true;
+        panelToFocus_ = Panel::Hierarchy;
+    }
+}
+
+void MainWindowView::stopPlay() {
+    if (play_ != nullptr) {
+        play_->stop();
+    }
+}
+
+void MainWindowView::drawPlayTint() {
+    if (!isPlaying()) {
+        return;
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::GetForegroundDrawList()->AddRectFilled(
+        viewport->Pos,
+        ImVec2(viewport->Pos.x + viewport->Size.x, viewport->Pos.y + viewport->Size.y),
+        themeColor::playTint);
+}
+
+void MainWindowView::drawUnsavedChangesDialog() {
+    constexpr const char* title = "Unsaved Changes";
+    if (scenes_ == nullptr || !scenes_->unsavedPrompt()) {
+        return;
+    }
+    if (!ImGui::IsPopupOpen(title)) {
+        ImGui::OpenPopup(title);
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    ImGui::TextUnformatted("Do you want to save the changes to these items?");
+    for (const std::string& item : *scenes_->unsavedPrompt()) {
+        ImGui::BulletText("%s", item.c_str());
+    }
+    ImGui::Spacing();
+    std::optional<UnsavedChoice> choice;
+    if (ImGui::Button("Save")) {
+        choice = UnsavedChoice::Save;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Don't Save")) {
+        choice = UnsavedChoice::DontSave;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+        choice = UnsavedChoice::Cancel;
+    }
+    if (choice) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+    if (choice) {
+        // After EndPopup: the answer may open a file dialog or close the Editor.
+        scenes_->answerUnsavedPrompt(*choice);
+    }
+}
+
+void MainWindowView::drawBuildSettingsDialog() {
+    if (build_ == nullptr || !build_->isDialogOpen()) {
+        return;
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
+    ImGui::SetNextWindowSize(ImVec2(560.0F, 460.0F), ImGuiCond_Appearing);
+    bool open = true;
+    constexpr ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
+    if (!ImGui::Begin("Build Settings", &open, flags)) {
+        ImGui::End();
+        if (!open) {
+            build_->closeDialog();
+        }
+        return;
+    }
+    const BuildSettings& settings = build_->settings();
+
+    // srs.fr.28.1, 28.2: the scenes in the build, each with its checkbox, in an order the user
+    // changes by dragging. The number is the ticked scene's place; 0 is the one the game loads
+    // at start.
+    ImGui::SeparatorText("Scenes In Build");
+    const float footer = ImGui::GetFrameHeightWithSpacing() * 6.0F;
+    ImGui::BeginChild("##BuildScenes", ImVec2(0.0F, -footer), ImGuiChildFlags_Borders);
+    if (settings.scenes.empty()) {
+        ImGui::TextDisabled("No scenes. Open a scene and click Add Open Scene.");
+    }
+    std::optional<std::pair<std::size_t, std::size_t>> move;
+    int tickedIndex = 0;
+    for (std::size_t i = 0; i < settings.scenes.size(); ++i) {
+        const BuildScene& scene = settings.scenes[i];
+        ImGui::PushID(static_cast<int>(i));
+        bool included = scene.included;
+        if (ImGui::Checkbox("##included", &included)) {
+            build_->setIncluded(i, included);
+        }
+        ImGui::SameLine();
+        const std::string number = scene.included ? std::to_string(tickedIndex++) : std::string();
+        const float numberWidth = ImGui::CalcTextSize("000").x;
+        ImGui::Selectable(scene.assetName.c_str(), false, ImGuiSelectableFlags_None,
+                          ImVec2(ImGui::GetContentRegionAvail().x - numberWidth, 0.0F));
+        if (ImGui::BeginDragDropSource()) {
+            const int index = static_cast<int>(i);
+            ImGui::SetDragDropPayload("AEGIS_BUILD_SCENE", &index, sizeof index);
+            ImGui::TextUnformatted(scene.assetName.c_str());
+            ImGui::EndDragDropSource();
+        }
+        if (ImGui::BeginDragDropTarget()) {
+            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("AEGIS_BUILD_SCENE")) {
+                int from = 0;
+                std::memcpy(&from, payload->Data, sizeof from);
+                move = std::make_pair(static_cast<std::size_t>(from), i);
+            }
+            ImGui::EndDragDropTarget();
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", number.c_str());
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+    if (move) {
+        build_->moveScene(move->first, move->second);
+    }
+    ImGui::BeginDisabled(!build_->canAddOpenScene());
+    const bool addOpenScene = ImGui::Button("Add Open Scene");
+    ImGui::EndDisabled();
+
+    // srs.fr.28.4 to 28.6.
+    ImGui::Spacing();
+    constexpr float labelWidth = 130.0F;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Platform");
+    ImGui::SameLine(labelWidth);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::BeginCombo("##Platform", "Windows")) {
+        ImGui::Selectable("Windows", true);
+        ImGui::EndCombo();
+    }
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Development build");
+    ImGui::SameLine(labelWidth);
+    bool development = settings.development;
+    if (ImGui::Checkbox("##Development", &development)) {
+        build_->setDevelopment(development);
+    }
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Output folder");
+    ImGui::SameLine(labelWidth);
+    const float browseWidth =
+        ImGui::CalcTextSize("Browse...").x + ImGui::GetStyle().FramePadding.x * 2.0F;
+    ImGui::SetNextItemWidth(-(browseWidth + ImGui::GetStyle().ItemSpacing.x));
+    std::string shownFolder =
+        settings.outputFolder.empty() ? std::string("Not set") : settings.outputFolder;
+    ImGui::BeginDisabled();
+    ImGui::InputText("##OutputFolder", shownFolder.data(), shownFolder.size() + 1,
+                     ImGuiInputTextFlags_ReadOnly);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool browse = ImGui::Button("Browse...");
+
+    // srs.fr.28.7 to 28.9: Build is the primary button (Enter); Esc closes the dialog.
+    ImGui::Separator();
+    const float buttonsWidth =
+        ImGui::CalcTextSize("Build").x + ImGui::CalcTextSize("Build and Run").x +
+        ImGui::GetStyle().FramePadding.x * 4.0F + ImGui::GetStyle().ItemSpacing.x;
+    ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - buttonsWidth);
+    const bool buildable = build_->canBuild() && !isPlaying() && canOpenScenes();
+    ImGui::BeginDisabled(!buildable);
+    const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+    const bool buildNow = ImGui::Button("Build") ||
+                          (focused && buildable && ImGui::IsKeyPressed(ImGuiKey_Enter, false));
+    ImGui::SameLine();
+    const bool buildAndRun = ImGui::Button("Build and Run");
+    ImGui::EndDisabled();
+    if (isPlaying()) {
+        ImGui::TextDisabled("Stop Play mode to build.");
+    }
+    if (focused && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        open = false;
+    }
+    ImGui::End();
+    if (!open) {
+        build_->closeDialog();
+    }
+    // After End: these may open the operating system's dialogs.
+    if (addOpenScene) {
+        build_->addOpenScene();
+    }
+    if (browse) {
+        build_->browseOutputFolder();
+    }
+    if (buildNow) {
+        build_->build();
+    } else if (buildAndRun) {
+        build_->buildAndRun();
+    }
+}
+
+void MainWindowView::drawBuildUnsavedDialog() {
+    constexpr const char* title = "Unsaved Changes##Build";
+    if (build_ == nullptr || !build_->unsavedPrompt()) {
+        return;
+    }
+    if (!ImGui::IsPopupOpen(title)) {
+        ImGui::OpenPopup(title);
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    // srs.fr.28.8: the build uses the saved files.
+    ImGui::TextUnformatted("These items have unsaved changes. The build uses the saved files.");
+    for (const std::string& item : *build_->unsavedPrompt()) {
+        ImGui::BulletText("%s", item.c_str());
+    }
+    ImGui::Spacing();
+    std::optional<BuildUnsavedChoice> choice;
+    if (ImGui::Button("Save and Build") || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
+        choice = BuildUnsavedChoice::SaveAndBuild;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Build Saved Version")) {
+        choice = BuildUnsavedChoice::BuildSavedVersion;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        choice = BuildUnsavedChoice::Cancel;
+    }
+    if (choice) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+    if (choice) {
+        // After EndPopup: Save and Build may open a file dialog.
+        build_->answerUnsavedPrompt(*choice);
+    }
+}
+
+void MainWindowView::drawBuildProgressDialog() {
+    constexpr const char* title = "Build##Progress";
+    if (build_ == nullptr || !build_->isProgressDialogOpen()) {
+        return;
+    }
+    if (!ImGui::IsPopupOpen(title)) {
+        ImGui::OpenPopup(title);
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
+    ImGui::SetNextWindowSize(ImVec2(560.0F, 360.0F), ImGuiCond_Appearing);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_NoSavedSettings)) {
+        return;
+    }
+    const BuildStatus status = build_->buildStatus();
+    const bool running = status.state == BuildState::Running;
+
+    // srs.fr.28.10: progress bar and build log while it runs; both stay after it ends.
+    switch (status.state) {
+    case BuildState::Running:
+        ImGui::TextUnformatted(status.cancelling ? "Cancelling..." : "Building...");
+        break;
+    case BuildState::Succeeded:
+        ImGui::TextColored(ImVec4(0.28F, 0.82F, 0.45F, 1.0F), "Build succeeded");
+        break;
+    case BuildState::Failed: {
+        // srs.fr.28.15: the number of errors.
+        const std::size_t count = status.result.errors.size();
+        ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "Build failed \xC2\xB7 %zu %s", count,
+                           count == 1 ? "error" : "errors");
+        break;
+    }
+    case BuildState::Cancelled:
+        ImGui::TextDisabled("Build cancelled. The output folder was not changed.");
+        break;
+    case BuildState::Idle:
+        break;
+    }
+    ImGui::ProgressBar(status.progress, ImVec2(-FLT_MIN, 0.0F));
+    const float buttons = ImGui::GetFrameHeightWithSpacing() * 1.5F;
+    ImGui::BeginChild("##BuildLog", ImVec2(0.0F, -buttons), ImGuiChildFlags_Borders);
+    ImGui::PushFont(themeFonts().mono, 0.0F);
+    for (const std::string& line : status.log) {
+        ImGui::TextUnformatted(line.c_str());
+    }
+    for (const std::string& error : status.result.errors) {
+        ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "%s", error.c_str());
+    }
+    ImGui::PopFont();
+    if (running) {
+        ImGui::SetScrollHereY(1.0F);
+    }
+    ImGui::EndChild();
+
+    bool close = false;
+    if (running) {
+        // srs.fr.28.11.
+        ImGui::BeginDisabled(status.cancelling);
+        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+            build_->cancelBuild();
+        }
+        ImGui::EndDisabled();
+    } else {
+        if (status.state == BuildState::Succeeded) {
+            // srs.fr.28.12 to 28.14.
+            if (ImGui::Button("Open Folder")) {
+                build_->openOutputFolder();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Run")) {
+                build_->runBuiltGame();
+            }
+            ImGui::SameLine();
+        } else if (status.state == BuildState::Failed) {
+            // srs.fr.28.15, 28.16.
+            if (ImGui::Button("Show Errors")) {
+                build_->showErrors();
+                close = true;
+            }
+            ImGui::SameLine();
+        }
+        if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+            ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
+            close = true;
+        }
+    }
+    if (close) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+    if (close) {
+        build_->closeProgressDialog();
+    }
+}
+
+void MainWindowView::drawToasts() {
+    using Clock = std::chrono::steady_clock;
+    constexpr std::chrono::seconds infoTime{3};
+    constexpr std::chrono::seconds errorTime{6};
+    const Clock::time_point now = Clock::now();
+    if (toasts_ != nullptr) {
+        for (Toast& toast : toasts_->takePending()) {
+            // Every toast also goes to the Console, so it can be read after it is gone.
+            std::string line = toast.text;
+            for (const std::string& detail : toast.details) {
+                line += "\n  " + detail;
+            }
+            engine::LogEntry entry;
+            entry.severity = toast.kind == ToastKind::Error ? engine::LogSeverity::Error
+                                                            : engine::LogSeverity::Info;
+            entry.message = std::move(line);
+            console_.write(std::move(entry));
+            const Clock::time_point until =
+                now + (toast.kind == ToastKind::Error ? errorTime : infoTime);
+            shownToasts_.push_back({std::move(toast), until});
+        }
+    }
+    std::erase_if(shownToasts_, [now](const ShownToast& shown) { return shown.until <= now; });
+
+    constexpr float margin = 16.0F;
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    float bottom = viewport->WorkPos.y + viewport->WorkSize.y - margin;
+    int index = 0;
+    for (auto shown = shownToasts_.rbegin(); shown != shownToasts_.rend(); ++shown) {
+        ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - margin, bottom),
+                                ImGuiCond_Always, ImVec2(1.0F, 1.0F));
+        ImGui::SetNextWindowBgAlpha(0.92F);
+        const std::string name = "##toast" + std::to_string(index++);
+        constexpr ImGuiWindowFlags flags =
+            ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+            ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDocking;
+        if (ImGui::Begin(name.c_str(), nullptr, flags)) {
+            if (shown->toast.kind == ToastKind::Error) {
+                ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "%s",
+                                   shown->toast.text.c_str());
+            } else {
+                ImGui::TextUnformatted(shown->toast.text.c_str());
+            }
+            for (const std::string& detail : shown->toast.details) {
+                ImGui::TextDisabled("%s", detail.c_str());
+            }
+            bottom -= ImGui::GetWindowHeight() + 8.0F;
+        }
+        ImGui::End();
     }
 }
 
@@ -235,14 +862,21 @@ void MainWindowView::drawMenuEntries(const std::vector<MenuEntry>& entries) {
         }
         const char* label = entry.command.label.c_str();
         if (entry.isSubmenu) {
-            if (ImGui::BeginMenu(label, !entry.submenu.empty())) {
-                drawMenuEntries(entry.submenu);
+            const std::vector<MenuEntry> items =
+                entry.submenuSource ? entry.submenuSource() : entry.submenu;
+            if (ImGui::BeginMenu(label, !items.empty())) {
+                drawMenuEntries(items);
                 ImGui::EndMenu();
             }
             continue;
         }
         const std::optional<Shortcut> shortcut = entry.command.shortcutOn(platform_);
         const std::string shortcutLabel = shortcut ? shortcutText(*shortcut, platform_) : "";
+        // A changing label ("Undo Move Player") keeps the item's ID through "###".
+        const std::string shownLabel =
+            entry.command.labelSource ? entry.command.shownLabel() + "###" + entry.command.label
+                                      : entry.command.label;
+        label = shownLabel.c_str();
         // A disabled item is drawn in muted text and does not highlight under the mouse
         // (srs.fr.14.5).
         if (ImGui::MenuItem(label, shortcutLabel.c_str(), false, entry.command.isEnabled())) {
@@ -285,13 +919,18 @@ void MainWindowView::drawToolbar() {
                                       (named ? " " + command.label : std::string()) + "##" +
                                       command.label;
             ImGui::BeginDisabled(!command.isEnabled());
-            if (index == aiButton) {
-                ImGui::PushStyleColor(ImGuiCol_Button, themeColor::aiButton);
+            // srs.fr.17.9: Play is blue during Play mode; Pause is blue while paused.
+            const bool highlighted = index == aiButton ||
+                                     (index == firstRunButton && isPlaying()) ||
+                                     (index == firstRunButton + 1 && isPaused());
+            if (highlighted) {
+                ImGui::PushStyleColor(ImGuiCol_Button, index == aiButton ? themeColor::aiButton
+                                                                         : themeColor::accent);
             }
             if (ImGui::Button(label.c_str())) {
                 command.run();
             }
-            if (index == aiButton) {
+            if (highlighted) {
                 ImGui::PopStyleColor();
             }
             ImGui::EndDisabled();
@@ -314,13 +953,18 @@ void MainWindowView::drawToolbar() {
             }
         }
 
-        // Centre: the Normal / Headless mode switch, Play, Pause, Step and the tick counter
+        // Centre: the Windowed / Headless mode switch, Play, Pause, Step and the tick counter
         // (srs.fr.17.15, before the first tick).
-        const char* tickText = "Tick \xE2\x80\x94 \xC2\xB7 0 executed \xC2\xB7 0.00 s";
+        const std::string tickString =
+            play_ != nullptr ? play_->counterText()
+                             : std::string("Tick \xE2\x80\x94 \xC2\xB7 0 executed \xC2\xB7 0.00 s");
+        const char* tickText = tickString.c_str();
         ImGui::PushFont(themeFonts().mono, 0.0F);
-        const float tickWidth = ImGui::CalcTextSize(tickText).x;
+        // Measured at a fixed sample, so the toolbar does not move as the counter grows.
+        const float tickWidth =
+            ImGui::CalcTextSize("Tick 1 239 \xC2\xB7 1 240 executed \xC2\xB7 20.67 s").x;
         ImGui::PopFont();
-        const float centreWidth = ImGui::CalcTextSize("NormalHeadless").x +
+        const float centreWidth = ImGui::CalcTextSize("WindowedHeadless").x +
                                   4.0F * style.FramePadding.x + 3.0F * ImGui::GetFrameHeight() +
                                   tickWidth + 8.0F * style.ItemSpacing.x;
         const float centreX = (ImGui::GetWindowWidth() - centreWidth) * 0.5F;
@@ -329,7 +973,7 @@ void MainWindowView::drawToolbar() {
         }
         ImGui::BeginDisabled();
         ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetColorU32(ImGuiCol_Header));
-        ImGui::Button("Normal");
+        ImGui::Button("Windowed");
         ImGui::PopStyleColor();
         ImGui::SameLine(0.0F, 0.0F);
         ImGui::Button("Headless");
@@ -524,6 +1168,31 @@ void MainWindowView::drawPanels() {
         if (ImGui::Begin(windowName.c_str())) {
             if (panel == Panel::Console) {
                 drawConsolePanel();
+            } else if (panel == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene()) {
+                drawHierarchyPanel();
+            } else if (panel == Panel::Scene && scenes_ != nullptr && scenes_->hasScene()) {
+                drawSceneViewSummary();
+            } else if (panel == Panel::Game && scenes_ != nullptr && scenes_->hasScene() &&
+                       gameView_ != nullptr && gameRenderer_ != nullptr) {
+                if (gameView_->fillsMainWindow(isPlaying())) {
+                    ImGui::TextDisabled("Maximized on Play");
+                } else {
+                    drawGameViewPanel();
+                }
+            } else if (panel == Panel::Inspector && !isPlaying() && scenes_ != nullptr &&
+                       scenes_->hasScene()) {
+                drawSelectionSummary();
+            } else if (panel == Panel::Inspector && isPlaying()) {
+                // srs.fr.17.18.
+                ImGui::PushStyleColor(ImGuiCol_ChildBg, themeColor::playModeBar);
+                ImGui::PushStyleColor(ImGuiCol_Text, 0xFF000000);
+                if (ImGui::BeginChild("##PlayModeBar", ImVec2(0.0F, ImGui::GetFrameHeight()),
+                                      ImGuiChildFlags_None)) {
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextUnformatted(" Changes in Play mode are not saved");
+                }
+                ImGui::EndChild();
+                ImGui::PopStyleColor(2);
             } else {
                 ImGui::TextDisabled("%s", session_.isProjectOpen() ? "" : "No project open");
             }
@@ -531,6 +1200,567 @@ void MainWindowView::drawPanels() {
         ImGui::End();
     }
     drawAssistantPanel();
+    drawMaximizedGameView();
+}
+
+void MainWindowView::drawHierarchyPanel() {
+    const engine::World& world = std::as_const(*scenes_).world();
+    const ImGuiStyle& style = ImGui::GetStyle();
+
+    // + shows the Entity menu's creation items (srs.fr.18.17), then the search box with ✕
+    // (srs.fr.18.3 to 18.6).
+    const float clearWidth = ImGui::GetFrameHeight();
+    if (ImGui::Button(ICON_FA_PLUS "##HierarchyCreate", ImVec2(clearWidth, 0.0F))) {
+        ImGui::OpenPopup("##HierarchyCreateMenu");
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Create an entity");
+    }
+    if (ImGui::BeginPopup("##HierarchyCreateMenu")) {
+        drawMenuEntries(createEntries_);
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clearWidth - style.ItemSpacing.x);
+    if (ImGui::InputTextWithHint("##HierarchySearch", ICON_FA_MAGNIFYING_GLASS " Search",
+                                 hierarchySearch_.data(), hierarchySearch_.size())) {
+        hierarchy_.setSearch(hierarchySearch_.data());
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Name, t:Component or id:Number");
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(hierarchy_.search().empty());
+    if (ImGui::Button(ICON_FA_XMARK "##HierarchyClear", ImVec2(clearWidth, 0.0F))) {
+        hierarchy_.clearSearch();
+        hierarchySearch_.fill('\0');
+    }
+    ImGui::EndDisabled();
+
+    const HierarchyView view = hierarchy_.build(world, scenes_->sceneName());
+    if (!ImGui::BeginChild("##HierarchyTree", ImVec2(0.0F, 0.0F), ImGuiChildFlags_None)) {
+        ImGui::EndChild();
+        return;
+    }
+    // The scene name is the root of the tree (srs.fr.18.1).
+    // The icons are merged into the regular font only.
+    ImGui::TextUnformatted(ICON_FA_FILM);
+    ImGui::SameLine();
+    ImGui::PushFont(themeFonts().semiBold);
+    ImGui::TextUnformatted(view.sceneName.c_str());
+    ImGui::PopFont();
+    if (!view.hint.empty()) {
+        ImGui::TextDisabled("%s", view.hint.c_str());
+    }
+
+    const float indent = style.IndentSpacing;
+    const float arrowWidth = ImGui::GetFontSize();
+    ImDrawList& drawList = *ImGui::GetWindowDrawList();
+    for (const HierarchyRow& row : view.rows) {
+        ImGui::PushID(static_cast<int>(static_cast<std::uint64_t>(row.id)));
+        const float rowX = ImGui::GetCursorPosX() + indent * static_cast<float>(row.depth + 1);
+        ImGui::SetCursorPosX(rowX);
+        // Fold arrow (srs.fr.18.7); Alt+click folds every descendant.
+        const ImVec2 arrowPos = ImGui::GetCursorScreenPos();
+        if (row.hasChildren && !view.searching) {
+            if (ImGui::InvisibleButton("##Fold", ImVec2(arrowWidth, ImGui::GetTextLineHeight()))) {
+                hierarchy_.toggleFold(world, row.id, ImGui::GetIO().KeyAlt);
+            }
+            ImGui::RenderArrow(&drawList, arrowPos, ImGui::GetColorU32(ImGuiCol_Text),
+                               row.expanded ? ImGuiDir_Down : ImGuiDir_Right, 0.7F);
+        } else {
+            ImGui::Dummy(ImVec2(arrowWidth, ImGui::GetTextLineHeight()));
+        }
+        ImGui::SameLine(0.0F, 0.0F);
+        const ImVec2 textPos = ImGui::GetCursorScreenPos();
+        // A new empty entity opens its name for editing (srs.fr.21.1). Enter or a click elsewhere
+        // keeps the typed name; Escape puts the old one back.
+        if (hierarchy_.renaming() == row.id) {
+            if (renameFocusPending_) {
+                ImGui::SetKeyboardFocusHere();
+                renameFocusPending_ = false;
+            }
+            // The typed text starts where the row's name was drawn.
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() - style.FramePadding.x);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, 0.0F));
+            (void)ImGui::InputText("##Rename", renameBuffer_.data(), renameBuffer_.size(),
+                                   ImGuiInputTextFlags_AutoSelectAll);
+            ImGui::PopStyleVar();
+            if (ImGui::IsItemDeactivated()) {
+                const std::string name = renameBuffer_.data();
+                if (history_ != nullptr && name != row.name && !name.empty()) {
+                    history_->perform("Rename " + row.name, [this, id = row.id, &name] {
+                        (void)renameEntity(scenes_->world(), id, name);
+                    });
+                }
+                hierarchy_.stopRename();
+            }
+            ImGui::PopID();
+            continue;
+        }
+        // The row selects on click: Ctrl adds or removes, Shift selects a range, and a double
+        // click centres the Scene view camera on the entity (srs.fr.18.8 to 18.11).
+        const bool selected = selection_ != nullptr && selection_->isSelected(row.id);
+        if (ImGui::Selectable("##Row", selected, ImGuiSelectableFlags_AllowDoubleClick,
+                              ImVec2(0.0F, ImGui::GetTextLineHeight())) &&
+            selection_ != nullptr) {
+            const ImGuiIO& io = ImGui::GetIO();
+            hierarchy_.click(view, row.id, RowClick{io.KeyCtrl, io.KeyShift}, *selection_);
+            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+                (void)sceneCamera_.centreOn(world, row.id);
+            }
+        }
+        const std::string shown = row.name.empty() ? "(unnamed)" : row.name;
+        drawRowDragAndDrop(row, shown, textPos.x, view.searching);
+        // Right-click: the entity context menu (E-01, srs.fr.18.23).
+        if (ImGui::BeginPopupContextItem("##EntityMenu")) {
+            drawEntityContextMenu(row.id, row.name);
+            ImGui::EndPopup();
+        }
+        // The name, muted when the entity is disabled (srs.fr.18.2), with the matching text
+        // highlighted (srs.fr.18.3).
+        const ImU32 textColor = row.enabled && !row.name.empty() ? ImGui::GetColorU32(ImGuiCol_Text)
+                                                                 : themeColor::mutedText;
+        for (const TextRange& range : row.highlights) {
+            const char* begin = shown.c_str() + range.start;
+            const float x0 = ImGui::CalcTextSize(shown.c_str(), begin).x;
+            const float x1 = x0 + ImGui::CalcTextSize(begin, begin + range.length).x;
+            drawList.AddRectFilled(ImVec2(textPos.x + x0, textPos.y),
+                                   ImVec2(textPos.x + x1, textPos.y + ImGui::GetTextLineHeight()),
+                                   themeColor::searchHighlight);
+        }
+        drawList.AddText(textPos, textColor, shown.c_str());
+        ImGui::PopID();
+    }
+    if (view.searching && view.rows.empty()) {
+        ImGui::TextDisabled("No matching entities");
+    }
+    // The empty area under the rows: a drop there makes the entity a root, and a right-click
+    // shows the empty-area menu (E-02, srs.fr.18.23).
+    const ImVec2 rest = ImGui::GetContentRegionAvail();
+    // A click there clears the selection, as in other editors.
+    if (ImGui::InvisibleButton("##HierarchyEmpty",
+                               ImVec2(std::max(rest.x, 1.0F), std::max(rest.y, 1.0F))) &&
+        selection_ != nullptr) {
+        selection_->clear();
+    }
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(entityPayload)) {
+            engine::EntityId dragged{};
+            std::memcpy(&dragged, payload->Data, sizeof dragged);
+            pendingDrop_ = PendingDrop{dragged, engine::noEntity, DropPlace::Onto};
+        }
+        ImGui::EndDragDropTarget();
+    }
+    if (ImGui::BeginPopupContextItem("##EmptyAreaMenu")) {
+        drawEmptyAreaContextMenu();
+        ImGui::EndPopup();
+    }
+    ImGui::EndChild();
+    applyPendingDrop();
+}
+
+void MainWindowView::drawRowDragAndDrop(const HierarchyRow& row, const std::string& name,
+                                        float textX, bool searching) {
+    const engine::EntityId id = row.id;
+    // srs.fr.18.18 to 18.20: a row is dragged by its name and dropped above, onto or below
+    // another row. Only the dragged row moves, not the rest of the selection.
+    if (history_ != nullptr && !isPlaying() &&
+        ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
+        ImGui::SetDragDropPayload(entityPayload, &id, sizeof id);
+        ImGui::TextUnformatted(name.c_str());
+        ImGui::EndDragDropSource();
+    }
+    if (!ImGui::BeginDragDropTarget()) {
+        return;
+    }
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    const float height = std::max(max.y - min.y, 1.0F);
+    const DropPlace place = dropPlaceAt((ImGui::GetMousePos().y - min.y) / height);
+    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(
+            entityPayload,
+            ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
+        engine::EntityId dragged{};
+        std::memcpy(&dragged, payload->Data, sizeof dragged);
+        const DropTarget drop = resolveDrop(scenes_->world(), row, place, searching);
+        if (dropProblem(scenes_->world(), dragged, drop.row, drop.place)) {
+            // srs.fr.18.20: a drop into itself or a descendant is refused.
+            ImGui::SetMouseCursor(ImGuiMouseCursor_NotAllowed);
+        } else {
+            ImDrawList& drawList = *ImGui::GetWindowDrawList();
+            if (place == DropPlace::Onto) {
+                drawList.AddRect(ImVec2(textX, min.y), max, themeColor::accent, 2.0F, 0, 2.0F);
+            } else {
+                const float y = place == DropPlace::Above ? min.y : max.y;
+                drawList.AddLine(ImVec2(textX, y), ImVec2(max.x, y), themeColor::accent, 2.0F);
+            }
+            if (payload->IsDelivery()) {
+                pendingDrop_ = PendingDrop{dragged, drop.row, drop.place};
+            }
+        }
+    }
+    ImGui::EndDragDropTarget();
+}
+
+void MainWindowView::applyPendingDrop() {
+    if (!pendingDrop_ || history_ == nullptr) {
+        pendingDrop_.reset();
+        return;
+    }
+    const PendingDrop drop = *pendingDrop_;
+    pendingDrop_.reset();
+    engine::World& world = scenes_->world();
+    const std::optional<engine::Entity> dragged = world.find(drop.dragged);
+    if (!dragged) {
+        return;
+    }
+    const bool toRoot = drop.target == engine::noEntity;
+    if (toRoot ? world.get<engine::HierarchyComponent>(*dragged).parent == engine::noEntity
+               : dropProblem(world, drop.dragged, drop.target, drop.place).has_value()) {
+        return;
+    }
+    const std::string name(world.get<engine::NameComponent>(*dragged).name.view());
+    history_->perform("Move " + name, [&] {
+        if (toRoot) {
+            (void)dropAtRoot(scenes_->world(), drop.dragged);
+        } else {
+            (void)dropEntity(scenes_->world(), drop.dragged, drop.target, drop.place);
+        }
+    });
+    hierarchy_.reveal(world, drop.dragged);
+}
+
+void MainWindowView::drawEntityContextMenu(engine::EntityId id, const std::string& name) {
+    // Right-clicking a row that is not selected selects it alone, so the menu acts on it.
+    if (selection_ != nullptr && !selection_->isSelected(id)) {
+        selection_->selectEntities({id});
+    }
+    const bool editable = history_ != nullptr && !isPlaying();
+    // srs.fr.18.24, 18.29, 18.32 and 18.33 work; the other items come with US-18.5.
+    if (ImGui::MenuItem("Rename", "F2", false, editable)) {
+        hierarchy_.startRename(id);
+        renameBuffer_.fill('\0');
+        std::copy_n(name.begin(), std::min(name.size(), renameBuffer_.size() - 1),
+                    renameBuffer_.begin());
+        renameFocusPending_ = true;
+    }
+    ImGui::MenuItem("Duplicate", "Ctrl+D", false, false);
+    ImGui::MenuItem("Delete", "Del", false, false);
+    ImGui::Separator();
+    ImGui::MenuItem("Copy", "Ctrl+C", false, false);
+    ImGui::MenuItem("Paste as Child", nullptr, false, false);
+    ImGui::Separator();
+    if (ImGui::MenuItem("Create Empty Child", nullptr, false, canCreateEntity())) {
+        if (selection_ != nullptr) {
+            selection_->selectEntities({id});
+        }
+        createEntity(NewEntityKind::Empty);
+    }
+    ImGui::MenuItem("Create Prefab", nullptr, false, false);
+    ImGui::Separator();
+    ImGui::MenuItem("Set as Camera Target", nullptr, false, false);
+    if (ImGui::MenuItem("Select Children", nullptr, false, selection_ != nullptr)) {
+        selectChildren(id);
+    }
+    ImGui::Separator();
+    // srs.fr.18.33: the row is the selection now, which the AI Assistant takes as its context.
+    if (ImGui::MenuItem(ICON_FA_WAND_MAGIC " Ask AI about This", nullptr, false,
+                        canAskAboutSelection())) {
+        askAboutSelection();
+    }
+    ImGui::MenuItem("Show in Semantic Graph", nullptr, false, false);
+}
+
+void MainWindowView::drawEmptyAreaContextMenu() {
+    // srs.fr.18.35: Create ▸ puts the entity at the scene root, so the selection is cleared
+    // first (srs.fr.21.13).
+    if (ImGui::BeginMenu("Create", canCreateEntity())) {
+        if (selection_ != nullptr && !selection_->selectedEntities().empty()) {
+            createAtRoot_ = true;
+        }
+        drawMenuEntries(createEntries_);
+        createAtRoot_ = false;
+        ImGui::EndMenu();
+    }
+    ImGui::MenuItem("Paste", "Ctrl+V", false, false);
+    ImGui::Separator();
+    if (ImGui::MenuItem("Expand All")) {
+        hierarchy_.expandAll();
+    }
+    if (ImGui::MenuItem("Collapse All")) {
+        hierarchy_.collapseAll(scenes_->world());
+    }
+}
+
+void MainWindowView::selectChildren(engine::EntityId id) {
+    const engine::World& world = std::as_const(*scenes_).world();
+    const std::optional<engine::Entity> e = world.find(id);
+    if (!e) {
+        return;
+    }
+    std::vector<engine::EntityId> ids = selection_->selectedEntities();
+    for (engine::EntityId child = world.get<engine::HierarchyComponent>(*e).firstChild;
+         child != engine::noEntity;
+         child = world.get<engine::HierarchyComponent>(*world.find(child)).nextSibling) {
+        if (std::find(ids.begin(), ids.end(), child) == ids.end()) {
+            ids.push_back(child);
+        }
+    }
+    selection_->selectEntities(std::move(ids));
+    hierarchy_.reveal(world, world.get<engine::HierarchyComponent>(*e).firstChild);
+}
+
+void MainWindowView::drawSelectionSummary() {
+    if (selection_ == nullptr || selection_->selectedEntities().empty()) {
+        return;
+    }
+    const engine::World& world = scenes_->world();
+    const std::vector<engine::EntityId>& ids = selection_->selectedEntities();
+    ImGui::TextDisabled("%zu selected", ids.size());
+    for (const engine::EntityId id : ids) {
+        const std::optional<engine::Entity> e = world.find(id);
+        if (!e) {
+            continue;
+        }
+        const std::string_view name = world.get<engine::NameComponent>(*e).name.view();
+        const bool primary = selection_->selectedEntity() == id;
+        ImGui::Text("%s%.*s  (ID %llu)", primary ? "> " : "  ", static_cast<int>(name.size()),
+                    name.data(), static_cast<unsigned long long>(id));
+    }
+}
+
+void MainWindowView::drawSceneViewSummary() {
+    const engine::Vec2 center = sceneCamera_.center();
+    ImGui::TextDisabled("Scene view centre: (%.2f, %.2f) m", static_cast<double>(center.x),
+                        static_cast<double>(center.y));
+}
+
+void MainWindowView::drawGameViewPanel() {
+    drawGameViewControls();
+    drawCustomResolutionDialog();
+    drawGameImage();
+}
+
+void MainWindowView::drawGameViewControls() {
+    // Resolution ▾ (srs.fr.20.2, 20.3).
+    const GameResolution current = gameView_->resolution();
+    std::string preview = gameResolutionLabel(current);
+    if (current == GameResolution::Custom) {
+        const PixelSize custom = gameView_->customSize();
+        preview = std::to_string(custom.width) + "\xC3\x97" + std::to_string(custom.height);
+    }
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Resolution");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::CalcTextSize("1920\xC3\x97"
+                                                "1080")
+                                .x +
+                            ImGui::GetFrameHeight() * 2.0F);
+    if (ImGui::BeginCombo("##Resolution", preview.c_str())) {
+        for (const GameResolution choice : {GameResolution::FreeAspect, GameResolution::Hd720,
+                                            GameResolution::Hd1080, GameResolution::Custom}) {
+            if (ImGui::Selectable(gameResolutionLabel(choice), choice == current)) {
+                if (choice == GameResolution::Custom) {
+                    customDialogPending_ = true;
+                } else {
+                    gameView_->pickResolution(choice);
+                }
+            }
+        }
+        ImGui::EndCombo();
+    }
+
+    // Scale (srs.fr.20.4).
+    ImGui::SameLine(0.0F, ImGui::GetStyle().ItemSpacing.x * 3.0F);
+    ImGui::TextUnformatted("Scale");
+    ImGui::SameLine();
+    float scale = gameView_->scale();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.0F);
+    if (ImGui::SliderFloat("##Scale", &scale, GameViewModel::minScale, GameViewModel::maxScale,
+                           "%.1f\xC3\x97")) {
+        gameView_->setScale(scale);
+    }
+
+    // The toggles (srs.fr.20.5 to 20.7), blue while on.
+    const auto toggle = [](const char* label, bool on) {
+        if (on) {
+            ImGui::PushStyleColor(ImGuiCol_Button, themeColor::accent);
+        }
+        const bool clicked = ImGui::Button(label);
+        if (on) {
+            ImGui::PopStyleColor();
+        }
+        return clicked;
+    };
+    ImGui::SameLine(0.0F, ImGui::GetStyle().ItemSpacing.x * 3.0F);
+    if (toggle("Maximize on Play", gameView_->maximizeOnPlay())) {
+        gameView_->setMaximizeOnPlay(!gameView_->maximizeOnPlay());
+    }
+    ImGui::SameLine();
+    const std::string muteLabel =
+        std::string(gameView_->muted() ? ICON_FA_VOLUME_XMARK : ICON_FA_VOLUME_HIGH) + " Mute";
+    if (toggle(muteLabel.c_str(), gameView_->muted())) {
+        gameView_->setMuted(!gameView_->muted());
+    }
+    ImGui::SameLine();
+    if (toggle("Stats", gameView_->statsShown())) {
+        gameView_->setStatsShown(!gameView_->statsShown());
+    }
+}
+
+void MainWindowView::drawCustomResolutionDialog() {
+    constexpr const char* title = "Custom Resolution";
+    if (customDialogPending_) {
+        customDialogPending_ = false;
+        const PixelSize custom = gameView_->customSize();
+        std::snprintf(customWidth_.data(), customWidth_.size(), "%d", custom.width);
+        std::snprintf(customHeight_.data(), customHeight_.size(), "%d", custom.height);
+        ImGui::OpenPopup(title);
+    }
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    // srs.fr.20.3: each refused field shows its reason under it.
+    const auto field = [](const char* label, std::array<char, 16>& text,
+                          const std::optional<std::string>& problem) {
+        ImGui::TextUnformatted(label);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0F);
+        ImGui::InputText((std::string("##") + label).c_str(), text.data(), text.size(),
+                         ImGuiInputTextFlags_CharsDecimal);
+        if (problem) {
+            ImGui::TextColored(ImVec4(0.88F, 0.29F, 0.29F, 1.0F), "%s", problem->c_str());
+        }
+    };
+    const std::optional<std::string> widthProblem = customWidthProblem(customWidth_.data());
+    const std::optional<std::string> heightProblem = customHeightProblem(customHeight_.data());
+    field("Width (px)", customWidth_, widthProblem);
+    field("Height (px)", customHeight_, heightProblem);
+    ImGui::Spacing();
+    ImGui::BeginDisabled(widthProblem.has_value() || heightProblem.has_value());
+    if (ImGui::Button("Apply") ||
+        (!widthProblem && !heightProblem && ImGui::IsKeyPressed(ImGuiKey_Enter, false))) {
+        (void)gameView_->applyCustom(customWidth_.data(), customHeight_.data());
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void MainWindowView::drawGameImage() {
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    if (avail.x < 1.0F || avail.y < 1.0F) {
+        return;
+    }
+    const PixelSize panel{static_cast<int>(avail.x), static_cast<int>(avail.y)};
+    // srs.fr.20.2: Free Aspect renders at the panel's size in physical pixels.
+    const ImVec2 framebufferScale = ImGui::GetIO().DisplayFramebufferScale;
+    const PixelSize physical{static_cast<int>(avail.x * framebufferScale.x),
+                             static_cast<int>(avail.y * framebufferScale.y)};
+    const PixelSize size = gameView_->renderSize(physical);
+
+    if (sceneOrder_ != nullptr) {
+        sceneOrder_->scenes = {scenes_->sceneId()};
+    }
+    // srs.fr.20.1, 4.26: Play mode shows the running game with follow; Edit mode shows the
+    // camera's authored view without it.
+    const int drawCalls = gameRenderer_->render(size.width, size.height,
+                                                isPlaying() ? engine::rendering::CameraFollow::On
+                                                            : engine::rendering::CameraFollow::Off);
+
+    // srs.fr.20.2, 20.4: letterboxed in the panel, then magnified about its centre and clipped.
+    const PixelRect image = magnify(letterbox(size, panel), panel, gameView_->scale());
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 end(origin.x + avail.x, origin.y + avail.y);
+    draw->PushClipRect(origin, end, true);
+    draw->AddRectFilled(origin, end, IM_COL32(0x10, 0x10, 0x10, 0xFF)); // the bars
+    gameRenderer_->drawImage(origin.x + image.x, origin.y + image.y,
+                             origin.x + image.x + image.width, origin.y + image.y + image.height);
+    draw->PopClipRect();
+
+    // srs.fr.20.8: a click on the image during Play mode gives the keyboard to the game.
+    ImGui::InvisibleButton("##GameImage", avail);
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
+        gameView_->clicked(isPlaying());
+    }
+    const float pad = ImGui::GetStyle().ItemSpacing.x;
+    if (gameView_->keyboardCaptured()) {
+        const char* hint = "Keyboard captured by the game \xC2\xB7 Esc to release";
+        const ImVec2 hintSize = ImGui::CalcTextSize(hint);
+        const ImVec2 at(end.x - hintSize.x - pad, end.y - hintSize.y - pad);
+        draw->AddRectFilled(ImVec2(at.x - pad / 2.0F, at.y - pad / 2.0F),
+                            ImVec2(end.x - pad / 2.0F, end.y - pad / 2.0F), IM_COL32(0, 0, 0, 0xB0),
+                            4.0F);
+        draw->AddText(at, IM_COL32(0xE0, 0xE0, 0xE0, 0xFF), hint);
+    }
+    if (gameView_->statsShown()) {
+        drawStatsOverlay(origin.x + pad, origin.y + pad, drawCalls);
+    }
+}
+
+void MainWindowView::drawStatsOverlay(float left, float top, int drawCalls) {
+    // srs.fr.20.7: FPS, render frame time, physics step time, entity count and draw calls.
+    const engine::rendering_raylib::DisplayInfo display = engine::rendering_raylib::displayInfo();
+    const std::optional<double> target =
+        targetFrameRate(renderingSettings_, display.vsync, display.monitorRefreshHertz);
+    const double fps = gameStats_.framesPerSecond();
+    const bool red = isBelowTargetRate(fps, target);
+    char lines[5][64];
+    std::snprintf(lines[0], sizeof lines[0], "FPS %.0f", fps);
+    std::snprintf(lines[1], sizeof lines[1], "Frame %.2f ms", gameStats_.frameMilliseconds());
+    std::snprintf(lines[2], sizeof lines[2], "Physics %.2f ms",
+                  play_ != nullptr ? play_->physicsStepMilliseconds() : 0.0);
+    std::snprintf(lines[3], sizeof lines[3], "Entities %zu",
+                  std::as_const(*scenes_).world().entityCount());
+    std::snprintf(lines[4], sizeof lines[4], "Draw calls %d", drawCalls);
+
+    ImGui::PushFont(themeFonts().mono, 0.0F);
+    float width = 0.0F;
+    for (const char* line : lines) {
+        width = std::max(width, ImGui::CalcTextSize(line).x);
+    }
+    const float lineHeight = ImGui::GetTextLineHeight();
+    const float pad = ImGui::GetStyle().ItemSpacing.x / 2.0F;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(ImVec2(left, top),
+                        ImVec2(left + width + 2.0F * pad, top + 5.0F * lineHeight + 2.0F * pad),
+                        IM_COL32(0, 0, 0, 0xB0), 4.0F);
+    for (int i = 0; i < 5; ++i) {
+        const ImU32 colour =
+            i == 0 && red ? IM_COL32(0xE0, 0x4A, 0x4A, 0xFF) : IM_COL32(0xE0, 0xE0, 0xE0, 0xFF);
+        draw->AddText(ImVec2(left + pad, top + pad + static_cast<float>(i) * lineHeight), colour,
+                      lines[i]);
+    }
+    ImGui::PopFont();
+}
+
+void MainWindowView::drawMaximizedGameView() {
+    if (gameView_ == nullptr || gameRenderer_ == nullptr || scenes_ == nullptr ||
+        !scenes_->hasScene() || !gameView_->fillsMainWindow(isPlaying())) {
+        maximizedFocusPending_ = true;
+        return;
+    }
+    // srs.fr.20.5: the whole area between the toolbar and the status bar, so Stop stays in reach.
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos);
+    ImGui::SetNextWindowSize(viewport->WorkSize);
+    if (maximizedFocusPending_) {
+        maximizedFocusPending_ = false;
+        ImGui::SetNextWindowFocus();
+    }
+    constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                       ImGuiWindowFlags_NoDocking |
+                                       ImGuiWindowFlags_NoSavedSettings;
+    if (ImGui::Begin("Game##Maximized", nullptr, flags)) {
+        drawGameViewPanel();
+    }
+    ImGui::End();
 }
 
 void MainWindowView::drawAssistantPanel() {

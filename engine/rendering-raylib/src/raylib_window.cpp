@@ -1,8 +1,71 @@
 #include "engine/rendering_raylib/raylib_window.hpp"
 
+#include <array>
+#include <cstddef>
+
 #include <raylib.h>
 
 namespace engine::rendering_raylib {
+
+namespace {
+
+// raylib's key code of each engine::Key, in the order of the enum.
+constexpr auto raylibKeys = std::to_array<int>({
+    KEY_A,
+    KEY_B,
+    KEY_C,
+    KEY_D,
+    KEY_E,
+    KEY_F,
+    KEY_G,
+    KEY_H,
+    KEY_I,
+    KEY_J,
+    KEY_K,
+    KEY_L,
+    KEY_M,
+    KEY_N,
+    KEY_O,
+    KEY_P,
+    KEY_Q,
+    KEY_R,
+    KEY_S,
+    KEY_T,
+    KEY_U,
+    KEY_V,
+    KEY_W,
+    KEY_X,
+    KEY_Y,
+    KEY_Z,
+    KEY_ZERO,
+    KEY_ONE,
+    KEY_TWO,
+    KEY_THREE,
+    KEY_FOUR,
+    KEY_FIVE,
+    KEY_SIX,
+    KEY_SEVEN,
+    KEY_EIGHT,
+    KEY_NINE,
+    KEY_SPACE,
+    KEY_ENTER,
+    KEY_TAB,
+    KEY_BACKSPACE,
+    KEY_ESCAPE,
+    KEY_UP,
+    KEY_DOWN,
+    KEY_LEFT,
+    KEY_RIGHT,
+    KEY_LEFT_SHIFT,
+    KEY_RIGHT_SHIFT,
+    KEY_LEFT_CONTROL,
+    KEY_RIGHT_CONTROL,
+    KEY_LEFT_ALT,
+    KEY_RIGHT_ALT,
+});
+static_assert(raylibKeys.size() == keyCount, "one entry per engine::Key");
+
+} // namespace
 
 std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     if (IsWindowReady()) {
@@ -12,6 +75,9 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     // Configuration flags are read by InitWindow only, so they are set right before it.
     if (config.fullscreen) {
         SetConfigFlags(FLAG_FULLSCREEN_MODE);
+    }
+    if (config.vsync) {
+        SetConfigFlags(FLAG_VSYNC_HINT);
     }
     InitWindow(config.widthPixels, config.heightPixels, config.title.c_str());
     // InitWindow reports a failure only through this flag. CloseWindow must not run for a window
@@ -23,8 +89,10 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
         SetExitKey(KEY_NULL);
     }
 
-    const double targetFrameSeconds =
-        config.targetFramesPerSecond > 0 ? 1.0 / config.targetFramesPerSecond : 0.0;
+    // With VSync the swap waits for the monitor, so Target FPS is ignored (srs.fr.4.10).
+    const double targetFrameSeconds = !config.vsync && config.targetFramesPerSecond > 0
+                                          ? 1.0 / config.targetFramesPerSecond
+                                          : 0.0;
     // Not make_unique: the constructor is private.
     return std::unique_ptr<IWindow>(new RaylibWindow(targetFrameSeconds));
 }
@@ -50,6 +118,14 @@ void RaylibWindow::collectInput() {
     // raylib is built with SUPPORT_CUSTOM_FRAME_CONTROL (DEC-051), so EndDrawing() polls nothing
     // and this is the only place input is collected.
     PollInputEvents();
+    keyEvents_.clear();
+    for (std::size_t i = 0; i < keyCount; ++i) {
+        const bool down = IsKeyDown(raylibKeys[i]);
+        if (down != keyDown_[i]) {
+            keyDown_[i] = down;
+            keyEvents_.push_back(KeyEvent{static_cast<Key>(i), down});
+        }
+    }
 }
 
 void RaylibWindow::beginFrame() {

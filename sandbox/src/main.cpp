@@ -6,7 +6,7 @@
 //                [--fullscreen] [--fail-at-tick N]
 //   --headless          run ticks without a window; stops after 10 000 ticks unless --max-ticks
 //                       is given
-//   --max-ticks N       stop after N ticks (1 to 1 000 000); without it, normal mode runs until
+//   --max-ticks N       stop after N ticks (1 to 1 000 000); without it, windowed mode runs until
 //                       the window is closed
 //   --seed S            the run's seed (0 to 4 294 967 295, default 0); nothing draws random
 //                       numbers yet
@@ -185,7 +185,7 @@ int main(int argc, char** argv) {
     printVersion("box2d", engine::physics_box2d::linkedBox2dVersion());
     printVersion("raylib", engine::rendering_raylib::linkedRaylibVersion());
 
-    std::printf("mode: %s, seed: %lu\n", config.headless ? "headless" : "normal",
+    std::printf("mode: %s, seed: %lu\n", config.headless ? "headless" : "windowed",
                 static_cast<unsigned long>(options.run.seed));
 
     TickCountingSimulation simulation(options.failAtTick);

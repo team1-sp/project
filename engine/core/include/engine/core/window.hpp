@@ -2,7 +2,10 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
+
+#include "engine/core/keys.hpp"
 
 namespace engine {
 
@@ -16,14 +19,17 @@ struct WindowConfig {
     // Fullscreen at widthPixels x heightPixels instead of a window on the desktop.
     bool fullscreen = false;
     std::string title = "Aegis";
-    // Render frames per second the window waits for; 0 means no cap.
+    // Render frames per second the window waits for; 0 means no cap. Ignored with vsync on.
     int targetFramesPerSecond = 60;
+    // Ask for presentation synchronised with the monitor's refresh rate (srs.fr.4.10). A driver
+    // may not provide it; the window then runs at the rate it achieves (srs.fr.4.18).
+    bool vsync = false;
     // Pressing Escape asks to close the window, as the close button does. The Editor turns this
     // off: Escape has other uses there (srs.fr.14.3).
     bool escapeClosesWindow = true;
 };
 
-// The application window of normal mode (srs.fr.1.7). engine/core knows only this interface;
+// The application window of windowed mode (srs.fr.1.7). engine/core knows only this interface;
 // the implementation is in engine/rendering-raylib, the one target that may use the graphics
 // framework (R-4). An IWindow object is an open window: destroying it closes the window.
 // Use it only from the thread that opened it.
@@ -40,6 +46,10 @@ public:
     // Step 1 of a render frame: collects the keyboard input and window events the operating
     // system has queued since the previous call (srs.fr.1.1, 5.1).
     virtual void collectInput() = 0;
+    // The key changes the last collectInput() found, in order: a key that went down or up since
+    // the previous call. Key repeat is not a change (srs.fr.5.24). The game loop turns them into
+    // input actions with the run's Input Map (srs.fr.5.1).
+    [[nodiscard]] virtual std::span<const KeyEvent> keyEvents() const { return {}; }
     // Starts drawing a render frame with a cleared image. Drawing is valid until presentFrame().
     virtual void beginFrame() = 0;
     // Step 4 of a render frame: presents the image, then waits for the frame-rate cap. It
@@ -50,7 +60,7 @@ public:
 };
 
 // Opens a window, or returns nullptr when it cannot be created. Application calls it once in
-// normal mode and never in headless mode.
+// windowed mode and never in headless mode.
 using WindowFactory = std::function<std::unique_ptr<IWindow>(const WindowConfig&)>;
 
 } // namespace engine

@@ -3,8 +3,10 @@
 #include <concepts>
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -19,7 +21,9 @@
 #include "engine/ecs/component_pool.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/entity_table.hpp"
+#include "engine/ecs/event_bus.hpp"
 #include "engine/ecs/gameplay_random.hpp"
+#include "engine/ecs/missing_component.hpp"
 #include "engine/ecs/type_id.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world_observer.hpp"
@@ -60,7 +64,9 @@ public:
     // loading, the Editor), or a runtime ID from allocateRuntimeId() that no entity has used.
     Entity createEntity(EntityId id);
     // Destroys the entity and all of its descendants (srs.fr.2.4). Observers hear about each of
-    // them, in depth-first order, before any component is removed.
+    // them, in depth-first order, before any component is removed. Afterwards every component
+    // field that refers to one of them holds noEntity (srs.fr.2.44, D-18); command playback does
+    // the same.
     void destroyEntity(Entity e);
     [[nodiscard]] bool isAlive(Entity e) const { return entities_.isAlive(e); }
     [[nodiscard]] std::optional<Entity> find(EntityId id) const { return entities_.find(id); }
@@ -81,6 +87,18 @@ public:
     // Makes `child` the last child of `parent`, or a root when `parent` is nullEntity (srs.fr.2.5).
     // Refused when `parent` is `child` itself or one of its descendants.
     void setParent(Entity child, Entity parent);
+    // Places `child` just before `before` among `parent`'s children, or among the roots when
+    // `parent` is nullEntity; last when `before` is nullEntity. It also reorders an entity that is
+    // already there (the Hierarchy's drag and drop, srs.fr.18.18). Refused like setParent(), and
+    // when `before` is `child` or not another child of `parent` (another root).
+    void setParent(Entity child, Entity parent, Entity before);
+
+    // The roots have an order of their own, which scene files keep (DEC-89.1): a new entity, or
+    // one that becomes a root, comes after every other root. rootOrder() is the sort key of that
+    // order; it is meaningful only between roots.
+    [[nodiscard]] std::uint64_t rootOrder(Entity e) const;
+    // The roots in root order.
+    [[nodiscard]] std::vector<Entity> roots() const;
 
     // --- Components (srs.fr.2.6 to 2.12) ---
 
@@ -172,6 +190,22 @@ public:
     forEachComponent(Entity e,
                      const std::function<void(const ComponentTypeInfo&, const void*)>& fn) const;
 
+    // The same component calls by type ID, for code that knows types only at run time: scene
+    // files and the Inspector. Refused like their typed forms. addComponent() adds T{} and
+    // returns its raw memory, for readField() and writeField(); component() is null when the
+    // entity has none. The Hierarchy component cannot be changed this way.
+    void* addComponent(Entity e, TypeId type);
+    [[nodiscard]] const void* component(Entity e, TypeId type) const;
+    [[nodiscard]] void* component(Entity e, TypeId type);
+    void setComponentEnabled(Entity e, TypeId type, bool enabled);
+    [[nodiscard]] bool isComponentEnabled(Entity e, TypeId type) const;
+
+    // Components of types that are not registered, kept as their serialized data (srs.fr.2.21,
+    // 2.101): no system or query sees them, saving writes them back unchanged, and they go
+    // with their entity.
+    void addMissingComponent(Entity e, MissingComponent component);
+    [[nodiscard]] std::span<const MissingComponent> missingComponents(Entity e) const;
+
     // --- Queries (srs.fr.2.18, design/ecs-api-design.md §7) ---
 
     // Calls `fn` for every enabled entity that has all of `Ts`, each of them enabled, in ascending
@@ -201,12 +235,20 @@ public:
     [[nodiscard]] SystemScheduler& systems() { return *systems_; }
     [[nodiscard]] const SystemScheduler& systems() const { return *systems_; }
 
+    // --- Events (srs.fr.2.45 to 2.47) ---
+
+    // Systems publish and subscribe through their SystemContext; the scheduler dispatches the
+    // queue at the end of every tick phase (event bus design).
+    [[nodiscard]] EventBus& events() { return events_; }
+    [[nodiscard]] const EventBus& events() const { return events_; }
+
     // --- Runs ---
 
     // Starts a run: runtime IDs start again at their first value, so runs of the same content
-    // give the same IDs (srs.fr.2.63), and the gameplay random number generator starts the
-    // sequence of the run's seed (srs.fr.7.5). Refused while an entity with a runtime ID is alive,
-    // because its ID would be given out again (srs.fr.2.2).
+    // give the same IDs (srs.fr.2.63), the gameplay random number generator starts the sequence
+    // of the run's seed (srs.fr.7.5), and event sequence numbers start at 1 again (srs.fr.2.46);
+    // events still queued from an earlier run are discarded. Refused while an entity with a
+    // runtime ID is alive, because its ID would be given out again (srs.fr.2.2).
     void beginRun(std::uint64_t seed = 0);
 
     // --- Observers and warnings ---
@@ -217,6 +259,8 @@ public:
     // Where warnings go, such as a skipped command at playback. Without a sink they are written
     // to the standard error output. The sink is not owned.
     void setLogSink(ILogSink* sink) { logSink_ = sink; }
+    // Writes a warning about entity `id` to the log sink, such as a scene loader's.
+    void warn(std::string message, EntityId id);
 
 private:
     friend class CommandBuffer;
@@ -244,6 +288,7 @@ private:
     }
 
     void checkAlive(Entity e, std::string_view operation) const;
+    [[nodiscard]] const ComponentTypeInfo& typeInfo(TypeId type, std::string_view operation) const;
     void checkNewId(EntityId id, std::string_view operation) const;
     // Structural changes are refused while a query runs (§7 rule 4).
     void checkNotQuerying(std::string_view operation) const;
@@ -260,18 +305,34 @@ private:
     // Destroys `root` and its descendants without sorting the pools (the caller sorts).
     void destroyTree(Entity root);
     // Frees the slot of an entity that was created and destroyed in one playback and never got
-    // components; nobody is told about it (§9).
-    void releaseUnplayed(Entity e) { entities_.destroy(e); }
+    // components; nobody is told about it (§9), but copies of its ID are cleared like others.
+    void releaseUnplayed(Entity e);
+    // Sets every component field that refers to an entity destroyed since the last call to
+    // noEntity (srs.fr.2.44, D-18). Walks only the types with EntityId fields.
+    void clearReferences();
     // Why `child` cannot get `parent`, or nothing when it can.
     [[nodiscard]] std::optional<std::string> parentProblem(Entity child, Entity parent) const;
     // Moves `child` under `parent` (or to the roots); parentProblem() must have found nothing.
     void link(Entity child, Entity parent);
+    // Inserts the unlinked `child` under `parent` before its child `before` (null: last).
+    void insertChild(Entity child, Entity parent, Entity before);
     void unlink(Entity child);
+    // Puts `e` after every other root in root order.
+    void appendToRoots(Entity e);
     [[nodiscard]] Entity linked(EntityId id) const;
     [[nodiscard]] HierarchyComponent& hierarchyOf(Entity e);
     void collectSubtree(Entity root);
     void sortPools();
-    void warn(std::string message, EntityId id);
+
+    template <EcsType E>
+    [[nodiscard]] const EventTypeInfo& eventInfoOf(std::string_view operation) const {
+        const EventTypeInfo* info = types_.findEvent<E>();
+        if (info == nullptr) {
+            throw RunError(std::string(operation) + ": event type " + std::string(E::typeName) +
+                           " is not registered");
+        }
+        return *info;
+    }
 
     const TypeRegistry& types_;
     EntityTable entities_;
@@ -285,8 +346,15 @@ private:
     // Entities whose enabled flag changed since the last query started (srs.fr.2.116).
     std::vector<Entity> pendingEnables_;
     std::size_t queryDepth_ = 0;
+    // The root order key of each entity slot (rootOrder()), and the last key given.
+    std::vector<std::uint64_t> rootOrder_;
+    std::uint64_t lastRootOrder_ = 0;
     GameplayRandom random_;
+    // IDs of the entities destroyed since the last clearReferences().
+    std::vector<EntityId> destroyed_;
+    EventBus events_;
     std::unique_ptr<SystemScheduler> systems_;
+    std::map<EntityId, std::vector<MissingComponent>> missing_;
 };
 
 // --- templates ---

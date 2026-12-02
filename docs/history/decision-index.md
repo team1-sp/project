@@ -85,21 +85,44 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 | DEC-152.4 | Requirement edits made in the docs repo come back as a normal project PR made by `propose_to_project.py` | Accepted | 2026-11-24 |
 | DEC-153.1 | Feature PRs write requirement changes to `changes/<n>.md`; one apply PR applies and renumbers | Accepted | 2026-11-24 |
 | DEC-46.1 | ADR-001: sparse-set component storage | Accepted | 2026-11-05 |
-| DEC-46.2 | PB-010 decisions D-2 to D-29 are the ECS design | Accepted | 2026-11-05 |
-| DEC-46.3 | US-2.1/2.2 also build the hierarchy and enabled flags | Accepted | 2026-11-23 |
-| DEC-46.4 | US-2.1 ID reuse and command buffer rules | Accepted | 2026-11-23 |
+| DEC-46.2 | D-2 to D-29 are the ECS design | Accepted | 2026-11-05 |
+| DEC-46.3 | Hierarchy, enabled flags in US-2.1/2.2 | Accepted | 2026-11-23 |
+| DEC-46.4 | US-2.1 ID and command rules | Accepted | 2026-11-23 |
 | DEC-47.1 | Built-in components have no enabled flag | Accepted | 2026-11-23 |
-| DEC-47.2 | Field kinds UInt8, UInt32, Tag; managed fields later | Accepted | 2026-11-23 |
-| DEC-47.3 | Position and Velocity are core ECS components | Accepted | 2026-11-23 |
-| DEC-48.1 | US-2.3: system groups, ordering rules, enable/disable; disables seen next query | Accepted | 2026-11-24 |
+| DEC-47.2 | Field kinds UInt8, UInt32, Tag | Accepted | 2026-11-23 |
+| DEC-47.3 | Position, Velocity are core components | Accepted | 2026-11-23 |
+| DEC-48.1 | US-2.3: groups, order rules, enable/disable | Accepted | 2026-11-24 |
 | DEC-158.1 | Merge a PR that has PRs stacked on it with a merge commit; squash the rest | Accepted | 2026-11-24 |
+| DEC-160.1 | Requirements say windowed mode, not normal mode | Accepted | 2026-11-24 |
 | DEC-53.1 | Physics bodies start empty, one `addShape` per collider; ECS link in `physics-sync` | Accepted | 2026-11-26 |
 
 ### Still open, no entry yet (do not decide silently)
 
 what "LLM-instructive components" means concretely (Q-013, deferred by the human) · license · GitHub access, visibility and branch protection (see Q-014) · reference hardware for the performance targets · telemetry file format (Proposed in design doc, not yet decided). See `agents/state/open-questions.md`.
+| DEC-49.1 | US-2.4: JSON .scene files (nlohmann/json) in `engine/scene` | Accepted | 2026-11-30 |
+| DEC-50.1 | US-2.8: event bus, reference clearing | Accepted | 2026-11-30 |
+| DEC-51.1 | US-2.12: stable IDs on load and copy | Accepted | 2026-11-30 |
+| DEC-63.1 | US-6.1: `addGameplay()` | Accepted | 2026-11-30 |
+| DEC-61.1 | US-5.1: Input Map, agent input, recordings | Accepted | 2026-11-30 |
 | DEC-166.1 | Agent boot budget is 60 KB | Accepted | 2026-12-01 |
 | DEC-196.1 | CI builds run one compile per core; MSVC compiles a project's files in parallel (/MP) | Accepted | 2026-12-02 |
+| DEC-173.1 | CI uses ccache (macOS, Ubuntu, bridge benchmark) and a pip cache; Windows has no compiler cache | Accepted | 2026-12-01 |
+| DEC-58.1 | US-4.1: sprite draw list in `engine/rendering`, image lookup seam, Sprite and Unlockable | Accepted | 2026-12-01 |
+| DEC-174.1 | Code, docs and the Editor mode switch say windowed mode, not normal mode | Accepted | 2026-12-01 |
+| DEC-80.1 | Editor opens a project from --project: aegis.project (ID, name, ID watermark), Assets/, per-user .aegis/user/ | Accepted | 2026-12-01 |
+| DEC-80.2 | Editor scenes: one World, Camera entity, new scene unsaved, picker before check, per-user recent list | Accepted | 2026-12-01 |
+| DEC-80.3 | nativefiledialog-extended v1.4.1 opens the OS file pickers (editor only) | Accepted | 2026-12-01 |
+| DEC-82.1 | Undo steps are before/after snapshots of the loaded scene; New/Open clear, Save As remaps the history | Accepted | 2026-12-01 |
+| DEC-85.1 | Play mode is the Editor's simulation: scene snapshot restored on Stop, own tick counter, Run menu commands | Accepted | 2026-12-01 |
+| DEC-59.1 | US-4.2: draw through the active camera's view; Camera component; Rendering settings in aegis.project | Accepted | 2026-12-01 |
+| DEC-87.1 | US-18.1: window-free Hierarchy model; rows start expanded; t: and id: give flat lists | Accepted | 2026-12-01 |
+| DEC-88.1 | US-18.2: multi-entity selection in EntityNavigation; editor-only Scene view camera for double-click | Accepted | 2026-12-01 |
+| DEC-96.1 | US-21.1: Entity menu creation via SceneWorkspace, one undo step; Demo component sets; row rename | Accepted | 2026-12-01 |
+| DEC-89.1 | US-18.4: saved top-level (root) order; Hierarchy drag and drop, + button, E-01/E-02 menus | Accepted | 2026-12-01 |
+| DEC-94.1 | US-20.1: Game view drawn offscreen with window-free controls; keyboard to the game only while captured | Accepted | 2026-12-01 |
+| DEC-109.1 | US-28.1: a build is the prebuilt Aegis player + Data/game.json + scenes; build settings in aegis.project and .aegis/user | Accepted | 2026-12-01 |
+| DEC-125.1 | US-15.2: File menu Build Settings... and Build and Run (no output folder: opens the dialog); no build in Play mode | Accepted | 2026-12-01 |
+| DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 
 ## Archived
 

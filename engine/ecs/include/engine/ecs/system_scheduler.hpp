@@ -70,14 +70,28 @@ public:
     // Registers a system in the World (srs.fr.2.13): creates this World's instance, checks its
     // declaration and places it in the order, then calls its setup(). Refused with a RunError,
     // and nothing is added, when it has no name or purpose (srs.fr.2.38), its name is taken
-    // (srs.fr.2.39), it declares an unregistered component type (srs.fr.2.126), its phase is
-    // missing, PhysicsStep or different from its group's, its group is not defined, or its rules
-    // break the order.
+    // (srs.fr.2.39), it declares an unregistered component or event type (srs.fr.2.126), its
+    // phase is missing, PhysicsStep or different from its group's, its group is not defined, or
+    // its rules break the order.
     SystemId add(const SystemFactory& factory);
     template <typename S>
     SystemId add() {
         return add([] { return std::make_unique<S>(); });
     }
+
+    // Registers a gameplay system: the registration path of the game's project scripts
+    // (srs.fr.2.37, 6.1). Gameplay logic runs only in gameplay systems, which belong to a system
+    // group of the GameplayInput or GameplayRules phase (srs.fr.1.12). Refused like add(), and
+    // also when the system names no group, its group is in another phase, or it declares
+    // untracked writes, which only engine systems may (D-27). Engine code registers its own
+    // systems, such as PhysicsSyncIn and PhysicsSyncOut, with add().
+    SystemId addGameplay(const SystemFactory& factory);
+    template <typename S>
+    SystemId addGameplay() {
+        return addGameplay([] { return std::make_unique<S>(); });
+    }
+    // Whether the system was registered as a gameplay system.
+    [[nodiscard]] bool isGameplay(SystemId system) const;
 
     // srs.fr.2.15, 2.52: a disabled system, or every system of a disabled group, keeps its place
     // in the order and is skipped when its phase runs.
@@ -94,7 +108,9 @@ public:
     OrderResult setManualOrder(std::span<const SystemId> order);
 
     // Runs one tick phase (srs.fr.2.14): every system of the phase that runs, in order, once;
-    // then the phase's command playback (srs.fr.2.116). Event dispatch joins with US-2.8.
+    // then the dispatch of the events queued so far, whose handlers run in this phase
+    // (srs.fr.2.46, 2.75); then the phase's command playback (srs.fr.2.116), so handlers still
+    // find the entities whose destruction was requested in this phase (srs.fr.2.115).
     void runPhase(TickPhase phase, const TickContext& context);
 
     // --- Introspection: the Systems panel, the schema (srs.fr.8.29) ---
@@ -107,7 +123,8 @@ public:
     // The system's position in the run order of the whole tick, from 0.
     [[nodiscard]] std::uint32_t orderIndex(SystemId system) const;
     [[nodiscard]] std::span<const SystemGroup> groups() const { return groups_; }
-    // The systems that ran in the last tick, with their times (srs.fr.2.17).
+    // The systems that ran in the last tick, with their times (srs.fr.2.17): update() plus the
+    // event handlers that ran in that tick.
     [[nodiscard]] std::vector<SystemTiming> lastTickTimings() const;
     // The command buffer systems record into; played back at the end of every phase.
     [[nodiscard]] CommandBuffer& commands() { return commands_; }
@@ -119,6 +136,7 @@ private:
         TickPhase phase = TickPhase::GameplayRules;
         std::unique_ptr<SystemAccess> access;
         std::unique_ptr<SystemContext> context;
+        bool gameplay = false; // registered with addGameplay() (srs.fr.6.1)
         bool enabled = true;
         bool ranLastTick = false;
         double lastMilliseconds = 0.0;
@@ -126,6 +144,8 @@ private:
 
     using PhaseOrder = std::array<std::vector<SystemId>, tickPhaseCount>;
 
+    // add() and addGameplay().
+    SystemId addSystem(const SystemFactory& factory, bool gameplay);
     [[nodiscard]] const SystemGroup* findGroup(std::string_view name) const;
     [[nodiscard]] const Entry& entry(SystemId system) const;
     // The order the rules give from `manual`, or the reason there is none.
@@ -133,6 +153,11 @@ private:
                                                           PhaseOrder& order) const;
     // The systems a rule names: the system, or every system of the group.
     [[nodiscard]] std::vector<SystemId> resolve(std::string_view name) const;
+    // Tells the event bus each system's place after the run order changed.
+    void reorderSubscriptions();
+    // Runs one event handler of `system` with its context, in the phase being dispatched.
+    void deliver(SystemId system, const EventHandler& handler, const EventInfo& info,
+                 const void* payload, TickPhase phase, Tick tick);
 
     World& world_;
     CommandBuffer commands_;
@@ -141,6 +166,7 @@ private:
     std::vector<SystemId> manualOrder_;
     PhaseOrder runOrder_;
     Tick timingTick_ = 0;
+    const InputActionState* tickInput_ = nullptr; // the input of the tick being dispatched
     bool timingStarted_ = false;
 };
 

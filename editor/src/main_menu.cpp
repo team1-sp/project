@@ -61,18 +61,60 @@ Menu fileMenu(IEditorActions& actions) {
     exit.command.run = [&actions] { actions.exit(); };
     exit.separatorBefore = true;
 
+    const auto canOpen = [&actions] { return actions.canOpenScenes(); };
+    const auto canSave = [&actions] { return actions.canSaveScene(); };
+
+    MenuEntry newScene = notBuilt("New Scene", ctrl(Key::N));
+    newScene.command.enabled = canOpen;
+    newScene.command.run = [&actions] { actions.newScene(); };
+
+    MenuEntry openScene = notBuilt("Open Scene...", ctrl(Key::O));
+    openScene.command.enabled = canOpen;
+    openScene.command.run = [&actions] { actions.openScene(); };
+
+    // srs.fr.15.4: the last opened scenes, most recent first; disabled while the list is empty.
+    MenuEntry openRecent = submenu("Open Recent", {});
+    openRecent.submenuSource = [&actions] {
+        std::vector<MenuEntry> entries;
+        for (const std::string& name : actions.recentScenes()) {
+            MenuEntry entry;
+            entry.command.label = name;
+            entry.command.enabled = always;
+            entry.command.run = [&actions, name] { actions.openRecentScene(name); };
+            entries.push_back(std::move(entry));
+        }
+        return entries;
+    };
+
+    MenuEntry save = notBuilt("Save", ctrl(Key::S), true);
+    save.command.enabled = canSave;
+    save.command.run = [&actions] { actions.saveScene(); };
+
+    MenuEntry saveAs = notBuilt("Save As...", ctrlShift(Key::S));
+    saveAs.command.enabled = canSave;
+    saveAs.command.run = [&actions] { actions.saveSceneAs(); };
+
+    // srs.fr.15.13, 15.14.
+    MenuEntry buildSettings = notBuilt("Build Settings...", ctrlShift(Key::B), true);
+    buildSettings.command.enabled = [&actions] { return actions.canOpenBuildSettings(); };
+    buildSettings.command.run = [&actions] { actions.openBuildSettings(); };
+
+    MenuEntry buildAndRun = notBuilt("Build and Run", ctrl(Key::B));
+    buildAndRun.command.enabled = [&actions] { return actions.canBuildAndRun(); };
+    buildAndRun.command.run = [&actions] { actions.buildAndRun(); };
+
     return Menu{"File",
                 {
-                    notBuilt("New Scene", ctrl(Key::N)),
-                    notBuilt("Open Scene...", ctrl(Key::O)),
+                    std::move(newScene),
+                    std::move(openScene),
                     notBuilt("Open Scene Additive..."),
-                    submenu("Open Recent", {}),
-                    notBuilt("Save", ctrl(Key::S), true),
-                    notBuilt("Save As...", ctrlShift(Key::S)),
+                    std::move(openRecent),
+                    std::move(save),
+                    std::move(saveAs),
                     notBuilt("New Project...", std::nullopt, true),
                     notBuilt("Open Project..."),
-                    notBuilt("Build Settings...", ctrlShift(Key::B), true),
-                    notBuilt("Build and Run", ctrl(Key::B)),
+                    std::move(buildSettings),
+                    std::move(buildAndRun),
                     std::move(exit),
                 }};
 }
@@ -84,10 +126,21 @@ Menu editMenu(IEditorActions& actions) {
     projectSettings.command.enabled = always;
     projectSettings.command.run = [&actions] { actions.openAiPrivacySettings(); };
     projectSettings.separatorBefore = true;
+
+    MenuEntry undo = notBuilt("Undo", ctrl(Key::Z));
+    undo.command.enabled = [&actions] { return actions.canUndo(); };
+    undo.command.run = [&actions] { actions.undo(); };
+    undo.command.labelSource = [&actions] { return actions.undoLabel(); };
+
+    MenuEntry redo = notBuilt("Redo", ctrl(Key::Y));
+    redo.command.enabled = [&actions] { return actions.canRedo(); };
+    redo.command.run = [&actions] { actions.redo(); };
+    redo.command.labelSource = [&actions] { return actions.redoLabel(); };
+
     return Menu{"Edit",
                 {
-                    notBuilt("Undo", ctrl(Key::Z)),
-                    notBuilt("Redo", ctrl(Key::Y)),
+                    std::move(undo),
+                    std::move(redo),
                     notBuilt("Cut", ctrl(Key::X), true),
                     notBuilt("Copy", ctrl(Key::C)),
                     notBuilt("Paste", ctrl(Key::V)),
@@ -115,20 +168,31 @@ Menu assetsMenu() {
                 }};
 }
 
+MenuEntry createEntry(IEditorActions& actions, NewEntityKind kind,
+                      std::optional<Shortcut> shortcut = std::nullopt) {
+    MenuEntry entry = notBuilt(menuLabel(kind), shortcut);
+    entry.command.enabled = [&actions] { return actions.canCreateEntity(); };
+    entry.command.run = [&actions, kind] { actions.createEntity(kind); };
+    return entry;
+}
+
+std::vector<MenuEntry> createEntries(IEditorActions& actions,
+                                     const std::vector<NewEntityKind>& kinds) {
+    std::vector<MenuEntry> entries;
+    for (const NewEntityKind kind : kinds) {
+        entries.push_back(createEntry(actions, kind));
+    }
+    return entries;
+}
+
 // D-04.
-Menu entityMenu() {
-    return Menu{
-        "Entity",
-        {
-            notBuilt("Create Empty", ctrlShift(Key::N)),
-            submenu("2D Object", notBuiltList({"Sprite", "Box", "Circle", "Polygon", "Camera"})),
-            submenu("Demo",
-                    notBuiltList({"Player", "Obstacle", "Collectible", "Unlockable", "Objective"})),
-            notBuilt("Create Prefab from Selection", std::nullopt, true),
-            notBuilt("Set as Camera Target"),
-            notBuilt("Move to Front", std::nullopt, true),
-            notBuilt("Move to Back"),
-        }};
+Menu entityMenu(IEditorActions& actions) {
+    std::vector<MenuEntry> entries = buildCreateEntityEntries(actions);
+    entries.push_back(notBuilt("Create Prefab from Selection", std::nullopt, true));
+    entries.push_back(notBuilt("Set as Camera Target"));
+    entries.push_back(notBuilt("Move to Front", std::nullopt, true));
+    entries.push_back(notBuilt("Move to Back"));
+    return Menu{"Entity", std::move(entries)};
 }
 
 // D-05.
@@ -147,13 +211,47 @@ Menu componentMenu() {
                 }};
 }
 
+// Play, Pause and Step, shared by the Run menu and the toolbar (srs.fr.17.16).
+Command playCommand(IEditorActions& actions) {
+    Command command;
+    command.label = "Play";
+    command.shortcut = ctrl(Key::P);
+    command.enabled = [&actions] { return actions.canPlay(); };
+    command.run = [&actions] { actions.play(); };
+    return command;
+}
+
+Command pauseCommand(IEditorActions& actions) {
+    Command command;
+    command.label = "Pause";
+    command.shortcut = ctrlShift(Key::P);
+    command.enabled = [&actions] { return actions.isPlaying(); };
+    command.run = [&actions] { actions.pause(); };
+    return command;
+}
+
+Command stepCommand(IEditorActions& actions) {
+    Command command;
+    command.label = "Step";
+    command.shortcut = Shortcut{Key::P, true, false, true};
+    command.enabled = [&actions] { return actions.canStep(); };
+    command.run = [&actions] { actions.step(); };
+    return command;
+}
+
+MenuEntry entryOf(Command command) {
+    MenuEntry entry;
+    entry.command = std::move(command);
+    return entry;
+}
+
 // D-06.
-Menu runMenu() {
+Menu runMenu(IEditorActions& actions) {
     return Menu{"Run",
                 {
-                    notBuilt("Play", ctrl(Key::P)),
-                    notBuilt("Pause", ctrlShift(Key::P)),
-                    notBuilt("Step", Shortcut{Key::P, true, false, true}),
+                    entryOf(playCommand(actions)),
+                    entryOf(pauseCommand(actions)),
+                    entryOf(stepCommand(actions)),
                     notBuilt("Run Headless...", ctrlShift(Key::H), true),
                     notBuilt("Stop Headless Run", plain(Key::Escape)),
                     notBuilt("Run Playtest Agent...", std::nullopt, true),
@@ -266,14 +364,22 @@ const char* panelName(Panel panel) {
     return "?";
 }
 
+std::vector<MenuEntry> buildCreateEntityEntries(IEditorActions& actions) {
+    return {
+        createEntry(actions, NewEntityKind::Empty, ctrlShift(Key::N)),
+        submenu("2D Object", createEntries(actions, twoDObjectKinds())),
+        submenu("Demo", createEntries(actions, demoKinds())),
+    };
+}
+
 std::vector<Menu> buildMainMenu(IEditorActions& actions) {
     std::vector<Menu> menus;
     menus.push_back(fileMenu(actions));
     menus.push_back(editMenu(actions));
     menus.push_back(assetsMenu());
-    menus.push_back(entityMenu());
+    menus.push_back(entityMenu(actions));
     menus.push_back(componentMenu());
-    menus.push_back(runMenu());
+    menus.push_back(runMenu(actions));
     menus.push_back(aiMenu(actions));
     menus.push_back(windowMenu(actions));
     menus.push_back(helpMenu());
@@ -290,9 +396,9 @@ std::vector<Command> buildToolbar(IEditorActions& actions) {
         toolbarCommand("Pivot", plain(Key::Z)),
         toolbarCommand("Global", plain(Key::X)),
         toolbarCommand("Snap", ctrl(Key::Backslash)),
-        toolbarCommand("Play", ctrl(Key::P)),
-        toolbarCommand("Pause", ctrlShift(Key::P)),
-        toolbarCommand("Step", Shortcut{Key::P, true, false, true}),
+        playCommand(actions),
+        pauseCommand(actions),
+        stepCommand(actions),
         toolbarCommand("AI Assistant", ctrlShift(Key::A)),
     };
     commands.back().enabled = always;

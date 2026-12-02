@@ -2,39 +2,69 @@
 // including the demo game, are built and run inside it; they never host the engine themselves.
 // The main window has the menu bar, toolbar, panels and status bar of srs.fr.14.1 (US-14.1),
 // drawn with Dear ImGui (DEC-063); the status bar shows the Editor's state (US-14.2) and the
-// panels' contents come with their own stories.
+// panels' contents come with their own stories. With a project open (DEC-80.1) the File menu
+// creates, opens and saves scenes in the Editor's ECS World (US-15.1).
 //
-// Usage: editor [--max-ticks N]
-//   --max-ticks N  close the window after N ticks (1 to 1 000 000); without it, the editor runs
-//                  until the window is closed
+// Usage: editor [--project FOLDER] [--max-ticks N]
+//   --project FOLDER  open the project in FOLDER (DEC-80.1); a folder without aegis.project
+//                     becomes a new project. Without it no project is open. The Project Hub
+//                     (EP-13) replaces this option later.
+//   --max-ticks N     close the window after N ticks (1 to 1 000 000); without it, the editor
+//                     runs until the window is closed
 #include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
+#include "editor/ai_privacy_settings.hpp"
 #include "editor/assistant_chat.hpp"
 #include "editor/assistant_chat_services.hpp"
 #include "editor/assistant_entry_points.hpp"
+#include "editor/build_controller.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_session.hpp"
+#include "editor/editor_types.hpp"
 #include "editor/entity_navigation.hpp"
 #include "editor/external_code_editor.hpp"
+#include "editor/game_view.hpp"
+#include "editor/play_mode.hpp"
+#include "editor/process_launcher.hpp"
+#include "editor/project_paths.hpp"
+#include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
+#include "editor/undo_history.hpp"
 #include "engine/core/application.hpp"
+#include "engine/core/executable_path.hpp"
+#include "engine/core/keys.hpp"
 #include "engine/core/leak_check.hpp"
 #include "engine/core/simulation.hpp"
 #include "engine/core/tick.hpp"
 #include "engine/core/tick_phase.hpp"
 #include "engine/core/version.hpp"
+#include "engine/ecs/input_systems.hpp"
+#include "engine/ecs/world.hpp"
+#include "engine/rendering/rendering_settings.hpp"
+#include "engine/rendering/scene_order.hpp"
+#include "engine/rendering/sprite_assets.hpp"
+#include "engine/rendering_raylib/game_view_renderer.hpp"
 #include "engine/rendering_raylib/imgui_renderer.hpp"
 #include "engine/rendering_raylib/raylib_window.hpp"
+#include "engine/scene/editor_ids.hpp"
+#ifdef AEGIS_WITH_GRPC_BRIDGE
+#include "engine/bridge/grpc_agent_bridge.hpp"
+#endif
 #include "main_window_view.hpp"
 #include "no_project_assistant.hpp"
+#include "scene_file_dialogs.hpp"
 #include "theme.hpp"
 
 namespace {
@@ -43,12 +73,6 @@ constexpr engine::Tick largestMaxTicks = 1'000'000;
 
 constexpr int exitCodeStartFailed = 1;
 constexpr int exitCodeBadOption = 2;
-
-// No project is open yet, so a tick has nothing to simulate.
-class NoProjectSimulation final : public engine::ISimulation {
-public:
-    void runPhase(engine::TickPhase /*phase*/, const engine::TickContext& /*context*/) override {}
-};
 
 class NoLatestRunSource final : public editor::ILatestRunSource {
 public:
@@ -70,12 +94,62 @@ private:
     std::optional<editor::AssistantQuestion> pending_;
 };
 
-// Fills `config` from the command line. Returns false, after naming the option on the standard
-// error output, when an option is unknown or its value is not valid.
-bool parseOptions(int argc, char** argv, engine::ApplicationConfig& config) {
+// Play mode's hold on the game loop: the running Application's pause, resume and step.
+class AppLoopControl final : public editor::IGameLoopControl {
+public:
+    explicit AppLoopControl(engine::Application*& app)
+        : app_(app) {}
+    bool requestPause() override { return app_ != nullptr && app_->requestPause(); }
+    bool resume() override { return app_ != nullptr && app_->resume(); }
+    bool requestStep() override { return app_ != nullptr && app_->requestStep(); }
+
+private:
+    engine::Application*& app_;
+};
+
+// The Editor's render frame: the main window through Dear ImGui, inside which the Game view draws
+// the World (US-20.1). The Game view's images are released before Dear ImGui and the window.
+class EditorFrameRenderer final : public engine::IFrameRenderer {
+public:
+    EditorFrameRenderer(engine::rendering_raylib::ImGuiRenderer& ui,
+                        std::optional<engine::rendering_raylib::GameViewRenderer>& gameView)
+        : ui_(ui)
+        , gameView_(gameView) {}
+
+    void renderFrame() override { ui_.renderFrame(); }
+    void releaseGraphics() override {
+        if (gameView_) {
+            gameView_->releaseGraphics();
+        }
+        ui_.releaseGraphics();
+    }
+
+private:
+    engine::rendering_raylib::ImGuiRenderer& ui_;
+    std::optional<engine::rendering_raylib::GameViewRenderer>& gameView_;
+};
+
+// The game loop's simulation: Play mode when a project is open, otherwise nothing runs.
+class EditorSimulation final : public engine::ISimulation {
+public:
+    void runPhase(engine::TickPhase phase, const engine::TickContext& context) override {
+        if (play != nullptr) {
+            play->runPhase(phase, context);
+        }
+    }
+
+    editor::PlayMode* play = nullptr;
+};
+
+// Fills `config` and `projectFolder` from the command line. Returns false, after naming the
+// option on the standard error output, when an option is unknown or its value is not valid.
+bool parseOptions(int argc, char** argv, engine::ApplicationConfig& config,
+                  std::optional<std::filesystem::path>& projectFolder) {
     for (int i = 1; i < argc; ++i) {
         const std::string_view option(argv[i]);
-        if (option == "--max-ticks" && i + 1 < argc) {
+        if (option == "--project" && i + 1 < argc) {
+            projectFolder = std::filesystem::path(argv[++i]);
+        } else if (option == "--max-ticks" && i + 1 < argc) {
             const std::string_view text(argv[++i]);
             std::uint64_t value = 0;
             const char* const end = text.data() + text.size();
@@ -94,6 +168,20 @@ bool parseOptions(int argc, char** argv, engine::ApplicationConfig& config) {
     return true;
 }
 
+// The Aegis player that Build copies as the game's executable (DEC-109.1): built next to the
+// editor executable.
+std::filesystem::path aegisPlayerPath() {
+    const std::filesystem::path editorExecutable = engine::currentExecutablePath();
+    if (editorExecutable.empty()) {
+        return {};
+    }
+#ifdef _WIN32
+    return editorExecutable.parent_path() / "aegis_player.exe";
+#else
+    return editorExecutable.parent_path() / "aegis_player";
+#endif
+}
+
 std::string configuredCodeEditor() {
 #ifdef _WIN32
     char* value = nullptr;
@@ -108,12 +196,80 @@ std::string configuredCodeEditor() {
 #endif
 }
 
+// The AI service connection behind AI and Privacy (US-33.5): the gRPC AgentBridge when the build
+// has it, otherwise none, so Test Connection reports the service as unavailable.
+std::unique_ptr<engine::bridge::AgentBridge> makeAgentBridge(const std::string& address) {
+#ifdef AEGIS_WITH_GRPC_BRIDGE
+    return engine::bridge::makeGrpcAgentBridge(address);
+#else
+    (void)address;
+    return nullptr;
+#endif
+}
+
+// What an open project adds to the Editor: its folders, this user's AI settings in the
+// project's per-user area (US-33.5), the Editor ID watermark kept in aegis.project
+// (srs.fr.2.62) and the recent scenes (srs.fr.15.4).
+struct OpenProject {
+    OpenProject(editor::ProjectPaths projectPaths, editor::ProjectMetadata projectMetadata)
+        : paths(std::move(projectPaths))
+        , metadata(std::move(projectMetadata))
+        , aiSettingsStore(paths.userLocalArea())
+        , aiRequests([](std::string address) { return makeAgentBridge(address); })
+        , aiSettings(aiSettingsStore, aiRequests)
+        , editorIds(metadata.editorIdWatermark,
+                    [this](engine::EntityId watermark) {
+                        editor::ProjectMetadata updated = metadata;
+                        updated.editorIdWatermark = watermark;
+                        const std::string problem =
+                            editor::writeProjectMetadata(paths.projectFile(), updated);
+                        if (!problem.empty()) {
+                            return false;
+                        }
+                        metadata = std::move(updated);
+                        return true;
+                    })
+        , recentScenes(paths.userLocalArea() / "recent-scenes.json") {
+        // The watermark is at least the highest ID any scene of the project records.
+        editorIds.raiseTo(editor::highestSceneIdIn(paths.root()));
+    }
+
+    editor::ProjectPaths paths;
+    editor::ProjectMetadata metadata;
+    editor::AiPrivacySettingsStore aiSettingsStore;
+    editor::AgentBridgeRequestRunner aiRequests;
+    editor::AiPrivacySettingsController aiSettings;
+    engine::EditorIdAllocator editorIds;
+    editor::RecentScenes recentScenes;
+};
+
 } // namespace
 
 int main(int argc, char** argv) {
     engine::enableLeakReportAtExit();
 
+    engine::ApplicationConfig config;
+    std::optional<std::filesystem::path> projectFolder;
+    if (!parseOptions(argc, argv, config, projectFolder)) {
+        return exitCodeBadOption;
+    }
+
     editor::EditorSession session;
+    std::unique_ptr<OpenProject> project;
+    std::string projectMessage;
+    if (projectFolder) {
+        editor::OpenedProject opened = editor::openProjectFolder(*projectFolder);
+        if (!opened.paths) {
+            std::fprintf(stderr, "error: %s\n", opened.error.c_str());
+            return exitCodeStartFailed;
+        }
+        session.openProject(opened.metadata.name);
+        projectMessage = (opened.created ? "Created project " : "Opened project ") +
+                         opened.metadata.name + " in " + opened.paths->root().string();
+        project =
+            std::make_unique<OpenProject>(std::move(*opened.paths), std::move(opened.metadata));
+    }
+
     // What the status bar shows (srs.fr.14.7 to 14.11); the Console, Play mode, scene, AI
     // service, telemetry and debug flag stories fill it in.
     editor::EditorStatus status;
@@ -130,13 +286,20 @@ int main(int argc, char** argv) {
     editor::ProjectSettingsState projectSettings;
     editor::AssistantEntryPoints assistant(selection, latestRun, questions, projectSettings);
 
-    // AI Assistant chat (US-33.2) over US-11.1's GroundedAssistant and US-11.2's ChatStore. No
-    // project is open yet to supply US-33.5's configured bridge, so the bridge is null and every
-    // send is refused with the assistant's reason; the draft and chips stay.
-    const editor::no_project::NoUserArea chatArea;
-    aegis::assistant::ChatStore chatStore(chatArea);
+    // AI Assistant chat (US-33.2) over US-11.1's GroundedAssistant and US-11.2's ChatStore. Chats
+    // live in the open project's per-user area and follow its AI and Privacy settings; without a
+    // project there is no area and nothing may be sent. The chat has no configured bridge yet,
+    // so every send is refused with the assistant's reason; the draft and chips stay.
+    const editor::no_project::NoUserArea noChatArea;
+    aegis::assistant::ChatStore chatStore(
+        project ? static_cast<const aegis::assistant::UserProjectPaths&>(project->paths)
+                : noChatArea);
     const editor::no_project::AssistantSources assistantSources;
-    const editor::no_project::SendNothing dataPolicy;
+    const editor::no_project::SendNothing sendNothing;
+    const aegis::assistant::DataTransmissionPolicy& dataPolicy =
+        project ? static_cast<const aegis::assistant::DataTransmissionPolicy&>(
+                      project->aiSettings.settings())
+                : sendNothing;
     editor::GroundedChatQuestionSender chatSender(chatStore, nullptr, assistantSources.view(),
                                                   dataPolicy, {});
     const editor::ChatStoreLoader chatLoader(chatStore);
@@ -148,7 +311,6 @@ int main(int argc, char** argv) {
             return editor::makeChatId(std::chrono::system_clock::now(), ++chatCounter);
         });
 
-    engine::ApplicationConfig config;
     config.window.widthPixels = 1280;
     config.window.heightPixels = 720;
     config.window.title = session.mainWindowTitle();
@@ -157,20 +319,84 @@ int main(int argc, char** argv) {
     // Closing the main window applies the unsaved-changes check first (srs.fr.14.3).
     config.confirmClose = [&session] { return session.confirmClose(); };
     config.logSink = &console;
-    if (!parseOptions(argc, argv, config)) {
-        return exitCodeBadOption;
-    }
 
     const engine::Version version = engine::engineVersion();
     std::printf("editor %d.%d.%d\n", version.major, version.minor, version.patch);
+    if (!projectMessage.empty()) {
+        std::printf("%s\n", projectMessage.c_str());
+    }
 
-    NoProjectSimulation simulation;
+    // The Editor's ECS World holds the loaded scene (US-15.1). Its systems run only in Play mode
+    // (US-17.2); Increment 1's are the input systems, and the demo adds its gameplay systems.
+    const engine::TypeRegistry types = editor::makeEditorTypes();
+    engine::World world(types);
+    world.setLogSink(&console);
+    engine::addInputSystems(world.systems());
+    AppLoopControl loopControl(runningApp);
+    EditorSimulation simulation;
+
+    editor::ToastQueue toasts;
+    std::optional<editor::NativeSceneFileDialogs> fileDialogs;
+    std::optional<editor::SceneWorkspace> scenes;
+    std::optional<editor::UndoHistory> undoHistory;
+    std::optional<editor::PlayMode> playMode;
+    editor::SystemProcessLauncher processes;
+    std::optional<editor::BuildController> build;
+    if (project) {
+        fileDialogs.emplace();
+        scenes.emplace(world, project->editorIds, project->paths, *fileDialogs,
+                       project->recentScenes, session, toasts);
+        undoHistory.emplace(world, *scenes);
+        // A replaced scene leaves nothing selected (srs.fr.15.3) and clears or, after Save As,
+        // remaps the undo history (srs.fr.16.5).
+        scenes->onSceneReplaced(
+            [&selection, &undoHistory](const std::vector<engine::EntityIdChange>& remap) {
+                selection.clear();
+                undoHistory->sceneReplaced(remap);
+            });
+        playMode.emplace(world, *scenes, loopControl, status, console, toasts);
+        simulation.play = &*playMode;
+        // Build Settings and Build (US-28.1).
+        build.emplace(project->paths, project->metadata.name, project->metadata.rendering,
+                      aegisPlayerPath(), *scenes, session, *fileDialogs, processes, toasts);
+    }
+
+    // The Game view (US-20.1) draws the World with the project's Rendering settings, and the main
+    // window's frame rate follows them (srs.fr.4.10, DEC-59.1), since the Game view is drawn in
+    // the main window's render frames. Images come with the asset database (EP-23); until then
+    // every sprite is drawn as its placeholder (DEC-58.1).
+    editor::GameViewModel gameView;
+    const engine::rendering::MapSpriteAssets spriteAssets;
+    engine::rendering::SceneOrder sceneOrder;
+    std::optional<engine::rendering_raylib::GameViewRenderer> gameRenderer;
+    const engine::rendering::RenderingSettings rendering =
+        project ? project->metadata.rendering : engine::rendering::RenderingSettings{};
+    if (project) {
+        engine::rendering::applyFrameRate(rendering, config.window);
+        engine::rendering_raylib::SpriteRendererOptions options;
+        options.settings = rendering;
+        gameRenderer.emplace(world, spriteAssets, sceneOrder, &console, options);
+    }
+    // srs.fr.20.8: the game gets the keyboard only while the Game view has captured it.
+    config.acceptKey = [&gameView](const engine::KeyEvent& event) {
+        return gameView.acceptKey(event);
+    };
+
     editor::MainWindowView mainWindow(
         session, status, console, assistant, assistantChat, projectSettings, externalEditor,
         selection, [&runningApp] { runningApp->requestClose(); },
-        [&runningApp](const std::string& title) { runningApp->setWindowTitle(title); });
-    engine::rendering_raylib::ImGuiRenderer renderer([&mainWindow] { mainWindow.draw(); },
-                                                     editor::applyTheme);
+        [&runningApp](const std::string& title) { runningApp->setWindowTitle(title); },
+        project ? &project->aiSettings : nullptr);
+    mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
+    mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
+    mainWindow.setPlayMode(playMode ? &*playMode : nullptr);
+    mainWindow.setSelection(&selection);
+    mainWindow.setBuild(build ? &*build : nullptr);
+    mainWindow.setGameView(project ? &gameView : nullptr, gameRenderer ? &*gameRenderer : nullptr,
+                           &sceneOrder, rendering);
+    engine::rendering_raylib::ImGuiRenderer ui([&mainWindow] { mainWindow.draw(); },
+                                               editor::applyTheme);
+    EditorFrameRenderer renderer(ui, gameRenderer);
 
     engine::Application app(simulation, renderer, engine::rendering_raylib::RaylibWindow::open);
     runningApp = &app;

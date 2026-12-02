@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <vector>
 
 #include "engine/core/input_actions.hpp"
@@ -8,17 +9,17 @@
 namespace engine {
 
 // Where a tick's input actions come from (srs.fr.5.11). Each tick takes its input from exactly
-// one source: None, the keyboard (normal mode only), an input recording or the Playtest Agent.
+// one source: None, the keyboard (windowed mode only), an input recording or the Playtest Agent.
 // The game loop asks the run's source once per tick, in the input application phase, and builds
-// the tick's InputActionState from the answer (srs.fr.1.14). Recording playback (US-5.4) and the
-// agent (srs.fr.5.3, 9.51) implement this interface; KeyboardQueue and NoInputSource are here.
+// the tick's InputActionState from the answer (srs.fr.1.14). Recording playback (US-5.4)
+// implements this interface too; KeyboardQueue, NoInputSource and AgentInputSource are here.
 class IInputSource {
 public:
     virtual ~IInputSource() = default;
 
     // Appends to `transitions`, in the order they occurred, the transitions tick `tick`
     // consumes. Each transition goes to exactly one tick. An implementation must give the same
-    // answer for the same tick in normal and headless mode and must not read real time (R-6).
+    // answer for the same tick in windowed and headless mode and must not read real time (R-6).
     virtual void takeTransitions(Tick tick, std::vector<InputTransition>& transitions) = 0;
 };
 
@@ -29,7 +30,7 @@ public:
     void takeTransitions(Tick tick, std::vector<InputTransition>& transitions) override;
 };
 
-// The keyboard queue of normal mode (srs.fr.5.5): step 1 of every render frame pushes the frame's
+// The keyboard queue of windowed mode (srs.fr.5.5): step 1 of every render frame pushes the frame's
 // keyboard transitions in the order they occurred, and the first tick that runs afterwards takes
 // the whole list. When a render frame runs no tick the list stays queued for the next tick, so no
 // transition is lost or given to two ticks.
@@ -45,6 +46,24 @@ public:
 
 private:
     std::vector<InputTransition> queued_;
+};
+
+// The Automated Playtest Agent's input (srs.fr.5.3, 5.11): when a tick asks, the agent gives the
+// tick's transitions as the same ordered InputTransition list the keyboard queue gives, and the
+// tick applies them by the same rules (srs.fr.5.6), in windowed and headless mode alike. The
+// agent's side, which asks the Python service over the AgentBridge (DEC-038), provides the
+// function.
+class AgentInputSource final : public IInputSource {
+public:
+    // Appends tick `tick`'s transitions, in order. It must not read real time (R-6).
+    using Decide = std::function<void(Tick tick, std::vector<InputTransition>& transitions)>;
+
+    explicit AgentInputSource(Decide decide);
+
+    void takeTransitions(Tick tick, std::vector<InputTransition>& transitions) override;
+
+private:
+    Decide decide_;
 };
 
 } // namespace engine

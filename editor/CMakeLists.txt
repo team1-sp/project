@@ -7,20 +7,42 @@ add_library(editor_core STATIC
     src/assistant_chat_context.cpp
     src/assistant_chat_services.cpp
     src/assistant_entry_points.cpp
+    src/build_controller.cpp
+    src/build_job.cpp
+    src/build_settings.cpp
     src/command.cpp
     src/console_model.cpp
     src/editor_session.cpp
+    src/editor_types.cpp
+    src/entity_creation.cpp
     src/entity_navigation.cpp
+    src/game_view.cpp
     src/external_code_editor.cpp
+    src/game_build.cpp
+    src/hierarchy_panel.cpp
     src/main_menu.cpp
+    src/play_mode.cpp
+    src/process_launcher.cpp
+    src/project_paths.cpp
+    src/scene_state.cpp
+    src/scene_view_camera.cpp
+    src/scene_workspace.cpp
     src/status_bar.cpp
+    src/undo_history.cpp
 )
 add_library(editor::core ALIAS editor_core)
 target_include_directories(editor_core PUBLIC include)
 # The AI Assistant chat (US-33.2) uses US-11.1/US-11.2's window-free assistant core.
 find_package(Threads REQUIRED)
-target_link_libraries(editor_core PUBLIC aegis::assistant engine::bridge engine::core
-                      PRIVATE Threads::Threads)
+# An open project (DEC-80.1) keeps its aegis.project file as JSON; the loaded scene (US-15.1)
+# lives in an ECS World and is read and written with engine/scene.
+target_link_libraries(editor_core PUBLIC aegis::assistant engine::bridge engine::core engine::ecs
+                      engine::game engine::rendering engine::scene
+                      PRIVATE Threads::Threads nlohmann_json::nlohmann_json)
+# Open Folder after a build uses ShellExecuteW (US-28.2).
+if(WIN32)
+    target_link_libraries(editor_core PRIVATE shell32)
+endif()
 engine_set_warnings(editor_core)
 
 # Editor app: hosts engine::Application and owns the main window (DEC-048). It opens a window,
@@ -31,6 +53,7 @@ if(ENGINE_WITH_RAYLIB)
         src/assistant_chat_panel.cpp
         src/main.cpp
         src/main_window_view.cpp
+        src/scene_file_dialogs.cpp
         src/theme.cpp
     )
     target_link_libraries(editor PRIVATE
@@ -39,8 +62,18 @@ if(ENGINE_WITH_RAYLIB)
         engine::rendering_raylib
         imgui
         rlimgui_icons
+        nfd
     )
     engine_set_warnings(editor)
+    # Build copies the Aegis player next to the editor into the build's output folder (DEC-109.1),
+    # so building the editor builds the player too.
+    add_dependencies(editor player)
+    # AI and Privacy's Test Connection reaches the AI service through the gRPC AgentBridge when
+    # the build has it (US-33.5); otherwise it reports the service as unavailable.
+    if(AEGIS_WITH_GRPC_BRIDGE)
+        target_link_libraries(editor PRIVATE engine::bridge_grpc)
+        target_compile_definitions(editor PRIVATE AEGIS_WITH_GRPC_BRIDGE)
+    endif()
     # The fonts of the UI design live inside the executable (DEC-064).
     embed_file(editor interRegularTtf ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/Inter-Regular.ttf)
     embed_file(editor interSemiBoldTtf ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/Inter-SemiBold.ttf)

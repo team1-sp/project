@@ -18,6 +18,7 @@
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/field.hpp"
 #include "engine/ecs/fixed_string.hpp"
+#include "engine/ecs/input_components.hpp"
 #include "engine/ecs/system.hpp"
 #include "engine/ecs/system_context.hpp"
 #include "engine/ecs/system_scheduler.hpp"
@@ -54,11 +55,32 @@ struct MarkerTag {
     static constexpr std::string_view typeName = "Marker";
 };
 
-// One finalized registry for all ECS tests: the built-ins, Position, Velocity and the test types.
+// A component that refers to another entity (srs.fr.2.42).
+struct FollowComponent {
+    static constexpr std::string_view typeName = "Follow";
+    engine::EntityId target = engine::noEntity;
+    float distanceMeters = 1.0f;
+};
+
+// Events only the tests use (US-2.8).
+struct PingEvent {
+    static constexpr std::string_view typeName = "Ping";
+    engine::EntityId target = engine::noEntity;
+    std::int32_t value = 0;
+};
+
+struct PongEvent {
+    static constexpr std::string_view typeName = "Pong";
+    std::int32_t value = 0;
+};
+
+// One finalized registry for all ECS tests: the built-ins, Position, Velocity and the test types
+// and events.
 inline const engine::TypeRegistry& types() {
     static const engine::TypeRegistry registry = [] {
         engine::TypeRegistry r;
         engine::registerCoreComponents(r);
+        engine::registerInputComponents(r);
         r.enumeration<MoodKind>("MoodKind", "How an entity feels")
             .value(MoodKind::Calm, "Calm", "Not angry")
             .value(MoodKind::Angry, "Angry", "Angry");
@@ -70,6 +92,18 @@ inline const engine::TypeRegistry& types() {
             .field("mood", &MoodComponent::mood, engine::Unit::None, "Current mood")
             .field("label", &MoodComponent::label, engine::Unit::None, "Short label");
         r.component<MarkerTag>().describe("Marks a test entity.");
+        r.component<FollowComponent>()
+            .describe("Makes a test entity follow another.")
+            .field("target", &FollowComponent::target, engine::Unit::None, "Entity to follow")
+            .field("distance", &FollowComponent::distanceMeters, engine::Unit::Meters,
+                   "How far behind it stays");
+        r.event<PingEvent>()
+            .describe("A test event that names an entity.")
+            .field("target", &PingEvent::target, engine::Unit::None, "Entity the ping is about")
+            .field("value", &PingEvent::value, engine::Unit::None, "Any number");
+        r.event<PongEvent>()
+            .describe("A test event that handlers publish.")
+            .field("value", &PongEvent::value, engine::Unit::None, "Any number");
         r.finalize();
         return r;
     }();
