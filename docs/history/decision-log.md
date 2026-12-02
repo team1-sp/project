@@ -1536,6 +1536,23 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `.github/workflows/ci.yml`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-173.1 (compiler cache), DEC-029 (CI platforms).
+
+### DEC-196.2 — A PR stacked on another PR runs only the quick CI checks until it targets main
+- **Date:** 2026-12-02
+- **Status:** Accepted (carried by pull request #196, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger, 2026-12-02   **Recorded by:** claude-code/opus-5.5/196
+- **Human's words:** chose "Quick checks while stacked" when asked "Run only quick checks on PRs stacked on another PR?"
+- **Context:** each merge in a stack restarts CI on every PR above it (GitHub rebases or retargets them), and each run asks for a macOS runner. On stack #194 macOS jobs queued 5 to 10 minutes behind each other, ahead of the PR about to be merged. The upper PRs' Windows and macOS results are thrown away anyway when they rerun after the merge below. The `dependencies` job also failed on upper PRs whose blockers were the stories below them (US-28.3, US-28.4).
+- **Options considered:** quick checks while stacked; full checks on every PR.
+- **Decision:**
+  1. The `changes` job builds the `build` matrix: a pull request whose base is not the default branch gets only `headless`; every other run gets Windows, macOS and `headless`. All other jobs run as before.
+  2. GitHub retargets a stacked PR to `main` when the PR below merges; the `edited` (base change) or `synchronize` event starts a full run, so `ci-ok` on a PR that targets `main` always includes Windows and macOS.
+  3. `tools/check_blockers.py` reports open blockers as warnings and passes while the PR is stacked; it fails as before once the PR targets `main`.
+- **Rationale:** the human's choice; it frees the macOS runners for the PR being merged and keeps the full gate where the merge to `main` happens.
+- **Consequences:** an upper stack PR shows no Windows or macOS result until it reaches the bottom of the stack, so a platform-only break surfaces one merge later.
+- **Docs updated:** `.github/workflows/ci.yml`, `tools/check_blockers.py`, `guidelines/git-workflow.md` §3 and §4.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-158.1 (stacked PRs), DEC-196.1, DEC-029 (CI platforms).
 ### DEC-173.1 — CI compiles with ccache on macOS, Ubuntu and the bridge benchmark, and caches pip; Windows stays without a compiler cache
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by pull request #173, binding once a human merges it, DEC-052)

@@ -223,10 +223,10 @@
 - **Agent:** claude-code/opus-5.5/196
 - **Work:** PR #196 (no issue)
 - **Goal:** cut the time the human waits for checks while merging a stack one PR at a time (DEC-196.1).
-- **Result:** Done, awaiting review. The `build` and `bridge-benchmark` jobs compile one file per core; the Windows build sets `CL=/MP`.
-- **Files changed:** `.github/workflows/ci.yml`, `docs/history/{decision-log,decision-index}.md`, this log.
-- **Verified:** the workflow parses as YAML; `check_ids.py`, `check_boot.py`, `check_md_links.py` pass. Diagnosis from the logs of runs 46957179058, 46957843929 and 46518025593 (a 15 to 35 minute gap after dozens of compiles started at once).
+- **Result:** Done, awaiting review. The `build` and `bridge-benchmark` jobs compile one file per core; the Windows build sets `CL=/MP` (DEC-196.1). A PR stacked on another PR builds only `headless`, and `check_blockers.py` only warns for it, until it targets `main` (DEC-196.2, the human's choice).
+- **Files changed:** `.github/workflows/ci.yml`, `tools/check_blockers.py`, `docs/guidelines/git-workflow.md`, `docs/history/{decision-log,decision-index}.md`, this log.
+- **Verified:** the workflow parses as YAML; the matrix step gives 3 platforms for base `main` and 1 for another base; `check_ids.py`, `check_boot.py`, `check_md_links.py` pass. Diagnosis from the logs of runs 46957179058, 46957843929 and 46518025593 (a 15 to 35 minute gap after dozens of compiles started at once).
 - **Not verified:** the new job times until this PR's own CI runs (it changes `ci.yml`, so every build job runs).
-- **Next:** stacked PRs still wait for macOS runners when a merge restarts CI on the whole stack; the human was asked whether PRs whose base is another PR's branch should run only the quick checks.
+- **Next:** watch the first stack after merge: an upper PR's Windows/macOS result appears only after GitHub retargets it to `main`.
 - **Traps:** a bare `--parallel` means "unlimited" for make; always pass a number.
-- **Records:** DEC-196.1, HND-196.1.
+- **Records:** DEC-196.1, DEC-196.2, HND-196.1.

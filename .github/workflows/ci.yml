@@ -25,8 +25,25 @@ jobs:
       build: ${{ steps.filter.outputs.build }}
       bridge: ${{ steps.filter.outputs.bridge }}
       python: ${{ steps.filter.outputs.python }}
+      build-matrix: ${{ steps.platforms.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Quick checks while stacked (DEC-196.2): a PR whose base is another PR's branch builds
+      # only `headless`. Windows and macOS run once it targets main: GitHub retargets it when the
+      # PR below merges (an `edited` or `synchronize` event), which starts a full run.
+      - id: platforms
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          full='[{"os":"windows-latest","preset":"windows-debug"},{"os":"macos-latest","preset":"macos-debug"},{"os":"ubuntu-latest","preset":"headless"}]'
+          quick='[{"os":"ubuntu-latest","preset":"headless"}]'
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            echo "::notice::Stacked on $BASE_REF: Windows and macOS builds run once this PR targets $DEFAULT_BRANCH."
+            echo "matrix={\"include\":$quick}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":$full}" >> "$GITHUB_OUTPUT"
+          fi
       - id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
@@ -155,14 +172,7 @@ jobs:
     if: needs.changes.outputs.build == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            preset: windows-debug
-          - os: macos-latest
-            preset: macos-debug
-          - os: ubuntu-latest
-            preset: headless
+      matrix: ${{ fromJSON(needs.changes.outputs.build-matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
