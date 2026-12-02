@@ -11,7 +11,7 @@ namespace engine {
 // loop adds the tick number when it logs the error, so the message names only what went wrong
 // and where: the system, the entity ID, the component type.
 //
-// Invalid data read from files, recordings or the agent is recoverable (srs.nfr.5.10) and is
+// Invalid data read from files, recordings or the agent is recoverable (srs.nfr.7.25) and is
 // logged as an error without throwing this.
 class RunError : public std::runtime_error {
 public:

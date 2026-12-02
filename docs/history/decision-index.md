@@ -127,6 +127,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-195.2 | Stories change through change files; story ids stay continuous | Accepted | 2026-12-02 |
 | DEC-195.3 | `sync_stories.py` syncs story and epic issues with the files after merges | Accepted | 2026-12-02 |
 | DEC-195.4 | Stories may be added and removed from the docs repo too | Accepted | 2026-12-02 |
+| DEC-198.1 | 32 NFRs move to an internal file outside the SRS; they stay binding and checked | Accepted | 2026-12-02 |
 | DEC-125.1 | US-15.2: File menu Build Settings... and Build and Run (no output folder: opens the dialog); no build in Play mode | Accepted | 2026-12-01 |
 | DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 | DEC-111.1 | US-28.3: aegis-build.json manifest; replace only listed files; else fail | Accepted | 2026-12-01 |

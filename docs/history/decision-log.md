@@ -1968,3 +1968,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-110.1, DEC-111.1; srs.fr.28.17, 28.18.
+
+### DEC-198.1 — Non-functional requirements the SRS leaves out stay binding in an internal file
+- **Date:** 2026-12-02
+- **Status:** Accepted (decided in the conversation; carried by PR #198, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (SRS V2 thread, 2026-12-02, choosing "Move to an internal file")   **Recorded by:** claude-code/srs-v2 thread
+- **Human's words:** "Non-functional requirement to be removed: 1.1, 1.2, 1.3, 2.1, 3.1, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, for 5 only keep 5.9 and 5.12, 6.1, 6.2, 6.3, 6.4, 6.5. … these being removed should not be a testament of these not being implemented or checked. This is simply because our instructors request."
+- **Context:** the SRS V1 review (2026-11-23) found Section 7 too long and asked the team to cut it after talking to the advisor. The requirements themselves are still wanted in the product.
+- **Decision:**
+  1. The 32 listed requirements move to `requirements/non-functional/internal-quality.md` as group `srs.nfr.7` (srs.nfr.7.1 to 7.32, old → new in `requirements/renumbering.md`). They are as binding as before: implemented, reviewed and checked the same way.
+  2. The docs repository's sync reads only the six SRS files (`srs-nfr file=<name>`), so the internal file never reaches the SRS. SRS Section 7 says that the team keeps further internal quality requirements (ids `srs.nfr.7.*`) and verifies them the same way, so functional requirements that cite them still make sense.
+  3. The remaining SRS items are renumbered 1..n: usability 1.1; software system attributes 3.1 to 3.3; constraints 4.1 to 4.11 (unchanged); error handling 5.1 and 5.2. Performance (group 2) and other non-functional (group 6) are empty.
+- **Rationale:** keeps one place for every requirement, keeps the SRS ids identical to the project's, and needs no change to the sync tools.
+- **Consequences:** references across code and docs (not history) now cite `srs.nfr.7.*`. `performance.md` and `other-non-functional.md` hold only their titles; SRS 7.2 and 7.6 get a sentence from the docs repository.
+- **Docs updated:** `requirements/non-functional/*.md`, `requirements/renumbering.md`, `design/scene-file-format.md`, the four epic files and `engine/core/run_error.hpp` (references), `history/decision-log.md`, `history/decision-index.md`.
+- **Course documents affected (for humans):** SRS A Section 7 (7.1 to 7.6) and every SRS section that cites a moved id, through the next docs sync.
+- **Revisit when:** a later deliverable wants the full list back.
+- **Supersedes / Related:** DEC-152.2, DEC-152.3, DEC-153.1.

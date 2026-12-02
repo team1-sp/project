@@ -94,7 +94,7 @@ The whole file is checked before the World changes. The load is refused, and not
 - the parent links form a cycle;
 - in Edit mode, an entity needs a new ID (below) and the Editor's allocator cannot issue one (srs.fr.2.62).
 
-Everything else is recoverable (srs.nfr.5.10): the problem is logged as a warning naming the entity, and loading goes on.
+Everything else is recoverable (srs.nfr.7.25): the problem is logged as a warning naming the entity, and loading goes on.
 - **An ID a loaded entity already uses** (srs.fr.2.64): the incoming entity is a different entity and gets a new ID, the next runtime ID at runtime and the next Editor ID in Edit mode, where the allocator is first raised to the file's highest ID. Every new ID is issued before the World changes. Parent links and references in the file follow it, a warning names the scene and both IDs, and the load result lists the change, so the Editor marks the scene as changed and saves the new ID.
 - **A reference to an entity that is not in the file** is emptied, with a warning. The load result lists it, so the Editor can show the field as Missing with the old ID (srs.fr.36.75).
 - **A component of an unregistered type** is kept as its JSON object, a `MissingComponent` of its entity. No system or query sees it, and saving writes it back unchanged (srs.fr.2.21, 2.101).
