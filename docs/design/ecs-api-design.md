@@ -17,30 +17,30 @@
 | Agent I/O for the AI bridge (review of PR #28) | §16 |
 | What is built this semester | §17 |
 
-**Not designed here** (each needs its own document; the API leaves room for them): prefabs and variants (srs.fr.2.29–2.35, 2.69–2.128), the `.scene` file format and loading (2.19–2.21; now [scene-file-format.md](scene-file-format.md), US-2.4), data assets beyond their reflection hook (2.22–2.28), project-script DLL loading, reload and placeholders (2.36–2.41, 2.103–2.106, 2.121), Play-mode snapshot and Editor undo (2.108), Physics Adapter internals, the renderer.
+**Not designed here** (each needs its own document; the API leaves room for them): prefabs and variants (srs.fr.2.30–2.35, 2.69–2.128), the `.scene` file format and loading (2.19–2.21; now [scene-file-format.md](scene-file-format.md), US-2.4), data assets beyond their reflection hook (2.22–2.28), project-script DLL loading, reload and placeholders (2.36–2.41, 2.103–2.106, 2.121), Play-mode snapshot and Editor undo (2.108), Physics Adapter internals, the renderer.
 
 ## 2. Design decisions
 
 | # | Topic | Decision | Main reason |
 | --- | --- | --- | --- |
 | D-1 | Storage | Sparse sets: one independent pool per component type, no groups | PB-010.1 research |
-| D-2 | Identity | Two IDs: `Entity` handle `{index, generation}` for runtime storage; 64-bit `EntityId` (srs.fr.2.104) as identity. References, events, telemetry and scenes store `EntityId` | Task text + SRS |
+| D-2 | Identity | Two IDs: `Entity` handle `{index, generation}` for runtime storage; 64-bit `EntityId` (srs.fr.2.105) as identity. References, events, telemetry and scenes store `EntityId` | Task text + SRS |
 | D-3 | Order | Every query iterates in ascending `EntityId`. Pools use swap-and-pop during command playback and each pool touched is **sorted once at the end of playback**, so pools are always sorted when systems run | Coding standard rule 6 (DEC-031); a sorted insert per command would shift the pool on most gameplay changes (§6) |
-| D-4 | Structural changes | Systems and event handlers record them in a `CommandBuffer`, played back **at the end of each tick phase, after event dispatch**. Direct `World` calls only outside system execution | srs.fr.2.116, E-003 |
+| D-4 | Structural changes | Systems and event handlers record them in a `CommandBuffer`, played back **at the end of each tick phase, after event dispatch**. Direct `World` calls only outside system execution | srs.fr.2.117, E-003 |
 | D-5 | Create during a tick | `commands.createEntity()` assigns handle and `EntityId` **now**; components appear at playback | Deterministic IDs, usable references |
 | D-6 | Reflection | Registration builder with member pointers, no macros. Each field is stored as `{offset, FieldType, count}`; only managed fields get type-erased accessors | Coding standard §4 "avoid macros"; per-tick telemetry, snapshots and the AI bridge read fields without indirect calls (§11) |
 | D-7 | Type key | `static constexpr std::string_view typeName` in every ECS type, hashed at compile time | Stable across runs and DLLs (skypjack part 8) |
 | D-8 | Metadata | SRS minimum (srs.fr.2.12); "read/written by" is **derived** from system declarations; Q-013 extras later | No duplicated declarations |
 | D-9 | Export | In-memory introspection → `Schema`; the telemetry writer puts it as the first record of every telemetry file | R-1: the semantic layer only reads files |
-| D-10 | Ordering | Full SRS model: phase, named groups, before/after rules, stable topological sort, cycles refused | srs.fr.2.48–2.52 |
+| D-10 | Ordering | Full SRS model: phase, named groups, before/after rules, stable topological sort, cycles refused | srs.fr.2.49–2.52 |
 | D-11 | Access check | Declared reads/writes are checked **in every build**; a violation **stops the run** | Semantic Graph trusts declarations |
 | D-12 | Entity data | `World` keeps `EntityId`, generation, enabled flag; name, tag, layer, hierarchy, source scene are built-in components | Same storage, reflection, saving |
 | D-13 | Component enabled flag | Parallel flag array in each pool; Position and Velocity have none | srs.fr.2.11 |
 | D-14 | Component kinds | **Unmanaged** (trivially copyable) and **managed** (owns heap memory), auto-detected | Unity-like split |
-| D-15 | Query API | `each<Ts...>(fn)` plus `query<Ts...>()` builder with `with / without / withTag / withLayer` | srs.fr.2.56 |
+| D-15 | Query API | `each<Ts...>(fn)` plus `query<Ts...>()` builder with `with / without / withTag / withLayer` | srs.fr.2.57 |
 | D-16 | Singletons | Singleton components on engine-created, runtime-only entities; `single<T>()` | Unity style |
 | D-17 | Tags | `<Name>Tag`, empty structs, no storage | Coding standard §2 (DEC-044) |
-| D-18 | Dead references | Cleared **eagerly** through reflection when destructions are played back | srs.fr.2.44 |
+| D-18 | Dead references | Cleared **eagerly** through reflection when destructions are played back | srs.fr.2.45 |
 | D-19 | Naming | camelCase functions, trailing-underscore members, namespace `engine` | Matches merged code; coding standard §2 (DEC-044) |
 | D-20 | Event bus | Full API, separate document | Size guideline |
 | D-21 | Structural power | Systems declare `createsEntities`, `destroysEntities` and `togglesEnabled`; checked like reads/writes and exported | The Semantic Graph can answer "which system can destroy this?" (§10) |
@@ -88,7 +88,7 @@ struct Entity {
 };
 inline constexpr Entity nullEntity{};
 
-// The entity's identity (srs.fr.2.104). Never reused in a run or editing session (srs.fr.2.2).
+// The entity's identity (srs.fr.2.105). Never reused in a run or editing session (srs.fr.2.2).
 // 0 = no entity (empty reference); 1 … 2^32 − 1 Editor range; 2^32 and above runtime range.
 enum class EntityId : std::uint64_t {};
 inline constexpr EntityId noEntity{0};
@@ -114,7 +114,7 @@ nextRuntimeId_ : EntityId                  reset to firstRuntimeEntityId at ever
 - **Create:** take an index from the free list or append one; record the `EntityId` (given by the caller or the next runtime ID).
 - **Destroy:** increment the slot's generation, so every handle to it becomes stale; put the index on the free list. A slot whose generation would wrap past 2³² − 1 is retired instead of reused.
 - **isAlive(e):** `e.index < slots_.size() && slots_[e.index].alive && slots_[e.index].generation == e.generation`.
-- **Runtime IDs** (srs.fr.2.63): increasing from `firstRuntimeEntityId` in every run, so runs of the same content give the same IDs. **Editor IDs** (srs.fr.2.62, the watermark) are allocated by the Editor and passed in; the ECS only checks they are unused. ID collisions on scene load (srs.fr.2.64) are the scene loader's job; it uses `find()` and `allocateRuntimeId()`. Built in US-2.12 (DEC-51.1): `EditorIdAllocator` (the watermark), the loader's new IDs and `copyEntities` (srs.fr.2.66) live in `engine/scene`.
+- **Runtime IDs** (srs.fr.2.64): increasing from `firstRuntimeEntityId` in every run, so runs of the same content give the same IDs. **Editor IDs** (srs.fr.2.63, the watermark) are allocated by the Editor and passed in; the ECS only checks they are unused. ID collisions on scene load (srs.fr.2.65) are the scene loader's job; it uses `find()` and `allocateRuntimeId()`. Built in US-2.12 (DEC-51.1): `EditorIdAllocator` (the watermark), the loader's new IDs and `copyEntities` (srs.fr.2.67) live in `engine/scene`.
 - Handle indices are reused in any order without affecting determinism: nothing observable depends on them, because pools are ordered by `EntityId` (D-3).
 
 ## 5. World API
@@ -126,14 +126,14 @@ public:
 
     // Entities. Direct calls are for loading, the Editor and tests; systems use the
     // CommandBuffer (§9). Calling these while a system runs is an error (§10).
-    Entity createEntity();                        // next runtime EntityId (srs.fr.2.63)
+    Entity createEntity();                        // next runtime EntityId (srs.fr.2.64)
     Entity createEntity(EntityId id);             // explicit ID (scene load, Editor)
     void destroyEntity(Entity e);                 // with all descendants (srs.fr.2.4)
     bool isAlive(Entity e) const;
     std::optional<Entity> find(EntityId id) const;
     EntityId idOf(Entity e) const;
     EntityId allocateRuntimeId();
-    void setEnabled(Entity e, bool enabled);      // not structural (srs.fr.2.116)
+    void setEnabled(Entity e, bool enabled);      // not structural (srs.fr.2.117)
     bool isEnabled(Entity e) const;
     void setParent(Entity child, Entity parent);  // nullEntity makes it a root
     void setParent(Entity child, Entity parent, Entity before);  // placed before a sibling
@@ -164,7 +164,7 @@ public:
 
     // Runs.
     void beginRun();                              // resets the runtime ID counter
-    void endRun();                                // drops queued events (srs.fr.2.99)
+    void endRun();                                // drops queued events (srs.fr.2.100)
 
     // Snapshots (D-24). Design of the format, Play mode and Editor undo: separate document.
     WorldSnapshot snapshot() const;               // entity table, pools, ID counters, event queues
@@ -194,16 +194,16 @@ struct NameComponent {                 // unmanaged, so every built-in pool can 
 
 struct EntityInfoComponent {           // unmanaged
     static constexpr std::string_view typeName = "EntityInfo";
-    TagId tag = untaggedTag;           // one value from the project's tag list (srs.fr.2.53)
-    std::uint8_t layer = 0;            // 0 … 31, 0 = Default (srs.fr.2.54, 2.80)
-    AssetId sourceScene{};             // srs.fr.2.83
+    TagId tag = untaggedTag;           // one value from the project's tag list (srs.fr.2.54)
+    std::uint8_t layer = 0;            // 0 … 31, 0 = Default (srs.fr.2.55, 2.80)
+    AssetId sourceScene{};             // srs.fr.2.84
 };
 
 struct HierarchyComponent {            // unmanaged; links are EntityIds (D-2)
     static constexpr std::string_view typeName = "Hierarchy";
     EntityId parent = noEntity;
     EntityId firstChild = noEntity;
-    EntityId nextSibling = noEntity;   // sibling order is kept (srs.fr.2.32)
+    EntityId nextSibling = noEntity;   // sibling order is kept (srs.fr.2.33)
     EntityId prevSibling = noEntity;
     std::uint32_t childCount = 0;
 };
@@ -211,7 +211,7 @@ struct HierarchyComponent {            // unmanaged; links are EntityIds (D-2)
 
 `TagId` indexes the project's tag list (Phase 1: `Untagged`, `Obstacle`). `AssetId` is `enum class AssetId : std::uint64_t`, the FNV-1a hash of the asset name (as for `TypeId`, §11); the registry keeps the name for the schema and telemetry (DEC-042).
 
-`HierarchyComponent` is changed only through `setParent`, which keeps both sides of the links consistent (skypjack part 4, "unconstrained model"). Roots have no sibling links; their order (RC-89.1, DEC-89.1) is a key per entity slot inside `World`, given when an entity is created or becomes a root and renumbered when a root is moved. Nothing outside the World stores it: scene files keep it as the order of the roots in the file. Their full asset and project-settings designs come later.
+`HierarchyComponent` is changed only through `setParent`, which keeps both sides of the links consistent (skypjack part 4, "unconstrained model"). Roots have no sibling links; their order (srs.fr.2.21, DEC-89.1) is a key per entity slot inside `World`, given when an entity is created or becomes a root and renumbered when a root is moved. Nothing outside the World stores it: scene files keep it as the order of the roots in the file. Their full asset and project-settings designs come later.
 
 ## 6. Storage: `ComponentPool<T>` (D-1, D-3, D-13, D-14)
 
@@ -272,7 +272,7 @@ ctx.each<const VelocityComponent, PositionComponent>(
 ctx.query<HealthComponent>()
     .with<PlayerInputComponent>()          // must also have it; no parameter
     .without<InvulnerableTag>()            // must not have it
-    .withTag(playerTag)                    // srs.fr.2.56
+    .withTag(playerTag)                    // srs.fr.2.57
     .withLayer(2)
     .each([](Entity e, HealthComponent& health) { /* ... */ });
 ```
@@ -297,7 +297,7 @@ public:
 2. Iterates in **ascending `EntityId`** (rule 6). The smallest of the `Ts` pools drives the loop. Every pool is sorted the same way, so the output is ascending.
 3. Results are never cached; each call reads the pools as they are (ecs-design.md §5).
 4. No structural change can happen during the loop: systems only record commands. A direct `World` structural call during iteration is an error.
-5. Disabling an entity sets its flag at once (`isEnabled` and handlers see it), but **queries see it from the next query on** (srs.fr.2.116, DEC-48.1). The table keeps a separate `queryEnabled` flag. `setEnabled` changes `enabled` and appends the entity to a short pending list; the World applies that list to `queryEnabled` when an outermost query starts, so a query that is already running never sees a change. Component enabled flags take effect at once. The flag affects only its entity, not its descendants (DEC-48.1).
+5. Disabling an entity sets its flag at once (`isEnabled` and handlers see it), but **queries see it from the next query on** (srs.fr.2.117, DEC-48.1). The table keeps a separate `queryEnabled` flag. `setEnabled` changes `enabled` and appends the entity to a short pending list; the World applies that list to `queryEnabled` when an outermost query starts, so a query that is already running never sees a change. Component enabled flags take effect at once. The flag affects only its entity, not its descendants (DEC-48.1).
 
 ```
 each<A, B, C>(fn):
@@ -321,7 +321,7 @@ enum class TickPhase : std::uint8_t {   // srs.fr.1.12, in execution order (engi
     InputApplication,
     GameplayInput,
     PhysicsSyncIn,
-    PhysicsStep,                        // the Box2D step; holds no systems (srs.fr.2.48)
+    PhysicsStep,                        // the Box2D step; holds no systems (srs.fr.2.49)
     PhysicsSyncOut,                     // write-back and collision event collection
     GameplayRules,
     TelemetryRecording,
@@ -345,11 +345,11 @@ The task's fields map as follows: **Name** → `d.name()`, **Stage** → `d.phas
 ```cpp
 class SystemDescription {
 public:
-    SystemDescription& name(std::string_view name);              // unique (srs.fr.2.39)
-    SystemDescription& purpose(std::string_view text);           // required (srs.fr.2.38)
+    SystemDescription& name(std::string_view name);              // unique (srs.fr.2.40)
+    SystemDescription& purpose(std::string_view text);           // required (srs.fr.2.39)
     SystemDescription& phase(TickPhase phase);                   // or taken from the group
-    SystemDescription& group(std::string_view group);            // srs.fr.2.48
-    SystemDescription& runsBefore(std::string_view systemOrGroup);  // srs.fr.2.49
+    SystemDescription& group(std::string_view group);            // srs.fr.2.49
+    SystemDescription& runsBefore(std::string_view systemOrGroup);  // srs.fr.2.50
     SystemDescription& runsAfter(std::string_view systemOrGroup);
     template <typename... Ts> SystemDescription& reads();        // srs.fr.2.16
     template <typename... Ts> SystemDescription& writes();       // a write allows reading
@@ -391,7 +391,7 @@ public:
     SystemId add(SystemFactory factory);                 // creates this World's instance, validates, recomputes the order
     void defineGroup(std::string_view name, TickPhase phase, std::string_view purpose);
     void setEnabled(SystemId id, bool enabled);          // srs.fr.2.15
-    void setGroupEnabled(std::string_view group, bool enabled);  // srs.fr.2.52
+    void setGroupEnabled(std::string_view group, bool enabled);  // srs.fr.2.53
     void setManualOrder(std::span<const SystemId> order);  // Systems panel order
     OrderResult computeOrder();                          // see below
     void runPhase(TickPhase phase, const TickContext& context);  // through EcsSimulation
@@ -401,10 +401,10 @@ public:
 
 `SystemFactory` is `std::function<std::unique_ptr<ISystem>()>`; `types.system<S>()` registers `[] { return std::make_unique<S>(); }` by default. Each World calls the factory once, so a system's members are per-World state (D-23). Systems must not have static mutable members; review checks this.
 
-**Run order** (srs.fr.2.50, 2.51), computed per phase:
+**Run order** (srs.fr.2.51, 2.51), computed per phase:
 
 1. A system in a group takes the group's phase. A system that names a different phase is refused. `PhysicsStep` accepts no systems.
-2. A rule that names a group applies to every member of the group. A rule against a system in another phase is ignored if the phase order already satisfies it, and refused if it contradicts it. A rule that names an unknown system is ignored with a warning (srs.fr.2.102).
+2. A rule that names a group applies to every member of the group. A rule against a system in another phase is ignored if the phase order already satisfies it, and refused if it contradicts it. A rule that names an unknown system is ignored with a warning (srs.fr.2.103).
 3. **Stable topological sort** (Kahn's algorithm): among the systems whose predecessors have all been placed, take the one that comes first in the manual order (initially registration order). This keeps the user's order wherever the rules allow.
 4. If systems are left over, the rules form a cycle: the new order is refused, the last valid order is kept, and the systems in the cycle are reported.
 5. Disabled systems and groups keep their place in the order; they are skipped when the phase runs.
@@ -437,7 +437,7 @@ runPhase(phase):
         if enabled: system.update(ctx)       commands are only recorded
     events.dispatch(phase)                    handlers run; their commands join the same buffer
     commands.playback()                       structural changes become visible
-    observers: bodies of destroyed/disabled entities are disabled (srs.fr.2.116)
+    observers: bodies of destroyed/disabled entities are disabled (srs.fr.2.117)
 ```
 
 **`createEntity()`** allocates the handle and the next runtime `EntityId` at once. It touches no pool, so it is safe during iteration, and the new `EntityId` can be stored in other components straight away. The entity has no components (not even the built-ins) until playback, so no query sees it before then. Since systems run in a fixed order, IDs are allocated in a deterministic order.
@@ -457,11 +457,11 @@ runPhase(phase):
 
 1. Commands are applied **in recording order**.
 2. An `add` for a type the entity already has, a `remove` for a type it lacks, and any command on an entity destroyed earlier in the same playback are skipped with a warning that names the system, the entity and the type.
-3. **`destroy`:** collect the entity and its descendants (depth-first, in child order). For each one: notify the observers (the Physics Adapter disables the body now and destroys it in the next sync-in, srs.fr.2.116), unlink it from the hierarchy, remove it from every pool, and free its slot.
-4. **Reference clearing** (srs.fr.2.44, D-18): after the destructions, every reflected `EntityId` field (including elements of `std::vector<EntityId>`) that holds a destroyed ID is set to `noEntity`. At `finalize()` the registry builds the list of `(type, field offset)` pairs that hold `EntityRef` fields; playback walks only those pools, reads the field at its offset, and checks it against the sorted vector of IDs destroyed in this playback (binary search). Only phases that destroyed something do this pass. Built in US-2.8 (DEC-50.1), also after a direct `World::destroyEntity`.
+3. **`destroy`:** collect the entity and its descendants (depth-first, in child order). For each one: notify the observers (the Physics Adapter disables the body now and destroys it in the next sync-in, srs.fr.2.117), unlink it from the hierarchy, remove it from every pool, and free its slot.
+4. **Reference clearing** (srs.fr.2.45, D-18): after the destructions, every reflected `EntityId` field (including elements of `std::vector<EntityId>`) that holds a destroyed ID is set to `noEntity`. At `finalize()` the registry builds the list of `(type, field offset)` pairs that hold `EntityRef` fields; playback walks only those pools, reads the field at its offset, and checks it against the sorted vector of IDs destroyed in this playback (binary search). Only phases that destroyed something do this pass. Built in US-2.8 (DEC-50.1), also after a direct `World::destroyEntity`.
 5. **Sort:** every pool touched by this playback is re-sorted by `EntityId` (§6), so the next phase sees sorted pools.
 
-**Disable** is not a command. `ctx.setEnabled(e, false)` sets the flag at once, queries see it from the next query, and the body follows at the end of the phase (srs.fr.2.116, 2.117).
+**Disable** is not a command. `ctx.setEnabled(e, false)` sets the flag at once, queries see it from the next query, and the body follows at the end of the phase (srs.fr.2.117, 2.117).
 
 ```cpp
 class IWorldObserver {                     // engine-internal: Physics Adapter, telemetry
@@ -555,7 +555,7 @@ constexpr TypeId typeIdFromName(std::string_view name) {
 template <EcsType T> constexpr TypeId typeIdOf() { return typeIdFromName(T::typeName); }
 ```
 
-Files and exports always use the **name**; `TypeId` is the in-memory key. A hash collision between two different names is refused like a duplicate (srs.fr.2.39). The registry also gives each type a dense **type index** (registration order) for pool arrays and access bitsets. The type index is never saved.
+Files and exports always use the **name**; `TypeId` is the in-memory key. A hash collision between two different names is refused like a duplicate (srs.fr.2.40). The registry also gives each type a dense **type index** (registration order) for pool arrays and access bitsets. The type index is never saved.
 
 **Field types.** Each member's C++ type is mapped at compile time; an unsupported type is a compile error.
 
@@ -641,7 +641,7 @@ void registerCoreComponents(TypeRegistry& types) {
 }
 ```
 
-`TypeRegistry` offers the same builder for `event<E>()` (companion document), `enumeration<E>(name, description)` with `.value(E::Static, "Static", "description")`, `dataAsset<T>()` (srs.fr.2.22, 2.23) and `system<S>()` (srs.fr.2.37). `types.finalize()` validates and freezes the registry: every type and field has a description (srs.fr.2.38), names are unique (srs.fr.2.39), and an empty type has no fields. The registry starts with the built-in components; `registerCoreComponents(types)` adds Position and Velocity (DEC-47.3).
+`TypeRegistry` offers the same builder for `event<E>()` (companion document), `enumeration<E>(name, description)` with `.value(E::Static, "Static", "description")`, `dataAsset<T>()` (srs.fr.2.23, 2.23) and `system<S>()` (srs.fr.2.38). `types.finalize()` validates and freezes the registry: every type and field has a description (srs.fr.2.39), names are unique (srs.fr.2.40), and an empty type has no fields. The registry starts with the built-in components; `registerCoreComponents(types)` adds Position and Velocity (DEC-47.3).
 
 **Unregistered members are refused.** C++20 cannot list a struct's member names, but it can count the members of an aggregate: try brace-initialising `T` with 0, 1, 2, … values convertible to anything and keep the largest count that compiles (the technique Boost.PFR uses; we implement the counter in about 20 lines, no dependency). Every component, tag and event must be an aggregate (`static_assert(std::is_aggregate_v<T>)`), and `finalize()` refuses a type whose member count differs from the number of `.field()` calls. A round-trip test cannot do this: a forgotten member stays at its default on both sides and the test passes.
 
@@ -688,9 +688,9 @@ struct Schema {                            // plain data, no accessors
 Schema buildSchema(const TypeRegistry& types, const SystemScheduler& systems);
 ```
 
-**Where handlers run** (D-22). A handler runs at the dispatch point of the phase where its event was published, not in its system's own phase (event bus §4). Its writes therefore happen there. `runsIn` lists, for each subscription, the phases of every declared publisher of that event: systems through `publishes<E>()`, engine modules that are not systems through `types.enginePublisher(name, phase).publishes<E>()`. When a publisher is itself a handler, its events wait for the next dispatch point (srs.fr.2.76), so the next phase is listed too. In the example of the event bus document, `Collect` has phase `GameplayRules` but its `Collision` subscription has `runsIn: ["PhysicsSyncOut"]` (the `PhysicsSyncOut` system publishes `Collision`, DEC-041), which is where its `Inventory` writes happen. Built in US-2.8: `Schema::events` holds the event types, and each system's `subscriptions` hold `{event, runsIn}`.
+**Where handlers run** (D-22). A handler runs at the dispatch point of the phase where its event was published, not in its system's own phase (event bus §4). Its writes therefore happen there. `runsIn` lists, for each subscription, the phases of every declared publisher of that event: systems through `publishes<E>()`, engine modules that are not systems through `types.enginePublisher(name, phase).publishes<E>()`. When a publisher is itself a handler, its events wait for the next dispatch point (srs.fr.2.77), so the next phase is listed too. In the example of the event bus document, `Collect` has phase `GameplayRules` but its `Collision` subscription has `runsIn: ["PhysicsSyncOut"]` (the `PhysicsSyncOut` system publishes `Collision`, DEC-041), which is where its `Inventory` writes happen. Built in US-2.8: `Schema::events` holds the event types, and each system's `subscriptions` hold `{event, runsIn}`.
 
-**Flow:** the ECS builds the `Schema` (no file I/O in `engine/ecs`). The writer in `engine/telemetry` writes it as the **first record after the run header** of every telemetry file. The Semantic Architecture Layer reads only that file (R-1). Project scripts never reload during a run (srs.fr.2.40), so one schema per file is always correct. The Editor's type cache (srs.fr.2.118) can store the same structure.
+**Flow:** the ECS builds the `Schema` (no file I/O in `engine/ecs`). The writer in `engine/telemetry` writes it as the **first record after the run header** of every telemetry file. The Semantic Architecture Layer reads only that file (R-1). Project scripts never reload during a run (srs.fr.2.41), so one schema per file is always correct. The Editor's type cache (srs.fr.2.119) can store the same structure.
 
 Example (one line in the file, wrapped here):
 
@@ -772,7 +772,7 @@ The team builds about 20 % of the whole project this semester (human decision, 2
 | Entities | Entity table, runtime and Editor IDs, `find`/`idOf`, dense ID lookup; hierarchy (`setParent`, recursive destroy); entity and component enabled flags (DEC-46.3) | — |
 | Storage | `ComponentPool<T>` with sort-at-playback, tags, unmanaged components | Managed components (`String`, `List`); in Phase 1 a list is a `FixedArray<T, N>`, e.g. the inventory |
 | Queries | `each<Ts...>` in ascending `EntityId` | `query<Ts...>()` builder (`with`, `without`, tag, layer), `includeDisabled` |
-| Systems | `ISystem`, `describe()` with phase, reads, writes, create/destroy/enable/random flags; access check; timings; factories; groups, `runsBefore`/`runsAfter`, manual order, cycle reporting, enable/disable of systems and groups (DEC-48.1) | Engine systems outside groups (srs.fr.2.127) |
+| Systems | `ISystem`, `describe()` with phase, reads, writes, create/destroy/enable/random flags; access check; timings; factories; groups, `runsBefore`/`runsAfter`, manual order, cycle reporting, enable/disable of systems and groups (DEC-48.1) | Engine systems outside groups (srs.fr.2.128) |
 | Structural changes | `CommandBuffer` with create, destroy, add, remove, `setParent`; pending-entity rules; eager reference clearing (D-18, US-2.8) | — |
 | Events | Typed publish/subscribe, sequence numbers, dispatch at the end of the publishing phase, handler events wait for the next dispatch point; disabled subscribers receive nothing (US-2.8, DEC-50.1) | The 10,000-per-tick limit, drop statuses, run-end drops, unsubscribing, engine publishers |
 | Reflection and export | `TypeRegistry` with descriptions, units, field layout, member-count check; `Schema` written to telemetry | Data assets, enums beyond the ones the test scene needs, Q-013 extras |

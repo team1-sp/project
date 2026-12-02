@@ -31,7 +31,7 @@ public:
     explicit PhysicsSync(physics::IPhysicsAdapter& adapter)
         : adapter_(adapter) {}
 
-    // srs.fr.2.116, 3.58: the body is destroyed in the next synchronization-in.
+    // srs.fr.2.117, 3.58: the body is destroyed in the next synchronization-in.
     void onEntityDestroyed(Entity e, EntityId id) override;
 
     // The body PhysicsSyncIn made for an entity, if any (srs.fr.3.10).

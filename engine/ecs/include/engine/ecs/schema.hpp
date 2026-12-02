@@ -18,7 +18,7 @@ class World;
 // handler can run in. A handler runs at the dispatch point of the phase where the event was
 // published, so these are the phases of the event's publishers, not the subscriber's own; a
 // publisher that also subscribes may publish from its handlers, whose events wait for the next
-// dispatch point (srs.fr.2.76), so that phase is listed too.
+// dispatch point (srs.fr.2.77), so that phase is listed too.
 struct SubscriptionSchema {
     std::string event;
     std::vector<TickPhase> runsIn; // in phase order
@@ -41,7 +41,7 @@ struct Schema {
     std::uint32_t schemaVersion = 1;
     std::vector<std::string> phases;           // the tick phases in order
     std::vector<ComponentTypeInfo> components; // descriptions, fields, units, layout
-    std::vector<EventTypeInfo> events;         // descriptions and payload fields (srs.fr.2.47)
+    std::vector<EventTypeInfo> events;         // descriptions and payload fields (srs.fr.2.48)
     std::vector<EnumInfo> enums;
     std::vector<SystemGroup> groups;
     std::vector<SystemSchema> systems; // in run order

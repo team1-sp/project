@@ -51,13 +51,13 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
 - **srs.fr.36.14** When the user right-clicks an overridden field, the Editor shall show the overridden-field menu (E-08) with the items Apply to Prefab and Revert.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
-- **srs.fr.36.15** When the user chooses Apply to Prefab on a field, the Editor shall write that value to the prefab asset, or to the asset chosen as stated in srs.fr.36.71 when more than one asset can hold it, and remove the override only when the instance's resolved value then equals the applied value (srs.fr.36.74); a reference value whose target is outside the chosen asset shall not be applied (srs.fr.2.124).
+- **srs.fr.36.15** When the user chooses Apply to Prefab on a field, the Editor shall write that value to the prefab asset, or to the asset chosen as stated in srs.fr.36.71 when more than one asset can hold it, and remove the override only when the instance's resolved value then equals the applied value (srs.fr.36.74); a reference value whose target is outside the chosen asset shall not be applied (srs.fr.2.125).
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
 - **srs.fr.36.16** When the user chooses Revert on a field, the Editor shall restore the prefab's value and remove the override.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
 - **srs.fr.36.17** When the user opens Overrides ▾, the Editor shall show the overrides popover (F-18), which lists, per entity, every overridden field, every added or removed component and every added child entity, with Apply All and Revert All buttons.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
-- **srs.fr.36.18** When the user clicks Apply All, the Editor shall apply the instance's overrides to one destination asset chosen as in srs.fr.36.71, override by override as stated in srs.fr.36.79, update all other instances in the loaded scenes (srs.fr.2.31), and show the toast "N overrides kept" with their reasons when any override stays on the instance.
+- **srs.fr.36.18** When the user clicks Apply All, the Editor shall apply the instance's overrides to one destination asset chosen as in srs.fr.36.71, override by override as stated in srs.fr.36.79, update all other instances in the loaded scenes (srs.fr.2.32), and show the toast "N overrides kept" with their reasons when any override stays on the instance.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
 - **srs.fr.36.19** When the user clicks Revert All, the Editor shall discard every override of the instance and delete every entity added to it.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
@@ -71,7 +71,7 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
 - **srs.fr.36.24** When the user chooses Unpack Completely, the Editor shall turn the instance and every nested prefab instance inside it into normal entities with no prefab links.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
-- **srs.fr.36.25** When the user drags an entity onto an existing prefab asset, the Editor shall show the Replace or Variant dialog (F-19) with Cancel, Replace Prefab and Create Variant. Replace Prefab shall be disabled when the destination is a prefab variant, with the reason "Can't replace a variant: edit its overrides in Prefab Mode"; Create Variant shall have the eligibility rules of srs.fr.2.122.
+- **srs.fr.36.25** When the user drags an entity onto an existing prefab asset, the Editor shall show the Replace or Variant dialog (F-19) with Cancel, Replace Prefab and Create Variant. Replace Prefab shall be disabled when the destination is a prefab variant, with the reason "Can't replace a variant: edit its overrides in Prefab Mode"; Create Variant shall have the eligibility rules of srs.fr.2.123.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
 - **srs.fr.36.26** When the user clicks Replace Prefab in F-19 for a regular prefab destination, the Editor shall overwrite the prefab with the dragged entity, matching identities as stated in srs.fr.36.77, and update every instance in the loaded scenes; a variant destination shall never be replaced by this operation (srs.fr.36.25).
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
@@ -86,11 +86,11 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
 - **srs.fr.36.28** In Prefab Mode, the Editor shall show nested prefabs as instances that can be opened in turn, adding a breadcrumb segment for each level; before opening another prefab from a nested instance or a breadcrumb segment while the open prefab has unsaved changes, the Editor shall show F-01 for it: Save shall continue only when the save succeeds, Don't Save shall discard its changes and continue, and Cancel shall keep the current prefab open and the breadcrumb unchanged.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
-- **srs.fr.36.29** When the user clicks Save in Prefab Mode, or Auto Save is on and a change is made, the Editor shall save the prefab asset and update every instance in the loaded scenes; instances in other scenes shall get the change when their scene is next loaded (srs.fr.2.70).
+- **srs.fr.36.29** When the user clicks Save in Prefab Mode, or Auto Save is on and a change is made, the Editor shall save the prefab asset and update every instance in the loaded scenes; instances in other scenes shall get the change when their scene is next loaded (srs.fr.2.71).
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
 - **srs.fr.36.30** When the user clicks the back arrow or the breadcrumb's scene segment, or presses Esc, the Editor shall leave Prefab Mode, showing F-01 first if the prefab has unsaved changes.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
-- **srs.fr.36.31** When the user tries to place an instance of a prefab inside itself, or inside a prefab that it contains or derives from through any chain of base and nesting links, the Editor shall refuse the drop and show the toast "A prefab cannot contain itself" (srs.fr.2.120).
+- **srs.fr.36.31** When the user tries to place an instance of a prefab inside itself, or inside a prefab that it contains or derives from through any chain of base and nesting links, the Editor shall refuse the drop and show the toast "A prefab cannot contain itself" (srs.fr.2.121).
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
 
 ## US-36.4 Custom types and hot reload
@@ -99,13 +99,13 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
 
 *Screens: C-15, F-17*
 
-- **srs.fr.36.32** After the project scripts build successfully, the Editor shall reload the component, system and data asset types and show the toast "Scripts reloaded"; during Play mode, a headless run or a Playtest Agent session it shall instead show "Scripts built · reload after the run" and reload when the run ends (srs.fr.2.100).
+- **srs.fr.36.32** After the project scripts build successfully, the Editor shall reload the component, system and data asset types and show the toast "Scripts reloaded"; during Play mode, a headless run or a Playtest Agent session it shall instead show "Scripts built · reload after the run" and reload when the run ends (srs.fr.2.101).
   - Use cases: UC-02; Initial Plan: ip.fr.2.2, ip.fr.2.3
 - **srs.fr.36.33** When the project scripts fail to build, the Editor shall keep the previously loaded types and show the build errors in the Console; a simulation operation that is going shall continue and its Stop controls shall stay enabled (srs.fr.17.28), and starting Play mode shall be disabled until the errors are fixed.
   - Use cases: UC-02; Initial Plan: ip.fr.2.2, ip.fr.2.3
 - **srs.fr.36.34** When a reload removes fields that held values, the Editor shall list the lost values in a Console warning per entity.
   - Use cases: UC-02; Initial Plan: ip.fr.2.2, ip.fr.2.3
-- **srs.fr.36.35** When a component, system or data asset type is rejected because it has no semantic description (srs.fr.2.38), the Components panel shall list it in a Not registered section with a warning badge that explains what is missing, and the type shall not be usable until it is registered.
+- **srs.fr.36.35** When a component, system or data asset type is rejected because it has no semantic description (srs.fr.2.39), the Components panel shall list it in a Not registered section with a warning badge that explains what is missing, and the type shall not be usable until it is registered.
   - Use cases: UC-02; Initial Plan: ip.fr.2.2, ip.fr.2.3
 
 ## US-36.5 Entity references
@@ -116,7 +116,7 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
 
 - **srs.fr.36.36** The Inspector shall show an entity reference field with the referenced entity's name and ID.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
-- **srs.fr.36.37** When the user drags an entity from the Hierarchy onto an entity reference field of a scene entity, the Editor shall set the reference to that entity; when that entity is in a different scene from the field's entity, the Editor shall refuse the drop and show the toast "References must stay in the same scene" (srs.fr.2.65); in Prefab Mode, targets shall follow srs.fr.36.80.
+- **srs.fr.36.37** When the user drags an entity from the Hierarchy onto an entity reference field of a scene entity, the Editor shall set the reference to that entity; when that entity is in a different scene from the field's entity, the Editor shall refuse the drop and show the toast "References must stay in the same scene" (srs.fr.2.66); in Prefab Mode, targets shall follow srs.fr.36.80.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
 - **srs.fr.36.38** When the user clicks the target button of an entity reference field, the Editor shall open the Pick Entity dialog (F-16), which lists the entities of the field's scene, or in Prefab Mode those of srs.fr.36.80, with a search box; choosing an entity shall set the reference and Esc shall cancel.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
@@ -190,7 +190,7 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
 
 *Screens: B-08, E-09, D-01*
 
-- **srs.fr.36.60** When the user chooses File ▸ Open Scene Additive… or drags a scene asset into the Hierarchy, the Editor shall load the scene beside the open ones, resolving entity ID collisions by srs.fr.2.64, and show it as its own scene header row in the Hierarchy (B-08).
+- **srs.fr.36.60** When the user chooses File ▸ Open Scene Additive… or drags a scene asset into the Hierarchy, the Editor shall load the scene beside the open ones, resolving entity ID collisions by srs.fr.2.65, and show it as its own scene header row in the Hierarchy (B-08).
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
 - **srs.fr.36.61** Each scene header row shall show the scene name and "*" while it has unsaved changes; right-clicking it or its ⋮ button shall show the scene menu (E-09) with Set Active Scene, Save Scene, Unload Scene, Remove Scene and Load Additively.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
@@ -206,16 +206,16 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
 - **srs.fr.36.67** When the user drags an entity from one scene header to another, the Editor shall move the entity and its children to that scene as one undo step, turn every reference between the moved entities and the entities left behind into a Missing reference (srs.fr.36.75), and list those references in a Console warning.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
-- **srs.fr.36.68** The Inspector shall have a Persistent checkbox, shown only for root entities (srs.fr.2.68), that keeps the entity and its descendants loaded when the active scene changes at runtime; persistent entities shall be listed in a Persistent section of the Hierarchy (B-08).
+- **srs.fr.36.68** The Inspector shall have a Persistent checkbox, shown only for root entities (srs.fr.2.69), that keeps the entity and its descendants loaded when the active scene changes at runtime; persistent entities shall be listed in a Persistent section of the Hierarchy (B-08).
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
 
 ## US-36.10 Assets during Play mode
 
 **Story:** As a game developer, I want the prefabs and data assets to stay unchanged while the game runs, so that a play session never changes my assets.
 
-- **srs.fr.36.69** During Play mode, the Editor shall disable Prefab Mode, Apply to Prefab, Apply All, Replace Prefab and Create Variant (srs.fr.2.74); during a headless run they shall stay enabled, because the run uses its content snapshot (srs.fr.7.25).
+- **srs.fr.36.69** During Play mode, the Editor shall disable Prefab Mode, Apply to Prefab, Apply All, Replace Prefab and Create Variant (srs.fr.2.75); during a headless run they shall stay enabled, because the run uses its content snapshot (srs.fr.7.25).
   - Use cases: UC-03; Initial Plan: —
-- **srs.fr.36.70** While the user edits a data asset during Play mode, the Inspector shall show the yellow bar "Changes in Play mode are not saved", the running game shall use the new values from the next tick (srs.fr.2.26), and the changes shall be discarded on Stop (srs.fr.2.28).
+- **srs.fr.36.70** While the user edits a data asset during Play mode, the Inspector shall show the yellow bar "Changes in Play mode are not saved", the running game shall use the new values from the next tick (srs.fr.2.27), and the changes shall be discarded on Stop (srs.fr.2.29).
   - Use cases: UC-03; Initial Plan: —
 
 ## US-36.11 Variants and scene bounds in the Editor
@@ -233,7 +233,7 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
 
 **Story:** As a game developer, I want to applying an override to keep the value I see, so that Apply never makes my change disappear.
 
-- **srs.fr.36.74** An asset shall be masked for a field when a later step of srs.fr.2.89 between that asset and the instance (a variant down the chain or a containing prefab's override of the nested instance) also overrides the field; writing to a masked asset would not change the instance's resolved value, so the Editor shall not offer it for Apply and shall never remove the instance's override after writing to it.
+- **srs.fr.36.74** An asset shall be masked for a field when a later step of srs.fr.2.90 between that asset and the instance (a variant down the chain or a containing prefab's override of the nested instance) also overrides the field; writing to a masked asset would not change the instance's resolved value, so the Editor shall not offer it for Apply and shall never remove the instance's override after writing to it.
   - Use cases: UC-03; Initial Plan: —
 
 ## US-36.13 Reference states
@@ -242,14 +242,14 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
 
 - **srs.fr.36.75** In Edit mode, an entity reference field shall be None (intentionally empty), Set (pointing to an entity) or Missing (its target was deleted, moved to another scene or not found when the scene loaded), and a Missing field shall keep the old ID only as an editor-side tombstone.
   - Use cases: UC-02; Initial Plan: —
-- **srs.fr.36.76** A Missing reference shall be saved in the scene file as missing with its old ID, reloaded as Missing, read by systems as empty, and never resolved again to any entity, even one with the same ID; Undo of the deletion or move that made it Missing shall make it Set again, and ✕ or picking a new target shall make it None or Set. This shall not apply to a reference inside a prefab instance that is Missing only because a prefab, nested prefab or base asset is unavailable (srs.fr.2.125): it shall keep its prefab-local ID path and be resolved again by srs.fr.2.123 when the asset returns.
+- **srs.fr.36.76** A Missing reference shall be saved in the scene file as missing with its old ID, reloaded as Missing, read by systems as empty, and never resolved again to any entity, even one with the same ID; Undo of the deletion or move that made it Missing shall make it Set again, and ✕ or picking a new target shall make it None or Set. This shall not apply to a reference inside a prefab instance that is Missing only because a prefab, nested prefab or base asset is unavailable (srs.fr.2.126): it shall keep its prefab-local ID path and be resolved again by srs.fr.2.124 when the asset returns.
   - Use cases: UC-02; Initial Plan: —
 
 ## US-36.14 Replace identity
 
 **Story:** As a game developer, I want to Replace Prefab to keep the identity of entities that still match, so that scene references and overrides survive a replace.
 
-- **srs.fr.36.77** Replace Prefab shall apply only to regular prefab destinations (srs.fr.36.25) and shall keep prefab-local IDs only through the map of the dragged entity's own instance, when the dragged entity is the root of an instance of this prefab: each dragged entity in that map keeps the prefab-local ID it is mapped from, which the map holds once, so that no ID is kept by two entities; any other instance of this prefab inside the dragged hierarchy would make the prefab contain itself and shall be refused as stated in srs.fr.2.120. Every other dragged entity shall get a new ID owned by the prefab, above its allocation mark (srs.fr.2.119), and the IDs that no dragged entity keeps shall be retired; retired IDs stay below the mark and are never given out again; instances shall remove the entities of retired IDs as stated in srs.fr.2.72 and drop overrides of them as stated in srs.fr.2.71; references of the dragged entities shall be stored as stated in srs.fr.2.123 and srs.fr.2.124.
+- **srs.fr.36.77** Replace Prefab shall apply only to regular prefab destinations (srs.fr.36.25) and shall keep prefab-local IDs only through the map of the dragged entity's own instance, when the dragged entity is the root of an instance of this prefab: each dragged entity in that map keeps the prefab-local ID it is mapped from, which the map holds once, so that no ID is kept by two entities; any other instance of this prefab inside the dragged hierarchy would make the prefab contain itself and shall be refused as stated in srs.fr.2.121. Every other dragged entity shall get a new ID owned by the prefab, above its allocation mark (srs.fr.2.120), and the IDs that no dragged entity keeps shall be retired; retired IDs stay below the mark and are never given out again; instances shall remove the entities of retired IDs as stated in srs.fr.2.73 and drop overrides of them as stated in srs.fr.2.72; references of the dragged entities shall be stored as stated in srs.fr.2.124 and srs.fr.2.125.
   - Use cases: UC-03; Initial Plan: —
 
 ## US-36.15 Script destination
@@ -263,14 +263,14 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
 
 **Story:** As a game developer, I want to Apply All to say which overrides each destination can take, so that nothing is silently lost or duplicated.
 
-- **srs.fr.36.79** Apply All shall use one destination for the whole operation and handle each override separately: a field override shall be applied unless the destination is masked for it (srs.fr.36.74) or its value refers to an entity outside the destination (srs.fr.2.124); an added or removed component and an added entity shall be applied only when the destination contains the entity they belong to and no later step of srs.fr.2.89 overrides the same component or entity; every other override shall stay on the instance, listed with its reason; applied added entities shall follow srs.fr.2.109, so that no duplicate is created and identities are kept.
+- **srs.fr.36.79** Apply All shall use one destination for the whole operation and handle each override separately: a field override shall be applied unless the destination is masked for it (srs.fr.36.74) or its value refers to an entity outside the destination (srs.fr.2.125); an added or removed component and an added entity shall be applied only when the destination contains the entity they belong to and no later step of srs.fr.2.90 overrides the same component or entity; every other override shall stay on the instance, listed with its reason; applied added entities shall follow srs.fr.2.110, so that no duplicate is created and identities are kept.
   - Use cases: UC-03; Initial Plan: —
 
 ## US-36.17 References in Prefab Mode
 
 **Story:** As a game developer, I want to to set references while editing a prefab, so that a prefab reference never points outside the prefab.
 
-- **srs.fr.36.80** In Prefab Mode, an entity reference field of an entity of the open prefab shall accept only entities of that prefab, including those inside nested instances: the Pick Entity dialog (F-16) shall list them in hierarchy order, with nested instances' entities under their instance root, dragging any other entity onto the field shall be refused with the toast "References must stay inside the prefab", and the chosen target shall be stored as its prefab-local ID path (srs.fr.2.123) when the prefab is saved.
+- **srs.fr.36.80** In Prefab Mode, an entity reference field of an entity of the open prefab shall accept only entities of that prefab, including those inside nested instances: the Pick Entity dialog (F-16) shall list them in hierarchy order, with nested instances' entities under their instance root, dragging any other entity onto the field shall be refused with the toast "References must stay inside the prefab", and the chosen target shall be stored as its prefab-local ID path (srs.fr.2.124) when the prefab is saved.
   - Use cases: UC-03; Initial Plan: —
 
 ## US-36.18 No loaded scene
@@ -284,14 +284,14 @@ This group adds the editor side of the scalability features in srs.fr.2 (data as
 
 **Story:** As a game developer, I want tag and layer names to be unique, so that an entity's tag or layer always means one entry.
 
-- **srs.fr.36.82** For tags and for layers, a name shall be 1 to 64 characters after leading and trailing spaces are removed, and shall differ from every other name in the same list when compared without regard to case; when the user leaves a tag or layer name field with a name that breaks this rule, the Editor shall keep the previous name, or remove a new tag or leave the layer slot empty when it never had a valid name, and show the reason under the field; the protected defaults of srs.fr.2.80 shall not be renamed.
+- **srs.fr.36.82** For tags and for layers, a name shall be 1 to 64 characters after leading and trailing spaces are removed, and shall differ from every other name in the same list when compared without regard to case; when the user leaves a tag or layer name field with a name that breaks this rule, the Editor shall keep the previous name, or remove a new tag or leave the layer slot empty when it never had a valid name, and show the reason under the field; the protected defaults of srs.fr.2.81 shall not be renamed.
   - Use cases: UC-04; Initial Plan: —
 
 ## US-36.20 Create Variant and Cancel in F-19
 
 **Story:** As a game developer, I want to save a dragged instance as a variant or cancel the drop, so that I can keep the existing prefab unchanged.
 
-- **srs.fr.36.83** When the user clicks Create Variant in F-19, available only as stated in srs.fr.2.122, the Editor shall save a new prefab variant (srs.fr.2.94) whose base is the existing prefab and whose differences are the dragged instance's overrides, and link the dragged entity to the new variant.
+- **srs.fr.36.83** When the user clicks Create Variant in F-19, available only as stated in srs.fr.2.123, the Editor shall save a new prefab variant (srs.fr.2.95) whose base is the existing prefab and whose differences are the dragged instance's overrides, and link the dragged entity to the new variant.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2
 - **srs.fr.36.84** When the user clicks Cancel in F-19, the Editor shall change nothing.
   - Use cases: UC-03; Initial Plan: ip.fr.2.2

@@ -32,7 +32,7 @@ This group covers the File menu (D-01) and the Unsaved Changes dialog (F-01).
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
 - **srs.fr.15.8** When a scene to be saved has never been saved, the Editor shall ask for its file name as Save As… does before writing it.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
-- **srs.fr.15.9** When the user chooses File ▸ Save As… or presses Ctrl+Shift+S, the Editor shall save the active scene under the file name chosen in the operating system's save dialog, with new entity IDs as stated in srs.fr.2.84, and load that file in place of the old one; the other loaded scenes shall not change.
+- **srs.fr.15.9** When the user chooses File ▸ Save As… or presses Ctrl+Shift+S, the Editor shall save the active scene under the file name chosen in the operating system's save dialog, with new entity IDs as stated in srs.fr.2.85, and load that file in place of the old one; the other loaded scenes shall not change.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
 - **srs.fr.15.10** When writing a scene file fails, the Editor shall show an error toast with the reason and keep that scene marked as unsaved, shall still save the other items, and shall report the overall result as stated in srs.fr.15.23.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1

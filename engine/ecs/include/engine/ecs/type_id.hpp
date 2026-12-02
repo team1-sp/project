@@ -20,7 +20,7 @@ namespace engine {
 }
 
 // The in-memory key of a registered type: the hash of its name. Files and exports always use the
-// name; a hash collision between two names is refused like a duplicate name (srs.fr.2.39).
+// name; a hash collision between two names is refused like a duplicate name (srs.fr.2.40).
 struct TypeId {
     std::uint64_t value = 0;
 

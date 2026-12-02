@@ -254,7 +254,7 @@ TEST_F(SceneWorkspaceTest, NewScene_DontSave_DiscardsAndCreatesTheNewScene) {
 
     ASSERT_EQ(workspace_->sceneEntities().size(), 1U);
     EXPECT_EQ(world_.entityCount(), 1U);
-    // IDs are never reused, also for discarded content (srs.fr.2.106).
+    // IDs are never reused, also for discarded content (srs.fr.2.107).
     EXPECT_EQ(world_.idOf(workspace_->sceneEntities()[0]), engine::EntityId{2});
 }
 
@@ -313,7 +313,7 @@ TEST_F(SceneWorkspaceTest, SaveAs_SavedScene_WritesNewFileWithNewIdsAndLoadsIt) 
     EXPECT_NE(newId, oldId);
     ASSERT_EQ(lastRemap_.size(), 1U);
     EXPECT_EQ(lastRemap_[0], (engine::EntityIdChange{oldId, newId}));
-    // Both files exist and can be loaded together (srs.fr.2.84).
+    // Both files exist and can be loaded together (srs.fr.2.85).
     engine::World both(types_);
     EXPECT_FALSE(engine::loadSceneFile(both, asset("Level1.scene"), engine::AssetId{1}).problem);
     const engine::SceneLoadResult copy =

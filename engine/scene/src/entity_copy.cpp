@@ -143,7 +143,7 @@ CopyResult copyEntities(World& world, std::span<const Entity> entities,
         }
     }
 
-    // References (srs.fr.2.66): to the copy of a copied entity; to an entity outside the set only
+    // References (srs.fr.2.67): to the copy of a copied entity; to an entity outside the set only
     // when it is in the copy's scene.
     for (const Entity copy : copies) {
         const AssetId copyScene = sceneOf(view, copy);

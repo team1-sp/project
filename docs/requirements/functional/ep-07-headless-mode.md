@@ -24,7 +24,7 @@ These requirements refine ip.fr.7.1 to ip.fr.7.5. The Editor side of headless ru
   - Use cases: UC-07; Initial Plan: ip.fr.7.1
 - **srs.fr.7.5** The Engine shall provide one gameplay random number generator, using the PCG32 algorithm implemented in engine code and seeded with the run's seed, and systems shall draw random numbers only from it, through the system context and only when they declare that they use it, so that the same seed gives the same sequence on the same build; the Playtest Agent's own generator (srs.fr.7.22) shall be the only other generator in a run.
   - Use cases: UC-07; Initial Plan: ip.fr.7.3
-- **srs.fr.7.6** On the same computer, two runs shall produce the same entity positions, velocities and events at every tick number, whether each run is headless or in normal mode, when they have all the prerequisites of srs.fr.7.28; determinism across computers, operating systems or builds is not required.
+- **srs.fr.7.6** On the same computer, two runs shall produce the same entity positions, velocities and events at every tick number, whether each run is headless or in windowed mode, when they have all the prerequisites of srs.fr.7.28; determinism across computers, operating systems or builds is not required.
   - Use cases: UC-07; Initial Plan: ip.fr.7.3
 
 ## US-7.2 Run limits and report
@@ -72,7 +72,7 @@ These requirements refine ip.fr.7.1 to ip.fr.7.5. The Editor side of headless ru
 
 **Story:** As a game developer, I want every source of ordering in a run to be fixed, so that two identical runs on my computer never drift apart.
 
-- **srs.fr.7.20** Entities created during a tick shall get their IDs in the order the creation requests are made (srs.fr.2.63) and shall be visible to systems that run after the request; destruction requests shall take effect at the end of the current tick phase, after its event dispatch, in the order they were made (srs.fr.2.116).
+- **srs.fr.7.20** Entities created during a tick shall get their IDs in the order the creation requests are made (srs.fr.2.64) and shall be visible to systems that run after the request; destruction requests shall take effect at the end of the current tick phase, after its event dispatch, in the order they were made (srs.fr.2.117).
   - Use cases: UC-07; Initial Plan: ip.fr.7.3
 - **srs.fr.7.21** The PhysicsSyncOut system (srs.fr.3.63) shall publish the CollisionEvents of a physics step sorted by the lower and then the higher entity ID of each pair, with contact events before sensor events; because there is at most one event of each kind per entity pair per step (srs.fr.3.53), this order shall be complete, and the collider pairs inside an event shall be sorted by their collider identifiers.
   - Use cases: UC-07; Initial Plan: ip.fr.7.3
@@ -117,7 +117,7 @@ These requirements refine ip.fr.7.1 to ip.fr.7.5. The Editor side of headless ru
 
 **Story:** As a game developer, I want a run to fail clearly when it needs content it does not have, so that missing content never silently comes from disk.
 
-- **srs.fr.7.30** When a system requests a scene, prefab, data asset or Input Map asset that is not in the content snapshot, the Engine shall not read it from disk: it shall log the error "Not in the run's content snapshot: <path>", treat the request as failed (srs.fr.2.27 for a data asset reference), and record only the files the run actually loaded in the hashes of srs.fr.7.18.
+- **srs.fr.7.30** When a system requests a scene, prefab, data asset or Input Map asset that is not in the content snapshot, the Engine shall not read it from disk: it shall log the error "Not in the run's content snapshot: <path>", treat the request as failed (srs.fr.2.28 for a data asset reference), and record only the files the run actually loaded in the hashes of srs.fr.7.18.
   - Use cases: UC-07, UC-09; Initial Plan: ip.fr.7.1
 
 ## US-7.11 Editor state during runs

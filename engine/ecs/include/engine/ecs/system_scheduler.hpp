@@ -26,7 +26,7 @@ class World;
 using SystemFactory = std::function<std::unique_ptr<ISystem>()>;
 
 // A named set of systems that runs in one tick phase and can be turned off as a whole
-// (srs.fr.2.48, 2.52).
+// (srs.fr.2.49, 2.52).
 struct SystemGroup {
     std::string name;
     std::string purpose;
@@ -41,7 +41,7 @@ struct SystemTiming {
     double milliseconds = 0.0;
 };
 
-// The result of a change to the run order: accepted, or refused with the reason (srs.fr.2.51).
+// The result of a change to the run order: accepted, or refused with the reason (srs.fr.2.52).
 struct OrderResult {
     bool accepted = true;
     std::string problem;
@@ -49,13 +49,13 @@ struct OrderResult {
 
 // The systems of one World and the order they run in (design/ecs-api-design.md §8, D-10).
 //
-// Order (srs.fr.2.50, 2.51): each tick runs the seven tick phases in order (srs.fr.1.12); inside
+// Order (srs.fr.2.51, 2.51): each tick runs the seven tick phases in order (srs.fr.1.12); inside
 // a phase the systems follow their before/after rules, and where the rules leave a choice, the
 // manual order, which starts as the registration order. A rule that names a group applies to
 // each system in it. A rule between two phases is ignored when the phase order already keeps it
 // and refused when it contradicts it. Rules that form a cycle are refused. A refused change
 // keeps the last valid order and reports the systems or the rule and phases at fault. A rule
-// that names no known system or group is ignored. PhysicsStep holds no systems (srs.fr.2.48).
+// that names no known system or group is ignored. PhysicsStep holds no systems (srs.fr.2.49).
 class SystemScheduler {
 public:
     explicit SystemScheduler(World& world);
@@ -63,14 +63,14 @@ public:
     SystemScheduler& operator=(const SystemScheduler&) = delete;
     ~SystemScheduler();
 
-    // Defines a group before its systems are added. Refused: an empty purpose (srs.fr.2.38), a
-    // name a system or group already has (srs.fr.2.39), or the PhysicsStep phase.
+    // Defines a group before its systems are added. Refused: an empty purpose (srs.fr.2.39), a
+    // name a system or group already has (srs.fr.2.40), or the PhysicsStep phase.
     void defineGroup(std::string_view name, TickPhase phase, std::string_view purpose);
 
     // Registers a system in the World (srs.fr.2.13): creates this World's instance, checks its
     // declaration and places it in the order, then calls its setup(). Refused with a RunError,
-    // and nothing is added, when it has no name or purpose (srs.fr.2.38), its name is taken
-    // (srs.fr.2.39), it declares an unregistered component or event type (srs.fr.2.126), its
+    // and nothing is added, when it has no name or purpose (srs.fr.2.39), its name is taken
+    // (srs.fr.2.40), it declares an unregistered component or event type (srs.fr.2.127), its
     // phase is missing, PhysicsStep or different from its group's, its group is not defined, or
     // its rules break the order.
     SystemId add(const SystemFactory& factory);
@@ -80,7 +80,7 @@ public:
     }
 
     // Registers a gameplay system: the registration path of the game's project scripts
-    // (srs.fr.2.37, 6.1). Gameplay logic runs only in gameplay systems, which belong to a system
+    // (srs.fr.2.38, 6.1). Gameplay logic runs only in gameplay systems, which belong to a system
     // group of the GameplayInput or GameplayRules phase (srs.fr.1.12). Refused like add(), and
     // also when the system names no group, its group is in another phase, or it declares
     // untracked writes, which only engine systems may (D-27). Engine code registers its own
@@ -109,8 +109,8 @@ public:
 
     // Runs one tick phase (srs.fr.2.14): every system of the phase that runs, in order, once;
     // then the dispatch of the events queued so far, whose handlers run in this phase
-    // (srs.fr.2.46, 2.75); then the phase's command playback (srs.fr.2.116), so handlers still
-    // find the entities whose destruction was requested in this phase (srs.fr.2.115).
+    // (srs.fr.2.47, 2.75); then the phase's command playback (srs.fr.2.117), so handlers still
+    // find the entities whose destruction was requested in this phase (srs.fr.2.116).
     void runPhase(TickPhase phase, const TickContext& context);
 
     // --- Introspection: the Systems panel, the schema (srs.fr.8.29) ---

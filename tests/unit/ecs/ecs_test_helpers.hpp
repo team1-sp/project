@@ -55,7 +55,7 @@ struct MarkerTag {
     static constexpr std::string_view typeName = "Marker";
 };
 
-// A component that refers to another entity (srs.fr.2.42).
+// A component that refers to another entity (srs.fr.2.43).
 struct FollowComponent {
     static constexpr std::string_view typeName = "Follow";
     engine::EntityId target = engine::noEntity;

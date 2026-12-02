@@ -37,7 +37,7 @@ This group covers the Edit menu (D-02). Every change to the scene goes on the un
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
 - **srs.fr.16.7** When the user chooses Edit ▸ Copy or presses Ctrl+C with entities selected, the Editor shall copy the entities and their components to the clipboard.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
-- **srs.fr.16.8** When the user chooses Edit ▸ Paste or presses Ctrl+V while the clipboard holds entities, the Editor shall add copies of them to the active scene with new IDs and remapped references (srs.fr.2.66) and with " (1)" added to each name; each copy shall keep the world position of its original and be placed under the original's parent when that parent is in the active scene, and otherwise at the active scene's root, and the copies shall become the selection.
+- **srs.fr.16.8** When the user chooses Edit ▸ Paste or presses Ctrl+V while the clipboard holds entities, the Editor shall add copies of them to the active scene with new IDs and remapped references (srs.fr.2.67) and with " (1)" added to each name; each copy shall keep the world position of its original and be placed under the original's parent when that parent is in the active scene, and otherwise at the active scene's root, and the copies shall become the selection.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
 - **srs.fr.16.9** When the user chooses Edit ▸ Duplicate or presses Ctrl+D with an entity selected, the Editor shall create a copy beside the original and select the copy.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
@@ -82,7 +82,7 @@ This group covers the Edit menu (D-02). Every change to the scene goes on the un
 
 **Story:** As a game developer, I want to undo to stay valid after Save As and prefab changes, so that undoing restores identities, not only file contents.
 
-- **srs.fr.16.22** When Save As… gives the entities of a scene new IDs (srs.fr.2.84), the Editor shall remap every undo and redo step that refers to that scene's entities through the same old-to-new ID map, so that undo keeps working on the new file.
+- **srs.fr.16.22** When Save As… gives the entities of a scene new IDs (srs.fr.2.85), the Editor shall remap every undo and redo step that refers to that scene's entities through the same old-to-new ID map, so that undo keeps working on the new file.
   - Use cases: UC-02; Initial Plan: —
-- **srs.fr.16.23** Undoing Apply to Prefab, Apply All, Revert or Replace Prefab shall restore the prefab asset's content, the prefab-local IDs of the entities it brings back and the maps and override records of every instance in the loaded scenes that the action changed; it shall not lower the asset's allocation mark (srs.fr.2.119), so that IDs given out by the undone action are never given to a different entity.
+- **srs.fr.16.23** Undoing Apply to Prefab, Apply All, Revert or Replace Prefab shall restore the prefab asset's content, the prefab-local IDs of the entities it brings back and the maps and override records of every instance in the loaded scenes that the action changed; it shall not lower the asset's allocation mark (srs.fr.2.120), so that IDs given out by the undone action are never given to a different entity.
   - Use cases: UC-02; Initial Plan: —

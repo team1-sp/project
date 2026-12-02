@@ -90,7 +90,7 @@ TEST(Query, DisabledComponent_IsSkipped) {
     EXPECT_EQ(ids, (std::vector<EntityId>{editorId(1)}));
 }
 
-// srs.fr.2.116: a disable takes effect for queries from the next query, not inside the current.
+// srs.fr.2.117: a disable takes effect for queries from the next query, not inside the current.
 TEST(Query, DisableDuringAQuery_IsSeenFromTheNextQuery) {
     World world{ecs_test::types()};
     const Entity first = world.createEntity(editorId(1));

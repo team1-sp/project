@@ -17,8 +17,8 @@ class World;
 struct CopyOptions {
     // The scene the copies belong to; noAsset keeps each original's scene (Duplicate).
     AssetId scene = noAsset;
-    // Edit mode: the copies get Editor IDs from this allocator (srs.fr.2.62). Without one
-    // (runtime), they get runtime IDs (srs.fr.2.63).
+    // Edit mode: the copies get Editor IDs from this allocator (srs.fr.2.63). Without one
+    // (runtime), they get runtime IDs (srs.fr.2.64).
     EditorIdAllocator* editorIds = nullptr;
 };
 
@@ -28,7 +28,7 @@ struct CopyResult {
     std::vector<EntityIdChange> ids;    // original -> copy, for every copied entity
 };
 
-// Copies entities with their descendants, as Copy and Paste or Duplicate do (srs.fr.2.66): each
+// Copies entities with their descendants, as Copy and Paste or Duplicate do (srs.fr.2.67): each
 // copy gets a new ID and the name, enabled flag, tag, layer, components, field values, component
 // enabled flags and kept placeholders of its original. A reference between copied entities points
 // to the copy; a reference to an entity outside the copied set is kept when that entity is in the

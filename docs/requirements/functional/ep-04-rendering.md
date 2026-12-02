@@ -14,7 +14,7 @@ These requirements refine ip.fr.4.1 to ip.fr.4.4. Rendering uses raylib 6.2 behi
 
 **Story:** As a game developer, I want entities to be drawn from their sprite and position data, so that what I see matches the ECS state.
 
-- **srs.fr.4.1** In normal mode, the Engine shall draw every enabled entity that has a Position component and an enabled Sprite component at its world position, rotation and scale, composed through its parents as stated in srs.fr.3.37.
+- **srs.fr.4.1** In windowed mode, the Engine shall draw every enabled entity that has a Position component and an enabled Sprite component at its world position, rotation and scale, composed through its parents as stated in srs.fr.3.37.
   - Use cases: UC-06; Initial Plan: ip.fr.4.1
 - **srs.fr.4.2** The Engine shall draw sprites in ascending order of their Sprite "order in layer" value and, for equal values, in scene order and then Hierarchy order, where scene order is the active scene, then the persistent entities, then the other loaded scenes in the order they were loaded.
   - Use cases: UC-06; Initial Plan: ip.fr.4.1
@@ -37,7 +37,7 @@ These requirements refine ip.fr.4.1 to ip.fr.4.4. Rendering uses raylib 6.2 behi
   - Use cases: UC-04, UC-06; Initial Plan: ip.fr.4.4
 - **srs.fr.4.9** The Engine shall clear each render frame with the clear colour from the project's Rendering settings.
   - Use cases: UC-04, UC-06; Initial Plan: ip.fr.4.1
-- **srs.fr.4.10** In normal mode, the Engine shall limit only the render frame rate, never the length of a simulation tick: when VSync is on, it shall request presentation synchronized with the monitor refresh rate and ignore Target FPS; when VSync is off, it shall limit render frames to the Target FPS value, where 0 means no limit.
+- **srs.fr.4.10** In windowed mode, the Engine shall limit only the render frame rate, never the length of a simulation tick: when VSync is on, it shall request presentation synchronized with the monitor refresh rate and ignore Target FPS; when VSync is off, it shall limit render frames to the Target FPS value, where 0 means no limit.
   - Use cases: UC-04, UC-06; Initial Plan: ip.fr.4.1
 - **srs.fr.4.11** The Engine shall sample each texture with the asset's own filter, or with the project's Texture filter setting when the asset's filter is Project default (srs.fr.23.37, srs.fr.27.22).
   - Use cases: UC-04, UC-06; Initial Plan: ip.fr.4.1
@@ -54,7 +54,7 @@ These requirements refine ip.fr.4.1 to ip.fr.4.4. Rendering uses raylib 6.2 behi
   - Use cases: UC-06; Initial Plan: ip.fr.4.1
 - **srs.fr.4.15** When no camera is eligible, the Engine shall draw the scene with a default view centred on world position (0, 0) at zoom 1 and log the warning "No active camera" once per run.
   - Use cases: UC-06; Initial Plan: ip.fr.4.1
-- **srs.fr.4.16** When the active camera's follow target is lost, because the target reference is set but the entity is disabled or not found, or because the Engine cleared the reference when the target was destroyed or unloaded (srs.fr.2.44, srs.fr.4.28), the view shall stay at the last followed position retained for that camera (srs.fr.4.27), or at the camera's authored world position when it has not followed in this session, and the Engine shall log one warning per run that names the camera; follow shall resume when a target becomes available again. A camera whose follow target was never set, or was set to empty by a system or the user, shall use its authored world position and log no warning.
+- **srs.fr.4.16** When the active camera's follow target is lost, because the target reference is set but the entity is disabled or not found, or because the Engine cleared the reference when the target was destroyed or unloaded (srs.fr.2.45, srs.fr.4.28), the view shall stay at the last followed position retained for that camera (srs.fr.4.27), or at the camera's authored world position when it has not followed in this session, and the Engine shall log one warning per run that names the camera; follow shall resume when a target becomes available again. A camera whose follow target was never set, or was set to empty by a system or the user, shall use its authored world position and log no warning.
   - Use cases: UC-06; Initial Plan: ip.fr.4.1
 - **srs.fr.4.17** Camera follow and bounds shall not be part of the simulation: they shall change only the view transform (srs.fr.4.25), run per render frame and not run in headless mode.
   - Use cases: UC-06; Initial Plan: ip.fr.4.1
@@ -67,7 +67,7 @@ These requirements refine ip.fr.4.1 to ip.fr.4.4. Rendering uses raylib 6.2 behi
 
 - **srs.fr.4.19** The Engine shall provide an Audio Source component with the fields audio clip (a wav asset), volume (0 to 1), loop and play on start.
   - Use cases: UC-06; Initial Plan: —
-- **srs.fr.4.20** In normal mode, when a run starts, the Engine shall play the clip of every enabled Audio Source whose play on start is on, and shall repeat it when loop is on.
+- **srs.fr.4.20** In windowed mode, when a run starts, the Engine shall play the clip of every enabled Audio Source whose play on start is on, and shall repeat it when loop is on.
   - Use cases: UC-06; Initial Plan: —
 - **srs.fr.4.21** The Engine shall let systems start and stop an Audio Source's clip; audio output shall never change simulation state.
   - Use cases: UC-06; Initial Plan: —

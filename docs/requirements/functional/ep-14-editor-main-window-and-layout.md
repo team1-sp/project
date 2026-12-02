@@ -58,7 +58,7 @@ This group covers the main window (B-01), the empty-project state (B-06), the st
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.14.14** When the user drags a panel tab onto the edge of a dock, the Editor shall split that dock and place the panel in the new part.
   - Use cases: UC-02; Initial Plan: —
-- **srs.fr.14.15** When the user drags a panel tab outside the main window, the Editor shall show the panel in a floating window.
+- **srs.fr.14.15** When the user drags a panel tab out of its dock and drops it where no dock accepts it, the Editor shall show the panel as a floating panel inside the main window.
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.14.16** When the user clicks a dock's ⋮ button or right-clicks a panel tab, the Editor shall show the panel tab menu (E-07).
   - Use cases: UC-02; Initial Plan: —
@@ -130,4 +130,19 @@ This group covers the main window (B-01), the empty-project state (B-06), the st
 - **srs.fr.14.40** While a modal dialog is open, the Editor shall ignore main-window shortcuts, and only the dialog's own keys (srs.fr.35.1, srs.fr.35.2) shall act.
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.14.41** While the Game view captures keyboard input in Play mode (srs.fr.20.8), keys without Ctrl, Alt or Cmd shall go to the game, and the Play, Pause and Step shortcuts shall still work.
+  - Use cases: UC-02; Initial Plan: —
+
+## US-14.7 Fullscreen main window
+
+**Story:** As a game developer, I want to switch the Editor's main window to fullscreen, so that I can use the whole screen for editing.
+
+*Screens: B-01*
+
+- **srs.fr.14.42** The Editor's main window shall be resizable, so that the Maximize button of the Windows title bar, a double-click on the title bar and dragging the window's edges change its size, and the panel layout shall fill the new size.
+  - Use cases: UC-02; Initial Plan: —
+- **srs.fr.14.43** When the user presses F11, the Editor shall switch the main window between its windowed or maximized state and borderless fullscreen on the monitor the window is on, keeping the panel layout, the open scenes and Play mode as they were; pressing F11 again shall return it to the state it had before.
+  - Use cases: UC-02; Initial Plan: —
+- **srs.fr.14.44** F11 shall switch fullscreen in Edit mode and in Play mode, also while the Game view captures keyboard input (srs.fr.14.41), and shall not reach the game.
+  - Use cases: UC-02; Initial Plan: —
+- **srs.fr.14.45** When the Editor starts, the main window shall open windowed, not fullscreen, whatever its state was when it was last closed.
   - Use cases: UC-02; Initial Plan: —

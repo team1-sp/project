@@ -16,7 +16,7 @@ inline constexpr const char* projectFileName = "aegis.project";
 
 // Where an open project keeps its files. Window-free, so the tests and every later story use the
 // same layout (DEC-80.1):
-//   <root>/aegis.project   project ID, name and the Editor ID watermark (srs.fr.2.62)
+//   <root>/aegis.project   project ID, name and the Editor ID watermark (srs.fr.2.63)
 //   <root>/Assets/         the project's assets; the scene file pickers start here
 //   <root>/.aegis/user/    this user's settings, chats and recent scenes; ignored by git
 //   <root>/Temp/           files the Editor makes and throws away, such as a build's staging
@@ -48,7 +48,7 @@ private:
 struct ProjectMetadata {
     std::string id;
     std::string name;
-    // The highest Editor entity ID the project has issued (srs.fr.2.62).
+    // The highest Editor entity ID the project has issued (srs.fr.2.63).
     engine::EntityId editorIdWatermark = engine::noEntity;
     // The project's Rendering settings (srs.fr.27.5, US-4.2), kept as the `rendering` member.
     // A missing member or value gives the factory default (srs.fr.27.45); Project Settings >

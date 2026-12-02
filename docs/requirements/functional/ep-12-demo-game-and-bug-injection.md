@@ -21,7 +21,7 @@ These requirements refine ip.fr.12.1 and ip.fr.12.2, and the reference mechanics
 
 **Story:** As a game developer, I want the demo player to collect items, unlock entities and reach an objective, so that the demo has a complete loop that tests can check.
 
-- **srs.fr.12.2** When a Begin CollisionEvent is handled between the player and an entity that has a Collectible component, and that entity's enabled flag is still on, the gameplay system shall add the collectible's item ID to the player's Inventory component, disable the collectible entity, whose flag turns off at once (srs.fr.2.116), and create one ItemCollectedEvent; "collected" shall mean only that the entity is disabled, so later CollisionEvents with it change nothing, and a collectible that is enabled again can be collected again.
+- **srs.fr.12.2** When a Begin CollisionEvent is handled between the player and an entity that has a Collectible component, and that entity's enabled flag is still on, the gameplay system shall add the collectible's item ID to the player's Inventory component, disable the collectible entity, whose flag turns off at once (srs.fr.2.117), and create one ItemCollectedEvent; "collected" shall mean only that the entity is disabled, so later CollisionEvents with it change nothing, and a collectible that is enabled again can be collected again.
   - Use cases: UC-06; Initial Plan: ip.fr.6.2
 - **srs.fr.12.3** When the player's Interact action is pressed (srs.fr.5.6), the target Unlockable entity (srs.fr.12.6) is locked and the player's Inventory holds its required item, the gameplay system shall set its IsUnlocked field to true, which makes its colliders sensors as stated in srs.fr.12.8, and create an UnlockedEvent.
   - Use cases: UC-06; Initial Plan: ip.fr.6.3

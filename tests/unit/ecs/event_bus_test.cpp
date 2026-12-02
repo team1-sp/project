@@ -1,4 +1,4 @@
-// The event bus (US-2.8; srs.fr.2.45 to 2.47, 2.75 to 2.77, 2.113, 2.115;
+// The event bus (US-2.8; srs.fr.2.46 to 2.47, 2.75 to 2.77, 2.113, 2.115;
 // design/ecs-event-bus-design.md).
 #include <cstddef>
 #include <cstdint>
@@ -194,7 +194,7 @@ struct UnregisteredEvent {
 
 } // namespace
 
-// srs.fr.2.47, 2.82: every event type has a semantic description and declares its payload
+// srs.fr.2.48, 2.82: every event type has a semantic description and declares its payload
 // fields, laid out like a component's.
 TEST(EventBus, EventTypes_HaveDescriptionsAndPayloadFields) {
     const engine::EventTypeInfo* ping = ecs_test::types().findEvent<PingEvent>();
@@ -211,7 +211,7 @@ TEST(EventBus, EventTypes_HaveDescriptionsAndPayloadFields) {
     EXPECT_EQ(ecs_test::types().find(engine::typeIdOf<PingEvent>()), nullptr); // no component
 }
 
-// srs.fr.2.38, 2.39: event types are checked like component types.
+// srs.fr.2.39, 2.39: event types are checked like component types.
 TEST(EventBus, EventRegistration_IsCheckedLikeComponents) {
     engine::TypeRegistry types;
     types.event<UndescribedEvent>().field("value", &UndescribedEvent::value, engine::Unit::None,
@@ -236,7 +236,7 @@ TEST(EventBus, EventRegistration_IsCheckedLikeComponents) {
     }
 }
 
-// srs.fr.2.46, 2.47: sequence numbers in publication order, the publication tick and phase; the
+// srs.fr.2.47, 2.47: sequence numbers in publication order, the publication tick and phase; the
 // handler runs at the end of the publishing phase, not in the subscriber's own phase.
 TEST(EventBus, Publish_GivesSequenceNumbersAndThePublicationTick) {
     World world{ecs_test::types()};
@@ -269,7 +269,7 @@ TEST(EventBus, Publish_GivesSequenceNumbersAndThePublicationTick) {
     EXPECT_EQ(world.events().queuedCount(), 0u);
 }
 
-// srs.fr.2.46, 2.75: the queue is dispatched after every system of the publishing phase, and the
+// srs.fr.2.47, 2.75: the queue is dispatched after every system of the publishing phase, and the
 // handlers' changes are seen by the systems of later phases in the same tick.
 TEST(EventBus, Dispatch_RunsAfterThePhaseAndBeforeLaterPhases) {
     World world{ecs_test::types()};
@@ -305,7 +305,7 @@ TEST(EventBus, Dispatch_RunsAfterThePhaseAndBeforeLaterPhases) {
               (std::vector<std::string>{"Later.update 0", "Receiver.onPing 7", "Rules.update 7"}));
 }
 
-// srs.fr.2.46: events in sequence order; each event to its subscribers in system run order, and
+// srs.fr.2.47: events in sequence order; each event to its subscribers in system run order, and
 // to several handlers of one system in the order they subscribed. A new run order applies to the
 // next dispatch.
 TEST(EventBus, Delivery_FollowsSequenceRunOrderAndSubscriptionOrder) {
@@ -339,7 +339,7 @@ TEST(EventBus, Delivery_FollowsSequenceRunOrderAndSubscriptionOrder) {
                                         "First.onPingAgain 2", "Second.onPing 2"}));
 }
 
-// srs.fr.2.76: an event a handler publishes waits for the next dispatch point and keeps its
+// srs.fr.2.77: an event a handler publishes waits for the next dispatch point and keeps its
 // publication tick.
 TEST(EventBus, HandlerEvent_WaitsForTheNextDispatchPoint) {
     World world{ecs_test::types()};
@@ -370,7 +370,7 @@ TEST(EventBus, HandlerEvent_WaitsForTheNextDispatchPoint) {
     EXPECT_EQ(log[1].ranIn, TickPhase::PhysicsSyncIn);          // the next dispatch point
 }
 
-// srs.fr.2.76: after the last phase of a tick, the next dispatch point is the end of the first
+// srs.fr.2.77: after the last phase of a tick, the next dispatch point is the end of the first
 // phase of the next tick; the event keeps its publication tick.
 TEST(EventBus, HandlerEventOfTheLastPhase_ReachesTheFirstPhaseOfTheNextTick) {
     World world{ecs_test::types()};
@@ -407,7 +407,7 @@ TEST(EventBus, HandlerEventOfTheLastPhase_ReachesTheFirstPhaseOfTheNextTick) {
     EXPECT_EQ(log[1].ranIn, TickPhase::InputApplication);
 }
 
-// srs.fr.2.77: a subscriber receives only events published after it subscribed; a subscription
+// srs.fr.2.78: a subscriber receives only events published after it subscribed; a subscription
 // made by a handler during a dispatch takes effect after that dispatch point.
 TEST(EventBus, Subscriber_ReceivesOnlyEventsPublishedAfterItSubscribed) {
     World world{ecs_test::types()};
@@ -436,7 +436,7 @@ TEST(EventBus, Subscriber_ReceivesOnlyEventsPublishedAfterItSubscribed) {
                                                           "Late.onPing 3", "Late.onPingAgain 3"}));
 }
 
-// srs.fr.2.77: an event queued before a system subscribed does not reach it.
+// srs.fr.2.78: an event queued before a system subscribed does not reach it.
 TEST(EventBus, EventQueuedBeforeASubscription_DoesNotReachIt) {
     World world{ecs_test::types()};
     Log log;
@@ -468,7 +468,7 @@ TEST(EventBus, EventQueuedBeforeASubscription_DoesNotReachIt) {
     EXPECT_EQ(world.events().queuedCount(), 0u);
 }
 
-// srs.fr.2.113: a disabled system, or a system of a disabled group, receives no events; the
+// srs.fr.2.114: a disabled system, or a system of a disabled group, receives no events; the
 // events are still dispatched and not delivered later.
 TEST(EventBus, DisabledSystemOrGroup_ReceivesNothing) {
     World world{ecs_test::types()};
@@ -497,7 +497,7 @@ TEST(EventBus, DisabledSystemOrGroup_ReceivesNothing) {
                                                           "Grouped.onPing 1", "On.onPing 1"}));
 }
 
-// srs.fr.2.115: a handler still finds an entity whose destruction was requested in its phase;
+// srs.fr.2.116: a handler still finds an entity whose destruction was requested in its phase;
 // an event naming an entity destroyed earlier is still delivered.
 TEST(EventBus, Handler_FindsAnEntityWhoseDestructionWasRequestedInThePhase) {
     World world{ecs_test::types()};
@@ -527,7 +527,7 @@ TEST(EventBus, Handler_FindsAnEntityWhoseDestructionWasRequestedInThePhase) {
               (std::vector<std::string>{"Look.onPing 0", "found 0", "Look.onPing 1", "gone 0"}));
 }
 
-// E-3, srs.fr.2.126: publishing or subscribing needs a declaration; declarations name registered
+// E-3, srs.fr.2.127: publishing or subscribing needs a declaration; declarations name registered
 // event types.
 TEST(EventBus, UndeclaredPublishOrSubscribe_StopsTheRun) {
     World world{ecs_test::types()};
@@ -565,7 +565,7 @@ TEST(EventBus, UndeclaredPublishOrSubscribe_StopsTheRun) {
     EXPECT_THROW(add(other, component), RunError);
 }
 
-// srs.fr.2.46: sequence numbers count per run; events still queued from an earlier run are
+// srs.fr.2.47: sequence numbers count per run; events still queued from an earlier run are
 // discarded, and the subscribers receive the new run's events.
 TEST(EventBus, BeginRun_RestartsSequenceNumbersAndDiscardsQueuedEvents) {
     World world{ecs_test::types()};

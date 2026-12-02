@@ -26,7 +26,7 @@ This group covers the Systems panel (C-09).
   - Use cases: UC-04; Initial Plan: ip.fr.8.3, ip.nfr.1.1
 - **srs.fr.25.5** When the user clicks a system row, the Systems panel shall show the components the system reads and writes in a side list, each linked to that component's description.
   - Use cases: UC-04; Initial Plan: ip.fr.10.2
-- **srs.fr.25.6** When the user clicks Reset Order, the Editor shall ask for confirmation and, if confirmed, discard the manual order and restore the default order of systems within the tick phases: input application, gameplay input processing, physics synchronization-in, physics step, physics synchronization-out, gameplay rules, telemetry recording; within a phase and group, the built-in systems shall come first and then the project's systems, each in ascending ordinal order of their type name, group membership shall be kept, and the before/after rules shall then apply (srs.fr.2.50).
+- **srs.fr.25.6** When the user clicks Reset Order, the Editor shall ask for confirmation and, if confirmed, discard the manual order and restore the default order of systems within the tick phases: input application, gameplay input processing, physics synchronization-in, physics step, physics synchronization-out, gameplay rules, telemetry recording; within a phase and group, the built-in systems shall come first and then the project's systems, each in ascending ordinal order of their type name, group membership shall be kept, and the before/after rules shall then apply (srs.fr.2.51).
   - Use cases: UC-04; Initial Plan: ip.fr.2.3
 
 ## US-25.2 Per render frame stages

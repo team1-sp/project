@@ -170,6 +170,7 @@ A later story (no issue) is a checklist line in its epic issue's "Later stories"
 | US-14.4 | 3 | — | — | all |
 | US-14.5 | 2 | — | — | all |
 | US-14.6 | 2 | — | — | all |
+| US-14.7 | 2 | Increment 1 | new | all |
 | US-15.1 | 3 | Increment 1 | #80 | all |
 | US-15.2 | 2 | Increment 1 | #125 | srs.fr.15.13, srs.fr.15.14 |
 | US-15.3 | 2 | — | — | all |

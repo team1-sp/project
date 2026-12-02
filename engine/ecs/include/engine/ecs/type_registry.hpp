@@ -41,7 +41,7 @@ struct ComponentTypeInfo {
     std::vector<FieldInfo> fields;
 };
 
-// What the registry knows about one event type (srs.fr.2.47, 2.82): its semantic description and
+// What the registry knows about one event type (srs.fr.2.48, 2.82): its semantic description and
 // its payload fields, described like a component's (event bus design E-4). The event bus adds
 // the envelope: sequence number, publication tick, phase and publisher (EventInfo).
 struct EventTypeInfo {
@@ -54,7 +54,7 @@ struct EventTypeInfo {
 };
 
 // A field of a component type that holds an EntityId. Destroying an entity clears every such
-// field that refers to it (srs.fr.2.44, D-18). The built-in Hierarchy links are left out: the
+// field that refers to it (srs.fr.2.45, D-18). The built-in Hierarchy links are left out: the
 // hierarchy code keeps them consistent itself.
 struct EntityReferenceField {
     std::uint32_t typeIndex = 0; // the component type's dense index
@@ -110,7 +110,7 @@ std::unique_ptr<IComponentPool> makePool(bool hasEnabledFlags, bool tracksWrites
 template <ComponentType T>
 class ComponentBuilder {
 public:
-    // What the component means (srs.fr.2.12). Required (srs.fr.2.38).
+    // What the component means (srs.fr.2.12). Required (srs.fr.2.39).
     ComponentBuilder& describe(std::string_view text);
     // The component has no enabled flag of its own (srs.fr.2.11: Position and Velocity).
     ComponentBuilder& alwaysEnabled();
@@ -140,9 +140,9 @@ private:
 template <EcsType E>
 class EventBuilder {
 public:
-    // What the event means (srs.fr.2.47). Required (srs.fr.2.38).
+    // What the event means (srs.fr.2.48). Required (srs.fr.2.39).
     EventBuilder& describe(std::string_view text);
-    // Registers a payload member as a field (srs.fr.2.82). Every non-static data member must be
+    // Registers a payload member as a field (srs.fr.2.83). Every non-static data member must be
     // registered; TypeRegistry::finalize() refuses the type otherwise.
     template <typename M>
     EventBuilder& field(std::string_view name, M E::* member, Unit unit,
@@ -190,7 +190,7 @@ public:
     template <ComponentType T>
     ComponentBuilder<T> component();
 
-    // An event type systems publish and subscribe to (srs.fr.2.45). Payloads are plain data,
+    // An event type systems publish and subscribe to (srs.fr.2.46). Payloads are plain data,
     // copied when published; managed payloads come later (event bus design §11).
     template <EcsType E>
     EventBuilder<E> event();
@@ -199,8 +199,8 @@ public:
     EnumBuilder<E> enumeration(std::string_view name, std::string_view description);
 
     // Checks every registered type and freezes the registry. Refused, with one RunError that
-    // lists every problem, when a type or field has no description (srs.fr.2.38), two types share
-    // a name or a name hash (srs.fr.2.39), two fields of a type share a name, or a component or
+    // lists every problem, when a type or field has no description (srs.fr.2.39), two types share
+    // a name or a name hash (srs.fr.2.40), two fields of a type share a name, or a component or
     // event has a data member that was not registered as a field.
     void finalize();
     [[nodiscard]] bool isFinalized() const { return finalized_; }

@@ -10,11 +10,11 @@
 namespace engine {
 
 // The highest Editor-range entity ID: Editor IDs are 1 to 2^32 - 1, runtime IDs start at 2^32
-// (srs.fr.2.104).
+// (srs.fr.2.105).
 inline constexpr EntityId lastEditorEntityId{static_cast<std::uint64_t>(firstRuntimeEntityId) - 1};
 
-// An entity that got a new ID: on a scene load whose ID was in use (srs.fr.2.64), or as a copy
-// (srs.fr.2.66).
+// An entity that got a new ID: on a scene load whose ID was in use (srs.fr.2.65), or as a copy
+// (srs.fr.2.67).
 struct EntityIdChange {
     EntityId from = noEntity;
     EntityId to = noEntity;
@@ -28,7 +28,7 @@ struct EditorIdResult {
     std::optional<std::string> problem;
 };
 
-// The project's allocation watermark for Editor entity IDs (srs.fr.2.62): the highest ID the
+// The project's allocation watermark for Editor entity IDs (srs.fr.2.63): the highest ID the
 // project has issued. Each new ID is one higher, and the new watermark is saved before the ID is
 // given out, so an ID is never issued twice, also when the content that used it is discarded. The
 // watermark never decreases. The caller decides where it is kept: the Editor passes a function
@@ -43,7 +43,7 @@ public:
     explicit EditorIdAllocator(EntityId watermark = noEntity, SaveWatermark save = {});
 
     // Raises the watermark to at least `id`, such as the highest ID of each scene file when the
-    // project opens or a scene loads (srs.fr.2.62). Never lowers it. A runtime-range ID is refused
+    // project opens or a scene loads (srs.fr.2.63). Never lowers it. A runtime-range ID is refused
     // with a RunError.
     void raiseTo(EntityId id);
 

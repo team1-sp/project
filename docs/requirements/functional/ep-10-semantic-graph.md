@@ -16,7 +16,7 @@ These requirements refine ip.fr.10.1 to ip.fr.10.5. The Editor side is in srs.fr
 
 - **srs.fr.10.1** The Semantic Architecture Layer shall build a graph whose nodes represent entities, components, systems and events.
   - Use cases: UC-10; Initial Plan: ip.fr.10.1
-- **srs.fr.10.2** Each node shall hold its ID, its node type and its name; an entity node shall stand for one entity, a component node for one component of one entity (identified by the entity and the component type), a system node for one registered system, and an event node for one event of one run, identified by the run and the event's sequence number (srs.fr.2.46) and also holding its tick number. The reads and writes edges of srs.fr.10.4 shall link a system node to the component nodes of the component types it declares.
+- **srs.fr.10.2** Each node shall hold its ID, its node type and its name; an entity node shall stand for one entity, a component node for one component of one entity (identified by the entity and the component type), a system node for one registered system, and an event node for one event of one run, identified by the run and the event's sequence number (srs.fr.2.47) and also holding its tick number. The reads and writes edges of srs.fr.10.4 shall link a system node to the component nodes of the component types it declares.
   - Use cases: UC-10; Initial Plan: ip.fr.10.1
 - **srs.fr.10.3** Each component node shall hold the semantic description of its component type.
   - Use cases: UC-10; Initial Plan: ip.fr.10.1

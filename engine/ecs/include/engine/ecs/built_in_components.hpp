@@ -24,9 +24,9 @@ struct NameComponent {
 // The entity's tag and layer and the scene it belongs to.
 struct EntityInfoComponent {
     static constexpr std::string_view typeName = "EntityInfo";
-    TagId tag = untaggedTag; // one value of the project's tag list (srs.fr.2.53)
-    std::uint8_t layer = 0;  // 0 to 31; 0 is the layer Default (srs.fr.2.54, 2.80)
-    AssetId sourceScene{};   // the scene it was loaded from or created in (srs.fr.2.83)
+    TagId tag = untaggedTag; // one value of the project's tag list (srs.fr.2.54)
+    std::uint8_t layer = 0;  // 0 to 31; 0 is the layer Default (srs.fr.2.55, 2.80)
+    AssetId sourceScene{};   // the scene it was loaded from or created in (srs.fr.2.84)
 };
 
 // The entity's place in the hierarchy: its optional parent (srs.fr.2.5) and its children, in

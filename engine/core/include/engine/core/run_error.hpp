@@ -6,7 +6,7 @@
 namespace engine {
 
 // An unrecoverable run error (srs.fr.1.11, DEC-042): a failed precondition, an access check
-// (srs.fr.2.126) or an invariant a system violated, such as an invalid entity handle or a missing
+// (srs.fr.2.127) or an invariant a system violated, such as an invalid entity handle or a missing
 // component in its own world access. Engine code throws it; only the game loop catches it. The
 // loop adds the tick number when it logs the error, so the message names only what went wrong
 // and where: the system, the entity ID, the component type.

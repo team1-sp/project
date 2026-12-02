@@ -21,22 +21,22 @@ class SystemContext;
 // the subscribing system's context. SystemContext::subscribe() builds it from a member function.
 using EventHandler = std::function<void(const EventInfo&, const void* payload, SystemContext&)>;
 
-// The event bus of one World (design/ecs-event-bus-design.md, srs.fr.2.45 to 2.47).
+// The event bus of one World (design/ecs-event-bus-design.md, srs.fr.2.46 to 2.47).
 //
 // Systems publish typed events through their SystemContext; each event gets the next sequence
 // number and its publication tick, and waits in a queue. The scheduler dispatches the queue at
 // the end of every tick phase, after the phase's systems and before its command playback
-// (srs.fr.2.46, 2.75): events in sequence order, each to its subscribers in system run order and,
+// (srs.fr.2.47, 2.75): events in sequence order, each to its subscribers in system run order and,
 // within one system, in the order it subscribed. Subscribers are systems (E-1); a disabled system,
-// or one in a disabled group, receives nothing (srs.fr.2.113). A subscriber receives only events
-// published after it subscribed (srs.fr.2.77). An event published by a handler during a dispatch
+// or one in a disabled group, receives nothing (srs.fr.2.114). A subscriber receives only events
+// published after it subscribed (srs.fr.2.78). An event published by a handler during a dispatch
 // waits for the next dispatch point and keeps its publication tick; after the last phase of a tick
-// that is the end of the first phase of the next tick (srs.fr.2.76). A subscription made during a
+// that is the end of the first phase of the next tick (srs.fr.2.77). A subscription made during a
 // dispatch takes effect after it. Each event leaves the queue before it is delivered, so no event
 // is delivered twice. Payloads are copied into a byte buffer that is reused, so publishing
 // allocates nothing once warm (E-5).
 //
-// Later (event bus design §11): the 10,000-per-tick limit and dropped events (srs.fr.2.78),
+// Later (event bus design §11): the 10,000-per-tick limit and dropped events (srs.fr.2.79),
 // final statuses for telemetry (2.79, 2.81), run-end drops (2.99), unsubscribing (2.114) and
 // managed payloads.
 class EventBus {
@@ -106,7 +106,7 @@ private:
     std::uint64_t lastSeq_ = 0;
     std::uint64_t subscriptionCount_ = 0;
     Queue queue_;    // waiting for the next dispatch point
-    Queue deferred_; // published by handlers during the running dispatch (srs.fr.2.76)
+    Queue deferred_; // published by handlers during the running dispatch (srs.fr.2.77)
     Queue batch_;    // the events the running dispatch delivers
     std::vector<std::vector<Subscription>> subscribers_; // by event type index, in delivery order
     std::vector<PendingSubscription> pending_;           // made during the running dispatch

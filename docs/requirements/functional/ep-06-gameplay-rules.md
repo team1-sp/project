@@ -14,7 +14,7 @@ These requirements refine ip.fr.6.1 and ip.fr.6.6. They state the general rules 
 
 **Story:** As a game developer, I want gameplay logic to run only in my own gameplay systems with all of its state in components, so that every gameplay rule can be saved, replayed and inspected.
 
-- **srs.fr.6.1** The Engine shall run gameplay logic only in gameplay systems: systems registered by the game's project scripts (srs.fr.2.36) that belong to a system group in the gameplay input processing phase or the gameplay rules phase (srs.fr.1.12).
+- **srs.fr.6.1** The Engine shall run gameplay logic only in gameplay systems: systems registered by the game's project scripts (srs.fr.2.37) that belong to a system group in the gameplay input processing phase or the gameplay rules phase (srs.fr.1.12).
   - Use cases: UC-04, UC-06; Initial Plan: ip.fr.6.6
 - **srs.fr.6.2** Gameplay decisions, such as whether an entity unlocks or an objective is reached, shall be made only by gameplay systems and never by the physics subsystem, the renderer or the Editor.
   - Use cases: UC-06; Initial Plan: ip.fr.6.6
@@ -45,5 +45,5 @@ These requirements refine ip.fr.6.1 and ip.fr.6.6. They state the general rules 
 
 **Story:** As a game developer, I want to define my own gameplay event types, so that the events of my game appear in the Event Bus, telemetry and the Semantic Graph.
 
-- **srs.fr.6.9** The Engine shall allow a game to define its own gameplay event types with typed payload fields in its project scripts, registered with a semantic description like component types (srs.fr.2.36), so that they appear in the Event Bus panel, telemetry and the Semantic Graph.
+- **srs.fr.6.9** The Engine shall allow a game to define its own gameplay event types with typed payload fields in its project scripts, registered with a semantic description like component types (srs.fr.2.37), so that they appear in the Event Bus panel, telemetry and the Semantic Graph.
   - Use cases: UC-02, UC-10; Initial Plan: -
