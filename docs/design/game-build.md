@@ -54,11 +54,18 @@ The output folder of a build holds:
 
 File ▸ Build Settings... (Ctrl+Shift+B) opens the dialog while a project is open; File ▸ Build and Run (Ctrl+B) builds with the stored settings and starts the game while a scene is ticked, or opens Build Settings when no output folder is set yet (US-15.2, DEC-125.1). No build starts during Play mode.
 
-In US-28.1 the build writes straight into the output folder and reports its result in a toast. US-28.2 adds the progress dialog, US-28.3 the staging folder and manifest, US-28.4 the put-back on a failed publish.
+A build runs on a background thread (`BuildJob`, US-28.2, DEC-110.1). `runGameBuild` checks the scenes, writes every file into the staging folder `<project>/Temp/Build/Staging` (srs.fr.28.17), then copies it into the output folder and deletes the staging folder, reporting each step to `IBuildProgress`. Cancel is honoured before each staged file and before the copy into the output folder starts; it deletes only the staging folder (srs.fr.28.11). The modal Build dialog (F-12) shows the progress bar and log (srs.fr.28.10), then Open Folder and Run after success (srs.fr.28.12 to 28.14) or the error count and Show Errors after failure (srs.fr.28.15, 28.16; errors go to the Console as "Build: <error>").
+
+The copy into the output folder (`publishBuild`, `editor/build_output.hpp`, US-28.3, DEC-111.1) keeps a manifest, `aegis-build.json`, in the output folder that lists the files of the last build. Before changing anything it fails when the manifest cannot be read or when a new file would overwrite a file the manifest does not list, naming each such file; otherwise it deletes the previous build's files the new build no longer has, copies the new files and writes the new manifest last. Other files in the output folder are never touched (srs.fr.28.17).
+
+Before changing the output folder, `publishBuild` backs up the files it may change into `<project>/Temp/Build/Backup` (US-28.4, DEC-112.1). When a delete, copy or the manifest write fails part way, every change is put back newest first, so the folder holds the previous build and its manifest, and the error names the file and the reason. A file that cannot be put back deletes the manifest and adds "Build output is incomplete: <file>" (srs.fr.28.18). A game that is still running keeps its executable locked; that build fails and the previous build stays as it was. File operations go through `IOutputFiles` so tests can make one fail.
 
 ## Change table
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-01 | Backup and put-back on a failed copy (US-28.4, DEC-112.1) | claude-code/opus-5.5/us-28.4 |
+| 2026-12-01 | Build manifest and safe copy into the output folder (US-28.3, DEC-111.1) | claude-code/opus-5.5/us-28.3 |
+| 2026-12-01 | Background build, staging folder, Build dialog (US-28.2, DEC-110.1) | claude-code/opus-5.5/us-28.2 |
 | 2026-12-01 | File menu entry points (US-15.2, DEC-125.1) | claude-code/opus-5.5/us-15.2 |
 | 2026-12-01 | Created: Aegis player, game package, build settings, building (US-28.1, DEC-109.1) | claude-code/opus-5.5/us-28.1 |

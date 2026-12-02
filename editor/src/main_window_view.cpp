@@ -118,6 +118,22 @@ void MainWindowView::setGameView(GameViewModel* model,
     renderingSettings_ = settings;
 }
 
+void MainWindowView::setBuild(BuildController* build) {
+    build_ = build;
+    if (build_ != nullptr) {
+        // srs.fr.28.16: Show Errors sends each build error to the Console and opens it.
+        build_->setErrorSink([this](const std::vector<std::string>& errors) {
+            for (const std::string& error : errors) {
+                engine::LogEntry entry;
+                entry.severity = engine::LogSeverity::Error;
+                entry.message = "Build: " + error;
+                console_.write(std::move(entry));
+            }
+            showPanel(Panel::Console);
+        });
+    }
+}
+
 void MainWindowView::setScenes(SceneWorkspace* scenes, ToastQueue* toasts) {
     scenes_ = scenes;
     toasts_ = toasts;
@@ -170,8 +186,12 @@ void MainWindowView::draw() {
     drawPanels();
     openRequestedProjectSettings();
     drawProjectSettings();
+    if (build_ != nullptr) {
+        build_->poll();
+    }
     drawBuildSettingsDialog();
     drawBuildUnsavedDialog();
+    drawBuildProgressDialog();
     drawUnsavedChangesDialog();
     drawToasts();
     drawPlayTint();
@@ -598,6 +618,101 @@ void MainWindowView::drawBuildUnsavedDialog() {
     if (choice) {
         // After EndPopup: Save and Build may open a file dialog.
         build_->answerUnsavedPrompt(*choice);
+    }
+}
+
+void MainWindowView::drawBuildProgressDialog() {
+    constexpr const char* title = "Build##Progress";
+    if (build_ == nullptr || !build_->isProgressDialogOpen()) {
+        return;
+    }
+    if (!ImGui::IsPopupOpen(title)) {
+        ImGui::OpenPopup(title);
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
+    ImGui::SetNextWindowSize(ImVec2(560.0F, 360.0F), ImGuiCond_Appearing);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_NoSavedSettings)) {
+        return;
+    }
+    const BuildStatus status = build_->buildStatus();
+    const bool running = status.state == BuildState::Running;
+
+    // srs.fr.28.10: progress bar and build log while it runs; both stay after it ends.
+    switch (status.state) {
+    case BuildState::Running:
+        ImGui::TextUnformatted(status.cancelling ? "Cancelling..." : "Building...");
+        break;
+    case BuildState::Succeeded:
+        ImGui::TextColored(ImVec4(0.28F, 0.82F, 0.45F, 1.0F), "Build succeeded");
+        break;
+    case BuildState::Failed: {
+        // srs.fr.28.15: the number of errors.
+        const std::size_t count = status.result.errors.size();
+        ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "Build failed \xC2\xB7 %zu %s", count,
+                           count == 1 ? "error" : "errors");
+        break;
+    }
+    case BuildState::Cancelled:
+        ImGui::TextDisabled("Build cancelled. The output folder was not changed.");
+        break;
+    case BuildState::Idle:
+        break;
+    }
+    ImGui::ProgressBar(status.progress, ImVec2(-FLT_MIN, 0.0F));
+    const float buttons = ImGui::GetFrameHeightWithSpacing() * 1.5F;
+    ImGui::BeginChild("##BuildLog", ImVec2(0.0F, -buttons), ImGuiChildFlags_Borders);
+    ImGui::PushFont(themeFonts().mono, 0.0F);
+    for (const std::string& line : status.log) {
+        ImGui::TextUnformatted(line.c_str());
+    }
+    for (const std::string& error : status.result.errors) {
+        ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "%s", error.c_str());
+    }
+    ImGui::PopFont();
+    if (running) {
+        ImGui::SetScrollHereY(1.0F);
+    }
+    ImGui::EndChild();
+
+    bool close = false;
+    if (running) {
+        // srs.fr.28.11.
+        ImGui::BeginDisabled(status.cancelling);
+        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+            build_->cancelBuild();
+        }
+        ImGui::EndDisabled();
+    } else {
+        if (status.state == BuildState::Succeeded) {
+            // srs.fr.28.12 to 28.14.
+            if (ImGui::Button("Open Folder")) {
+                build_->openOutputFolder();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Run")) {
+                build_->runBuiltGame();
+            }
+            ImGui::SameLine();
+        } else if (status.state == BuildState::Failed) {
+            // srs.fr.28.15, 28.16.
+            if (ImGui::Button("Show Errors")) {
+                build_->showErrors();
+                close = true;
+            }
+            ImGui::SameLine();
+        }
+        if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+            ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
+            close = true;
+        }
+    }
+    if (close) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+    if (close) {
+        build_->closeProgressDialog();
     }
 }
 

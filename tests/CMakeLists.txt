@@ -44,6 +44,8 @@ add_executable(engine_tests
     unit/scene/scene_file_test.cpp
     unit/ecs/write_tracking_test.cpp
     unit/editor/build_controller_test.cpp
+    unit/editor/build_job_test.cpp
+    unit/editor/build_output_test.cpp
     unit/editor/build_settings_test.cpp
     unit/editor/entity_creation_test.cpp
     unit/editor/game_build_test.cpp

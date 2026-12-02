@@ -8,6 +8,7 @@ add_library(editor_core STATIC
     src/assistant_chat_services.cpp
     src/assistant_entry_points.cpp
     src/build_controller.cpp
+    src/build_job.cpp
     src/build_settings.cpp
     src/command.cpp
     src/console_model.cpp
@@ -17,6 +18,7 @@ add_library(editor_core STATIC
     src/entity_navigation.cpp
     src/game_view.cpp
     src/external_code_editor.cpp
+    src/build_output.cpp
     src/game_build.cpp
     src/hierarchy_panel.cpp
     src/main_menu.cpp
@@ -38,6 +40,10 @@ find_package(Threads REQUIRED)
 target_link_libraries(editor_core PUBLIC aegis::assistant engine::bridge engine::core engine::ecs
                       engine::game engine::rendering engine::scene
                       PRIVATE Threads::Threads nlohmann_json::nlohmann_json)
+# Open Folder after a build uses ShellExecuteW (US-28.2).
+if(WIN32)
+    target_link_libraries(editor_core PRIVATE shell32)
+endif()
 engine_set_warnings(editor_core)
 
 # Editor app: hosts engine::Application and owns the main window (DEC-048). It opens a window,

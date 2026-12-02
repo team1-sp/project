@@ -1881,3 +1881,54 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `requirements/changes/197.md` (new).
 - **Course documents affected (for humans):** SRS-A (EP-14 stories and requirements) and SRS-B (Increment 1 story list and points). The human edits them.
 - **Supersedes / Related:** srs.fr.14.17, 14.41, 20.5, 27.23; US-1.2; DEC-195.2.
+### DEC-110.1 — US-28.2 runs a build on a background thread with a progress dialog; cancel works until publish starts
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-28.2 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for the US-28.x / US-15.2 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-28.2
+- **Human's words:** "I want you to start working on my remaining task in product backlog and work on them in parallel and in a stack. US-28.1/28.2/28.3/28.4/15.2."
+- **Context:** srs.fr.28.10 to 28.16 (#110) ask for a progress bar and log while a build runs, Cancel that leaves the output folder as it was, Open Folder and Run after success, and an error count with Show Errors after failure. Cancel needs somewhere to write that is not the output folder, which srs.fr.28.17 (US-28.3) names: the staging folder in the project's Temp folder.
+- **Decision:**
+  1. `BuildJob` runs the build on one background thread; the UI reads a `BuildStatus` copy (state, progress, log, result) under a mutex each frame. Cancel sets an atomic flag. Only one build runs at a time; closing the Editor cancels and joins it.
+  2. `runGameBuild` writes every file into `<project>/Temp/Build/Staging` first, then copies the staging folder into the output folder and deletes the staging folder. US-28.3 builds its manifest rules on this step.
+  3. Cancel is checked before each staged file and once more before the copy into the output folder starts; once that copy starts the build finishes, so Cancel never leaves a half-written output folder.
+  4. The modal "Build" dialog shows the state line, a progress bar and the log (errors in red). Running: Cancel. Succeeded: Open Folder, Run, Close. Failed: "Build failed · N errors", Show Errors, Close. Cancelled: Close. Build and Run still starts the game itself when the build succeeds.
+  5. Show Errors writes each error as an Error entry "Build: <error>" to the Console and opens the Console. The result toasts of US-28.1 are replaced by the dialog.
+- **Rationale:** a single worker thread is the smallest thing that keeps the Editor responsive; staging first is what makes Cancel safe and is needed by US-28.3 anyway.
+- **Consequences:** US-28.3 adds the manifest checks to the publish step; US-28.4 adds put-back to it.
+- **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-109.1, DEC-125.1; srs.fr.28.10 to 28.17.
+
+### DEC-111.1 — US-28.3 keeps a build manifest in the output folder and replaces only the files it lists
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-28.3 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for the US-28.x / US-15.2 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-28.3
+- **Human's words:** "I want you to start working on my remaining task in product backlog and work on them in parallel and in a stack. US-28.1/28.2/28.3/28.4/15.2."
+- **Context:** srs.fr.28.17 (#111) asks the build to replace only the files of the previous build's manifest, leave other files in the output folder alone, and fail before changing the folder when a new file would overwrite a file the manifest does not list. The staging folder already exists (DEC-110.1). The SRS does not name the manifest file or its format.
+- **Decision:**
+  1. The manifest is `aegis-build.json` in the output folder's root: `{"format":"aegis-build","version":1,"files":[...]}`, each file relative to the output folder with `/` separators. The manifest does not list itself.
+  2. Before any change the copy step reads the manifest and checks every new file. A file that exists in the output folder but is not listed fails the build with "The build would overwrite a file it did not write: <path>", one error per file. The first build into a folder that already holds the game's files (for example from a build made before this story) therefore fails; the user deletes those files once.
+  3. A manifest that cannot be read, or that lists a path that is absolute or leaves the folder (`..`), fails the build with "Build manifest cannot be read: <path>: <reason>", so a damaged manifest never points a build at other files.
+  4. The previous build's files that the new build no longer has (for example a scene taken out of the build) are deleted, with the folders they leave empty. The new files are copied, and the new manifest is written last, through a temporary file.
+- **Rationale:** a manifest is the only way to know which files the Editor owns; failing early keeps the user's files safe, which is the point of srs.fr.28.17.
+- **Consequences:** US-28.4 adds backups and put-back to this copy step.
+- **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-109.1, DEC-110.1; srs.fr.28.17.
+
+### DEC-112.1 — US-28.4 backs up the previous build in Temp/Build/Backup and puts it back when the copy fails
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-28.4 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for the US-28.x / US-15.2 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-28.4
+- **Human's words:** "I want you to start working on my remaining task in product backlog and work on them in parallel and in a stack. US-28.1/28.2/28.3/28.4/15.2."
+- **Context:** srs.fr.28.18 (#112) asks that a copy into the output folder that fails part way puts back the files already replaced, so the folder holds the previous build and its manifest, and that a file that cannot be put back deletes the manifest and shows "Build output is incomplete: <file>". The most common cause on Windows is a game that is still running, whose executable cannot be replaced.
+- **Decision:**
+  1. Before changing the output folder, `publishBuild` copies every file it may change (the previous manifest's files and the manifest itself) into `<project>/Temp/Build/Backup`. A backup that fails ends the build with "Cannot back up <file>: <reason>" before anything changes. The backup folder is deleted when the build ends.
+  2. Every delete, copy and the manifest write is recorded before it is tried. On the first failure the changes are undone newest first: a backed-up file is copied back (skipped when it still holds the backup's bytes, as a locked executable does), and a file the previous build did not have is deleted with the folders it leaves empty.
+  3. The error names the file and the reason ("Cannot write <file>: <reason>" or "Cannot delete <file>: <reason>"). When a file cannot be put back, the output folder's manifest is deleted and each such file adds "Build output is incomplete: <file>" before that error, so the next build treats the folder as having no manifest (DEC-111.1).
+  4. The file operations go through `IOutputFiles` (`SystemOutputFiles` in the Editor), so tests can make one fail.
+- **Rationale:** a copy backup works across drives (Temp and the output folder may be on different drives, where a rename cannot move files) and keeps the output folder free of Editor files.
+- **Consequences:** a build needs free space for one more copy of the previous build in the project's Temp folder.
+- **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-110.1, DEC-111.1; srs.fr.28.17, 28.18.

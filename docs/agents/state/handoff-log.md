@@ -4,94 +4,6 @@
 
 ---
 
-### HND-173.1 — Compiler cache for the CI build jobs
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/173
-- **Work:** PR #173 (no issue)
-- **Goal:** stop the CI `build` job from compiling everything from scratch on each run (DEC-173.1).
-- **Result:** Done, awaiting review. macOS and Ubuntu (`headless`) build jobs and `bridge-benchmark` use ccache with an Actions cache each; `python` and `bridge-benchmark` cache pip; Windows unchanged.
-- **Files changed:** `.github/workflows/ci.yml`, `docs/history/{decision-log,decision-index}.md`, this log.
-- **Verified:** the workflow parses as YAML; `check_ids.py`, `check_boot.py`, `check_md_links.py` pass.
-- **Not verified:** speed-up until a second run finds a warm cache (the PR's first run fills it; `main` fills its own after merge).
-- **Next:** compare `ccache --show-stats` hit rates and job times on the next PRs; if Windows becomes the slowest, try Ninja plus sccache (DEC-173.1 item 2).
-- **Traps:** the cache key uses `github.sha`, so a re-run of the same commit cannot save (a warning only). A PR's caches are visible only to that PR; `main`'s are visible to every PR.
-- **Records:** DEC-173.1, HND-173.1.
-
----
-
-### HND-58.1 — US-4.1: sprites drawn from a window-free draw list
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/8c89, working with Elifnur Özçelik on her computer (DEC-061)
-- **Work:** #58 (US-4.1), branch `feat/us-4.1-draw-sprites`
-- **Goal:** draw every enabled entity with Position and an enabled Sprite, sorted, tinted, flipped, with the Unlockable sprite choice, reading the ECS only (srs.fr.4.1 to 4.5).
-- **Result:** Done, awaiting review. `SpriteComponent` and `UnlockableComponent` (`engine/ecs/render_components.hpp`); new window-free target `engine/rendering`: `buildSpriteDrawList`, `spriteToDraw`, `toScreen`, `ISpriteAssets`/`MapSpriteAssets`; `rendering_raylib::SpriteRenderer` draws the list, loads images once and draws a tinted 1 m placeholder for unknown assets (DEC-58.1).
-- **Verified (Windows, MSVC, `windows-debug`):** builds with no warnings; `ctest --preset windows-debug` 542/542 (16 new: 2 component, 11 draw list and assets, 3 screen mapping); clang-format 19.1.7; `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py`, `check_requirements.py` pass. On screen: a throwaway harness in the git-ignored `build/sprite-check/` (not committed) ran `SpriteRenderer` through `Application` and `RaylibWindow` and saved a screenshot. It showed flips, a 45° turn at 2× scale with tint, a child turned with its 90° parent, order in layer, the locked sprite of an Unlockable, gold placeholders for an unknown asset with one warning, and no disabled sprite.
-- **Not verified:** macOS and headless Linux builds (CI). The editor does not host `SpriteRenderer` yet (Game view stories).
-- **Repo state:** three commits on `feat/us-4.1-draw-sprites` (components, draw list, raylib renderer), each approved by the member before it was made (DEC-058); `origin/main` merged in afterwards.
-- **Next:** the Game view (US-20.1, US-17.2) and the camera (US-4.2) host `SpriteRenderer` and replace the fixed view (world origin at the screen centre); US-15.1 fills `SceneOrder`; US-12.2 adds the Unlock system that writes `isUnlocked`.
-- **Traps:** a disabled parent does not hide its children (DEC-48.1). `SpriteRenderer` keeps references to the World, assets and scene order; they must outlive it. Rows of the decision index from DEC-49.1 on sit below the "Still open" paragraph, outside the Active table (as noted in HND-158.1); this entry's row follows them. On Windows the pre-commit hook can fail because `python3` is the Microsoft Store alias (PRB-58.1); never skip it.
-- **Records:** DEC-58.1, HND-58.1, PRB-58.1.
-### HND-80.1 — Create, open and save scenes in the Editor (US-15.1)
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-15.1
-- **Work:** US-15.1 #80 on `feat/us-15.1-create-open-and-save-scenes`; draft pull request; US-16.1 and US-17.2 are stacked on it
-- **Goal:** srs.fr.15.1 to 15.10, with the project-opening enabling step first (DEC-80.1).
-- **Result:** Done. `editor --project <folder>` opens or creates a project (`ProjectPaths`, `openProjectFolder`). The Editor has an ECS World; `SceneWorkspace` does New Scene, Open Scene, Open Recent, Save and Save As with the unsaved-changes check, minimal toasts and the Unsaved Changes dialog (DEC-80.2). `NativeSceneFileDialogs` opens the OS pickers with nativefiledialog-extended (DEC-80.3).
-- **Files changed:** `editor/` (`project_paths.*`, `scene_workspace.*`, `scene_file_dialogs.*`, `main.cpp`, `main_menu.*`, `main_window_view.*`, `CMakeLists.txt`), `cmake/Dependencies.cmake`, `tests/unit/editor/` (`project_paths_test.cpp`, `scene_workspace_test.cpp`, `main_menu_test.cpp`), `tests/CMakeLists.txt`, decision log and index, `current-status.md`.
-- **Verified:** `headless` preset (GCC 13): build clean, CTest 542/542. Linux raylib Debug build of `editor` clean; under Xvfb, `--project` created the project, Ctrl+N gave "Untitled*", a second Ctrl+N showed the Unsaved Changes dialog, Ctrl+S opened the GTK picker and wrote `Assets/Level1.scene`, the recent list and the "Saved" toast. clang-format 19.1.7 clean; `check_ids`, `check_boot`, `check_md_links`, `check_includes`, `check_requirements` pass.
-- **Not verified:** MSVC and Apple Clang (CI); the Windows and macOS pickers; Open Recent and Save As by hand (unit tests only).
-- **Repo state:** builds and tests pass; pushed (cloud copy, DEC-058).
-- **Next:** US-4.2 adds the Camera component to New Scene's Camera; US-18.x and US-22.x call `SceneWorkspace::markChanged()`; US-15.3 and US-35.3 replace the minimal dialog and toasts.
-- **Traps:** a Linux raylib build needs `libgtk-3-dev`. The file picker blocks the main window, so the Console may say the simulation ran slower than real time.
-- **Records:** DEC-80.1, DEC-80.2, DEC-80.3, HND-80.1.
-
----
-
-### HND-82.1 — Undo and redo every scene change (US-16.1)
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-16.1
-- **Work:** US-16.1 #82 on `feat/us-16.1-undo-and-redo`, stacked on US-15.1 (#175)
-- **Goal:** srs.fr.16.1 to 16.5.
-- **Result:** Done (DEC-82.1). `UndoHistory` in `editor_core`; Edit > Undo and Redo with named labels; cleared by New, Open and Open Recent, remapped by Save As.
-- **Files changed:** `editor/` (`undo_history.*`, `command.*`, `main_menu.*`, `main_window_view.*`, `main.cpp`, `CMakeLists.txt`), `tests/unit/editor/` (`undo_history_test.cpp`, `main_menu_test.cpp`), `tests/CMakeLists.txt`, decision log and index.
-- **Verified:** `headless` preset: CTest 551/551. Linux raylib build of `editor` clean; under Xvfb the Edit menu shows Undo and Redo disabled with no step.
-- **Not verified:** MSVC and Apple Clang (CI). No Increment 1 command makes a step yet, so undo was not tried by hand.
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** US-18.4, US-22.x: wrap each user action in `UndoHistory::perform()`.
-- **Traps:** undo recreates entities, so `engine::Entity` handles to scene entities go stale after it; keep `EntityId`s.
-- **Records:** DEC-82.1, HND-82.1.
-### HND-85.1 — Play, pause and step the game in the Editor (US-17.2)
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-17.2
-- **Work:** US-17.2 #85 on `feat/us-17.2-play-pause-step`, stacked on US-16.1 (#176)
-- **Goal:** srs.fr.17.9 to 17.18.
-- **Result:** Done (DEC-85.1). `PlayMode` and `scene_state` in `editor_core`; Run menu and toolbar Play, Pause, Step; tick counter; tint and Inspector bar during Play.
-- **Files changed:** `editor/` (`play_mode.*`, `scene_state.*`, `undo_history.*`, `main_menu.*`, `main_window_view.*`, `theme.hpp`, `main.cpp`, `CMakeLists.txt`), `tests/unit/editor/` (`play_mode_test.cpp`, `main_menu_test.cpp`), `tests/CMakeLists.txt`, decision log and index.
-- **Verified:** `headless` preset: CTest 561/561. Linux raylib build of `editor` clean; under Xvfb Ctrl+P played (blue Play, Game panel, Inspector bar, counter running), Ctrl+Shift+P paused, Ctrl+Alt+P stepped one tick, Ctrl+P stopped back to Edit mode.
-- **Not verified:** MSVC and Apple Clang (CI). No Increment 1 scene has gameplay systems yet, so restoring changed entities on Stop was only tested in unit tests.
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** demo gameplay systems and physics join the Editor's World; US-22.x shows live values in the Inspector.
-- **Traps:** Stop recreates the scene's entities, so `engine::Entity` handles go stale; keep `EntityId`s.
-- **Records:** DEC-85.1, HND-85.1.
-
----
-
-### HND-59.1 — US-4.2: camera view, clear colour, frame rate and texture filter
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-4.2
-- **Work:** #59 (US-4.2) on `feat/us-4.2-camera-view`, stacked on US-4.1 (#180)
-- **Goal:** srs.fr.4.6 to 4.11.
-- **Result:** Done, awaiting review (DEC-59.1). `CameraComponent`; `findActiveCamera`, `cameraView`, `activeView`, `clampToBounds`, `worldToScreen`/`screenToWorld`; `forEachInHierarchyOrder` shared with the draw list; `RenderingSettings`, `applyFrameRate`, `filterFor`; `WindowConfig::vsync`; `SpriteRenderer` clears, uses the view and the filter; `aegis.project` keeps `rendering`; New Scene's Camera has a Camera component; `sandbox/camera_demo`.
-- **Files changed:** `engine/ecs` (render components), `engine/rendering` (`camera_view.*`, `rendering_settings.*`, `scene_order.*`, `sprite_assets.*`, `sprite_draw_list.*`, `sprite_view.*`), `engine/rendering-raylib` (`raylib_window.cpp`, `sprite_renderer.*`), `engine/core/window.hpp`, `editor` (`editor_types.*`, `project_paths.*`, `scene_workspace.cpp`, `main.cpp`), `sandbox/` (`camera_demo.cpp`), tests, docs above.
-- **Verified:** Linux GCC 13 Debug with raylib: build clean, `engine_tests` all pass. Under Xvfb, `camera_demo --clear 203040 --fps 30` showed the clear colour and the view held inside the bounds; `--zoom 2 --no-bounds` showed the view following the player at twice the size.
-- **Not verified:** MSVC, Apple Clang (CI); VSync on a real monitor (Xvfb has none); the texture filter by eye (no image in the repo).
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** US-20.1 hosts `SpriteRenderer` in the Game view (follow off in Edit mode); US-4.3/4.6/4.7 extend `cameraView`; EP-27 edits `RenderingSettings`.
-- **Traps:** `SpriteRenderer` clears the whole target with the clear colour, so a Game view must draw it into its own render texture. The "No active camera" warning is once per `SpriteRenderer`, so make a new one per run.
-- **Records:** DEC-59.1, HND-59.1.
-
----
-
 ### HND-87.1 — US-18.1: Hierarchy tree and search
 - **Date:** 2026-12-01
 - **Agent:** claude-code/opus-5.5/us-18.1
@@ -227,3 +139,45 @@
 - **Next:** the human edits SRS-A/SRS-B. No new button: the title bar's Maximize button works once the window is resizable. US-2.7 (in part) for the demo may be added to this file once the human decides.
 - **Traps:** merge #195 first (merge commit, DEC-158.1).
 - **Records:** DEC-197.1, HND-197.1.
+
+### HND-110.1 — US-28.2: build progress, log, cancel and result buttons
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-28.2
+- **Work:** #110 (US-28.2) on `feat/us-28.2-build-progress`, stacked on US-15.2 (#125)
+- **Goal:** srs.fr.28.10 to 28.16.
+- **Result:** Done, awaiting review (DEC-110.1). `BuildJob` (background thread), `IBuildProgress` + `runGameBuild` (staging folder in `Temp/Build/Staging`, cancel before publish), the modal Build dialog, Open Folder / Run through `IProcessLauncher::openFolder/start`, Show Errors to the Console.
+- **Files changed:** `editor/` (`build_job.*` new, `game_build.*`, `build_controller.*`, `process_launcher.*`, `main_window_view.*`), tests (`build_job_test.cpp` new, `build_controller_test.cpp`, `build_test_support.hpp`), `design/game-build.md`, decision log and index.
+- **Verified:** Linux GCC 13 Debug with raylib: build clean, all `engine_tests` pass. Under Xvfb: a build showed its log lines, 100% and Open Folder / Run / Close; with the scene file moved away the dialog showed "Build failed · 1 error", the red error line, Show Errors / Close.
+- **Not verified:** clicking Show Errors and Cancel by hand (Show Errors clicks did not reach the modal under Xvfb; a build of one scene is too quick to cancel). Both are covered by unit tests (`BuildProgressTest`, `BuildCancelTest`). MSVC, Apple Clang (CI); Windows Explorer for Open Folder.
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-28.3 (manifest rules on publish) is stacked on this branch.
+- **Traps:** `BuildController::waitForBuild()` + `poll()` finish a build in tests; never read `buildStatus()` from the worker.
+- **Records:** DEC-110.1, HND-110.1.
+
+### HND-111.1 — US-28.3: build manifest and safe copy into the output folder
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-28.3
+- **Work:** #111 (US-28.3) on `feat/us-28.3-build-staging`, stacked on US-28.2 (#110)
+- **Goal:** srs.fr.28.17.
+- **Result:** Done, awaiting review (DEC-111.1). `editor/build_output.*` (new): `BuildManifest`, `readBuildManifest`, `outputConflicts`, `publishBuild`; `runGameBuild` copies through `publishBuild`.
+- **Files changed:** `editor/` (`build_output.*` new, `game_build.*`, CMake), tests (`build_output_test.cpp` new), `design/game-build.md`, decision log and index.
+- **Verified:** Linux GCC 13 Debug with raylib: build clean, all 721 `engine_tests` pass (11 new).
+- **Not verified:** by hand in the Editor (the Build dialog shows these errors like any other, DEC-110.1); MSVC, Apple Clang (CI).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-28.4 (put back on a failed copy) is stacked on this branch.
+- **Traps:** an output folder written by a US-28.1/28.2 build has no manifest, so the next build fails on its files until they are deleted (intended, DEC-111.1 point 2).
+- **Records:** DEC-111.1, HND-111.1.
+
+### HND-112.1 — US-28.4: put the previous build back when the copy fails
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-28.4
+- **Work:** #112 (US-28.4) on `feat/us-28.4-publish-rollback`, stacked on US-28.3 (#111)
+- **Goal:** srs.fr.28.18.
+- **Result:** Done, awaiting review (DEC-112.1). `publishBuild(PublishFolders, files, onFile, IOutputFiles&)` backs up, records each change and puts it back on failure; `buildBackupFolder()` = `Temp/Build/Backup`.
+- **Files changed:** `editor/` (`build_output.*`, `game_build.*`), tests (`build_output_test.cpp`), `design/game-build.md`, decision log and index.
+- **Verified:** Linux GCC 13 Debug with raylib: build clean, all 726 `engine_tests` pass (5 new `PublishRollbackTest`: failure part way, first copy fails, backup fails, put-back fails, locked executable).
+- **Not verified:** a real locked executable on Windows (the PR's hand test covers it); MSVC, Apple Clang (CI).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** the US-28.x / US-15.2 stack is complete; review and merge bottom up.
+- **Traps:** `FailingFiles` in the test counts copies per file name, and the backup copy of a file is its first copy.
+- **Records:** DEC-112.1, HND-112.1.
