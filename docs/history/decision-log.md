@@ -1530,7 +1530,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Options considered:** a fixed job count per core; `CMAKE_BUILD_PARALLEL_LEVEL`; for Windows, Ninja plus sccache (DEC-173.1 item 2) or MSVC's `/MP`.
 - **Decision:**
   1. The `build` job passes the runner's core count to `cmake --build --parallel` (`sysctl -n hw.ncpu` on macOS, `NUMBER_OF_PROCESSORS` on Windows, `nproc` on Linux); `bridge-benchmark` passes `nproc`.
-  2. The Windows build step sets `CL=/MP`, so MSVC compiles the files of each project side by side. The presets developers use do not change.
+  2. The Windows build step sets `CL=-MP` (MSVC's `/MP`, written with a dash because Git Bash rewrites `/MP` into a path), so MSVC compiles the files of each project side by side. The presets developers use do not change.
 - **Rationale:** a compile per core keeps a cache miss at normal compile speed instead of swapping; `/MP` is one environment variable, where Ninja plus sccache needs a CI-only preset and different debug-info flags.
 - **Consequences:** a cold macOS build should take minutes, not a quarter of an hour; the PR's own runs show the new times. Windows may use up to cores × cores compilers at once (msbuild projects × `/MP`), which its 16 GB runner holds.
 - **Docs updated:** `.github/workflows/ci.yml`.

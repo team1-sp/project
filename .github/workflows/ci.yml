@@ -228,11 +228,12 @@ jobs:
       # One compile per core (DEC-196.1). A bare `--parallel` lets make start every file at once:
       # on the 3-core, 7 GB macOS runner a cold editor build started 77 compilers in two seconds
       # and swapped for 15 minutes. On Windows, msbuild already runs one project per core, and
-      # CL=/MP lets MSVC compile a project's files side by side instead of one after another.
+      # CL=-MP (/MP; written with a dash so Git Bash does not turn it into a path) lets MSVC
+      # compile a project's files side by side instead of one after another.
       - name: Build
         shell: bash
         env:
-          CL: ${{ runner.os == 'Windows' && '/MP' || '' }}
+          CL: ${{ runner.os == 'Windows' && '-MP' || '' }}
         run: |
           case "$RUNNER_OS" in
             macOS) jobs=$(sysctl -n hw.ncpu) ;;
