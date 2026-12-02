@@ -1,4 +1,4 @@
-"""Keep the GitHub story and epic issues in step with docs/requirements/ (DEC-194.3).
+"""Keep the GitHub story and epic issues in step with docs/requirements/ (DEC-195.3).
 
 docs/requirements/ is the source of the user stories: the epic files hold each story's heading,
 sentence and requirements, and docs/requirements/stories.md holds its points, milestone and

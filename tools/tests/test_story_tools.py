@@ -1,4 +1,4 @@
-"""Tests for the story change and story sync tools (DEC-194.2, DEC-194.3).
+"""Tests for the story change and story sync tools (DEC-195.2, DEC-195.3).
 
 Run: python3 -m unittest discover -s tools/tests
 Each test copies docs/requirements/ and tools/ into a temporary git repository.

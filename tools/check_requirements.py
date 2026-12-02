@@ -15,10 +15,10 @@ non-functional/<name>.md
 
 stories.md
     one row `| US-<n>.<k> | <points> | <milestone or —> | <#issue, new or —> | <all or ids> |` per
-    story heading, in the order of the epic files (DEC-194.1).
+    story heading, in the order of the epic files (DEC-195.1).
 
 Ids are numbered from 1 without gaps in each group, in file order, and so are the stories of each
-epic. tools/renumber_requirements.py restores that after an edit (DEC-152.3, DEC-194.2).
+epic. tools/renumber_requirements.py restores that after an edit (DEC-152.3, DEC-195.2).
 
 Usage: python tools/check_requirements.py [repo root]
 """
@@ -130,7 +130,7 @@ INDEX_ROW = re.compile(r"^\| (US-\d+\.\w+) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \
 
 
 def check_index(req, epics, errors):
-    """docs/requirements/stories.md: one row per story heading, in file order (DEC-194.1)."""
+    """docs/requirements/stories.md: one row per story heading, in file order (DEC-195.1)."""
     path = req / "stories.md"
     rel = path.as_posix()
     if not path.exists():

@@ -33,7 +33,7 @@ A change file (see docs/requirements/changes/README.md for the full form):
     ## Move srs.fr.5.2 after srs.fr.7.3
     ## Move srs.fr.5.2 to end of US-7.3
 
-User stories change in the same files (DEC-194.2). Story ids stay continuous like requirement ids:
+User stories change in the same files (DEC-195.2). Story ids stay continuous like requirement ids:
 a new story goes at the end of its epic, and removing one gives the next stories its number
 (tools/renumber_requirements.py renumbers them and docs/requirements/stories.md):
 

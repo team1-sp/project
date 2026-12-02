@@ -23,7 +23,7 @@ Create or extend `docs/requirements/changes/<n>.md` (`<n>` = the issue your PR c
 | **Edit a story** | `## Reword story US-<x.y>` | any of `Title:`, `Story:`, `Screens:`, `Points:`, `Milestone:` |
 | **Remove a story** | `## Remove story US-<x.y>` | `References: <replacing story>` or `References: none`; move or remove its requirements first |
 
-Stories are a backlog decision: change one only when a human asked for it in the conversation, and quote them in the `DEC` (DEC-194.2). A split is `Add story` with `Moves:`.
+Stories are a backlog decision: change one only when a human asked for it in the conversation, and quote them in the `DEC` (DEC-195.2). A split is `Add story` with `Moves:`.
 
 In your code, tests and docs, cite a new requirement as `RC-<n>.<k>`; existing ones by their current id. Then:
 
@@ -52,6 +52,6 @@ A PR made by `tools/propose_to_project.py` in `team1-sp/docs` (branch `docs/<n>-
 
 ## Stories and their issues
 
-Story ids are continuous like requirement ids (DEC-194.2): removing a story gives the next stories of its epic a new number when the change is applied, and `tools/renumber_requirements.py` rewrites every `US-<x.y>` reference. It refuses while one of those stories has a branch on origin; merge or rename that branch first.
+Story ids are continuous like requirement ids (DEC-195.2): removing a story gives the next stories of its epic a new number when the change is applied, and `tools/renumber_requirements.py` rewrites every `US-<x.y>` reference. It refuses while one of those stories has a branch on origin; merge or rename that branch first.
 
-Never edit a story or epic issue's title, story line or acceptance criteria on GitHub: [stories.md](../../requirements/stories.md) and the epic files are the source, and the **Story sync** workflow rewrites the issues after the merge (DEC-194.3). To see what it would change: `python tools/sync_stories.py --check .`. When the sync creates an issue for a row marked `new`, record its number in stories.md in your next PR.
+Never edit a story or epic issue's title, story line or acceptance criteria on GitHub: [stories.md](../../requirements/stories.md) and the epic files are the source, and the **Story sync** workflow rewrites the issues after the merge (DEC-195.3). To see what it would change: `python tools/sync_stories.py --check .`. When the sync creates an issue for a row marked `new`, record its number in stories.md in your next PR.

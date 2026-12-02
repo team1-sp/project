@@ -44,7 +44,7 @@ Code, tests and docs cite a new requirement as `RC-<n>.<k>` until it is applied.
 
 ## User stories
 
-Stories change in the same file (DEC-194.2). Story ids stay continuous: a new story goes at the end of its epic, and removing one renumbers the stories after it (and every `US-<x.y>` reference) when the file is applied. A story change is a backlog decision a human makes, so its `DEC` quotes them.
+Stories change in the same file (DEC-195.2). Story ids stay continuous: a new story goes at the end of its epic, and removing one renumbers the stories after it (and every `US-<x.y>` reference) when the file is applied. A story change is a backlog decision a human makes, so its `DEC` quotes them.
 
 ```markdown
 ## Add story at end of EP-00

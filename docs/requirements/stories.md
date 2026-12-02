@@ -1,6 +1,6 @@
 # User Story Index
 
-One row per user story, in the order of the epic files (DEC-194.1). It holds what the SRS files do not: the story points (SRS A Section 10.2), the milestone a planned story is in, and the GitHub issue that tracks it. `tools/sync_stories.py` reads this table and the epic files and keeps the issues and the Projects board's items in step (see [README](README.md#user-stories-and-github)).
+One row per user story, in the order of the epic files (DEC-195.1). It holds what the SRS files do not: the story points (SRS A Section 10.2), the milestone a planned story is in, and the GitHub issue that tracks it. `tools/sync_stories.py` reads this table and the epic files and keeps the issues and the Projects board's items in step (see [README](README.md#user-stories-and-github)).
 
 | Column | Holds |
 | --- | --- |
