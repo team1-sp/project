@@ -5,6 +5,7 @@
 #include <system_error>
 #include <utility>
 
+#include "editor/build_output.hpp"
 #include "engine/ecs/asset_id.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
@@ -147,26 +148,6 @@ void removeFolder(const std::filesystem::path& folder) {
     std::filesystem::remove_all(folder, ignored);
 }
 
-// Copies the staged files of `plan` from `staging` into `output`.
-std::vector<std::string> publish(const BuildPlan& plan, const std::filesystem::path& staging,
-                                 const std::filesystem::path& output, IBuildProgress& progress,
-                                 std::size_t& done, std::size_t total) {
-    for (const BuildFile& file : plan.files) {
-        const std::filesystem::path target = output / file.path;
-        std::error_code error;
-        std::filesystem::create_directories(target.parent_path(), error);
-        if (!error) {
-            std::filesystem::copy_file(staging / file.path, target,
-                                       std::filesystem::copy_options::overwrite_existing, error);
-        }
-        if (error) {
-            return {"Cannot write " + target.string() + ": " + error.message()};
-        }
-        progress.progress(++done, total);
-    }
-    return {};
-}
-
 } // namespace
 
 GameBuildResult runGameBuild(const ProjectPaths& paths, const GameBuildRequest& request,
@@ -213,7 +194,12 @@ GameBuildResult runGameBuild(const ProjectPaths& paths, const GameBuildRequest& 
     }
 
     progress.log("Copying the build to " + output.string());
-    result.errors = publish(plan, staging, output, progress, done, total);
+    std::vector<std::filesystem::path> files;
+    files.reserve(plan.files.size());
+    for (const BuildFile& file : plan.files) {
+        files.push_back(file.path);
+    }
+    result.errors = publishBuild(staging, output, files, [&] { progress.progress(++done, total); });
     removeFolder(staging);
     if (!result.errors.empty()) {
         return result;

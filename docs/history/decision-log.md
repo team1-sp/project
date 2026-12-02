@@ -1857,3 +1857,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-109.1, DEC-125.1; srs.fr.28.10 to 28.17.
+
+### DEC-111.1 — US-28.3 keeps a build manifest in the output folder and replaces only the files it lists
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-28.3 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for the US-28.x / US-15.2 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-28.3
+- **Human's words:** "I want you to start working on my remaining task in product backlog and work on them in parallel and in a stack. US-28.1/28.2/28.3/28.4/15.2."
+- **Context:** srs.fr.28.17 (#111) asks the build to replace only the files of the previous build's manifest, leave other files in the output folder alone, and fail before changing the folder when a new file would overwrite a file the manifest does not list. The staging folder already exists (DEC-110.1). The SRS does not name the manifest file or its format.
+- **Decision:**
+  1. The manifest is `aegis-build.json` in the output folder's root: `{"format":"aegis-build","version":1,"files":[...]}`, each file relative to the output folder with `/` separators. The manifest does not list itself.
+  2. Before any change the copy step reads the manifest and checks every new file. A file that exists in the output folder but is not listed fails the build with "The build would overwrite a file it did not write: <path>", one error per file. The first build into a folder that already holds the game's files (for example from a build made before this story) therefore fails; the user deletes those files once.
+  3. A manifest that cannot be read, or that lists a path that is absolute or leaves the folder (`..`), fails the build with "Build manifest cannot be read: <path>: <reason>", so a damaged manifest never points a build at other files.
+  4. The previous build's files that the new build no longer has (for example a scene taken out of the build) are deleted, with the folders they leave empty. The new files are copied, and the new manifest is written last, through a temporary file.
+- **Rationale:** a manifest is the only way to know which files the Editor owns; failing early keeps the user's files safe, which is the point of srs.fr.28.17.
+- **Consequences:** US-28.4 adds backups and put-back to this copy step.
+- **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-109.1, DEC-110.1; srs.fr.28.17.

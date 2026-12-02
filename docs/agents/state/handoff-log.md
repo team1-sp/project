@@ -230,3 +230,16 @@
 - **Next:** watch the first stack after merge: an upper PR's Windows/macOS result appears only after GitHub retargets it to `main`.
 - **Traps:** a bare `--parallel` means "unlimited" for make; always pass a number.
 - **Records:** DEC-196.1, DEC-196.2, HND-196.1.
+### HND-111.1 — US-28.3: build manifest and safe copy into the output folder
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-28.3
+- **Work:** #111 (US-28.3) on `feat/us-28.3-build-staging`, stacked on US-28.2 (#110)
+- **Goal:** srs.fr.28.17.
+- **Result:** Done, awaiting review (DEC-111.1). `editor/build_output.*` (new): `BuildManifest`, `readBuildManifest`, `outputConflicts`, `publishBuild`; `runGameBuild` copies through `publishBuild`.
+- **Files changed:** `editor/` (`build_output.*` new, `game_build.*`, CMake), tests (`build_output_test.cpp` new), `design/game-build.md`, decision log and index.
+- **Verified:** Linux GCC 13 Debug with raylib: build clean, all 721 `engine_tests` pass (11 new).
+- **Not verified:** by hand in the Editor (the Build dialog shows these errors like any other, DEC-110.1); MSVC, Apple Clang (CI).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-28.4 (put back on a failed copy) is stacked on this branch.
+- **Traps:** an output folder written by a US-28.1/28.2 build has no manifest, so the next build fails on its files until they are deleted (intended, DEC-111.1 point 2).
+- **Records:** DEC-111.1, HND-111.1.
