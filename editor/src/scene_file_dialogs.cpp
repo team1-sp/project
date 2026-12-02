@@ -63,4 +63,16 @@ NativeSceneFileDialogs::chooseSceneToSave(const std::filesystem::path& folder,
     return finish(result, chosen);
 }
 
+std::optional<std::filesystem::path>
+NativeSceneFileDialogs::chooseFolder(const std::filesystem::path& start) {
+    if (!ready_) {
+        return std::nullopt;
+    }
+    const std::u8string folder = start.u8string();
+    nfdu8char_t* chosen = nullptr;
+    const nfdresult_t result =
+        NFD_PickFolderU8(&chosen, reinterpret_cast<const nfdu8char_t*>(folder.c_str()));
+    return finish(result, chosen);
+}
+
 } // namespace editor

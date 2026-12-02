@@ -170,6 +170,8 @@ void MainWindowView::draw() {
     drawPanels();
     openRequestedProjectSettings();
     drawProjectSettings();
+    drawBuildSettingsDialog();
+    drawBuildUnsavedDialog();
     drawUnsavedChangesDialog();
     drawToasts();
     drawPlayTint();
@@ -394,6 +396,182 @@ void MainWindowView::drawUnsavedChangesDialog() {
     if (choice) {
         // After EndPopup: the answer may open a file dialog or close the Editor.
         scenes_->answerUnsavedPrompt(*choice);
+    }
+}
+
+void MainWindowView::drawBuildSettingsDialog() {
+    if (build_ == nullptr || !build_->isDialogOpen()) {
+        return;
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
+    ImGui::SetNextWindowSize(ImVec2(560.0F, 460.0F), ImGuiCond_Appearing);
+    bool open = true;
+    constexpr ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
+    if (!ImGui::Begin("Build Settings", &open, flags)) {
+        ImGui::End();
+        if (!open) {
+            build_->closeDialog();
+        }
+        return;
+    }
+    const BuildSettings& settings = build_->settings();
+
+    // srs.fr.28.1, 28.2: the scenes in the build, each with its checkbox, in an order the user
+    // changes by dragging. The number is the ticked scene's place; 0 is the one the game loads
+    // at start.
+    ImGui::SeparatorText("Scenes In Build");
+    const float footer = ImGui::GetFrameHeightWithSpacing() * 6.0F;
+    ImGui::BeginChild("##BuildScenes", ImVec2(0.0F, -footer), ImGuiChildFlags_Borders);
+    if (settings.scenes.empty()) {
+        ImGui::TextDisabled("No scenes. Open a scene and click Add Open Scene.");
+    }
+    std::optional<std::pair<std::size_t, std::size_t>> move;
+    int tickedIndex = 0;
+    for (std::size_t i = 0; i < settings.scenes.size(); ++i) {
+        const BuildScene& scene = settings.scenes[i];
+        ImGui::PushID(static_cast<int>(i));
+        bool included = scene.included;
+        if (ImGui::Checkbox("##included", &included)) {
+            build_->setIncluded(i, included);
+        }
+        ImGui::SameLine();
+        const std::string number = scene.included ? std::to_string(tickedIndex++) : std::string();
+        const float numberWidth = ImGui::CalcTextSize("000").x;
+        ImGui::Selectable(scene.assetName.c_str(), false, ImGuiSelectableFlags_None,
+                          ImVec2(ImGui::GetContentRegionAvail().x - numberWidth, 0.0F));
+        if (ImGui::BeginDragDropSource()) {
+            const int index = static_cast<int>(i);
+            ImGui::SetDragDropPayload("AEGIS_BUILD_SCENE", &index, sizeof index);
+            ImGui::TextUnformatted(scene.assetName.c_str());
+            ImGui::EndDragDropSource();
+        }
+        if (ImGui::BeginDragDropTarget()) {
+            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("AEGIS_BUILD_SCENE")) {
+                int from = 0;
+                std::memcpy(&from, payload->Data, sizeof from);
+                move = std::make_pair(static_cast<std::size_t>(from), i);
+            }
+            ImGui::EndDragDropTarget();
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", number.c_str());
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+    if (move) {
+        build_->moveScene(move->first, move->second);
+    }
+    ImGui::BeginDisabled(!build_->canAddOpenScene());
+    const bool addOpenScene = ImGui::Button("Add Open Scene");
+    ImGui::EndDisabled();
+
+    // srs.fr.28.4 to 28.6.
+    ImGui::Spacing();
+    constexpr float labelWidth = 130.0F;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Platform");
+    ImGui::SameLine(labelWidth);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::BeginCombo("##Platform", "Windows")) {
+        ImGui::Selectable("Windows", true);
+        ImGui::EndCombo();
+    }
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Development build");
+    ImGui::SameLine(labelWidth);
+    bool development = settings.development;
+    if (ImGui::Checkbox("##Development", &development)) {
+        build_->setDevelopment(development);
+    }
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Output folder");
+    ImGui::SameLine(labelWidth);
+    const float browseWidth =
+        ImGui::CalcTextSize("Browse...").x + ImGui::GetStyle().FramePadding.x * 2.0F;
+    ImGui::SetNextItemWidth(-(browseWidth + ImGui::GetStyle().ItemSpacing.x));
+    std::string shownFolder =
+        settings.outputFolder.empty() ? std::string("Not set") : settings.outputFolder;
+    ImGui::BeginDisabled();
+    ImGui::InputText("##OutputFolder", shownFolder.data(), shownFolder.size() + 1,
+                     ImGuiInputTextFlags_ReadOnly);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool browse = ImGui::Button("Browse...");
+
+    // srs.fr.28.7 to 28.9: Build is the primary button (Enter); Esc closes the dialog.
+    ImGui::Separator();
+    const float buttonsWidth =
+        ImGui::CalcTextSize("Build").x + ImGui::CalcTextSize("Build and Run").x +
+        ImGui::GetStyle().FramePadding.x * 4.0F + ImGui::GetStyle().ItemSpacing.x;
+    ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - buttonsWidth);
+    ImGui::BeginDisabled(!build_->canBuild());
+    const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+    const bool buildNow = ImGui::Button("Build") || (focused && build_->canBuild() &&
+                                                     ImGui::IsKeyPressed(ImGuiKey_Enter, false));
+    ImGui::SameLine();
+    const bool buildAndRun = ImGui::Button("Build and Run");
+    ImGui::EndDisabled();
+    if (focused && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        open = false;
+    }
+    ImGui::End();
+    if (!open) {
+        build_->closeDialog();
+    }
+    // After End: these may open the operating system's dialogs.
+    if (addOpenScene) {
+        build_->addOpenScene();
+    }
+    if (browse) {
+        build_->browseOutputFolder();
+    }
+    if (buildNow) {
+        build_->build();
+    } else if (buildAndRun) {
+        build_->buildAndRun();
+    }
+}
+
+void MainWindowView::drawBuildUnsavedDialog() {
+    constexpr const char* title = "Unsaved Changes##Build";
+    if (build_ == nullptr || !build_->unsavedPrompt()) {
+        return;
+    }
+    if (!ImGui::IsPopupOpen(title)) {
+        ImGui::OpenPopup(title);
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    // srs.fr.28.8: the build uses the saved files.
+    ImGui::TextUnformatted("These items have unsaved changes. The build uses the saved files.");
+    for (const std::string& item : *build_->unsavedPrompt()) {
+        ImGui::BulletText("%s", item.c_str());
+    }
+    ImGui::Spacing();
+    std::optional<BuildUnsavedChoice> choice;
+    if (ImGui::Button("Save and Build") || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
+        choice = BuildUnsavedChoice::SaveAndBuild;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Build Saved Version")) {
+        choice = BuildUnsavedChoice::BuildSavedVersion;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        choice = BuildUnsavedChoice::Cancel;
+    }
+    if (choice) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+    if (choice) {
+        // After EndPopup: Save and Build may open a file dialog.
+        build_->answerUnsavedPrompt(*choice);
     }
 }
 

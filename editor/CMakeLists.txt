@@ -7,6 +7,8 @@ add_library(editor_core STATIC
     src/assistant_chat_context.cpp
     src/assistant_chat_services.cpp
     src/assistant_entry_points.cpp
+    src/build_controller.cpp
+    src/build_settings.cpp
     src/command.cpp
     src/console_model.cpp
     src/editor_session.cpp
@@ -15,9 +17,11 @@ add_library(editor_core STATIC
     src/entity_navigation.cpp
     src/game_view.cpp
     src/external_code_editor.cpp
+    src/game_build.cpp
     src/hierarchy_panel.cpp
     src/main_menu.cpp
     src/play_mode.cpp
+    src/process_launcher.cpp
     src/project_paths.cpp
     src/scene_state.cpp
     src/scene_view_camera.cpp
@@ -32,7 +36,7 @@ find_package(Threads REQUIRED)
 # An open project (DEC-80.1) keeps its aegis.project file as JSON; the loaded scene (US-15.1)
 # lives in an ECS World and is read and written with engine/scene.
 target_link_libraries(editor_core PUBLIC aegis::assistant engine::bridge engine::core engine::ecs
-                      engine::rendering engine::scene
+                      engine::game engine::rendering engine::scene
                       PRIVATE Threads::Threads nlohmann_json::nlohmann_json)
 engine_set_warnings(editor_core)
 
@@ -56,6 +60,9 @@ if(ENGINE_WITH_RAYLIB)
         nfd
     )
     engine_set_warnings(editor)
+    # Build copies the Aegis player next to the editor into the build's output folder (DEC-109.1),
+    # so building the editor builds the player too.
+    add_dependencies(editor player)
     # AI and Privacy's Test Connection reaches the AI service through the gRPC AgentBridge when
     # the build has it (US-33.5); otherwise it reports the service as unavailable.
     if(AEGIS_WITH_GRPC_BRIDGE)

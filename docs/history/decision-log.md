@@ -1770,3 +1770,23 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** this entry, the index, `requirements/changes/94.md`, `agents/state/current-status.md` (Rendering row), the handoff.
 - **Course documents affected (for humans):** SRS-A srs.fr.20.5 wording once the change file is applied.
 - **Supersedes / Related:** DEC-59.1, DEC-58.1, DEC-85.1, DEC-063; srs.fr.20.1 to 20.8, 4.10, 4.18, 4.26, 17.9, 22.58.
+
+### DEC-109.1 — US-28.1 builds a game as the prebuilt Aegis player plus a Data folder; build settings split between aegis.project and the per-user area
+- **Date:** 2026-12-01
+- **Status:** Accepted (item 1 decided by the human; items 2 to 7 carried by the US-28.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (item 1, decision card, 2026-12-01); the rest are the agent's choices, for review   **Recorded by:** claude-code/opus-5.5/us-28.1
+- **Human's words:** chose "Prebuilt Aegis player" on the card "Choose how Build makes the Windows game executable" (the other option was compiling a C++ project with CMake and MSVC on the user's PC), after asking whether a prebuilt player limits what can be built: it does not, since everything a scene uses is in the player and project code (US-2.7) would be a library the player loads.
+- **Context:** srs.fr.28.8 asks for "a Windows executable of the ticked scenes". No runtime host existed besides the Editor (DEC-048), and no story said how a build makes the executable or where build settings live.
+- **Decision:**
+  1. **Prebuilt player.** A new executable target `player` (`player/`, file `aegis_player`), built next to the editor, is the program every built game runs. Build copies it as `<Game>.exe` with `Data/game.json` and the ticked scenes; nothing is compiled. It runs the start scene with the same systems as Play mode and the project's Rendering settings (`docs/design/game-build.md`).
+  2. **`engine/game`** (target `engine::game`) holds what the Editor and the player share: `makeStandardTypes()` (the Editor's `makeEditorTypes()` now returns it), the Rendering settings JSON (moved out of `project_paths.cpp`, public nlohmann/json link) and the `game.json` manifest. `engine::currentExecutablePath()` is in `engine/core`.
+  3. **Package layout:** `<Game>.exe`, `Data/game.json`, `Data/<asset name>` per scene. The executable name is the project name with characters Windows refuses replaced by `_`.
+  4. **Where settings live:** the scene list and Development build in the `build` member of `aegis.project` (shared by the team); the output folder in `.aegis/user/build.json` (a path on one computer). Every change is written at once.
+  5. **Development build (srs.fr.28.5):** stats overlay (FPS, frame time, tick, entities) and log to the standard output, in a console window on Windows. Other builds have no log and no console window (`WIN32_EXECUTABLE`).
+  6. **Builds use the saved files (srs.fr.28.8)**; every ticked scene is loaded into a scratch World first, so a missing or damaged scene fails the build before anything is written. Save and Build saves the loaded scene (the Increment 1 set of srs.fr.15.24) and, when the save fails or is cancelled, keeps the question open.
+  7. **Project Temp folder:** `ProjectPaths::tempFolder()` is `<root>/Temp`, for the staging folder of US-28.3 and later recovery copies.
+- **Rationale:** the way Unity's Mono player, Godot's export templates and Unreal's Blueprint-only projects build: seconds per build, no compiler on the user's PC, and cancel/staging stay simple. A project scripts library (US-2.7) becomes one more copied file.
+- **Consequences:** the built game ships the whole engine; a project cannot change engine code. The player links the MSVC runtime dynamically like every target, so a PC without the Visual C++ Redistributable needs it (a static runtime would change every target; not done). Sprite images wait for EP-23. US-15.2 opens the dialog from the File menu; US-28.2 to 28.4 add the progress dialog, staging and put-back.
+- **Docs updated:** `design/game-build.md` (new), `guidelines/repository-structure.md`, `agents/state/current-status.md`, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none required; SDD sections on the build pipeline, when written, should describe the Aegis player.
+- **Supersedes / Related:** DEC-048, DEC-80.1, DEC-80.3, DEC-59.1, DEC-58.1, DEC-94.1; srs.fr.28.1 to 28.9.

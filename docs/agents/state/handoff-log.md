@@ -169,3 +169,19 @@
 - **Records:** DEC-94.1, HND-94.1.
 
 ---
+
+---
+
+### HND-109.1 — US-28.1: build settings and a basic build with the Aegis player
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-28.1
+- **Work:** #109 (US-28.1) on `feat/us-28.1-build-settings`, bottom of the US-28.x / US-15.2 stack
+- **Goal:** srs.fr.28.1 to 28.9.
+- **Result:** Done, awaiting review (DEC-109.1). `player/` (the Aegis player), `engine/game` (standard types, Rendering JSON, `game.json`), `BuildSettings` + storage, `planGameBuild`/`buildGame`, `BuildController`, the Build Settings window and the unsaved-changes question in `MainWindowView`, the folder picker, `SystemProcessLauncher`.
+- **Files changed:** `CMakeLists.txt`, `player/`, `engine/game/`, `engine/core` (`executable_path.*`), `engine/rendering-raylib` (`text_overlay_renderer.*`), `editor/` (`build_settings.*`, `game_build.*`, `build_controller.*`, `process_launcher.*`, `project_paths.*`, `editor_types.cpp`, `scene_file_dialogs.*`, `main_window_view.*`, `main.cpp`, CMake), tests (`build_*`, `game_build_test.cpp`, `game/game_manifest_test.cpp`), `design/game-build.md`, repository structure, current status, decision log and index.
+- **Verified:** Linux GCC 13 Debug with raylib and warnings as errors: build clean, all `engine_tests` pass (46 new). `tools/check_includes.py`: 0 violations.
+- **Not verified:** MSVC, Apple Clang (CI); the dialog by hand (it is opened from the File menu in US-15.2, which is stacked on this PR; the hand test is there).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-15.2 adds File ▸ Build Settings… / Build and Run; US-28.2 replaces the result toasts with the F-12 progress dialog.
+- **Traps:** `aegis_player` must sit next to the editor executable; a custom output folder for the editor breaks Build unless the player follows it.
+- **Records:** DEC-109.1, HND-109.1.

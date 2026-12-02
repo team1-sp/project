@@ -19,6 +19,8 @@ inline constexpr const char* projectFileName = "aegis.project";
 //   <root>/aegis.project   project ID, name and the Editor ID watermark (srs.fr.2.62)
 //   <root>/Assets/         the project's assets; the scene file pickers start here
 //   <root>/.aegis/user/    this user's settings, chats and recent scenes; ignored by git
+//   <root>/Temp/           files the Editor makes and throws away, such as a build's staging
+//                          folder (srs.fr.28.17); never needed to open the project (DEC-109.1)
 class ProjectPaths final : public aegis::assistant::UserProjectPaths {
 public:
     explicit ProjectPaths(std::filesystem::path root);
@@ -29,6 +31,8 @@ public:
     // This user's own area of the project, which holds a `.gitignore` of `*` so that git never
     // picks it up even when the project's own `.gitignore` forgets it.
     [[nodiscard]] std::filesystem::path userLocalArea() const override;
+    // The project's Temp folder (srs.fr.15.19, 28.17).
+    [[nodiscard]] std::filesystem::path tempFolder() const;
 
     // The name an asset of the project goes by: its path relative to the root, with forward
     // slashes ("Assets/Level1.scene"), or the full path for a file outside the project.
@@ -63,6 +67,11 @@ struct ProjectMetadataResult {
 // Members this build does not know are kept. Returns the reason on failure, empty on success.
 [[nodiscard]] std::string writeProjectMetadata(const std::filesystem::path& file,
                                                const ProjectMetadata& metadata);
+
+// Writes `text` to `file` through a temporary file in the same folder, so a failed write never
+// leaves half a file. Returns the reason on failure, empty on success.
+[[nodiscard]] std::string writeFileAtomically(const std::filesystem::path& file,
+                                              const std::string& text);
 
 // A new random project ID: 32 hexadecimal digits.
 [[nodiscard]] std::string makeProjectId();

@@ -38,11 +38,15 @@ add_executable(engine_tests
     unit/ecs/world_components_test.cpp
     unit/ecs/world_entities_test.cpp
     unit/ecs/world_hierarchy_test.cpp
+    unit/game/game_manifest_test.cpp
     unit/scene/editor_ids_test.cpp
     unit/scene/entity_copy_test.cpp
     unit/scene/scene_file_test.cpp
     unit/ecs/write_tracking_test.cpp
+    unit/editor/build_controller_test.cpp
+    unit/editor/build_settings_test.cpp
     unit/editor/entity_creation_test.cpp
+    unit/editor/game_build_test.cpp
     unit/editor/game_view_test.cpp
     unit/editor/hierarchy_panel_test.cpp
     unit/editor/main_menu_test.cpp
@@ -80,6 +84,7 @@ target_link_libraries(engine_tests PRIVATE
     aegis::assistant
     engine::core
     engine::ecs
+    engine::game
     engine::scene
     nlohmann_json::nlohmann_json
     engine::bridge
