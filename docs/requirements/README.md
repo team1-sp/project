@@ -11,6 +11,7 @@ Agents read this folder **on demand** ([reading tiers](../agents/README.md#readi
 | [conventions.md](conventions.md) | Id format, keywords, system names, screen codes, ticks and frames | 6.1 Conventions |
 | `functional/ep-<nn>-<slug>.md` | One epic: its statement, intro, stories and requirements | 6.1 group `srs.fr.<n>`, 6.3 epic table, 6.4 rows |
 | `non-functional/<name>.md` | One non-functional section (`srs.nfr.<n>.*`) | 7.1 to 7.6 |
+| [stories.md](stories.md) | Each story's points, milestone and GitHub issue (DEC-194.1) | 10.2 points (not generated yet) |
 | [changes/](changes/README.md)`<n>.md` | Pending changes from feature PRs, applied in one batch (DEC-153.1) | nothing until applied |
 
 An epic file looks like this (the order and the line shapes are fixed):
@@ -51,7 +52,25 @@ A story's heading is the subsection title in SRS 6.1; its acceptance criteria in
    - **Remove:** delete its two lines, and point any reference to it at the requirement that replaces it.
    - **Move:** move the two lines to the other epic file.
    - Then run `python tools/renumber_requirements.py`. It numbers every group in file order, rewrites every reference across the repository in one pass (code, tests, docs; not `docs/history/`, the handoff log or `docs/research/`), and adds the old → new table to [renumbering.md](renumbering.md). It refuses to run while a removed id is still referenced, and lists where. CI runs it with `--check`.
-5. Do not edit `team1-sp/docs`. Its Markdown and Word files are rebuilt from here only when a deliverable is submitted (S-3).
+5. **User stories change the same way** (DEC-194.2): `Add story at end of EP-<nn>`, `Reword story US-<x.y>` and `Remove story US-<x.y>` in a change file ([form](changes/README.md#user-stories)). Story ids are continuous too, as if a removed story never existed: a new story goes at the end of its epic, and after a removal `tools/renumber_requirements.py` gives the next stories their new numbers, rewrites every `US-<x.y>` reference (stories.md included) and logs the table in renumbering.md. A split is an added story whose `Moves:` line takes requirements from the old one. The renumbering refuses while a story whose id would change has a branch on origin.
+6. Do not edit `team1-sp/docs`. Its Markdown and Word files are rebuilt from here only when a deliverable is submitted (S-3).
+
+## User stories and GitHub
+
+This folder is the source of the backlog's story and epic issues (DEC-194.3). [stories.md](stories.md) links each story to its issue, and `tools/sync_stories.py` makes the issues match the files. It uses the REST API and no AI.
+
+| On GitHub | Comes from |
+| --- | --- |
+| Story issue title | `US-<x.y> <heading>`, or `US-<x.y> (in part) <heading>` when stories.md lists only some requirements |
+| Story issue body, top to the end of "Acceptance criteria" | the `**Story:**` line, epic, use cases and points, one checkbox per requirement. Ticked boxes stay ticked; everything below the list ("Work so far", notes) is kept |
+| `uc:UC-xx` labels, milestone, parent epic | the requirements' use cases, stories.md, the epic file |
+| Epic issue title, sentence, counts and "Later stories" | the epic file and stories.md (a later story is one without an issue, or covered in part) |
+| New story issue | a stories.md row with a milestone and Issue `new`; the sync prints the number, which the next change records |
+| Closing as not planned | an open story issue that no row names (its story was removed) |
+
+It never reopens an issue and never touches Projects board fields (status, sprint, assignee); the board's Auto-add workflow adds new issues. The **Story sync** workflow runs it with `--apply` after every push to `main` that changes this folder, since a merged PR is the human approval, and by hand from the Actions tab, to check (default) or apply. Locally: `python tools/sync_stories.py --check .`.
+
+Edit stories here, not on GitHub: a title or criterion changed on an issue is reported as a difference and put back by the next apply. Planning a later story (a milestone and `new` in stories.md) or changing points is a plain edit of stories.md in a PR; adding, rewording or removing a story is a change file.
 
 ## How the docs repository uses this folder
 
@@ -61,7 +80,7 @@ A story's heading is the subsection title in SRS 6.1; its acceptance criteria in
 
 A deliverable update made in `team1-sp/docs` (for example the SRS V2 from meeting notes) may change requirements. Ownership does not move: the change comes here as an ordinary pull request (DEC-152.4).
 
-1. In the docs repository, the SRS regions are edited with the same rules (placeholders for new requirements, deleted lines for removed ones).
+1. In the docs repository, the SRS regions are edited with the same rules (placeholders for new requirements, deleted lines for removed ones, and for stories a `US-<n>.new` heading at the end of its epic or a deleted story; DEC-194.4).
 2. Its `tools/propose_to_project.py` rebuilds these files from the edited regions on a branch `docs/<n>-…` (`<n>` = the coming PR number), runs `tools/renumber_requirements.py` and `tools/check_requirements.py`, writes `DEC-<n>.1` (who decided, the source, every added, removed and reworded id), its index row and `HND-<n>.1`, and commits. It refuses when these files changed after the docs repository's last sync.
 3. The branch is pushed and opened as a draft `no-issue` PR with `tools/open_pr.py`, like any docs PR: same branch pattern, CI, review and squash merge by a human. On a member's computer the push waits for the member's approval (DEC-058).
 4. After the merge, the docs repository syncs again and gets the final ids.
@@ -73,3 +92,4 @@ No special rule applies to these PRs; review them like any requirement change.
 | Date | Change | Author |
 | --- | --- | --- |
 | 2026-11-24 | Created from SRS 6.1, 6.3, 6.4 and 7.1 to 7.6 (DEC-152.2) | claude-code/opus-5.5/6r0a |
+| 2026-12-02 | Story index, story changes with continuous story ids, story sync with GitHub (DEC-194.1 to DEC-194.4) | claude-code/opus-5.5/osc3de |

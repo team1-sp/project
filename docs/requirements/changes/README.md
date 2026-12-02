@@ -40,7 +40,41 @@ References: srs.fr.0.5
 | `Remove <id>` | `References: <replacing id>` (every reference is pointed there) or `References: none` (the apply refuses while anything still cites it). |
 | `Move <id> after <id>` | none; it takes the number of its new place. |
 
-Code, tests and docs cite a new requirement as `RC-<n>.<k>` until it is applied. User stories are not added or removed here: that is a backlog change for a human (playbook, "Not covered").
+Code, tests and docs cite a new requirement as `RC-<n>.<k>` until it is applied.
+
+## User stories
+
+Stories change in the same file (DEC-194.2). Story ids stay continuous: a new story goes at the end of its epic, and removing one renumbers the stories after it (and every `US-<x.y>` reference) when the file is applied. A story change is a backlog decision a human makes, so its `DEC` quotes them.
+
+```markdown
+## Add story at end of EP-00
+Title: Shortcut cheat sheet
+Story: As a game developer, I want a list of every shortcut, so that I learn them.
+Screens: F-14
+Points: 2
+Milestone: Increment 2
+Moves: srs.fr.0.40, srs.fr.0.41
+- **RC-171.4** The Editor shall ...
+  - Use cases: UC-02; Initial Plan: —
+
+## Reword story US-0.5
+Title: First steps in an empty project
+Points: 3
+
+## Remove story US-0.6
+References: US-0.5
+
+## Move srs.fr.0.12 to end of US-0.4
+```
+
+(`EP-00`, `US-0.*` and `srs.fr.0.*` are example ids.)
+
+| Change | Lines under the heading |
+| --- | --- |
+| `Add story at end of EP-<nn>` | `Title:`, `Story:` (the "As a …, I want …, so that …" sentence) and `Points:`; optional `Screens:`, `Milestone:` (the issue is then created by the story sync) and `Moves:` (existing requirements of the same epic that move into it, in order); then its new requirements as for `Add`. It needs at least one requirement. A **split** is an added story with `Moves:`. |
+| `Reword story US-<x.y>` | Any of `Title:`, `Story:`, `Screens:` (`none` removes them), `Points:`, `Milestone:`. |
+| `Remove story US-<x.y>` | `References: <replacing story>` or `References: none`. Its requirements must be moved or removed by change files first; it is removed after every other change. Its issue is closed as not planned by the story sync. |
+| `Move <id> to end of US-<x.y>` | none; moves a requirement between stories. |
 
 ## Applying
 
@@ -51,4 +85,4 @@ python tools/apply_requirement_changes.py      # applies every file here in numb
 python tools/check_requirements.py .
 ```
 
-It applies the files, points references to removed requirements at their replacements, turns every `RC-` id into its final `srs.fr` or `srs.nfr` id across the repository, renumbers every group 1..n, adds the old → new table to [renumbering.md](../renumbering.md) and deletes the applied files. Nothing is written when a check fails. CI runs `--check` on every pull request: each file must apply cleanly and every cited `RC-` id must have a pending file.
+It applies the files, points references to removed requirements and stories at their replacements, turns every `RC-` id into its final `srs.fr` or `srs.nfr` id across the repository, renumbers every group 1..n, adds the old → new table to [renumbering.md](../renumbering.md) and deletes the applied files. Nothing is written when a check fails. CI runs `--check` on every pull request: each file must apply cleanly and every cited `RC-` id must have a pending file.

@@ -1790,3 +1790,63 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/game-build.md` (new), `guidelines/repository-structure.md`, `agents/state/current-status.md`, this entry, the index, the handoff.
 - **Course documents affected (for humans):** none required; SDD sections on the build pipeline, when written, should describe the Aegis player.
 - **Supersedes / Related:** DEC-048, DEC-80.1, DEC-80.3, DEC-59.1, DEC-58.1, DEC-94.1; srs.fr.28.1 to 28.9.
+
+### DEC-194.1 — A story index in docs/requirements links each story to its points, milestone and issue
+- **Date:** 2026-12-02
+- **Status:** Accepted (decided in the conversation; details carried by PR #194, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (in the conversation "Define user story change and GitHub sync workflow", 2026-12-02); the reviewer of PR #194   **Recorded by:** claude-code/opus-5.5/osc3de
+- **Human's words:** "do you think we should also define the workflow for user story changes and github sync?"; later "Auto+manual works fine."
+- **Context:** the epic files hold each story's heading, sentence and requirements, but not its story points, milestone or GitHub issue. The issue titles differ from the headings, so a sync cannot match them by title.
+- **Decision:** `docs/requirements/stories.md` has one row per story, in epic-file order: `| Story | Points | Milestone | Issue | Requirements |`. Issue is `#<n>`, `new` (the sync creates it) or `—`; Requirements is `all` or the ids an "(in part)" issue covers. It was seeded from the issues on 2026-12-02: 291 stories, 745 points, 50 issues (US-15.2 in part, #125). `check_requirements.py` checks it; `renumber_requirements.py` rewrites its story ids.
+- **Rationale:** the epic files keep the exact shape the docs repository reads; the issue link survives renumbering because it is keyed by the story id the renumbering rewrites.
+- **Consequences:** planning a later story or changing points is an edit of this table in a PR. SRS 10.2 points could later be generated from it (docs-repository follow-up).
+- **Docs updated:** `requirements/README.md`, `requirements/stories.md` (new), `tools/check_requirements.py`.
+- **Course documents affected (for humans):** none.
+- **Revisit when:** a story needs more than one issue.
+- **Supersedes / Related:** DEC-152.2, DEC-194.2, DEC-194.3.
+
+### DEC-194.2 — User stories change through change files, and story ids stay continuous
+- **Date:** 2026-12-02
+- **Status:** Accepted (decided in the conversation; details carried by PR #194, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (in the conversation "Define user story change and GitHub sync workflow", 2026-12-02); the reviewer of PR #194   **Recorded by:** claude-code/opus-5.5/osc3de
+- **Human's words:** "If possible I would want it to remain continous, as if removed stories never have existed."
+- **Context:** the playbook listed adding, removing and splitting stories as "Not covered"; story ids were never renumbered.
+- **Decision:**
+  1. A change file (`docs/requirements/changes/<n>.md`, DEC-153.1) may also hold `## Add story at end of EP-<nn>` (Title:, Story:, Points:, optional Screens:, Milestone:, Moves:, then `RC-` requirements), `## Reword story US-<x.y>` (any of Title:, Story:, Screens:, Points:, Milestone:), `## Remove story US-<x.y>` (`References: <story>|none`; its requirements are moved or removed first; applied after every other change) and `## Move <id> to end of US-<x.y>`. A split is an added story whose `Moves:` takes requirements from the old one. Story changes are backlog decisions a human makes.
+  2. Story ids are continuous in each epic: a new story is appended, and after a removal `tools/renumber_requirements.py` numbers the `## US-` headings 1..n, rewrites every `US-<x.y>` reference outside history (stories.md included) and logs the table in `renumbering.md`. A placeholder heading is `US-<n>.new…`.
+  3. The renumbering refuses while a story whose id would change has a branch on origin (`<type>/us-<x.y>-…`, found with `git ls-remote`), because the Issue start workflow finds the issue from the branch name, and while that story's row is `new`. `--no-branch-check` skips the branch check when origin cannot be reached.
+- **Rationale:** one way to change the backlog, with the same review, and the SRS shows no gaps.
+- **Consequences:** merged branch names and commit messages keep a renumbered story's old id; renumbering.md maps it. Tested on a copy: removing US-14.4 renumbered US-14.5 and US-14.6, rewrote references and the index, and both checks passed; a branch on a shifted story stopped it.
+- **Docs updated:** `requirements/README.md`, `requirements/changes/README.md`, `agents/playbooks/change-requirements.md`, `tools/apply_requirement_changes.py`, `tools/renumber_requirements.py`, `tools/tests/test_story_tools.py` (new), `.github/workflows/ci.yml`.
+- **Course documents affected (for humans):** SRS 6.1, 6.3 and 6.4 after a story change, through the docs sync.
+- **Revisit when:** a story has to move to another epic (not supported).
+- **Supersedes / Related:** refines DEC-152.3 and DEC-153.1; DEC-194.1, DEC-194.3.
+
+### DEC-194.3 — A script makes the story and epic issues match docs/requirements, after every merge and by hand
+- **Date:** 2026-12-02
+- **Status:** Accepted (decided in the conversation; details carried by PR #194, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (in the conversation "Define user story change and GitHub sync workflow", 2026-12-02); the reviewer of PR #194   **Recorded by:** claude-code/opus-5.5/osc3de
+- **Human's words:** "Then issue title's can be changes. I would have prefered current wording because it offers more explanation but sync is more important." Then chose "Keep headings, rename issues" on the question "Copy the 50 issue titles into the story headings once, then sync?". "Auto+manual works fine."
+- **Context:** the issues (#41 to #125) were made from the SRS on 2026-11-11 and nothing kept them current; a requirement apply renumbers ids, so their checklists drift.
+- **Decision:**
+  1. `tools/sync_stories.py` (REST through `gh api`, no AI) sets each story issue's title to `US-<x.y> <heading>` (`(in part)` when stories.md lists some requirements), rewrites its body from the top to the end of the acceptance criteria (story sentence, epic, use cases, points, one checkbox per requirement; a ticked box stays ticked while its id or wording stays), keeps everything below, sets the `uc:` labels, milestone and parent epic, and closes an open story issue no row names as not planned. Each epic issue gets its title, sentence, counts line and "Later stories" list. A row with `new` gets an issue under its epic (the epic's `area:` labels); the number is printed and recorded in the next change.
+  2. The files are the source: the headings stay and the 50 issue titles are renamed on the first run. Edits made on GitHub are reported and put back. Closed issues are never reopened; Projects board fields are never touched.
+  3. The `Story sync` workflow runs `--apply` on every push to main that changes `docs/requirements/` and can be run by hand to check (default) or apply. Changes from the docs repository reach GitHub the same way, after their PR merges (DEC-152.4).
+- **Rationale:** a merged PR is the human approval; one direction of truth avoids two places to edit.
+- **Consequences:** the first run renames 49 story issues, rewrites 8 story bodies and the 36 epic bodies (the "Later stories" lines use the headings). Four issues (#41, #58, #59, #85) already say "windowed mode" from pending `changes/160.md`; the sync puts the files' wording back until that change is applied.
+- **Docs updated:** `requirements/README.md`, `agents/playbooks/change-requirements.md`, `tools/sync_stories.py` (new), `.github/workflows/story-sync.yml` (new).
+- **Course documents affected (for humans):** none.
+- **Revisit when:** the board needs fields set from the files (needs GraphQL, which cloud sessions cannot use).
+- **Supersedes / Related:** DEC-050 (issues built from the SRS), DEC-062 (epic close reads "Later stories"), DEC-194.1, DEC-194.2.
+
+### DEC-194.4 — Stories may be added and removed from the docs repository too
+- **Date:** 2026-12-02
+- **Status:** Accepted (decided in the conversation; binding once a human merges PR #194 and applies the docs-repository patch, DEC-052)
+- **Decided by:** Işık Dönger (in the conversation "Define user story change and GitHub sync workflow", 2026-12-02)   **Recorded by:** claude-code/opus-5.5/osc3de
+- **Human's words:** to "If you want story adds and removals to start there too, I'd write an updated patch for the docs repo's script": "That would be nice."
+- **Context:** DEC-152.4 let the docs repository reword stories but not add or remove them.
+- **Decision:** in the docs repository's SRS regions, a story is added as a 6.1 subsection at the end of its group with a `US-<n>.new` row in 6.3, and removed by deleting its subsection and 6.3 row after its requirements are moved or removed. `tools/propose_to_project.py` carries the change back in its usual project PR, adds or deletes the stories.md row (new stories get points from a `Points:` note, default 1, and no issue) and runs the renumbering. The patch is handed over; agents still do not edit `team1-sp/docs`.
+- **Consequences:** the docs-side change reaches GitHub through the story sync after the project PR merges.
+- **Docs updated:** `requirements/README.md`; docs repository `AGENTS.md` and `tools/propose_to_project.py` (patch).
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** extends DEC-152.4; DEC-194.2.

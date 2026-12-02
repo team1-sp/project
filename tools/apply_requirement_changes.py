@@ -31,8 +31,21 @@ A change file (see docs/requirements/changes/README.md for the full form):
     ## Reword srs.fr.2.17          (the new lines follow, with the requirement's own id)
     ## Remove srs.fr.3.4           (then `References: srs.fr.3.5` or `References: none`)
     ## Move srs.fr.5.2 after srs.fr.7.3
+    ## Move srs.fr.5.2 to end of US-7.3
 
-Usage: python tools/apply_requirement_changes.py [--check] [repo root]
+User stories change in the same files (DEC-194.2). Story ids stay continuous like requirement ids:
+a new story goes at the end of its epic, and removing one gives the next stories its number
+(tools/renumber_requirements.py renumbers them and docs/requirements/stories.md):
+
+    ## Add story at end of EP-14         (then Title:, Story:, optional Screens:, Points:,
+                                          optional Milestone:, optional Moves: <ids>, and RC lines)
+    ## Reword story US-14.3              (any of Title:, Story:, Screens: (or none), Points:, Milestone:)
+    ## Remove story US-14.7              (then `References: US-14.3` or `References: none`; its
+                                          requirements must be moved or removed in a change file)
+
+A split is an Add story whose `Moves:` takes requirements out of the old story.
+
+Usage: python tools/apply_requirement_changes.py [--check] [--no-branch-check] [repo root]
 """
 import pathlib
 import re
@@ -50,6 +63,15 @@ OP = re.compile(rf"^## (?:(Add) (?:after ({ANY_ID})|at end of (US-\d+\.\d+|non-f
 ENTRY = re.compile(rf"^(?:- \*\*|\| )({ANY_ID})(?:\*\* | \|)")
 MAP = re.compile(r"^  - Use cases: ")
 REFS = re.compile(rf"^References: (none|{ANY_ID})\s*$")
+STORY_OP = re.compile(r"^## (?:(Add) story at end of EP-(\d+)|(Reword) story (US-\d+\.\d+)|(Remove) story (US-\d+\.\d+)"
+                      r"|(Move) (srs\.fr\.\d+\.\w+) to end of (US-\d+\.\d+))\s*$")
+STORY_REFS = re.compile(r"^References: (none|US-\d+\.\d+)\s*$")
+FIELD = re.compile(r"^(Title|Story|Screens|Points|Milestone|Moves): (\S.*?)\s*$")
+STORY_FIELDS = {"add": {"Title", "Story", "Screens", "Points", "Milestone", "Moves"},
+                "reword": {"Title", "Story", "Screens", "Points", "Milestone"}}
+STORY_ID = re.compile(r"\bUS-\d+\.\d+\b")
+INDEX = f"{renumber.REQ}/stories.md"
+ROW = re.compile(r"^\| (US-\d+\.\w+) \| ")
 SKIP = renumber.SKIP + (f"{CHANGES}/README.md",)
 
 
@@ -70,7 +92,19 @@ def parse(path):
     ops, current = [], None
     for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
         where = f"{path.name}:{number}"
-        if line.startswith("## "):
+        if line.startswith("## ") and STORY_OP.match(line):
+            g = STORY_OP.match(line).groups()
+            if g[0]:
+                current = {"op": "add_story", "epic": int(g[1]), "k": sum(o["op"] == "add_story" for o in ops) + 1}
+            elif g[2]:
+                current = {"op": "reword_story", "id": g[3]}
+            elif g[4]:
+                current = {"op": "remove_story", "id": g[5], "refs": None}
+            else:
+                current = {"op": "move", "id": g[7], "after": None, "end": g[8]}
+            current.update(lines=[], fields={}, where=where)
+            ops.append(current)
+        elif line.startswith("## "):
             m = OP.match(line)
             if not m:
                 raise Error(f"{where}: unknown heading {line!r} (Add after / Add at end of / Reword / "
@@ -88,6 +122,20 @@ def parse(path):
             ops.append(current)
         elif current is None or not line.strip():
             continue
+        elif current["op"] == "remove_story":
+            m = STORY_REFS.match(line)
+            if not m:
+                raise Error(f"{where}: after Remove story write 'References: <replacing story>' or 'References: none'")
+            current["refs"] = m.group(1)
+        elif current["op"] in ("add_story", "reword_story") and FIELD.match(line):
+            name, value = FIELD.match(line).groups()
+            if name not in STORY_FIELDS["add" if current["op"] == "add_story" else "reword"]:
+                raise Error(f"{where}: {name}: does not belong under this heading")
+            if name == "Points" and not value.isdigit():
+                raise Error(f"{where}: Points: takes a whole number")
+            current["fields"][name] = value
+        elif current["op"] == "reword_story":
+            raise Error(f"{where}: Reword story takes only Title:, Story:, Screens:, Points: and Milestone: lines")
         elif current["op"] == "remove":
             m = REFS.match(line)
             if not m:
@@ -98,6 +146,25 @@ def parse(path):
         else:
             current["lines"].append(line)
     for op in ops:
+        if op["op"] == "remove_story" and op["refs"] is None:
+            raise Error(f"{op['where']}: Remove story needs 'References: <replacing story>' or 'References: none'")
+        if op["op"] == "add_story":
+            missing = {"Title", "Story", "Points"} - set(op["fields"])
+            if missing:
+                raise Error(f"{op['where']}: Add story needs {', '.join(sorted(missing))}:")
+            if not op["fields"]["Story"].startswith("As a"):
+                raise Error(f"{op['where']}: Story: is the user story sentence, 'As a ..., I want ..., so that ...'")
+            op["moves"] = [x.strip() for x in op["fields"].get("Moves", "").split(",") if x.strip()]
+            op["op_lines"] = op["lines"]
+            ids = [e.group(1) for e in map(ENTRY.match, op["lines"]) if e]
+            for rid in ids:
+                if not re.fullmatch(rf"RC-{path.stem}\.\d+", rid):
+                    raise Error(f"{op['where']}: a new requirement is written RC-{path.stem}.<k>, not {rid}")
+            if not ids and not op["moves"]:
+                raise Error(f"{op['where']}: a story needs requirements: RC lines or Moves:")
+            op["ids"] = ids
+        if op["op"] == "reword_story" and not op["fields"]:
+            raise Error(f"{op['where']}: Reword story needs at least one of Title:, Story:, Screens:, Points:, Milestone:")
         if op["op"] == "remove" and op["refs"] is None:
             raise Error(f"{op['where']}: Remove needs 'References: <replacing id>' or 'References: none'")
         if op["op"] in ("add", "reword"):
@@ -123,6 +190,8 @@ class Requirements:
         for path in sorted((root / renumber.REQ / "functional").glob("ep-*.md")) + sorted(
                 (root / renumber.REQ / "non-functional").glob("*.md")):
             self.files[path.relative_to(root).as_posix()] = path.read_text(encoding="utf-8").split("\n")
+        index = root / INDEX
+        self.index = index.read_text(encoding="utf-8").split("\n") if index.exists() else None
 
     def find(self, rid):
         """(file, first line, number of lines) of a requirement or change id."""
@@ -146,6 +215,35 @@ class Requirements:
                     return rel, j
         raise Error(f"{story} is not a story heading in the requirement files")
 
+    def story_block(self, story):
+        """(file, heading line, end line) of a story; the end excludes trailing blank lines."""
+        rel, end = self.story_end(story)
+        lines = self.files[rel]
+        start = next(i for i, x in enumerate(lines) if x.startswith(f"## {story} "))
+        return rel, start, end
+
+    def epic_file(self, epic):
+        for rel, lines in self.files.items():
+            if f"epic: EP-{epic:02d}" in lines[:6]:
+                return rel
+        raise Error(f"EP-{epic:02d} has no epic file")
+
+    def row(self, story):
+        if self.index is None:
+            raise Error(f"{INDEX} is missing")
+        for i, line in enumerate(self.index):
+            m = ROW.match(line)
+            if m and m.group(1) == story:
+                return i
+        raise Error(f"{story} has no row in {INDEX}")
+
+    def set_cell(self, story, column, value):
+        """column: 1 Points, 2 Milestone, 3 Issue, 4 Requirements."""
+        i = self.row(story)
+        cells = self.index[i].strip("|").split("|")
+        cells[column] = f" {value} "
+        self.index[i] = "|" + "|".join(cells) + "|"
+
     def file_end(self, rel_name):
         rel = f"{renumber.REQ}/{rel_name}"
         if rel not in self.files:
@@ -167,14 +265,87 @@ class Requirements:
         return f"srs.nfr.{m.group(1)}"
 
 
+def reword_story(req, op):
+    rel, start, end = req.story_block(op["id"])
+    lines, fields = req.files[rel], op["fields"]
+    if "Title" in fields:
+        lines[start] = f"## {op['id']} {fields['Title']}"
+    for i in range(start + 1, end):
+        if "Story" in fields and lines[i].startswith("**Story:** "):
+            lines[i] = f"**Story:** {fields['Story']}"
+    if "Screens" in fields:
+        at = next((i for i in range(start + 1, end) if lines[i].startswith("*Screens: ")), None)
+        if at is not None and fields["Screens"] == "none":
+            del lines[at:at + 2]
+        elif at is not None:
+            lines[at] = f"*Screens: {fields['Screens']}*"
+        elif fields["Screens"] != "none":
+            story = next(i for i in range(start + 1, end) if lines[i].startswith("**Story:** "))
+            lines[story + 1:story + 1] = ["", f"*Screens: {fields['Screens']}*"]
+    if "Points" in fields:
+        req.set_cell(op["id"], 1, fields["Points"])
+    if "Milestone" in fields:
+        req.set_cell(op["id"], 2, fields["Milestone"])
+
+
+def add_story(req, op, stem, rc_place, touched, where):
+    """Append a story with a placeholder id (US-<n>.new<file><k>) to its epic and to the index."""
+    rel = req.epic_file(op["epic"])
+    group = req.group_of(rel)
+    story = f"US-{op['epic']}.new{stem}{op['k']}"
+    fields = op["fields"]
+    block = [f"## {story} {fields['Title']}", "", f"**Story:** {fields['Story']}", ""]
+    if fields.get("Screens", "none") != "none":
+        block += [f"*Screens: {fields['Screens']}*", ""]
+    block += list(op["lines"])
+    for rid in op["ids"]:
+        if rid in rc_place:
+            raise Error(f"{rid} is added twice")
+        rc_place[rid] = f"{group}.rc{rid[3:].replace('.', 'x')}"
+    for rid in op["moves"]:
+        if rid in touched:
+            raise Error(f"{rid} is already changed by {touched[rid]}")
+        touched[rid] = where
+        frel, i, n = req.find(rid)
+        if frel != rel:
+            raise Error(f"Moves: {rid} is in another epic; a requirement moves only between stories of one epic")
+        block += req.files[frel][i:i + n]
+        del req.files[frel][i:i + n]
+    lines = req.files[rel]
+    end = len(lines)
+    while end > 0 and not lines[end - 1].strip():
+        end -= 1
+    lines[end:] = [""] + block + [""]
+    if req.index is None:
+        raise Error(f"{INDEX} is missing")
+    last = max(i for i, x in enumerate(req.index) if ROW.match(x) and ROW.match(x).group(1).startswith(f"US-{op['epic']}."))
+    milestone = fields.get("Milestone", "—")
+    issue = "new" if milestone != "—" else "—"
+    req.index.insert(last + 1, f"| {story} | {fields['Points']} | {milestone} | {issue} | all |")
+
+
 def plan_and_apply(root, files):
     """Apply every change in memory. Return (requirement files, rc -> placeholder, removed -> repl)."""
     req = Requirements(root)
     touched, rc_place, removed = {}, {}, {}
+    story_removals = []
     for path in files:
         for op in parse(path):
             where = op["where"]
             try:
+                if op["op"] in ("reword_story", "remove_story"):
+                    if op["id"] in touched:
+                        raise Error(f"{op['id']} is already changed by {touched[op['id']]}")
+                    touched[op["id"]] = where
+                    if op["op"] == "remove_story":
+                        req.story_block(op["id"])
+                        story_removals.append(op)
+                    else:
+                        reword_story(req, op)
+                    continue
+                if op["op"] == "add_story":
+                    add_story(req, op, path.stem, rc_place, touched, where)
+                    continue
                 if op["op"] in ("reword", "remove", "move"):
                     if op["id"] in touched:
                         raise Error(f"{op['id']} is already changed by {touched[op['id']]}")
@@ -196,7 +367,9 @@ def plan_and_apply(root, files):
                         del req.files[rel][i:i + n]
                     else:
                         block = list(op["lines"])
-                    if op.get("after"):
+                    if op["op"] == "move" and op.get("end"):
+                        rel, at = req.story_end(op["end"])
+                    elif op.get("after"):
                         rel, i, n = req.find(op["after"])
                         at = i + n
                     elif op["end"].startswith("US-"):
@@ -212,6 +385,23 @@ def plan_and_apply(root, files):
                     req.files[rel][at:at] = block
             except Error as exc:
                 raise Error(f"{where}: {exc}") from None
+    # Stories are removed last, once the change files have moved or removed their requirements.
+    removed_stories = {}
+    for op in story_removals:
+        rel, start, end = req.story_block(op["id"])
+        left = [ENTRY.match(x).group(1) for x in req.files[rel][start:end] if ENTRY.match(x)]
+        if left:
+            raise Error(f"{op['where']}: {op['id']} still has {', '.join(left)}; move or remove them first")
+        lines = req.files[rel]
+        while end < len(lines) and not lines[end].strip():
+            end += 1
+        del lines[start:end]
+        del req.index[req.row(op["id"])]
+        removed_stories[op["id"]] = op["refs"]
+    for old, repl in removed_stories.items():
+        if repl in removed_stories:
+            raise Error(f"{old} is replaced by {repl}, which is removed too")
+    removed.update(removed_stories)
     # The new lines carry their change ids; give them placeholders of their group.
     for rel, lines in req.files.items():
         req.files[rel] = [RC.sub(lambda m: rc_place.get(m.group(0), m.group(0)), x)
@@ -239,7 +429,7 @@ def rc_citations(root, defined):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     check = "--check" in argv
-    rest = [a for a in argv if a != "--check"]
+    rest = [a for a in argv if not a.startswith("--")]
     root = pathlib.Path(rest[0] if rest else ".").resolve()
     files = pending(root)
     try:
@@ -275,15 +465,17 @@ def main(argv=None):
 
     swap = dict(rc_place)
     swap.update({old: (rc_place.get(repl, repl)) for old, repl in removed.items() if repl != "none"})
-    pattern = re.compile(r"\bRC-\d+\.\d+\b|\bsrs\.n?fr\.\d+\.\w+\b")
+    pattern = re.compile(r"\bRC-\d+\.\d+\b|\bsrs\.n?fr\.\d+\.\w+\b|\bUS-\d+\.\d+\b")
 
     def fix(text):
         return pattern.sub(lambda m: swap.get(m.group(0), m.group(0)), text)
 
     for rel, lines in req.files.items():
         write(rel, fix("\n".join(lines)))
+    if req.index is not None:
+        write(INDEX, fix("\n".join(req.index)))
     for rel in renumber.tracked(root):
-        if rel.startswith(SKIP) or rel in req.files:
+        if rel.startswith(SKIP) or rel in req.files or rel == INDEX:
             continue
         text = (root / rel).read_text(encoding="utf-8", errors="surrogateescape")
         new = fix(text)
@@ -292,7 +484,7 @@ def main(argv=None):
     change_texts = {p: p.read_text(encoding="utf-8") for p in files}
     for p in files:
         p.unlink()
-    if renumber.main([str(root)]) != 0:
+    if renumber.main([str(root)] + [a for a in argv if a == "--no-branch-check"]) != 0:
         for rel, text in originals.items():
             (root / rel).write_text(text, encoding="utf-8", errors="surrogateescape")
         for p, text in change_texts.items():

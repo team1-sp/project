@@ -40,6 +40,8 @@ jobs:
               - 'tools/check_requirements.py'
               - 'tools/renumber_requirements.py'
               - 'tools/apply_requirement_changes.py'
+              - 'tools/sync_stories.py'
+              - 'tools/tests/**'
               - '**/*.{c,cpp,h,hpp,py,proto}'
             cpp:
               - '**/*.{c,cc,cpp,cxx,h,hh,hpp,hxx,inl}'
@@ -121,6 +123,8 @@ jobs:
         run: python3 tools/renumber_requirements.py --check .
       - name: Pending requirement changes apply cleanly and every RC- id is defined (DEC-153.1)
         run: python3 tools/apply_requirement_changes.py --check .
+      - name: Story change, renumber and sync tools work on a copy (DEC-194.2, DEC-194.3)
+        run: python3 -m unittest discover -s tools/tests
       - name: Agent boot files stay under their size budget (DEC-152.1)
         run: python3 tools/check_boot.py .
       - name: Record ids are unique and new ones use the PR's number (DEC-055, DEC-148.1)

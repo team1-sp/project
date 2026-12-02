@@ -18,7 +18,12 @@ Create or extend `docs/requirements/changes/<n>.md` (`<n>` = the issue your PR c
 | **Add** | `## Add after <id>` or `## Add at end of US-<x.y>` (or `non-functional/<file>.md`) | the requirement line with id `RC-<n>.<k>`, plus its `Use cases` line |
 | **Edit** | `## Reword <id>` | the requirement line with its own id and the new text |
 | **Remove** | `## Remove <id>` | `References: <replacing id>` or `References: none` |
-| **Move** | `## Move <id> after <id>` | none |
+| **Move** | `## Move <id> after <id>` or `## Move <id> to end of US-<x.y>` | none |
+| **Add a story** | `## Add story at end of EP-<nn>` | `Title:`, `Story:`, `Points:`, optional `Screens:`, `Milestone:`, `Moves:`, then its `RC-` requirements |
+| **Edit a story** | `## Reword story US-<x.y>` | any of `Title:`, `Story:`, `Screens:`, `Points:`, `Milestone:` |
+| **Remove a story** | `## Remove story US-<x.y>` | `References: <replacing story>` or `References: none`; move or remove its requirements first |
+
+Stories are a backlog decision: change one only when a human asked for it in the conversation, and quote them in the `DEC` (DEC-194.2). A split is `Add story` with `Moves:`.
 
 In your code, tests and docs, cite a new requirement as `RC-<n>.<k>`; existing ones by their current id. Then:
 
@@ -45,6 +50,8 @@ If your branch was open during an apply, merge `main`: CI then fails on any `RC-
 
 A PR made by `tools/propose_to_project.py` in `team1-sp/docs` (branch `docs/<n>-…`, `DEC-<n>.1` "Decided by" a meeting or member) edits the requirement files directly and renumbers, like an apply PR; `tools/renumber_requirements.py` also rewrites the ids inside pending change files, so they stay valid. Review it like any requirement change; if CI fails, fix it on that branch ([requirements README](../../requirements/README.md#changes-that-start-in-the-docs-repository), DEC-152.4).
 
-## Not covered
+## Stories and their issues
 
-User stories (`## US-x.y`) are not renumbered: they name GitHub issues and branches. Adding, removing or splitting a story is a backlog change: ask the human first ([record-decision.md](record-decision.md)).
+Story ids are continuous like requirement ids (DEC-194.2): removing a story gives the next stories of its epic a new number when the change is applied, and `tools/renumber_requirements.py` rewrites every `US-<x.y>` reference. It refuses while one of those stories has a branch on origin; merge or rename that branch first.
+
+Never edit a story or epic issue's title, story line or acceptance criteria on GitHub: [stories.md](../../requirements/stories.md) and the epic files are the source, and the **Story sync** workflow rewrites the issues after the merge (DEC-194.3). To see what it would change: `python tools/sync_stories.py --check .`. When the sync creates an issue for a row marked `new`, record its number in stories.md in your next PR.

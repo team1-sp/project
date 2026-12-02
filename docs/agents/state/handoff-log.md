@@ -185,3 +185,19 @@
 - **Next:** US-15.2 adds File ▸ Build Settings… / Build and Run; US-28.2 replaces the result toasts with the F-12 progress dialog.
 - **Traps:** `aegis_player` must sit next to the editor executable; a custom output folder for the editor breaks Build unless the player follows it.
 - **Records:** DEC-109.1, HND-109.1.
+
+---
+
+### HND-194.1 — User story changes and the story sync with GitHub
+- **Date:** 2026-12-02
+- **Agent:** claude-code/opus-5.5/osc3de
+- **Work:** PR #194 (no issue), branch `ci/194-story-sync`
+- **Goal:** a workflow for adding, rewording, removing and splitting stories, and keeping the GitHub issues in step with `docs/requirements/` (DEC-194.1 to DEC-194.4).
+- **Result:** Done, awaiting review. `requirements/stories.md` (story index, seeded from the issues), story operations in change files, continuous story ids in `renumber_requirements.py` with a branch guard, `tools/sync_stories.py` and the `Story sync` workflow, 10 tests in `tools/tests/`.
+- **Files changed:** `tools/{apply_requirement_changes,renumber_requirements,check_requirements,sync_stories}.py`, `tools/tests/test_story_tools.py`, `.github/workflows/{ci,story-sync}.yml`, `docs/requirements/{README,stories}.md`, `docs/requirements/changes/README.md`, `docs/agents/playbooks/change-requirements.md`, decision log and index, this log.
+- **Verified:** `python3 -m unittest discover -s tools/tests` 10/10; `check_requirements.py`, `renumber_requirements.py --check`, `apply_requirement_changes.py --check`, `check_md_links.py` pass. `sync_stories.py --check` against the real issues lists 93 differences: 49 story titles, 8 story bodies and 36 epic bodies; labels, milestones and parents already match.
+- **Not verified:** `--apply` (it runs after the merge); creating an issue for a `new` row and closing a removed story's issue against GitHub.
+- **Repo state:** pushed; draft PR.
+- **Next:** the user applies the docs-repository patch for DEC-194.4. After the first sync, check a renamed issue and an epic's "Later stories".
+- **Traps:** the sync puts back issue text edited on GitHub. A removed story's id is reused by the next story, so never cite a story id in history without its date.
+- **Records:** DEC-194.1 to DEC-194.4, HND-194.1.

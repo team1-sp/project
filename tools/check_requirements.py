@@ -13,8 +13,12 @@ non-functional/<name>.md
     `# <title>`, optional `## <subsection>` headings, and `srs.nfr.<n>.<m>` items as list lines
     or table rows.
 
-Ids are numbered from 1 without gaps in each group, in file order. tools/renumber_requirements.py
-restores that after an edit (DEC-152.3).
+stories.md
+    one row `| US-<n>.<k> | <points> | <milestone or —> | <#issue, new or —> | <all or ids> |` per
+    story heading, in the order of the epic files (DEC-194.1).
+
+Ids are numbered from 1 without gaps in each group, in file order, and so are the stories of each
+epic. tools/renumber_requirements.py restores that after an edit (DEC-152.3, DEC-194.2).
 
 Usage: python tools/check_requirements.py [repo root]
 """
@@ -122,6 +126,63 @@ def check_nonfunctional(paths, errors):
             errors.append(f"srs.nfr.{group}.*: ids must run from 1 without gaps, found {sorted(items)}; run `python tools/renumber_requirements.py`")
 
 
+INDEX_ROW = re.compile(r"^\| (US-\d+\.\w+) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \|$")
+
+
+def check_index(req, epics, errors):
+    """docs/requirements/stories.md: one row per story heading, in file order (DEC-194.1)."""
+    path = req / "stories.md"
+    rel = path.as_posix()
+    if not path.exists():
+        errors.append(f"{rel} is missing")
+        return
+    stories, story_frs = [], {}
+    for epic in epics:
+        current = None
+        for line in epic.read_text(encoding="utf-8").split("\n"):
+            head = re.match(r"^## (US-\d+\.\w+) ", line)
+            if head:
+                current = head.group(1)
+                stories.append(current)
+                story_frs[current] = []
+            fr = re.match(r"^- \*\*(srs\.fr\.\d+\.\w+)\*\* ", line)
+            if fr and current:
+                story_frs[current].append(fr.group(1))
+    rows, issues = [], {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        if not line.startswith("| US-"):
+            continue
+        where = f"{rel}:{number}"
+        match = INDEX_ROW.match(line)
+        if not match:
+            errors.append(f"{where}: a row is `| US-<n>.<k> | <points> | <milestone or —> | <#issue, new or —> | <all or ids> |`")
+            continue
+        story, points, milestone, issue, scope = match.groups()
+        rows.append(story)
+        if not points.isdigit():
+            errors.append(f"{where}: Points must be a whole number")
+        if not re.fullmatch(r"#\d+|new|—", issue):
+            errors.append(f"{where}: Issue must be #<number>, new or —")
+        if issue == "new" and milestone == "—":
+            errors.append(f"{where}: `new` creates the issue of a planned story; give it a milestone")
+        if issue.startswith("#"):
+            if issue in issues:
+                errors.append(f"{where}: {issue} is also the issue of {issues[issue]}")
+            issues[issue] = story
+        if scope != "all":
+            ids = [x.strip() for x in scope.split(",")]
+            stray = [x for x in ids if x not in story_frs.get(story, [])]
+            if stray:
+                errors.append(f"{where}: {', '.join(stray)} are not requirements of {story}")
+            if issue == "—":
+                errors.append(f"{where}: only a story with an issue covers part of its requirements")
+    if rows != stories:
+        missing = [s for s in stories if s not in rows]
+        extra = [s for s in rows if s not in stories]
+        detail = f"missing {missing[:5]}" if missing else f"no such story {extra[:5]}" if extra else "rows out of order"
+        errors.append(f"{rel}: needs one row per story heading, in the order of the epic files ({detail})")
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     root = pathlib.Path(argv[0] if argv else ".")
@@ -133,6 +194,7 @@ def main(argv=None):
     numbers = sorted(int(re.match(r"ep-(\d+)", p.name).group(1)) for p in epics)
     if numbers != list(range(1, len(numbers) + 1)):
         errors.append(f"{REQ}/functional: epics must run EP-01 to EP-{len(numbers):02d} without gaps, found {numbers}")
+    check_index(req, epics, errors)
     check_nonfunctional(sorted((req / "non-functional").glob("*.md")), errors)
     if not (req / "conventions.md").exists():
         errors.append(f"{REQ}/conventions.md is missing")
