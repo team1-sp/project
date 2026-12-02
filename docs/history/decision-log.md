@@ -1892,3 +1892,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-109.1, DEC-110.1; srs.fr.28.17.
+
+### DEC-112.1 — US-28.4 backs up the previous build in Temp/Build/Backup and puts it back when the copy fails
+- **Date:** 2026-12-01
+- **Status:** Accepted (carried by the US-28.4 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger asked for the US-28.x / US-15.2 stack (2026-12-01); the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-28.4
+- **Human's words:** "I want you to start working on my remaining task in product backlog and work on them in parallel and in a stack. US-28.1/28.2/28.3/28.4/15.2."
+- **Context:** srs.fr.28.18 (#112) asks that a copy into the output folder that fails part way puts back the files already replaced, so the folder holds the previous build and its manifest, and that a file that cannot be put back deletes the manifest and shows "Build output is incomplete: <file>". The most common cause on Windows is a game that is still running, whose executable cannot be replaced.
+- **Decision:**
+  1. Before changing the output folder, `publishBuild` copies every file it may change (the previous manifest's files and the manifest itself) into `<project>/Temp/Build/Backup`. A backup that fails ends the build with "Cannot back up <file>: <reason>" before anything changes. The backup folder is deleted when the build ends.
+  2. Every delete, copy and the manifest write is recorded before it is tried. On the first failure the changes are undone newest first: a backed-up file is copied back (skipped when it still holds the backup's bytes, as a locked executable does), and a file the previous build did not have is deleted with the folders it leaves empty.
+  3. The error names the file and the reason ("Cannot write <file>: <reason>" or "Cannot delete <file>: <reason>"). When a file cannot be put back, the output folder's manifest is deleted and each such file adds "Build output is incomplete: <file>" before that error, so the next build treats the folder as having no manifest (DEC-111.1).
+  4. The file operations go through `IOutputFiles` (`SystemOutputFiles` in the Editor), so tests can make one fail.
+- **Rationale:** a copy backup works across drives (Temp and the output folder may be on different drives, where a rename cannot move files) and keeps the output folder free of Editor files.
+- **Consequences:** a build needs free space for one more copy of the previous build in the project's Temp folder.
+- **Docs updated:** `design/game-build.md` §4, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-110.1, DEC-111.1; srs.fr.28.17, 28.18.

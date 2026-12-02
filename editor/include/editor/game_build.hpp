@@ -82,6 +82,10 @@ public:
 // The build's staging folder inside the project's Temp folder (srs.fr.28.17).
 [[nodiscard]] std::filesystem::path buildStagingFolder(const ProjectPaths& paths);
 
+// Where the previous build's files are backed up while the output folder is replaced, inside the
+// project's Temp folder (srs.fr.28.18).
+[[nodiscard]] std::filesystem::path buildBackupFolder(const ProjectPaths& paths);
+
 // Plans the build, writes it into the staging folder and then copies it into the output folder of
 // the settings with publishBuild() (US-28.3: only the files of the previous build are replaced),
 // reporting each file to `progress`. Cancel is honoured until the copy into the

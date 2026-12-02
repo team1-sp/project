@@ -126,6 +126,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-125.1 | US-15.2: File menu Build Settings... and Build and Run (no output folder: opens the dialog); no build in Play mode | Accepted | 2026-12-01 |
 | DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 | DEC-111.1 | US-28.3: aegis-build.json manifest; replace only listed files; else fail | Accepted | 2026-12-01 |
+| DEC-112.1 | US-28.4: back up to Temp/Build/Backup; failed copy puts it back; else incomplete | Accepted | 2026-12-01 |
 
 ## Archived
 
