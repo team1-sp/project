@@ -83,7 +83,8 @@ public:
 [[nodiscard]] std::filesystem::path buildStagingFolder(const ProjectPaths& paths);
 
 // Plans the build, writes it into the staging folder and then copies it into the output folder of
-// the settings, reporting each file to `progress`. Cancel is honoured until the copy into the
+// the settings with publishBuild() (US-28.3: only the files of the previous build are replaced),
+// reporting each file to `progress`. Cancel is honoured until the copy into the
 // output folder starts: the staging folder is deleted and the output folder is left as it was
 // (srs.fr.28.11). The staging folder is deleted when the build ends.
 [[nodiscard]] GameBuildResult
