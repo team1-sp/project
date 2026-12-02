@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -54,6 +55,8 @@ struct BuildPlan {
 // What a build did.
 struct GameBuildResult {
     bool succeeded = false;
+    // The user cancelled it (srs.fr.28.11); the output folder is as it was.
+    bool cancelled = false;
     // The full path of the built game's executable, when the build succeeded.
     std::filesystem::path executable;
     std::vector<std::string> errors;
@@ -64,7 +67,29 @@ struct GameBuildResult {
 [[nodiscard]] GameBuildResult writeBuildFiles(const BuildPlan& plan,
                                               const std::filesystem::path& folder);
 
-// Plans the build and writes it into the output folder of the settings.
+// What a running build reports and asks (US-28.2). Called from the thread that runs the build.
+class IBuildProgress {
+public:
+    virtual ~IBuildProgress() = default;
+    // A line of the build log (srs.fr.28.10).
+    virtual void log(std::string line) = 0;
+    // `done` of `total` steps are finished.
+    virtual void progress(std::size_t done, std::size_t total) = 0;
+    // True when the user clicked Cancel (srs.fr.28.11).
+    [[nodiscard]] virtual bool cancelRequested() const = 0;
+};
+
+// The build's staging folder inside the project's Temp folder (srs.fr.28.17).
+[[nodiscard]] std::filesystem::path buildStagingFolder(const ProjectPaths& paths);
+
+// Plans the build, writes it into the staging folder and then copies it into the output folder of
+// the settings, reporting each file to `progress`. Cancel is honoured until the copy into the
+// output folder starts: the staging folder is deleted and the output folder is left as it was
+// (srs.fr.28.11). The staging folder is deleted when the build ends.
+[[nodiscard]] GameBuildResult
+runGameBuild(const ProjectPaths& paths, const GameBuildRequest& request, IBuildProgress& progress);
+
+// runGameBuild() without progress or cancel.
 [[nodiscard]] GameBuildResult buildGame(const ProjectPaths& paths, const GameBuildRequest& request);
 
 } // namespace editor

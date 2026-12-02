@@ -62,7 +62,7 @@ public:
     // Play mode of the open project's scenes (US-17.2); null while no project is open.
     void setPlayMode(PlayMode* play) { play_ = play; }
     // Build Settings and Build of the open project (US-28.1); null while no project is open.
-    void setBuild(BuildController* build) { build_ = build; }
+    void setBuild(BuildController* build);
     // The Editor's selection, which the Hierarchy changes (US-18.2); null in views without one.
     void setSelection(EntityNavigation* selection) { selection_ = selection; }
     // The Game view (US-20.1): its controls and keyboard capture, the renderer that draws the
@@ -151,6 +151,8 @@ private:
     // a build asks first (srs.fr.28.8).
     void drawBuildSettingsDialog();
     void drawBuildUnsavedDialog();
+    // The build progress and result dialog (F-12 to F-12c, US-28.2).
+    void drawBuildProgressDialog();
     // The Unsaved Changes dialog (F-01, srs.fr.15.22) while the scenes ask for it.
     void drawUnsavedChangesDialog();
     void drawToasts();

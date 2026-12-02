@@ -201,3 +201,17 @@
 - **Next:** US-28.2 (progress dialog) is stacked on this branch.
 - **Traps:** under Xvfb (no window manager) the first click after a GTK dialog closes is lost; click once elsewhere first.
 - **Records:** DEC-125.1, HND-125.1.
+
+### HND-110.1 — US-28.2: build progress, log, cancel and result buttons
+- **Date:** 2026-12-01
+- **Agent:** claude-code/opus-5.5/us-28.2
+- **Work:** #110 (US-28.2) on `feat/us-28.2-build-progress`, stacked on US-15.2 (#125)
+- **Goal:** srs.fr.28.10 to 28.16.
+- **Result:** Done, awaiting review (DEC-110.1). `BuildJob` (background thread), `IBuildProgress` + `runGameBuild` (staging folder in `Temp/Build/Staging`, cancel before publish), the modal Build dialog, Open Folder / Run through `IProcessLauncher::openFolder/start`, Show Errors to the Console.
+- **Files changed:** `editor/` (`build_job.*` new, `game_build.*`, `build_controller.*`, `process_launcher.*`, `main_window_view.*`), tests (`build_job_test.cpp` new, `build_controller_test.cpp`, `build_test_support.hpp`), `design/game-build.md`, decision log and index.
+- **Verified:** Linux GCC 13 Debug with raylib: build clean, all `engine_tests` pass. Under Xvfb: a build showed its log lines, 100% and Open Folder / Run / Close; with the scene file moved away the dialog showed "Build failed · 1 error", the red error line, Show Errors / Close.
+- **Not verified:** clicking Show Errors and Cancel by hand (Show Errors clicks did not reach the modal under Xvfb; a build of one scene is too quick to cancel). Both are covered by unit tests (`BuildProgressTest`, `BuildCancelTest`). MSVC, Apple Clang (CI); Windows Explorer for Open Folder.
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** US-28.3 (manifest rules on publish) is stacked on this branch.
+- **Traps:** `BuildController::waitForBuild()` + `poll()` finish a build in tests; never read `buildStatus()` from the worker.
+- **Records:** DEC-110.1, HND-110.1.
