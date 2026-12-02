@@ -1917,6 +1917,36 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-109.1; srs.fr.15.13, 15.14, 28.7 to 28.9.
 
+### DEC-197.1 — Fullscreen for the Editor's main window (new story at the end of EP-14, Increment 1)
+- **Date:** 2026-12-02
+- **Status:** Accepted (decided in the conversation; binding once a human merges PR #197, DEC-052)
+- **Decided by:** Işık Dönger (in the conversation "Project and prototype scope changes", 2026-12-02)   **Recorded by:** claude-code/opus-5.5/scope
+- **Human's words:** "When will the fullscreen functionality will be added?" then "I meant the editor." and "I want F11 and also fullscreen button of the app, in the right corner with minimize and close button." then "No I did not want a new button, I tried to explain I wanted to use the already existing Windows title bar fullscreen button."
+- **Context:** no requirement makes the Editor's main window fullscreen. srs.fr.14.17 maximizes one panel, srs.fr.20.5 maximizes the Game view on Play, and srs.fr.27.23 is the built game's setting. The engine opens a window fullscreen only at start (`WindowConfig::fullscreen`, US-1.2), and `RaylibWindow::open` never sets `FLAG_WINDOW_RESIZABLE`, so Windows greys out the title bar's Maximize button.
+- **Decision:**
+  1. A new story at the end of EP-14, "Fullscreen main window", 2 points, milestone Increment 1 (changes/197.md, RC-197.1 to RC-197.4).
+  2. No new button: the main window becomes resizable, so the existing Maximize button of the Windows title bar works (with a double-click on the title bar and edge dragging), and the layout fills the new size.
+  3. F11 switches between that state and borderless fullscreen, works in Play mode too and never reaches the game; the Editor always starts windowed.
+- **Rationale:** the user asked for it; it is small and fits the remaining Increment 1 capacity.
+- **Consequences:** the story sync creates its issue after the change is applied (Issue `new` in stories.md); Increment 1 grows by 2 points.
+- **Docs updated:** `requirements/changes/197.md` (new).
+- **Course documents affected (for humans):** SRS-A (EP-14 stories and requirements) and SRS-B (Increment 1 story list and points). The human edits them.
+- **Supersedes / Related:** srs.fr.14.17, 14.41, 20.5, 27.23; US-1.2; DEC-195.2.
+### DEC-197.2 — US-2.7 (custom component and system types) joins Increment 1, with a demo script
+- **Date:** 2026-12-02
+- **Status:** Accepted (decided in the conversation; binding once a human merges PR #197, DEC-052)
+- **Decided by:** Işık Dönger (in the conversation "Project and prototype scope changes", 2026-12-01 and 2026-12-02)   **Recorded by:** claude-code/opus-5.5/scope
+- **Human's words:** "I would like to know what pulling US-2.7 would cost. Because our milestone is already at %68 done." then "I need to be able to show it in demo with a minimal script that moves a object back and forth between two edges of the screen. We are way ahead and both members for this part of the project is avaliable. So effort is not a worry."
+- **Context:** Increment 1 left US-2.7 out, so the demo's gameplay was planned as C++ systems compiled into the Editor through `addGameplay()`. The registration checks of srs.fr.2.38 and 2.39 already exist (`TypeRegistry::finalize`, `SystemScheduler::add`), `MissingComponent` keeps data of unknown types, and ecs-api-design.md D-7 already plans for project-script DLLs. What is missing is loading code from the project folder, reloading it after a rebuild and moving field values (srs.fr.2.40, 2.41).
+- **Decision:**
+  1. US-2.7, all of it (srs.fr.2.36 to 2.41, 5 points), moves to Increment 1 (stories.md: milestone Increment 1, Issue `new`; the story sync creates the issue).
+  2. Project scripts are C++ built into a library in the project folder that the Editor loads; its entry point registers the project's component and system types (gameplay systems through `addGameplay()`).
+  3. The demo shows it with a minimal project script: a gameplay system that moves an entity back and forth between the left and right edges of the screen. US-12.2's rules may then be written the same way.
+- **Rationale:** a Unity-like way to add game logic is what the demo should show, and the team has the capacity (Increment 1 was about 68% done on 2026-12-01).
+- **Consequences:** Increment 1 grows by 5 points. srs.fr.2.40 points to srs.fr.2.100 (US-2.22, no reload during a run); the implementation keeps reloads out of Play mode, and US-2.22 itself stays a later story. Estimated cost (2026-12-01): about 3 to 4 points of work for loading alone, about 8 to 11 for the whole story with reload and field migration; the main risk is building the library with the same compiler and settings as the Editor, since the engine libraries are static.
+- **Docs updated:** `requirements/stories.md` (US-2.7 row).
+- **Course documents affected (for humans):** SRS-B (Increment 1 story list and points). The human edits it.
+- **Supersedes / Related:** srs.fr.2.36 to 2.41, 2.100; US-12.2, US-2.22; DEC-195.1; ecs-api-design.md D-7.
 ### DEC-110.1 — US-28.2 runs a build on a background thread with a progress dialog; cancel works until publish starts
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by the US-28.2 pull request, binding once a human merges it, DEC-052)
