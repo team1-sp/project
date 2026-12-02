@@ -26,17 +26,17 @@ struct SceneSaveResult {
     std::vector<std::string> warnings;
 };
 
-// How a load names the scene and gives new IDs (srs.fr.2.64).
+// How a load names the scene and gives new IDs (srs.fr.2.65).
 struct SceneLoadOptions {
     // Edit mode: an entity whose ID a loaded entity already uses gets the next Editor ID of this
-    // allocator (srs.fr.2.62), which is first raised to the file's highest ID. Without one
-    // (runtime), it gets the next runtime ID (srs.fr.2.63).
+    // allocator (srs.fr.2.63), which is first raised to the file's highest ID. Without one
+    // (runtime), it gets the next runtime ID (srs.fr.2.64).
     EditorIdAllocator* editorIds = nullptr;
     // The scene's name in warnings; empty: its asset ID.
     std::string sceneName;
 };
 
-// A reference the load emptied because its target is not in the file (srs.fr.2.65). In Edit mode
+// A reference the load emptied because its target is not in the file (srs.fr.2.66). In Edit mode
 // the Editor shows the field as Missing with the old ID (srs.fr.36.75).
 struct EmptiedReference {
     EntityId entity = noEntity; // the entity that holds the field, by its ID in the World
@@ -50,22 +50,22 @@ struct SceneLoadResult {
     std::optional<std::string> problem;
     std::vector<Entity> entities; // created, in file order
     std::vector<std::string> warnings;
-    // Entities that got a new ID because a loaded entity used theirs (srs.fr.2.64). In Edit mode
+    // Entities that got a new ID because a loaded entity used theirs (srs.fr.2.65). In Edit mode
     // the Editor marks the scene as changed when this is not empty, so the new IDs are saved.
     std::vector<EntityIdChange> changedIds;
     std::vector<EmptiedReference> emptiedReferences;
     // The highest Editor ID the scene has used: the file's record, raised to the IDs its entities
-    // have now. The Editor passes it back to saveScene() (srs.fr.2.62).
+    // have now. The Editor passes it back to saveScene() (srs.fr.2.63).
     EntityId highestId = noEntity;
 };
 
-// Writes the entities whose source scene is `scene` (srs.fr.2.83), with their components, field
+// Writes the entities whose source scene is `scene` (srs.fr.2.84), with their components, field
 // values and parent-child relations, as the text of a .scene file (srs.fr.2.19). Components of
-// unregistered types are written back exactly as they were read (srs.fr.2.21). The file records
+// unregistered types are written back exactly as they were read (srs.fr.2.22). The file records
 // the highest ID the scene has used: `highestUsed` (from its load) or its highest entity ID,
-// whichever is higher (srs.fr.2.62). A reference to an entity outside the scene, which a scene
-// file cannot keep, is written as empty, with a warning (srs.fr.2.65). Refused when one of the
-// entities has a runtime-range ID (srs.fr.2.104).
+// whichever is higher (srs.fr.2.63). A reference to an entity outside the scene, which a scene
+// file cannot keep, is written as empty, with a warning (srs.fr.2.66). Refused when one of the
+// entities has a runtime-range ID (srs.fr.2.105).
 [[nodiscard]] SceneSaveResult saveScene(const World& world, AssetId scene,
                                         EntityId highestUsed = noEntity);
 
@@ -74,16 +74,16 @@ struct SceneLoadResult {
 // file is checked first: invalid JSON, another format, a newer version, an entity without an
 // Editor-range ID, two entities with one ID or a parent cycle refuses the load. An entity whose
 // ID a loaded entity already uses gets a new ID, and every reference of the scene to it follows,
-// with a warning naming the scene and both IDs (srs.fr.2.64); in Edit mode a failure to issue
+// with a warning naming the scene and both IDs (srs.fr.2.65); in Edit mode a failure to issue
 // the new ID refuses the load. A reference to an entity that is not in the file is emptied with a
-// warning (srs.fr.2.65). A component of an unregistered type is kept as a placeholder and logged
-// (srs.fr.2.21); a field value that does not fit keeps the field's default and is logged.
+// warning (srs.fr.2.66). A component of an unregistered type is kept as a placeholder and logged
+// (srs.fr.2.22); a field value that does not fit keeps the field's default and is logged.
 SceneLoadResult loadScene(World& world, std::string_view text, AssetId scene,
                           const SceneLoadOptions& options = {});
 
 // The highest ID a .scene text records: its `highestId`, or its highest entity ID when that is
 // higher. Nothing for a text that is not a scene file, including one without `highestId`. For the
-// Editor's watermark when a project opens (srs.fr.2.62).
+// Editor's watermark when a project opens (srs.fr.2.63).
 [[nodiscard]] std::optional<EntityId> sceneHighestId(std::string_view text);
 
 // The same with files. Saving writes a temporary file next to `path` and then replaces `path`,

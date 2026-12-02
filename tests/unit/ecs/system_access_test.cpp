@@ -54,7 +54,7 @@ void none(SystemDescription&) {
 
 } // namespace
 
-// srs.fr.2.126: an undeclared read stops the run, naming the system, the type and the operation.
+// srs.fr.2.127: an undeclared read stops the run, naming the system, the type and the operation.
 TEST(SystemAccessCheck, UndeclaredRead_IsARunErrorNamingSystemTypeAndOperation) {
     const std::string message = violation(none, [](SystemContext& ctx, Entity) {
         ctx.each<const HealthComponent>([](const HealthComponent&) {});

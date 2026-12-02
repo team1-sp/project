@@ -270,7 +270,7 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
         running.ranLastTick = true;
     }
 
-    // The dispatch point at the end of the phase (srs.fr.2.46): handlers run here, before the
+    // The dispatch point at the end of the phase (srs.fr.2.47): handlers run here, before the
     // playback, and record their structural changes in the same buffer.
     struct Delivery final : EventBus::Receivers {
         SystemScheduler& owner;
@@ -470,7 +470,7 @@ std::optional<std::string> SystemScheduler::computeOrder(std::span<const SystemI
     }
     if (placed.size() != count) {
         // Left over: the systems on a cycle and the ones after it. Peel off those with no
-        // successor left over, until only the cycle remains (srs.fr.2.51 names its systems).
+        // successor left over, until only the cycle remains (srs.fr.2.52 names its systems).
         std::vector<std::uint8_t> left(count, 0);
         for (std::size_t i = 0; i < count; ++i) {
             left[i] = predecessors[i] > 0 ? 1 : 0;

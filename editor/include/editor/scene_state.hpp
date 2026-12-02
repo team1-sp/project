@@ -41,7 +41,7 @@ using SceneState = std::vector<EntityState>;
 
 // The loaded scene's state, for an undo step (US-16.1) or the Play mode snapshot (US-17.2).
 [[nodiscard]] SceneState captureScene(const engine::World& world, const SceneWorkspace& scenes);
-// Destroys the loaded scene's entities and recreates `state` with the same IDs (srs.fr.2.105),
+// Destroys the loaded scene's entities and recreates `state` with the same IDs (srs.fr.2.106),
 // in the scene's current asset ID.
 void restoreScene(engine::World& world, const SceneWorkspace& scenes, const SceneState& state);
 

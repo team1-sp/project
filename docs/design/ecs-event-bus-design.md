@@ -47,7 +47,7 @@ struct ItemCollectedEvent {
     static constexpr std::string_view typeName = "ItemCollected";
     EntityId collector = noEntity;            // the Player
     EntityId item = noEntity;                 // the Collectible entity
-    AssetId itemId{};                         // srs.fr.2.82
+    AssetId itemId{};                         // srs.fr.2.83
 };
 
 struct UnlockFailedEvent {                    // managed: holds a copy of the Inventory (Phase 1: FixedArray<AssetId, 8>)
@@ -128,7 +128,7 @@ private:
 ```cpp
 class EventBus {
 public:
-    static constexpr std::size_t maxDispatchedPerTick = 10'000;   // srs.fr.2.78
+    static constexpr std::size_t maxDispatchedPerTick = 10'000;   // srs.fr.2.79
 
     template <EventType E> EventSeq publish(PublisherId from, E event);
     template <EventType E> SubscriptionId subscribe(SystemId system, Handler<E> handler);

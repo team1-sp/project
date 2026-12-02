@@ -40,7 +40,7 @@ class SystemScheduler;
 //
 // The calls below change the World at once. They are for scene loading, the Editor and tests;
 // systems record structural changes in a CommandBuffer instead, which applies them at the end of
-// the tick phase (§9, srs.fr.2.116). Every failed precondition (a stale handle, an ID in use, an
+// the tick phase (§9, srs.fr.2.117). Every failed precondition (a stale handle, an ID in use, an
 // unregistered type, a missing or duplicate component, a parent that would make a cycle) throws
 // engine::RunError (D-29, srs.fr.1.11), in every build.
 class World {
@@ -57,7 +57,7 @@ public:
 
     // --- Entities (srs.fr.2.1 to 2.5) ---
 
-    // Creates an entity with the next runtime ID (srs.fr.2.63) and its built-in components:
+    // Creates an entity with the next runtime ID (srs.fr.2.64) and its built-in components:
     // an empty name, enabled, tag Untagged, layer Default, no parent.
     Entity createEntity();
     // Creates an entity with a given ID: an Editor-range ID that no loaded entity uses (scene
@@ -65,21 +65,21 @@ public:
     Entity createEntity(EntityId id);
     // Destroys the entity and all of its descendants (srs.fr.2.4). Observers hear about each of
     // them, in depth-first order, before any component is removed. Afterwards every component
-    // field that refers to one of them holds noEntity (srs.fr.2.44, D-18); command playback does
+    // field that refers to one of them holds noEntity (srs.fr.2.45, D-18); command playback does
     // the same.
     void destroyEntity(Entity e);
     [[nodiscard]] bool isAlive(Entity e) const { return entities_.isAlive(e); }
     [[nodiscard]] std::optional<Entity> find(EntityId id) const { return entities_.find(id); }
     [[nodiscard]] EntityId idOf(Entity e) const;
     // Reserves the next runtime ID, for a loader that must know an entity's ID before creating
-    // it, such as on an ID collision (srs.fr.2.64). It is never given out again in this run.
+    // it, such as on an ID collision (srs.fr.2.65). It is never given out again in this run.
     EntityId allocateRuntimeId() { return entities_.allocateRuntimeId(); }
     // Live entities, including ones a CommandBuffer has created but not played back yet.
     [[nodiscard]] std::size_t entityCount() const { return entities_.aliveCount(); }
 
     // The entity enabled flag (srs.fr.2.5). Changing it is not a structural change: the flag
     // changes at once and observers are told, and queries see the change from the next query
-    // on, never in the middle of one (srs.fr.2.116). It affects only this entity, not its
+    // on, never in the middle of one (srs.fr.2.117). It affects only this entity, not its
     // descendants (DEC-48.1). Queries skip disabled entities (srs.fr.2.15).
     void setEnabled(Entity e, bool enabled);
     [[nodiscard]] bool isEnabled(Entity e) const;
@@ -200,7 +200,7 @@ public:
     void setComponentEnabled(Entity e, TypeId type, bool enabled);
     [[nodiscard]] bool isComponentEnabled(Entity e, TypeId type) const;
 
-    // Components of types that are not registered, kept as their serialized data (srs.fr.2.21,
+    // Components of types that are not registered, kept as their serialized data (srs.fr.2.22,
     // 2.101): no system or query sees them, saving writes them back unchanged, and they go
     // with their entity.
     void addMissingComponent(Entity e, MissingComponent component);
@@ -235,7 +235,7 @@ public:
     [[nodiscard]] SystemScheduler& systems() { return *systems_; }
     [[nodiscard]] const SystemScheduler& systems() const { return *systems_; }
 
-    // --- Events (srs.fr.2.45 to 2.47) ---
+    // --- Events (srs.fr.2.46 to 2.47) ---
 
     // Systems publish and subscribe through their SystemContext; the scheduler dispatches the
     // queue at the end of every tick phase (event bus design).
@@ -245,8 +245,8 @@ public:
     // --- Runs ---
 
     // Starts a run: runtime IDs start again at their first value, so runs of the same content
-    // give the same IDs (srs.fr.2.63), the gameplay random number generator starts the sequence
-    // of the run's seed (srs.fr.7.5), and event sequence numbers start at 1 again (srs.fr.2.46);
+    // give the same IDs (srs.fr.2.64), the gameplay random number generator starts the sequence
+    // of the run's seed (srs.fr.7.5), and event sequence numbers start at 1 again (srs.fr.2.47);
     // events still queued from an earlier run are discarded. Refused while an entity with a
     // runtime ID is alive, because its ID would be given out again (srs.fr.2.2).
     void beginRun(std::uint64_t seed = 0);
@@ -308,7 +308,7 @@ private:
     // components; nobody is told about it (§9), but copies of its ID are cleared like others.
     void releaseUnplayed(Entity e);
     // Sets every component field that refers to an entity destroyed since the last call to
-    // noEntity (srs.fr.2.44, D-18). Walks only the types with EntityId fields.
+    // noEntity (srs.fr.2.45, D-18). Walks only the types with EntityId fields.
     void clearReferences();
     // Why `child` cannot get `parent`, or nothing when it can.
     [[nodiscard]] std::optional<std::string> parentProblem(Entity child, Entity parent) const;
@@ -343,7 +343,7 @@ private:
     // Scratch buffers of destroyTree(), kept so that destroying allocates nothing once warm.
     std::vector<Entity> subtree_;
     std::vector<Entity> pending_;
-    // Entities whose enabled flag changed since the last query started (srs.fr.2.116).
+    // Entities whose enabled flag changed since the last query started (srs.fr.2.117).
     std::vector<Entity> pendingEnables_;
     std::size_t queryDepth_ = 0;
     // The root order key of each entity slot (rootOrder()), and the last key given.

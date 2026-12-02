@@ -83,7 +83,7 @@ This group covers the Playtest Agent setup dialog (F-08), the Bug Report panel (
 
 - **srs.fr.31.19** The Playtest Agent setup dialog shall have a Scene ▾ field that lists the project's scenes and defaults to the active scene; the session shall load only the chosen scene as stated in srs.fr.31.20.
   - Use cases: UC-09; Initial Plan: —
-- **srs.fr.31.20** A headless run and every run of a Playtest Agent session shall load only the chosen scene from their content snapshot, as their active scene, with its persistent entities; other scenes loaded in the Editor shall not take part, and scenes, prefabs and data assets that systems load at runtime (srs.fr.2.58, srs.fr.2.61) shall come from the same snapshot (srs.fr.7.25).
+- **srs.fr.31.20** A headless run and every run of a Playtest Agent session shall load only the chosen scene from their content snapshot, as their active scene, with its persistent entities; other scenes loaded in the Editor shall not take part, and scenes, prefabs and data assets that systems load at runtime (srs.fr.2.59, srs.fr.2.62) shall come from the same snapshot (srs.fr.7.25).
   - Use cases: UC-09; Initial Plan: —
 - **srs.fr.31.21** When Start is clicked while there is an item with unsaved changes (srs.fr.15.24), the Playtest Agent setup shall first offer the choice of srs.fr.29.21.
   - Use cases: UC-09; Initial Plan: —

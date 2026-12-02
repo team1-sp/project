@@ -247,7 +247,7 @@ std::optional<std::string> headerProblem(const Json& document) {
     if (list == nullptr || !list->is_array()) {
         return "the scene file has no entity list";
     }
-    // srs.fr.2.62: every scene file records the highest ID it has used; 0 means none.
+    // srs.fr.2.63: every scene file records the highest ID it has used; 0 means none.
     const Json* highest = member(document, "highestId");
     if (highest == nullptr) {
         return "the scene file has no highestId";
@@ -272,7 +272,7 @@ struct Entry {
     EntityId parent = noEntity; // the parent's ID in the file
 };
 
-// What the components of a load need to know about the file's IDs (srs.fr.2.64, 2.65).
+// What the components of a load need to know about the file's IDs (srs.fr.2.65, 2.65).
 struct FileIds {
     const std::map<EntityId, EntityId>& parentOf; // every entity of the file, by file ID
     const std::map<EntityId, EntityId>& newIdOf;  // file ID -> new ID, for IDs that were in use
@@ -302,7 +302,7 @@ private:
 };
 
 // A reference read from the file, pointed at the entity's ID in the World. A reference to an
-// entity that is not in the file is emptied (srs.fr.2.65).
+// entity that is not in the file is emptied (srs.fr.2.66).
 EntityId resolveReference(EntityId target, const FileIds& file) {
     if (target == noEntity || !file.parentOf.contains(target)) {
         return noEntity;
@@ -323,7 +323,7 @@ void loadComponents(World& world, Entity e, EntityId id, const Json& list, const
         const std::string name = typeName->get<std::string>();
         const ComponentTypeInfo* info = types.find(name);
         if (info == nullptr) {
-            // srs.fr.2.21: keep the data as a placeholder that saving writes back unchanged.
+            // srs.fr.2.22: keep the data as a placeholder that saving writes back unchanged.
             world.addMissingComponent(e, MissingComponent{name, component.dump()});
             warnings.add(id, "component type " + name +
                                  " is not registered; its data is kept unchanged");
@@ -417,10 +417,10 @@ SceneSaveResult saveScene(const World& world, AssetId scene, EntityId highestUse
     }
     if (!runtime.empty()) {
         result.problem = "the scene holds entities with runtime IDs (" + runtime +
-                         "), which a scene file cannot keep (srs.fr.2.104)";
+                         "), which a scene file cannot keep (srs.fr.2.105)";
         return result;
     }
-    // The highest ID the scene has ever used (srs.fr.2.62): its record and its entities.
+    // The highest ID the scene has ever used (srs.fr.2.63): its record and its entities.
     EntityId highest = highestUsed <= lastEditorEntityId ? highestUsed : noEntity;
     if (!ids.empty()) {
         highest = std::max(highest, *ids.rbegin());
@@ -485,7 +485,7 @@ SceneSaveResult saveScene(const World& world, AssetId scene, EntityId highestUse
             for (const FieldInfo& field : type.fields) {
                 FieldValue fieldValue = readField(field, raw);
                 if (field.type == FieldType::EntityRef) {
-                    // srs.fr.2.65: a scene file refers only to entities of the same scene.
+                    // srs.fr.2.66: a scene file refers only to entities of the same scene.
                     const EntityId target = std::get<EntityId>(fieldValue);
                     if (target != noEntity && !ids.contains(target)) {
                         result.warnings.push_back(
@@ -573,7 +573,7 @@ SceneLoadResult loadScene(World& world, std::string_view sceneText, AssetId scen
     // The header check makes highestId present and in range.
     highest = std::max(highest, EntityId{member(document, "highestId")->get<std::uint64_t>()});
 
-    // srs.fr.2.64: an entity whose ID a loaded entity already uses is a different entity and
+    // srs.fr.2.65: an entity whose ID a loaded entity already uses is a different entity and
     // gets a new ID. Every new ID is issued before anything is created.
     std::map<EntityId, EntityId> newIdOf;
     if (options.editorIds != nullptr) {

@@ -39,7 +39,7 @@ This group covers the toolbar (C-01), Play mode (B-02), Paused (B-03) and the pl
 
 *Screens: C-01, B-02, B-03, D-06*
 
-- **srs.fr.17.9** When the user clicks Play or presses Ctrl+P with a project open, no compile errors, the mode switch on Normal and no simulation operation going (srs.fr.17.28), the Editor shall save a Play mode snapshot (srs.fr.17.24), start the game loop in normal mode with every loaded scene, turn the Play button blue, tint the window as stated in srs.fr.17.17 and focus the Game tab.
+- **srs.fr.17.9** When the user clicks Play or presses Ctrl+P with a project open, no compile errors, the mode switch on Windowed and no simulation operation going (srs.fr.17.28), the Editor shall save a Play mode snapshot (srs.fr.17.24), start the game loop in windowed mode with every loaded scene, turn the Play button blue, tint the window as stated in srs.fr.17.17 and focus the Game tab.
   - Use cases: UC-06; Initial Plan: ip.fr.1.1, ip.fr.1.2
 - **srs.fr.17.10** When the user clicks Play while the Console shows compile errors, the Editor shall not start the game and shall show the toast "Fix errors in Console first".
   - Use cases: UC-06; Initial Plan: ip.fr.1.1, ip.fr.1.2
@@ -66,7 +66,7 @@ This group covers the toolbar (C-01), Play mode (B-02), Paused (B-03) and the pl
 
 *Screens: C-01*
 
-- **srs.fr.17.19** The mode switch shall offer Normal and Headless and shall be enabled only while the game is not playing.
+- **srs.fr.17.19** The mode switch shall offer Windowed and Headless and shall be enabled only while the game is not playing.
   - Use cases: UC-06, UC-07, UC-11; Initial Plan: ip.fr.1.4
 - **srs.fr.17.20** When the mode switch is on Headless and the user clicks Play, the Editor shall open the Headless Run setup dialog (F-07) instead of starting Play mode.
   - Use cases: UC-06, UC-07, UC-11; Initial Plan: ip.fr.1.4
@@ -87,7 +87,7 @@ This group covers the toolbar (C-01), Play mode (B-02), Paused (B-03) and the pl
   - Use cases: UC-06; Initial Plan: ip.fr.1.3
 - **srs.fr.17.26** During Play mode, the Editor shall disable every action that writes game content or project configuration: Save, Save As…, the scene menu actions (E-09), the prefab actions of srs.fr.36.69, Project Settings Apply and Reset Tab to Defaults, Add Tag… (srs.fr.22.6), moving systems in the Systems panel (srs.fr.25.3), Reset Order, adding or removing ordering rules (srs.fr.36.44), ＋ New Group and other group management actions, import settings Apply, and creating, importing, renaming, moving, duplicating, deleting and reimporting assets; the disabled controls shall show the tooltip "Stop Play mode first", and Ctrl+S shall show the toast "Stop Play mode to save". System and group enable checkboxes shall stay usable as temporary changes that Stop restores (srs.fr.17.24); Run ▸ Telemetry Recording and the Record toggle (srs.fr.30.1), Mark as Expected and Undo Mark as Expected (srs.fr.31.15, srs.fr.31.16) shall stay usable.
   - Use cases: UC-06; Initial Plan: ip.fr.1.3
-- **srs.fr.17.27** Play mode shall run every loaded scene, with the active scene as the active scene; a scene change requested at runtime shall replace all loaded scenes except the persistent entities (srs.fr.2.69).
+- **srs.fr.17.27** Play mode shall run every loaded scene, with the active scene as the active scene; a scene change requested at runtime shall replace all loaded scenes except the persistent entities (srs.fr.2.70).
   - Use cases: UC-06; Initial Plan: ip.fr.1.3
 
 ## US-17.5 One simulation operation

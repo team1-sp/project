@@ -46,7 +46,7 @@ TEST(CommandBuffer, CreateEntity_GivesHandleAndIdNowAndComponentsAtPlayback) {
 }
 
 // srs.fr.2.3, 2.116: a destruction request takes effect at playback, not before; until then
-// the entity is still found (srs.fr.2.115).
+// the entity is still found (srs.fr.2.116).
 TEST(CommandBuffer, Destroy_TakesEffectAtPlayback) {
     World world{ecs_test::types()};
     RecordingObserver observer;

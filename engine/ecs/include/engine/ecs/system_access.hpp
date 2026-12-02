@@ -12,7 +12,7 @@ namespace engine {
 // What one system may touch, as its declaration states it (srs.fr.2.16), in the form the access
 // check reads on every call (design/ecs-api-design.md §10): one flag per registered component
 // type, by the registry's dense type index. Every failed check throws engine::RunError naming the
-// system, the type and the operation; the game loop adds the tick (srs.fr.2.126, 1.11).
+// system, the type and the operation; the game loop adds the tick (srs.fr.2.127, 1.11).
 struct SystemAccess {
     std::string name;
     std::vector<std::uint8_t> reads;           // a declared read or write

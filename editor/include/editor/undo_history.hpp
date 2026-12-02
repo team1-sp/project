@@ -19,7 +19,7 @@ class SceneWorkspace;
 
 // The Editor's one undo history for the editing session (US-16.1, srs.fr.16.1 to 16.5,
 // DEC-82.1). Each user action is one step: the scene's state before and after it. Undo and redo
-// put the scene back into one of them, keeping every entity's ID (srs.fr.2.105), and mark it as
+// put the scene back into one of them, keeping every entity's ID (srs.fr.2.106), and mark it as
 // changed. The World and the scenes must outlive the history.
 class UndoHistory {
 public:

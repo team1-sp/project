@@ -250,7 +250,7 @@ void SceneWorkspace::saveAs() {
         return;
     }
 
-    // Copies with new IDs and remapped references (srs.fr.2.84), so the new file and the old one
+    // Copies with new IDs and remapped references (srs.fr.2.85), so the new file and the old one
     // can be loaded together. Roots carry their descendants along.
     // In root order, so the copies keep it (DEC-89.1).
     std::vector<engine::Entity> roots;
@@ -413,7 +413,7 @@ void SceneWorkspace::loadScene(const std::filesystem::path& path) {
     scenePath_ = path;
     sceneName_ = path.stem().string();
     highestId_ = loaded.highestId;
-    // Entities that got new IDs must be saved with them (srs.fr.2.64).
+    // Entities that got new IDs must be saved with them (srs.fr.2.65).
     unsaved_ = !loaded.changedIds.empty();
     recent_.add(assetName);
     sync();

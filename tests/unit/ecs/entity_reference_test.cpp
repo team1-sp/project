@@ -1,4 +1,4 @@
-// Entity references in component fields (US-2.8; srs.fr.2.42, 2.44; D-18).
+// Entity references in component fields (US-2.8; srs.fr.2.43, 2.44; D-18).
 #include <algorithm>
 #include <cstddef>
 
@@ -39,7 +39,7 @@ EntityId targetOf(const World& world, Entity e) {
 
 } // namespace
 
-// srs.fr.2.42: a component field refers to another entity by its entity ID; the registry lists
+// srs.fr.2.43: a component field refers to another entity by its entity ID; the registry lists
 // such fields for reference clearing, without the hierarchy links.
 TEST(EntityReference, Field_HoldsTheEntityIdOfAnotherEntity) {
     const engine::TypeRegistry& types = ecs_test::types();
@@ -56,7 +56,7 @@ TEST(EntityReference, Field_HoldsTheEntityIdOfAnotherEntity) {
     EXPECT_EQ(world.find(targetOf(world, e)), leader);
 }
 
-// srs.fr.2.44: destroying an entity empties every reference to it and to its destroyed
+// srs.fr.2.45: destroying an entity empties every reference to it and to its destroyed
 // descendants; other references and fields stay.
 TEST(EntityReference, DestroyEntity_EmptiesEveryReferenceToIt) {
     World world{ecs_test::types()};
@@ -76,7 +76,7 @@ TEST(EntityReference, DestroyEntity_EmptiesEveryReferenceToIt) {
     EXPECT_EQ(world.get<FollowComponent>(toLeader).distanceMeters, 2.5f);
 }
 
-// srs.fr.2.44, 2.116: a destruction request empties the references at the end of the phase;
+// srs.fr.2.45, 2.116: a destruction request empties the references at the end of the phase;
 // until then the systems of the phase still read the old ID.
 TEST(EntityReference, DestroyRequest_EmptiesReferencesAtTheEndOfThePhase) {
     World world{ecs_test::types()};
@@ -109,7 +109,7 @@ TEST(EntityReference, DestroyRequest_EmptiesReferencesAtTheEndOfThePhase) {
     EXPECT_EQ(targetOf(world, e), noEntity);
 }
 
-// srs.fr.2.44, design §9: an entity created and destroyed in one phase never appears, but a
+// srs.fr.2.45, design §9: an entity created and destroyed in one phase never appears, but a
 // reference to it stored in that phase is emptied too.
 TEST(EntityReference, EntityCreatedAndDestroyedInOnePhase_LeavesNoReference) {
     World world{ecs_test::types()};
@@ -132,7 +132,7 @@ TEST(EntityReference, EntityCreatedAndDestroyedInOnePhase_LeavesNoReference) {
     EXPECT_EQ(targetOf(world, e), noEntity);
 }
 
-// srs.fr.2.44: a component added in the playback that destroys its target refers to nothing.
+// srs.fr.2.45: a component added in the playback that destroys its target refers to nothing.
 TEST(EntityReference, ReferenceAddedInTheSamePlayback_IsEmptied) {
     World world{ecs_test::types()};
     const Entity leader = world.createEntity();

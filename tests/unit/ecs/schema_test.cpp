@@ -80,9 +80,9 @@ TEST(Schema, Systems_AreListedInRunOrderWithTheirDeclarations) {
     EXPECT_EQ(schema.components[0].name, "Name");
 }
 
-// srs.fr.2.47, D-22 (US-2.8): the event types with their payload fields, and each subscription
+// srs.fr.2.48, D-22 (US-2.8): the event types with their payload fields, and each subscription
 // with the phases its handler can run in: the phases of the event's publishers, and the dispatch
-// point after a publisher's own handlers, also across the end of the tick (srs.fr.2.76).
+// point after a publisher's own handlers, also across the end of the tick (srs.fr.2.77).
 TEST(Schema, Subscriptions_RunInThePhasesOfTheirPublishers) {
     World world{ecs_test::types()};
     const auto addSystem = [&world](const char* name, TickPhase phase,

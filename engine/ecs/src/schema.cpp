@@ -18,7 +18,7 @@ PhaseSet phaseBit(TickPhase phase) {
     return PhaseSet{1} << static_cast<unsigned>(phase);
 }
 
-// The dispatch point after each phase of `phases` (srs.fr.2.76): the next phase, and after the
+// The dispatch point after each phase of `phases` (srs.fr.2.77): the next phase, and after the
 // last phase of a tick the first phase of the next tick.
 PhaseSet nextDispatchPoints(PhaseSet phases) {
     PhaseSet next = 0;

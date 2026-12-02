@@ -14,11 +14,11 @@ These requirements refine ip.fr.1.1 to ip.fr.1.4. They use the two time units de
 
 **Story:** As a game developer, I want the engine to run every simulation tick in a fixed phase order, so that systems always see data produced by the earlier phases.
 
-- **srs.fr.1.1** In normal mode, the Engine shall execute each render frame in this order: (1) collect keyboard input from the operating system, (2) run the number of simulation ticks given by srs.fr.1.3, each as defined in srs.fr.1.12, (3) render the state left by the last completed tick, (4) present the image.
+- **srs.fr.1.1** In windowed mode, the Engine shall execute each render frame in this order: (1) collect keyboard input from the operating system, (2) run the number of simulation ticks given by srs.fr.1.3, each as defined in srs.fr.1.12, (3) render the state left by the last completed tick, (4) present the image.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.1
 - **srs.fr.1.2** The Engine shall advance the simulation only in simulation ticks of exactly 1/60 s of simulated time each, independent of the render frame rate.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.2
-- **srs.fr.1.3** In normal mode, while the game loop is not paused, the Engine shall in each render frame run one simulation tick for each whole 1/60 s of real time that has elapsed and not yet been simulated, up to a maximum of 5 ticks per render frame, and carry any part of a tick that remains over to the next render frame.
+- **srs.fr.1.3** In windowed mode, while the game loop is not paused, the Engine shall in each render frame run one simulation tick for each whole 1/60 s of real time that has elapsed and not yet been simulated, up to a maximum of 5 ticks per render frame, and carry any part of a tick that remains over to the next render frame.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.2
 - **srs.fr.1.4** When more than 5 ticks are due in one render frame, the Engine shall run 5 ticks, drop the real time of the further whole ticks, carry the remaining part of a tick over to the next render frame, and log the warning "Simulation is running slower than real time" to the Console at most once per second.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.2
@@ -31,15 +31,15 @@ These requirements refine ip.fr.1.1 to ip.fr.1.4. They use the two time units de
 
 **Story:** As a game developer, I want to choose between a windowed run and a headless run, so that I can watch the game or test it at full speed.
 
-- **srs.fr.1.7** The Engine shall provide two run modes: normal mode, which opens a window and runs render frames, and headless mode, which runs simulation ticks without a window and without render frames.
+- **srs.fr.1.7** The Engine shall provide two run modes: windowed mode, which opens a window and runs render frames, and headless mode, which runs simulation ticks without a window and without render frames.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.3, ip.fr.1.4
 - **srs.fr.1.8** The Engine shall start in the run mode selected in the Editor's mode switch (srs.fr.17.19) or, for a built game, in the mode given by the command-line option `--headless`, whose run settings are set by the options of srs.fr.7.33.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.4
-- **srs.fr.1.9** When the Engine runs as a standalone game in normal mode (a built game started without `--headless`, Build and Run, or a game started outside the Editor), it shall open an application window whose size and fullscreen state are taken from the project's Rendering settings (srs.fr.27.23); a built game started with `--headless` shall open no window and run as stated in srs.fr.7.1 and srs.fr.7.2; in Play mode inside the Editor, the game shall render in the Game view at its Resolution ▾ size (srs.fr.20.2, srs.fr.20.3).
+- **srs.fr.1.9** When the Engine runs as a standalone game in windowed mode (a built game started without `--headless`, Build and Run, or a game started outside the Editor), it shall open an application window whose size and fullscreen state are taken from the project's Rendering settings (srs.fr.27.23); a built game started with `--headless` shall open no window and run as stated in srs.fr.7.1 and srs.fr.7.2; in Play mode inside the Editor, the game shall render in the Game view at its Resolution ▾ size (srs.fr.20.2, srs.fr.20.3).
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.3
-- **srs.fr.1.10** When the user closes the game window in normal mode, the Engine shall finish the current render frame, release every physics, rendering and file resource it holds, and exit with exit code 0.
+- **srs.fr.1.10** When the user closes the game window in windowed mode, the Engine shall finish the current render frame, release every physics, rendering and file resource it holds, and exit with exit code 0.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.3
-- **srs.fr.1.11** When a run stops because of an unrecoverable error, such as a failed precondition, an access check (srs.fr.2.126) or an invariant violated by a system, for example an invalid entity handle or a missing component in its own world access, which every build shall check, the Engine shall write the error message and the current tick number to the log; in Play mode the Editor shall then pause at that tick boundary as Error Pause does (srs.fr.24.6), whatever the Error Pause setting, with Pause and Step disabled until Stop; a headless run shall end with the outcome Error, and a headless or built game process shall exit with a non-zero exit code. Invalid data read from files, recordings or the agent are recoverable and follow srs.nfr.7.25.
+- **srs.fr.1.11** When a run stops because of an unrecoverable error, such as a failed precondition, an access check (srs.fr.2.127) or an invariant violated by a system, for example an invalid entity handle or a missing component in its own world access, which every build shall check, the Engine shall write the error message and the current tick number to the log; in Play mode the Editor shall then pause at that tick boundary as Error Pause does (srs.fr.24.6), whatever the Error Pause setting, with Pause and Step disabled until Stop; a headless run shall end with the outcome Error, and a headless or built game process shall exit with a non-zero exit code. Invalid data read from files, recordings or the agent are recoverable and follow srs.nfr.7.25.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.3, ip.fr.1.4
 
 ## US-1.3 Simulation tick phases
@@ -50,7 +50,7 @@ These requirements refine ip.fr.1.1 to ip.fr.1.4. They use the two time units de
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.1, ip.fr.1.2
 - **srs.fr.1.13** Every ECS system, the Physics Adapter, event dispatch and telemetry recording shall run per simulation tick; keyboard input collection, camera follow and bounds (srs.fr.4.7, srs.fr.4.8), rendering, presentation and the refresh of Editor panels shall run per render frame.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.1, ip.fr.1.2
-- **srs.fr.1.14** In the input application phase, the Engine shall give the tick the input action state of its input source (srs.fr.5.11), built from action transitions by the rules of srs.fr.5.6; in normal mode the transitions come from the keyboard queue of srs.fr.5.5.
+- **srs.fr.1.14** In the input application phase, the Engine shall give the tick the input action state of its input source (srs.fr.5.11), built from action transitions by the rules of srs.fr.5.6; in windowed mode the transitions come from the keyboard queue of srs.fr.5.5.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.1, ip.fr.1.2
 - **srs.fr.1.15** When a render frame runs no simulation tick, the Engine shall still render and present the state of the last completed tick, without interpolating between ticks.
   - Use cases: UC-06, UC-07; Initial Plan: ip.fr.1.1, ip.fr.1.2

@@ -56,7 +56,7 @@ TEST(SystemRegistration, Add_RegistersTheSystemWithItsDeclaration) {
     EXPECT_EQ(world.systems().declaration(id).writes[0].name, "Position");
 }
 
-// srs.fr.2.38: no purpose, no registration.
+// srs.fr.2.39: no purpose, no registration.
 TEST(SystemRegistration, WithoutAPurpose_IsRefused) {
     World world{ecs_test::types()};
 
@@ -68,7 +68,7 @@ TEST(SystemRegistration, WithoutAPurpose_IsRefused) {
     EXPECT_EQ(world.systems().size(), 0u);
 }
 
-// srs.fr.2.39: names are unique.
+// srs.fr.2.40: names are unique.
 TEST(SystemRegistration, ASecondSystemWithTheSameName_IsRefused) {
     World world{ecs_test::types()};
     world.systems().add(testSystem(named("Twin", TickPhase::GameplayInput)));
@@ -78,7 +78,7 @@ TEST(SystemRegistration, ASecondSystemWithTheSameName_IsRefused) {
     EXPECT_EQ(world.systems().size(), 1u);
 }
 
-// srs.fr.2.126: a declared type that is not registered refuses the system, naming both.
+// srs.fr.2.127: a declared type that is not registered refuses the system, naming both.
 TEST(SystemRegistration, DeclaringAnUnregisteredType_IsRefusedNamingSystemAndType) {
     World world{ecs_test::types()};
 
@@ -93,7 +93,7 @@ TEST(SystemRegistration, DeclaringAnUnregisteredType_IsRefusedNamingSystemAndTyp
     EXPECT_NE(problem.find("NotRegistered"), std::string::npos) << problem;
 }
 
-// srs.fr.2.48: the physics step holds no systems.
+// srs.fr.2.49: the physics step holds no systems.
 TEST(SystemRegistration, InThePhysicsStepPhase_IsRefused) {
     World world{ecs_test::types()};
 
@@ -103,7 +103,7 @@ TEST(SystemRegistration, InThePhysicsStepPhase_IsRefused) {
                  RunError);
 }
 
-// srs.fr.2.48: a system in a group runs in the group's phase.
+// srs.fr.2.49: a system in a group runs in the group's phase.
 TEST(SystemRegistration, InAGroup_TakesTheGroupsPhase) {
     World world{ecs_test::types()};
     world.systems().defineGroup("Rules", TickPhase::GameplayRules, "Gameplay rules.");

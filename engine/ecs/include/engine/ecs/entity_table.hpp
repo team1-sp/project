@@ -15,9 +15,9 @@ namespace engine {
 // generation, EntityId and enabled flag of each, and the lookups from EntityId to slot. The World
 // checks every precondition before calling it and turns misuse into engine::RunError.
 //
-// EntityIds (srs.fr.2.104): 1 to 2^32 - 1 is the Editor range; the Editor allocates these IDs and
+// EntityIds (srs.fr.2.105): 1 to 2^32 - 1 is the Editor range; the Editor allocates these IDs and
 // the table only maps them. 2^32 and above is the runtime range, which the table allocates in
-// increasing order (srs.fr.2.63) and never gives out twice until resetRuntimeIds() (srs.fr.2.2).
+// increasing order (srs.fr.2.64) and never gives out twice until resetRuntimeIds() (srs.fr.2.2).
 class EntityTable {
 public:
     // Takes a free slot, or appends one, for an entity with ID `id`. The caller has checked that
@@ -35,7 +35,7 @@ public:
     [[nodiscard]] bool isEnabled(Entity e) const { return slots_[e.index].enabled; }
     void setEnabled(Entity e, bool enabled) { slots_[e.index].enabled = enabled; }
     // The enabled flag as queries see it: it follows the enabled flag when the next query
-    // starts, never during one (srs.fr.2.116).
+    // starts, never during one (srs.fr.2.117).
     [[nodiscard]] bool isQueryEnabled(Entity e) const { return slots_[e.index].queryEnabled; }
     void setQueryEnabled(Entity e, bool enabled) { slots_[e.index].queryEnabled = enabled; }
     [[nodiscard]] std::size_t aliveCount() const { return aliveCount_; }
@@ -46,7 +46,7 @@ public:
     [[nodiscard]] bool isReservedRuntimeId(EntityId id) const;
     [[nodiscard]] bool hasAliveRuntimeEntity() const { return aliveRuntimeCount_ > 0; }
     // Starts runtime IDs again at firstRuntimeEntityId. Only for a table with no live runtime
-    // entity: a run start (srs.fr.2.63).
+    // entity: a run start (srs.fr.2.64).
     void resetRuntimeIds();
 
 private:

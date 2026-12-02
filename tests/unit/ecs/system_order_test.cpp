@@ -63,7 +63,7 @@ TEST(SystemOrder, WithoutRules_IsTheRegistrationOrderPerPhase) {
     EXPECT_EQ(world.systems().orderIndex(world.systems().find("Early").value()), 0u);
 }
 
-// srs.fr.2.49, 2.50: before/after rules reorder, the rest keeps registration order.
+// srs.fr.2.50, 2.50: before/after rules reorder, the rest keeps registration order.
 TEST(SystemOrder, RunsAfter_PlacesTheSystemAfterTheOther) {
     World world{ecs_test::types()};
     world.systems().add(ruled("Collect", {}, {"Move"}));
@@ -84,7 +84,7 @@ TEST(SystemOrder, RuleNamingAGroup_AppliesToItsMembers) {
     EXPECT_EQ(namesInOrder(world, rules), (std::vector<std::string>{"G1", "G2", "Last"}));
 }
 
-// srs.fr.2.50: the manual order is kept where the rules allow it.
+// srs.fr.2.51: the manual order is kept where the rules allow it.
 TEST(SystemOrder, ManualOrder_IsKeptWhereTheRulesAllow) {
     World world{ecs_test::types()};
     const SystemId a = world.systems().add(ruled("A", {}, {}));
@@ -99,7 +99,7 @@ TEST(SystemOrder, ManualOrder_IsKeptWhereTheRulesAllow) {
     EXPECT_FALSE(world.systems().setManualOrder(incomplete).accepted);
 }
 
-// srs.fr.2.51: a cycle is refused, the last valid order stays and the cycle is named.
+// srs.fr.2.52: a cycle is refused, the last valid order stays and the cycle is named.
 TEST(SystemOrder, Cycle_IsRefusedAndTheLastValidOrderStays) {
     World world{ecs_test::types()};
     world.systems().add(ruled("A", {}, {}));
@@ -119,7 +119,7 @@ TEST(SystemOrder, Cycle_IsRefusedAndTheLastValidOrderStays) {
     EXPECT_FALSE(world.systems().find("C").has_value());
 }
 
-// srs.fr.2.51: a rule across phases is fine when the phase order keeps it, refused otherwise.
+// srs.fr.2.52: a rule across phases is fine when the phase order keeps it, refused otherwise.
 TEST(SystemOrder, RulesAcrossPhases_AreIgnoredOrRefusedByThePhaseOrder) {
     World world{ecs_test::types()};
     world.systems().add(testSystem(named("Input", TickPhase::GameplayInput)));

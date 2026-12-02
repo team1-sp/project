@@ -209,7 +209,7 @@ std::unique_ptr<engine::bridge::AgentBridge> makeAgentBridge(const std::string& 
 
 // What an open project adds to the Editor: its folders, this user's AI settings in the
 // project's per-user area (US-33.5), the Editor ID watermark kept in aegis.project
-// (srs.fr.2.62) and the recent scenes (srs.fr.15.4).
+// (srs.fr.2.63) and the recent scenes (srs.fr.15.4).
 struct OpenProject {
     OpenProject(editor::ProjectPaths projectPaths, editor::ProjectMetadata projectMetadata)
         : paths(std::move(projectPaths))

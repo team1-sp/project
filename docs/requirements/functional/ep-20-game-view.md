@@ -24,7 +24,7 @@ This group covers the Game view (C-04).
   - Use cases: UC-06; Initial Plan: ip.fr.4.1
 - **srs.fr.20.4** When the user moves the Scale slider from 1× to 4×, the Game view shall magnify the letterboxed image of srs.fr.20.2 about the panel's centre by that factor, clipping the parts that no longer fit the panel; 1× shall show the whole image.
   - Use cases: UC-06; Initial Plan: ip.fr.4.1
-- **srs.fr.20.5** When Maximize on Play is on, the Game view shall fill the main window while Play mode is on.
+- **srs.fr.20.5** When Maximize on Play is on, the Game view shall fill the main window between the toolbar and the status bar while Play mode is on, so that the Play, Pause and Step buttons stay available.
   - Use cases: UC-06; Initial Plan: ip.fr.4.1
 - **srs.fr.20.6** When the user turns Mute on, the Editor shall set the game's audio volume to zero in the Game view without stopping playback; turning Mute off shall restore the volume.
   - Use cases: UC-06; Initial Plan: ip.fr.4.1

@@ -109,7 +109,7 @@ TEST(World, CreateEntityWithAnIdInUse_IsRefused) {
     EXPECT_EQ(world.entityCount(), 1u);
 }
 
-// srs.fr.2.63, 2.104: a runtime-range ID must come from allocateRuntimeId().
+// srs.fr.2.64, 2.104: a runtime-range ID must come from allocateRuntimeId().
 TEST(World, CreateEntityWithAnUnreservedRuntimeId_IsRefused) {
     World world{ecs_test::types()};
 
@@ -121,7 +121,7 @@ TEST(World, CreateEntityWithAnUnreservedRuntimeId_IsRefused) {
     EXPECT_THROW(world.createEntity(reserved), RunError);
 }
 
-// srs.fr.2.63: runs of the same content give the same IDs.
+// srs.fr.2.64: runs of the same content give the same IDs.
 TEST(World, BeginRun_StartsRuntimeIdsAgain) {
     World world{ecs_test::types()};
     world.createEntity(editorId(1));

@@ -23,11 +23,11 @@ One JSON object per line. The first two records are always the run header and th
 | `run` | first line | run ID, mode (windowed/headless), scene, seed, input source, build, format version, sample every N ticks | srs.fr.8.10 |
 | `schema` | second line | the ECS schema: phases, components with fields, units, layout and descriptions, events, enums, systems with declarations and `runsIn`, derived readBy/writtenBy (`ecs-api-design.md` §12) | ip.fr.10.*, Q-013 |
 | `entity` | at creation, destruction, enable and disable | tick, `EntityId`, change, issuing system | srs.fr.8.28 |
-| `event` | at publication | seq, tick, phase, name, publisher, entity IDs, payload | srs.fr.2.81, 8.2 |
+| `event` | at publication | seq, tick, phase, name, publisher, entity IDs, payload | srs.fr.2.82, 8.2 |
 | `sample` | every Nth tick and the last tick | tick; position and rotation of every entity with Position; velocity of every entity with Velocity; tick time and physics step time in ms; system times when ticked | srs.fr.8.1–8.7 |
 | `bug` | when a check fires | class, tick, entity IDs, message | ip.fr.9.3 |
 
-Later: final event status records (`eventStatus`, srs.fr.2.81, 2.83), field-change records, Play-mode start-state records, delta or binary encoding if overhead requires it (measure first).
+Later: final event status records (`eventStatus`, srs.fr.2.82, 2.83), field-change records, Play-mode start-state records, delta or binary encoding if overhead requires it (measure first).
 
 ```json
 {"type":"run","runId":"r-0001","mode":"headless","scene":"test-scene","seed":42,"input":"agent","format":1,"sampleEvery":1}

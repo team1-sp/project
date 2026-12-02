@@ -13,7 +13,7 @@ bool idLess(const std::pair<TypeId, std::uint32_t>& entry, TypeId id) {
     return entry.first < id;
 }
 
-// The problems of one component or event type: descriptions (srs.fr.2.38), duplicate field names
+// The problems of one component or event type: descriptions (srs.fr.2.39), duplicate field names
 // and data members that were not registered as fields.
 void checkType(std::string_view kind, const std::string& name, const std::string& description,
                const std::vector<FieldInfo>& fields, std::size_t memberCount,

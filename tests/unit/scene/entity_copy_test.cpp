@@ -1,4 +1,4 @@
-// Copy, paste and duplicate of entities (US-2.12; srs.fr.2.62, 2.63, 2.66).
+// Copy, paste and duplicate of entities (US-2.12; srs.fr.2.63, 2.63, 2.66).
 #include <cstdint>
 #include <map>
 #include <vector>
@@ -60,7 +60,7 @@ std::map<EntityId, EntityId> copiesOf(const CopyResult& result) {
 
 } // namespace
 
-// srs.fr.2.62, 2.66: Duplicate copies an entity with its descendants, components, field values
+// srs.fr.2.63, 2.66: Duplicate copies an entity with its descendants, components, field values
 // and flags; each copy gets a new Editor ID, and the copy joins its original's parent.
 TEST(EntityCopy, Duplicate_CopiesTheSubtreeWithNewIds) {
     World world{ecs_test::types()};
@@ -101,9 +101,9 @@ TEST(EntityCopy, Duplicate_CopiesTheSubtreeWithNewIds) {
     EXPECT_EQ(childrenOf(world, door), (std::vector<EntityId>{editorId(11), editorId(12)}));
 }
 
-// srs.fr.2.66: a reference between copied entities points to the copy; one to an entity outside
+// srs.fr.2.67: a reference between copied entities points to the copy; one to an entity outside
 // the copied set is kept when that entity is in the copy's scene and emptied otherwise. At
-// runtime the copies get runtime IDs (srs.fr.2.63).
+// runtime the copies get runtime IDs (srs.fr.2.64).
 TEST(EntityCopy, References_PointAtCopiesOrAreKeptOrEmptied) {
     World world{ecs_test::types()};
     const Entity leader = make(world, 1, "Leader");
@@ -131,7 +131,7 @@ TEST(EntityCopy, References_PointAtCopiesOrAreKeptOrEmptied) {
     EXPECT_EQ(world.get<FollowComponent>(follower).target, editorId(1)); // the original stays
 }
 
-// srs.fr.2.66: pasted into another scene, a copy keeps no reference to the old scene and no
+// srs.fr.2.67: pasted into another scene, a copy keeps no reference to the old scene and no
 // parent there.
 TEST(EntityCopy, PasteIntoAnotherScene_LeavesNoLinkToTheOldScene) {
     World world{ecs_test::types()};
@@ -167,7 +167,7 @@ TEST(EntityCopy, EntityGivenWithItsAncestor_IsCopiedOnce) {
     EXPECT_EQ(world.entityCount(), 4u);
 }
 
-// srs.fr.2.62: when an Editor ID cannot be issued, nothing is copied.
+// srs.fr.2.63: when an Editor ID cannot be issued, nothing is copied.
 TEST(EntityCopy, IdThatCannotBeIssued_CreatesNothing) {
     World world{ecs_test::types()};
     const Entity crate = make(world, 1, "Crate");

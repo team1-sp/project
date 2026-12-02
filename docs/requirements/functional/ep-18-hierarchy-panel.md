@@ -56,7 +56,7 @@ This group covers the Hierarchy panel (C-02), its entity context menu (E-01) and
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.18.13** When the user clicks a row's lock icon, the Editor shall prevent the entity from being selected in the Scene view, while it stays selectable in the Hierarchy.
   - Use cases: UC-02; Initial Plan: —
-- **srs.fr.18.14** An entity's Hierarchy row shall show an error badge when one of its components is the placeholder of a missing type (srs.fr.2.21), it lacks a component that one of its components requires (srs.fr.3.34), one of its entity reference fields is Missing (srs.fr.36.75), or it has an Unlockable component with no required item; the badge's tooltip shall name each component and problem.
+- **srs.fr.18.14** An entity's Hierarchy row shall show an error badge when one of its components is the placeholder of a missing type (srs.fr.2.22), it lacks a component that one of its components requires (srs.fr.3.34), one of its entity reference fields is Missing (srs.fr.36.75), or it has an Unlockable component with no required item; the badge's tooltip shall name each component and problem.
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.18.15** When the user clicks an error badge, the Editor shall select the entity and show the warning at the top of the Inspector.
   - Use cases: UC-02; Initial Plan: —
@@ -71,7 +71,7 @@ This group covers the Hierarchy panel (C-02), its entity context menu (E-01) and
 
 - **srs.fr.18.17** When the user clicks the Hierarchy's + button, the Editor shall show the Entity menu items (D-04), and the chosen entity shall be created and placed as stated in srs.fr.21.13.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
-- **srs.fr.18.18** When the user drops a dragged row between two rows, the Editor shall move the entity to that position among its siblings, shown by a blue line while dragging.
+- **srs.fr.18.18** When the user drops a dragged row between two rows, the Editor shall move the entity to that position among its siblings, or among the scene's top-level entities when the two rows are top-level, shown by a blue line while dragging.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1
 - **srs.fr.18.19** When the user drops a dragged row onto another row, the Editor shall make the dragged entity a child of that row's entity, shown by a highlight while dragging.
   - Use cases: UC-02; Initial Plan: ip.fr.2.1

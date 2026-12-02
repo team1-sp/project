@@ -52,7 +52,7 @@ void EventBus::dispatch(Receivers& receivers) {
     if (queue_.events.empty()) {
         return;
     }
-    // Take the queue first: every event leaves it before it is delivered (srs.fr.2.81), and the
+    // Take the queue first: every event leaves it before it is delivered (srs.fr.2.82), and the
     // events handlers publish now collect in deferred_ for the next dispatch point.
     std::swap(batch_, queue_);
     dispatching_ = true;

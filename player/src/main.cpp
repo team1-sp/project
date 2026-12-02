@@ -184,7 +184,7 @@ int main(int argc, char** argv) {
     engine::addInputSystems(world.systems());
 
     // The first scene of the build is the one the game loads at start (srs.fr.28.2). It is loaded
-    // as at runtime: an entity whose ID is taken gets a runtime ID (srs.fr.2.63).
+    // as at runtime: an entity whose ID is taken gets a runtime ID (srs.fr.2.64).
     const std::string& startScene = game.scenes.front();
     const std::filesystem::path sceneFile = engine::game::sceneFileInData(*dataFolder, startScene);
     if (sceneFile.empty()) {

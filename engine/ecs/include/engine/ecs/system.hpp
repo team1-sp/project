@@ -26,13 +26,13 @@ struct DeclaredType {
 };
 
 // Everything a system declares about itself (design/ecs-api-design.md §8, srs.fr.2.16): the
-// access check enforces it (srs.fr.2.126) and the schema exports it (srs.fr.8.29).
+// access check enforces it (srs.fr.2.127) and the schema exports it (srs.fr.8.29).
 struct SystemDeclaration {
-    std::string name;                    // unique (srs.fr.2.39)
-    std::string purpose;                 // required (srs.fr.2.38)
+    std::string name;                    // unique (srs.fr.2.40)
+    std::string purpose;                 // required (srs.fr.2.39)
     std::string group;                   // empty: no group
     std::optional<TickPhase> phase;      // may be left out when the group gives it
-    std::vector<std::string> runsBefore; // systems or groups (srs.fr.2.49)
+    std::vector<std::string> runsBefore; // systems or groups (srs.fr.2.50)
     std::vector<std::string> runsAfter;
     std::vector<DeclaredType> reads;           // component types
     std::vector<DeclaredType> writes;          // a write allows reading too

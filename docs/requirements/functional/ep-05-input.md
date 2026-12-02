@@ -27,11 +27,11 @@ These requirements refine ip.fr.5.1 and ip.fr.5.2. Input comes from the keyboard
 
 **Story:** As a game developer, I want every key press to reach exactly one tick, so that short presses are never lost or repeated.
 
-- **srs.fr.5.5** In normal mode, the Engine shall queue the keyboard transitions collected in each render frame as an ordered list of (action, down or up) in the order they occurred, and the first simulation tick that runs afterwards shall consume the whole list; when a render frame runs no tick, the list shall stay queued for the next tick.
+- **srs.fr.5.5** In windowed mode, the Engine shall queue the keyboard transitions collected in each render frame as an ordered list of (action, down or up) in the order they occurred, and the first simulation tick that runs afterwards shall consume the whole list; when a render frame runs no tick, the list shall stay queued for the next tick.
   - Use cases: UC-06; Initial Plan: ip.fr.5.1
 - **srs.fr.5.6** When a tick consumes an ordered transition list, an action shall count as pressed in that tick if any of its transitions is down and as released if any is up, and shall be held at the end of the tick if its last transition in the list is down, or if it has no transition and was held before; for example, down, up, down leaves the action pressed, released and held, and down, up leaves it pressed and released but not held.
   - Use cases: UC-06; Initial Plan: ip.fr.5.1
-- **srs.fr.5.7** Pressed and released states shall last only for the tick that consumed them, and held states shall last until a tick consumes an up transition or a focus-lost marker (srs.fr.5.8), in normal mode, in recording playback and for the Playtest Agent alike.
+- **srs.fr.5.7** Pressed and released states shall last only for the tick that consumed them, and held states shall last until a tick consumes an up transition or a focus-lost marker (srs.fr.5.8), in windowed mode, in recording playback and for the Playtest Agent alike.
   - Use cases: UC-06; Initial Plan: ip.fr.5.1
 
 ## US-5.3 Keyboard focus
@@ -49,11 +49,11 @@ These requirements refine ip.fr.5.1 and ip.fr.5.2. Input comes from the keyboard
 
 **Story:** As a game developer, I want a single recording format that windowed and headless runs read the same way, so that a recorded session replays exactly.
 
-- **srs.fr.5.11** Each simulation tick shall take its input action state from exactly one input source: None (no actions in any tick), the keyboard (normal mode only), an input recording, or the Playtest Agent; the Engine shall ignore the keyboard while another source is active.
+- **srs.fr.5.11** Each simulation tick shall take its input action state from exactly one input source: None (no actions in any tick), the keyboard (windowed mode only), an input recording, or the Playtest Agent; the Engine shall ignore the keyboard while another source is active.
   - Use cases: UC-07, UC-08; Initial Plan: ip.fr.5.1, ip.fr.7.2
 - **srs.fr.5.12** An input recording shall be a text file in a documented format whose header holds the format version, the Aegis build, the scene, the seed, the source (keyboard, none, recording with the played file's name and content hash, agent, or hand-written), the length in ticks and a completion flag, followed by one entry for each tick that consumed at least one transition or focus-lost marker, holding the tick number and the ordered list of transitions (action, down or up) and markers as that tick consumed them; a session with the source None shall have no entries.
   - Use cases: UC-07, UC-08; Initial Plan: ip.fr.5.1, ip.fr.7.2
-- **srs.fr.5.13** When an input recording is played back, the Engine shall start with no action held, apply at each tick the ordered list of that tick's entry by the rules of srs.fr.5.6 and srs.fr.5.10, keep held actions held between entries, and give no pressed or released actions in ticks without an entry, so that normal-mode and headless runs read the same recording identically.
+- **srs.fr.5.13** When an input recording is played back, the Engine shall start with no action held, apply at each tick the ordered list of that tick's entry by the rules of srs.fr.5.6 and srs.fr.5.10, keep held actions held between entries, and give no pressed or released actions in ticks without an entry, so that windowed-mode and headless runs read the same recording identically.
   - Use cases: UC-07, UC-08; Initial Plan: ip.fr.5.1, ip.fr.7.2
 - **srs.fr.5.14** When a recording's header names a different scene, build or seed from the run, the Engine shall still play it back and add a warning to the run's report that the results may differ.
   - Use cases: UC-07, UC-08; Initial Plan: ip.fr.5.1, ip.fr.7.2

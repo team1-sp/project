@@ -113,7 +113,7 @@ TEST(SystemRun, Context_GivesTheTickAndTheFixedStep) {
     EXPECT_EQ(ticks, (std::vector<engine::Tick>{41, 42}));
 }
 
-// srs.fr.2.116: a destruction requested in a phase applies at its end: later systems of the same
+// srs.fr.2.117: a destruction requested in a phase applies at its end: later systems of the same
 // phase still find the entity, the next phase does not.
 TEST(SystemRun, DestroyRequest_AppliesAtTheEndOfThePhase) {
     World world{ecs_test::types()};

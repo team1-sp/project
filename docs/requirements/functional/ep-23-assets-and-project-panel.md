@@ -59,7 +59,7 @@ This group covers the Project panel (C-07), its context menu (E-03), the Assets 
   - Use cases: UC-03; Initial Plan: —
 - **srs.fr.23.18** When the user chooses Assets ▸ Create ▸ Input Map, the Editor shall create an input map asset that contains the default actions and bindings of srs.fr.5.28 and open its name for editing.
   - Use cases: UC-03; Initial Plan: ip.fr.5.1
-- **srs.fr.23.19** When the user chooses Assets ▸ Create ▸ Prefab, the Editor shall create in the current Project folder a prefab asset whose one root entity is an empty entity with a Position component named after the asset (srs.fr.2.29), and open its name for editing.
+- **srs.fr.23.19** When the user chooses Assets ▸ Create ▸ Prefab, the Editor shall create in the current Project folder a prefab asset whose one root entity is an empty entity with a Position component named after the asset (srs.fr.2.30), and open its name for editing.
   - Use cases: UC-03; Initial Plan: —
 - **srs.fr.23.20** When the user chooses Assets ▸ Import New Asset…, the Editor shall open the operating system's file picker for png, wav, ttf and json files.
   - Use cases: UC-03; Initial Plan: —
@@ -88,7 +88,7 @@ This group covers the Project panel (C-07), its context menu (E-03), the Assets 
   - Use cases: UC-03; Initial Plan: —
 - **srs.fr.23.29** When the user chooses Rename from the asset context menu or presses F2, the Editor shall make the asset's name editable in place.
   - Use cases: UC-03; Initial Plan: —
-- **srs.fr.23.30** When the user chooses Duplicate from the asset context menu or presses Ctrl+D, the Editor shall create a copy of the asset in the same folder with a new asset ID; a duplicated scene shall get new entity IDs as stated in srs.fr.2.84, and a duplicated prefab or variant shall be remapped as stated in srs.fr.2.111.
+- **srs.fr.23.30** When the user chooses Duplicate from the asset context menu or presses Ctrl+D, the Editor shall create a copy of the asset in the same folder with a new asset ID; a duplicated scene shall get new entity IDs as stated in srs.fr.2.85, and a duplicated prefab or variant shall be remapped as stated in srs.fr.2.112.
   - Use cases: UC-03; Initial Plan: —
 - **srs.fr.23.31** When the user chooses Delete from the asset context menu or presses Del, the Editor shall first show F-02, whether or not the asset is referenced, and shall delete the asset only when the user confirms, retiring its recovery entry as stated in srs.fr.15.20; asset deletion shall not be undoable, and F-02 shall state this and list any references as stated in srs.fr.35.5 and srs.fr.35.7.
   - Use cases: UC-03; Initial Plan: —

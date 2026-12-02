@@ -55,7 +55,7 @@ TEST(EntityTable, Find_GivesTheLiveHandleForEditorAndRuntimeIds) {
     EXPECT_FALSE(table.find(reserved).has_value());
 }
 
-// srs.fr.2.63, 2.2: runtime IDs increase from 2^32 and a used one is never reserved again.
+// srs.fr.2.64, 2.2: runtime IDs increase from 2^32 and a used one is never reserved again.
 TEST(EntityTable, RuntimeIds_IncreaseFromTheFirstRuntimeIdAndAreGivenOnce) {
     engine::EntityTable table;
 

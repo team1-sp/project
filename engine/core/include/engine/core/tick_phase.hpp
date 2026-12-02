@@ -17,7 +17,7 @@ enum class TickPhase : std::uint8_t {
     GameplayInput,
     // (3) The PhysicsSyncIn system pushes component changes to the physics bodies (srs.fr.3.63).
     PhysicsSyncIn,
-    // (4) The physics world steps by 1/60 s; this phase holds no systems (srs.fr.2.48).
+    // (4) The physics world steps by 1/60 s; this phase holds no systems (srs.fr.2.49).
     PhysicsStep,
     // (5) The PhysicsSyncOut system writes bodies back and publishes collision events.
     PhysicsSyncOut,

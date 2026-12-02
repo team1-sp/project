@@ -1,5 +1,5 @@
 // Saving a scene to a .scene file and loading it back (US-2.4; srs.fr.2.19 to 2.21, 2.83, 2.104;
-// docs/design/scene-file-format.md), with stable IDs across loads (US-2.12; srs.fr.2.62 to 2.65).
+// docs/design/scene-file-format.md), with stable IDs across loads (US-2.12; srs.fr.2.63 to 2.65).
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -108,7 +108,7 @@ TEST(SceneFile, SaveThenLoad_RecreatesEntitiesComponentsAndHierarchy) {
     EXPECT_FALSE(loaded.isEnabled(key));
     EXPECT_EQ(loaded.get<engine::EntityInfoComponent>(key).layer, 3);
     EXPECT_EQ(loaded.get<engine::EntityInfoComponent>(key).tag, engine::TagId{1});
-    // srs.fr.2.83: loaded entities belong to the scene they were loaded as.
+    // srs.fr.2.84: loaded entities belong to the scene they were loaded as.
     EXPECT_EQ(loaded.get<engine::EntityInfoComponent>(door).sourceScene, levelTwo);
 }
 
@@ -149,7 +149,7 @@ TEST(SceneFile, Text_IsTheDocumentedJson) {
     EXPECT_EQ(lock["components"][0]["fields"]["mood"], "Angry"); // enums by name
 }
 
-// srs.fr.2.83: saving a scene writes only the entities of that scene.
+// srs.fr.2.84: saving a scene writes only the entities of that scene.
 TEST(SceneFile, Save_WritesOnlyTheEntitiesOfThatScene) {
     World world{ecs_test::types()};
     make(world, 1, "Here", levelOne);
@@ -161,7 +161,7 @@ TEST(SceneFile, Save_WritesOnlyTheEntitiesOfThatScene) {
     EXPECT_EQ(document["entities"][0]["name"], "Here");
 }
 
-// srs.fr.2.43 (US-2.8): an entity reference saved in a scene points at the same entity after
+// srs.fr.2.44 (US-2.8): an entity reference saved in a scene points at the same entity after
 // the scene is loaded, because entities keep their IDs.
 TEST(SceneFile, EntityReference_PointsAtTheSameEntityAfterSaveAndLoad) {
     World original{ecs_test::types()};
@@ -179,7 +179,7 @@ TEST(SceneFile, EntityReference_PointsAtTheSameEntityAfterSaveAndLoad) {
     EXPECT_EQ(loaded.get<engine::NameComponent>(*loaded.find(target)).name.view(), "Leader");
 }
 
-// srs.fr.2.104: a runtime-range ID cannot be kept in a scene file.
+// srs.fr.2.105: a runtime-range ID cannot be kept in a scene file.
 TEST(SceneFile, SaveWithARuntimeEntity_IsRefused) {
     World world{ecs_test::types()};
     make(world, 1, "Placed");
@@ -193,7 +193,7 @@ TEST(SceneFile, SaveWithARuntimeEntity_IsRefused) {
     EXPECT_TRUE(saved.text.empty());
 }
 
-// srs.fr.2.21: an unregistered component type is kept as a placeholder, logged with the entity
+// srs.fr.2.22: an unregistered component type is kept as a placeholder, logged with the entity
 // and the type, and written back unchanged.
 TEST(SceneFile, UnregisteredComponentType_IsKeptAndWrittenBackUnchanged) {
     const std::string text =
@@ -222,7 +222,7 @@ TEST(SceneFile, UnregisteredComponentType_IsKeptAndWrittenBackUnchanged) {
         nlohmann::json::parse(R"({"type": "Wobble", "fields": {"speed": 2.5, "axis": "x"}})"));
 }
 
-// srs.fr.2.64 at runtime: an entity whose ID a loaded entity already uses is a different entity.
+// srs.fr.2.65 at runtime: an entity whose ID a loaded entity already uses is a different entity.
 // It gets the next runtime ID, every reference of its scene follows, and a warning names the
 // scene and both IDs.
 TEST(SceneFile, LoadOverAnIdInUse_GivesTheIncomingEntityANewRuntimeId) {
@@ -257,7 +257,7 @@ TEST(SceneFile, LoadOverAnIdInUse_GivesTheIncomingEntityANewRuntimeId) {
     EXPECT_EQ(result.highestId, editorId(2));
 }
 
-// srs.fr.2.64 in Edit mode: the new ID comes from the Editor's watermark, raised first to the
+// srs.fr.2.65 in Edit mode: the new ID comes from the Editor's watermark, raised first to the
 // highest ID the file has used, and the scene's highest ID follows it.
 TEST(SceneFile, LoadOverAnIdInUseInEditMode_TakesTheNextEditorId) {
     World source{ecs_test::types()};
@@ -279,7 +279,7 @@ TEST(SceneFile, LoadOverAnIdInUseInEditMode_TakesTheNextEditorId) {
     EXPECT_EQ(result.highestId, editorId(10));
 }
 
-// srs.fr.2.62, 2.64: when the new Editor ID cannot be issued, the load is refused and nothing is
+// srs.fr.2.63, 2.64: when the new Editor ID cannot be issued, the load is refused and nothing is
 // created.
 TEST(SceneFile, NewIdThatCannotBeIssued_RefusesTheLoad) {
     World source{ecs_test::types()};
@@ -299,7 +299,7 @@ TEST(SceneFile, NewIdThatCannotBeIssued_RefusesTheLoad) {
     EXPECT_EQ(world.entityCount(), 1u);
 }
 
-// srs.fr.2.62: the file records the highest ID the scene has used, also one its entities no
+// srs.fr.2.63: the file records the highest ID the scene has used, also one its entities no
 // longer have, and the Editor can read it without loading the scene.
 TEST(SceneFile, HighestId_IsRecordedAndReadBack) {
     World world{ecs_test::types()};
@@ -322,7 +322,7 @@ TEST(SceneFile, HighestId_IsRecordedAndReadBack) {
                      .has_value());
 }
 
-// srs.fr.2.65: a scene file refers only to entities of its scene. A reference to another
+// srs.fr.2.66: a scene file refers only to entities of its scene. A reference to another
 // scene's entity or to a runtime entity is saved as empty, with a warning; the World keeps it.
 TEST(SceneFile, ReferenceOutsideTheScene_IsSavedAsEmpty) {
     World world{ecs_test::types()};
@@ -350,7 +350,7 @@ TEST(SceneFile, ReferenceOutsideTheScene_IsSavedAsEmpty) {
     EXPECT_EQ(world.get<FollowComponent>(toOther).target, editorId(2));
 }
 
-// srs.fr.2.65, 36.75: a reference to an entity that is not in the file is emptied when it loads,
+// srs.fr.2.66, 36.75: a reference to an entity that is not in the file is emptied when it loads,
 // also when a loaded entity has that ID, and reported so the Editor can show it as Missing.
 TEST(SceneFile, ReferenceToAnEntityNotInTheFile_IsEmptiedOnLoad) {
     const std::string text =

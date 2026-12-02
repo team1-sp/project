@@ -37,7 +37,7 @@ This group covers the Entity menu (D-04). Every new entity is selected and its n
 
 *Screens: D-04*
 
-- **srs.fr.21.8** When the user chooses Entity ▸ Create Prefab from Selection, the Editor shall save the selected entities as one prefab asset and show it in the Project panel: a single selected root shall become the prefab's root, and several selected roots shall become children of a new empty root entity, named after the prefab and placed at the centre of the selection, so that the prefab still has one root (srs.fr.2.29).
+- **srs.fr.21.8** When the user chooses Entity ▸ Create Prefab from Selection, the Editor shall save the selected entities as one prefab asset and show it in the Project panel: a single selected root shall become the prefab's root, and several selected roots shall become children of a new empty root entity, named after the prefab and placed at the centre of the selection, so that the prefab still has one root (srs.fr.2.30).
   - Use cases: UC-02, UC-03; Initial Plan: —
 - **srs.fr.21.9** When the user chooses Entity ▸ Set as Camera Target, the Editor shall do for the selected entity what srs.fr.18.31 states.
   - Use cases: UC-02, UC-03; Initial Plan: ip.fr.4.4

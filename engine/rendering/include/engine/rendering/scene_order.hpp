@@ -23,7 +23,7 @@ namespace engine::rendering {
 struct SceneOrder {
     // The active scene first, then the other loaded scenes in load order.
     std::vector<AssetId> scenes;
-    // Roots marked persistent (srs.fr.2.60); they and their descendants form the second slot.
+    // Roots marked persistent (srs.fr.2.61); they and their descendants form the second slot.
     std::vector<EntityId> persistentRoots;
 };
 

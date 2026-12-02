@@ -89,7 +89,7 @@ private:
 // The answers of the Unsaved Changes dialog (F-01; srs.fr.15.16 to 15.18).
 enum class UnsavedChoice { Save, DontSave, Cancel };
 
-// The highest entity ID any `.scene` file under `root` records (srs.fr.2.62), for the project's
+// The highest entity ID any `.scene` file under `root` records (srs.fr.2.63), for the project's
 // watermark when it opens. Skips the per-user area and files that are not scene files.
 [[nodiscard]] engine::EntityId highestSceneIdIn(const std::filesystem::path& root);
 
@@ -105,7 +105,7 @@ public:
 
     // Called after New Scene, Open Scene, Open Recent or Save As replaced the loaded scene's
     // entities, so the Hierarchy, Scene view, Inspector and selection refresh (srs.fr.15.3). It
-    // gets the old-to-new entity IDs when Save As gave new IDs (srs.fr.2.84), otherwise nothing.
+    // gets the old-to-new entity IDs when Save As gave new IDs (srs.fr.2.85), otherwise nothing.
     using SceneReplaced = std::function<void(const std::vector<engine::EntityIdChange>& remap)>;
     void onSceneReplaced(SceneReplaced callback) { sceneReplaced_ = std::move(callback); }
 
@@ -179,7 +179,7 @@ private:
     std::string sceneName_;
     std::optional<std::filesystem::path> scenePath_;
     engine::AssetId sceneId_ = engine::noAsset;
-    // The highest Editor ID the scene has used (srs.fr.2.62), passed back to each save.
+    // The highest Editor ID the scene has used (srs.fr.2.63), passed back to each save.
     engine::EntityId highestId_ = engine::noEntity;
     unsigned int untitledCount_ = 0;
 

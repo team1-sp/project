@@ -29,7 +29,7 @@ enum class FieldType : std::uint8_t {
     Double,
     Vec2,
     Enum,        // a registered enum class with an unsigned underlying type
-    EntityRef,   // EntityId: a reference to another entity (srs.fr.2.42)
+    EntityRef,   // EntityId: a reference to another entity (srs.fr.2.43)
     AssetRef,    // AssetId
     Tag,         // TagId: one value of the project's tag list
     FixedString, // FixedString<N>; `count` is N

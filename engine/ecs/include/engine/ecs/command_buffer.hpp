@@ -17,7 +17,7 @@ class World;
 struct SystemAccess;
 
 // Structural changes recorded while systems and event handlers run, and applied together when
-// the tick phase ends, after its event dispatch (design/ecs-api-design.md §9, D-4, srs.fr.2.116).
+// the tick phase ends, after its event dispatch (design/ecs-api-design.md §9, D-4, srs.fr.2.117).
 // Until then every query and handler of the phase still sees the World as it was. One buffer
 // serves one World; the scheduler (US-2.3) plays it back at the end of every phase.
 class CommandBuffer {
@@ -29,7 +29,7 @@ public:
     // playback, so until then it has none and no query can see it.
     Entity createEntity();
     // Requests that `e` and all its descendants be destroyed at playback (srs.fr.2.3, 2.4). Until
-    // then it stays alive and can be found (srs.fr.2.115).
+    // then it stays alive and can be found (srs.fr.2.116).
     void destroy(Entity e);
     // Requests World::setParent(child, parent) at playback.
     void setParent(Entity child, Entity parent);
@@ -54,7 +54,7 @@ public:
     // a warning naming the entity. An entity created and destroyed in the same buffer, with no
     // child parented to it there, never appears: its slot is freed, its ID is never used again
     // and no observer is told. Afterwards every component field that refers to an entity
-    // destroyed here holds noEntity (srs.fr.2.44, D-18).
+    // destroyed here holds noEntity (srs.fr.2.45, D-18).
     void playback();
 
 private:
@@ -80,7 +80,7 @@ private:
 
     World& world_;
     // The system whose update() or handler runs now; its declaration is checked on every
-    // command (srs.fr.2.126). Null outside systems (loading, the Editor, tests).
+    // command (srs.fr.2.127). Null outside systems (loading, the Editor, tests).
     void setIssuer(const SystemAccess* issuer) { issuer_ = issuer; }
     void push(Command command);
     [[nodiscard]] std::string source(const Command& command) const;

@@ -135,7 +135,7 @@ public:
     [[nodiscard]] EntityId idOf(Entity e) const { return world_.idOf(e); }
     [[nodiscard]] bool isEnabled(Entity e) const { return world_.isEnabled(e); }
 
-    // Needs togglesEnabled(). Takes effect for queries from the next query (srs.fr.2.116).
+    // Needs togglesEnabled(). Takes effect for queries from the next query (srs.fr.2.117).
     void setEnabled(Entity e, bool enabled) {
         access_.checkFlag(access_.togglesEnabled, "togglesEnabled()", "setEnabled");
         world_.setEnabled(e, enabled);
@@ -144,11 +144,11 @@ public:
     // Structural changes, applied at the end of the phase (§9); each command is checked.
     [[nodiscard]] CommandBuffer& commands() { return commands_; }
 
-    // --- Events (srs.fr.2.45 to 2.47, design/ecs-event-bus-design.md §4) ---
+    // --- Events (srs.fr.2.46 to 2.47, design/ecs-event-bus-design.md §4) ---
 
     // Queues an event of a registered type with the next sequence number and the running tick
-    // and phase (srs.fr.2.46). Published from update(), it is dispatched at the end of this
-    // phase; published from a handler, at the next dispatch point (srs.fr.2.76). Needs E in
+    // and phase (srs.fr.2.47). Published from update(), it is dispatched at the end of this
+    // phase; published from a handler, at the next dispatch point (srs.fr.2.77). Needs E in
     // publishes() (E-3).
     template <EcsType E>
     EventSeq publish(const E& event) {
@@ -159,7 +159,7 @@ public:
 
     // Subscribes a member function of this system to E (E-1): it runs at the dispatch point of
     // the phase where each event was published, with this context, for the events published
-    // from now on (srs.fr.2.77) while the system runs (srs.fr.2.113). Usually called in setup().
+    // from now on (srs.fr.2.78) while the system runs (srs.fr.2.114). Usually called in setup().
     // Needs E in subscribes() (E-3); S must be the system's own class.
     template <EcsType E, typename S>
     void subscribe(void (S::*handler)(const EventInfo&, const E&, SystemContext&)) {

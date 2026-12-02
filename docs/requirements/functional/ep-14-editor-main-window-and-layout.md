@@ -58,7 +58,7 @@ This group covers the main window (B-01), the empty-project state (B-06), the st
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.14.14** When the user drags a panel tab onto the edge of a dock, the Editor shall split that dock and place the panel in the new part.
   - Use cases: UC-02; Initial Plan: —
-- **srs.fr.14.15** When the user drags a panel tab outside the main window, the Editor shall show the panel in a floating window.
+- **srs.fr.14.15** When the user drags a panel tab out of its dock and drops it where no dock accepts it, the Editor shall show the panel as a floating panel inside the main window.
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.14.16** When the user clicks a dock's ⋮ button or right-clicks a panel tab, the Editor shall show the panel tab menu (E-07).
   - Use cases: UC-02; Initial Plan: —

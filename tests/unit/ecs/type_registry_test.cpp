@@ -120,7 +120,7 @@ TEST(TypeRegistry, Find_ByNameAndById) {
     EXPECT_TRUE(types.find("Marker")->isTag);
 }
 
-// srs.fr.2.38: a type without a description is refused, and the type is named.
+// srs.fr.2.39: a type without a description is refused, and the type is named.
 TEST(TypeRegistry, FinalizeWithoutDescription_IsRefusedNamingTheType) {
     TypeRegistry types;
     types.component<Undescribed>().field("value", &Undescribed::value, Unit::None, "A value");
@@ -131,7 +131,7 @@ TEST(TypeRegistry, FinalizeWithoutDescription_IsRefusedNamingTheType) {
     EXPECT_FALSE(types.isFinalized());
 }
 
-// srs.fr.2.39: two types with the same name are refused.
+// srs.fr.2.40: two types with the same name are refused.
 TEST(TypeRegistry, FinalizeWithTwoTypesOfOneName_IsRefused) {
     TypeRegistry types;
     types.component<ecs_test::HealthComponent>()
