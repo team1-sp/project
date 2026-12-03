@@ -1,5 +1,7 @@
 # Aegis
 
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=team1-sp_project&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=team1-sp_project)
+
 Aegis is Team 1's AI-native 2D game engine (DEC-034): a C++20 engine (ECS, Box2D physics, raylib rendering) hosted by an editor application, with a Python AI layer next to it. Games, including our demo game, are built inside the editor (DEC-048).
 
 This page gets you from a clean Windows 11 machine to a running editor. Deeper detail lives in the linked docs.
@@ -107,5 +109,6 @@ More: [environment-setup.md](docs/troubleshooting/environment-setup.md) and [com
 ## For the team
 
 - How we work (branches, PRs, reviews, issues): [CONTRIBUTING.md](CONTRIBUTING.md)
+- Code quality reports (SonarQube Cloud, non-blocking): [code-quality.md](docs/testing/code-quality.md)
 - Backlog: the [GitHub project](https://github.com/orgs/team1-sp/projects/3)
 - Engineering docs (architecture, design, requirements, decisions): [docs/](docs/README.md)

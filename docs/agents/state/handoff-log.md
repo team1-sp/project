@@ -196,3 +196,18 @@
 - **Next:** watch the first stack after merge: an upper PR's Windows/macOS result appears only after GitHub retargets it to `main`.
 - **Traps:** a bare `--parallel` means "unlimited" for make; always pass a number. Git Bash rewrites `/X` switches into paths unless `MSYS_NO_PATHCONV=1`.
 - **Records:** DEC-196.1, DEC-196.2, DEC-196.3, HND-196.1.
+
+---
+
+### HND-205.1 — SonarQube Cloud quality reports and the engine layer include rule
+- **Date:** 2026-12-03
+- **Agent:** claude-code/opus-5.5/205
+- **Work:** PR #205 (no issue) on `ci/205-sonarcloud`
+- **Goal:** a non-blocking code quality report (DEC-205.1) and a blocking engine → editor/assistant include rule (DEC-205.2).
+- **Result:** Done, awaiting review. `.sonarcloud.properties`; `check_includes.py` layer rules with tests; `testing/code-quality.md`; README badge.
+- **Files changed:** `.sonarcloud.properties`, `tools/check_includes.py`, `tools/tests/test_check_includes.py`, `.github/workflows/ci.yml` (filters, step names), `README.md`, `docs/README.md`, `docs/testing/code-quality.md`, `docs/guidelines/repository-structure.md`, decision log and index.
+- **Verified:** `check_includes.py` reports 0 on the repository and 1 when `#include "editor/selection.hpp"` is added to `engine/core/.../application.hpp`; `python3 -m unittest discover -s tools/tests` passes (7 new tests).
+- **Not verified:** the Sonar analysis itself, which starts only after a human imports the repository on sonarcloud.io; until then the README badge shows "project not found".
+- **Next:** the human imports the organization and repository on sonarcloud.io (`testing/code-quality.md` §1).
+- **Traps:** a CI-based Sonar scan and automatic analysis cannot both be on; turn automatic analysis off first if a CI scan is ever added.
+- **Records:** DEC-205.1, DEC-205.2, HND-205.1.

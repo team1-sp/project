@@ -57,7 +57,7 @@ CMake targets: each engine folder builds `engine_<folder>` (alias `engine::<fold
 `proto/agent_bridge.proto`; it is off in the default build so gRPC/protobuf remain optional
 (DEC-038, DEC-067).
 
-Dependency checks: only `physics-box2d` includes Box2D and only `rendering-raylib` includes raylib (compile errors elsewhere, and `tools/check_includes.py` in CI since PB-025); `engine/` never depends on `semantic/`, `ai-services/` or `editor/` (CMake targets + a CI script); the `headless` preset builds without raylib (R-6).
+Dependency checks: only `physics-box2d` includes Box2D and only `rendering-raylib` includes raylib (compile errors elsewhere, and `tools/check_includes.py` in CI since PB-025); `engine/` never depends on `semantic/`, `ai-services/` or `editor/` (CMake targets; `check_includes.py` fails on an `editor/` or `aegis/assistant/` include in `engine/`, DEC-205.2); the `headless` preset builds without raylib (R-6).
 
 ## Rules
 
@@ -87,3 +87,4 @@ Dependency checks: only `physics-box2d` includes Box2D and only `rendering-rayli
 | 2026-11-30 | `engine/scene/` also holds the Editor ID allocator and entity copies (US-2.12, DEC-51.1) | claude-code (US-2.12) |
 | 2026-11-26 | `engine/physics-sync/` for the PhysicsSyncIn/Out systems (US-3.1, DEC-53.1) | claude (US-3.1 session) |
 | 2026-12-01 | `engine/game/` (target `engine::game`) and `player/` (the Aegis player) for Build (US-28.1, DEC-109.1) | claude-code/opus-5.5/us-28.1 |
+| 2026-12-03 | `check_includes.py` also enforces that `engine/` includes no Editor or AI Assistant header (DEC-205.2); `.sonarcloud.properties` at the root (DEC-205.1) | claude (PR #205) |
