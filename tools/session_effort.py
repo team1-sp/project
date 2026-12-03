@@ -1,4 +1,4 @@
-"""Measure agent time and tokens per story from Claude Code session transcripts (DEC-<PR>.1).
+"""Measure agent time and tokens per story from Claude Code session transcripts (DEC-203.1).
 
 Claude Code saves every session as a JSON Lines transcript under ~/.claude/projects/<folder>/
 (<session-id>.jsonl, plus <session-id>/subagents/*.jsonl for subagents). Every line has a

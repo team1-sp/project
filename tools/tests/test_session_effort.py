@@ -1,4 +1,4 @@
-"""Tests for tools/session_effort.py (DEC-<PR>.1).
+"""Tests for tools/session_effort.py (DEC-203.1).
 
 Run: python3 -m unittest discover -s tools/tests
 """

@@ -20,7 +20,7 @@ Applies to humans and agents. Reviewer ≠ author whenever possible. An agent re
 - Be specific: file/line, what is wrong, suggested fix.
 - Verify claims by running/inspecting, not only reading.
 - Approve only when blockers are resolved. Record the outcome in the task (`Review: approved by <id> on <date>` or `changes requested`).
-- Put the time you spent reviewing on its own line in the approving review's body, for example `Review: 0.5 h` (DEC-<PR>.1). It counts toward the story's effort.
+- Put the time you spent reviewing on its own line in the approving review's body, for example `Review: 0.5 h` (DEC-203.1). It counts toward the story's effort.
 
 ## Review checklist (copy into the task)
 

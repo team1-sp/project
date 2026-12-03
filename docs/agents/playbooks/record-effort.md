@@ -1,6 +1,6 @@
 # Playbook — Record the Effort of a Story
 
-Every handoff entry carries an **Effort:** line (DEC-<PR>.1). The team uses these lines to measure how many hours and tokens a story point really costs, for the effort estimation in SRS A Section 10. The same line is used for new work and for backfilled past work, so the two can be analysed together.
+Every handoff entry carries an **Effort:** line (DEC-203.1). The team uses these lines to measure how many hours and tokens a story point really costs, for the effort estimation in SRS A Section 10. The same line is used for new work and for backfilled past work, so the two can be analysed together.
 
 ## The line
 
@@ -37,7 +37,7 @@ The reviewer writes the time they spent in the body of the approving review, on 
 
 ## Backfill (one time)
 
-Entries written before DEC-<PR>.1 have no Effort line. For this backfill only, agents may edit earlier handoff entries, in `state/handoff-log.md` and in `history/handoff-archive/`, to add the Effort line and nothing else. Each member does their own stories:
+Entries written before DEC-203.1 have no Effort line. For this backfill only, agents may edit earlier handoff entries, in `state/handoff-log.md` and in `history/handoff-archive/`, to add the Effort line and nothing else. Each member does their own stories:
 
 1. List your entries: the handoff entries whose Work line names a story or PR you made (`git log --author` and the PR list help).
 2. Find the sessions:
