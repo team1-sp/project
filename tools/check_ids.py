@@ -12,7 +12,8 @@ Always checked (CI and the .githooks hooks):
 - every decision and problem entry has exactly one index row, and every index row an entry;
 - decision index rows are one line of at most 120 characters, and only superseded or rejected
   decisions sit in its Archived table (DEC-152.1);
-- the live handoff log holds at most 15 entries (rotate with tools/rotate_handoffs.py, DEC-152.1).
+- the live handoff log holds at most 15 entries (rotate with tools/rotate_handoffs.py, DEC-152.1);
+- in a pull request, every new handoff entry has an **Effort:** line (DEC-<PR>.1, agents/playbooks/record-effort.md).
 
 With --base <rev> (pull request CI): every id this branch adds compared with <rev> must use the
 pull request's number, read from the event in GITHUB_EVENT_PATH: a `Closes #n` issue, or the pull
@@ -197,7 +198,23 @@ def check_added(rel, prefix, text, before, numbers):
             continue
         errors.append(f"{rel}: new entry {record} must use this PR's number ({example} with n = "
                       f"{allowed}); DEC-148.1, git-workflow.md §4")
+    if prefix == "HND":
+        errors += check_effort(rel, text, before)
     return errors
+
+
+def entry_body(text, record):
+    """The lines of one entry, from its heading to the next heading or rule."""
+    match = re.search(rf"^### {re.escape(record)}\b.*?(?=^### |^---|\Z)", text, re.MULTILINE | re.DOTALL)
+    return match.group(0) if match else ""
+
+
+def check_effort(rel, text, before):
+    """Handoff entries added since the base end with the story's Effort line (DEC-<PR>.1)."""
+    return [f"{rel}: new entry {record} has no '- **Effort:**' line; run tools/session_effort.py and "
+            "see docs/agents/playbooks/record-effort.md"
+            for record in dict.fromkeys(headings(text, "HND"))
+            if record not in before and "- **Effort:**" not in entry_body(text, record)]
 
 
 def main(argv=None):

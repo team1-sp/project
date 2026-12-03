@@ -1,6 +1,6 @@
 # Handoff Log
 
-**Append-only. Newest entry at the bottom.** Never edit earlier entries; add a correcting entry instead. Template: [../templates/handoff.md](../templates/handoff.md). Read the last ~5 entries at session start. This file keeps only the newest entries: older ones are moved, unchanged, to [../../history/handoff-archive/](../../history/handoff-archive/) by `tools/rotate_handoffs.py` (DEC-152.1), which you run when `tools/check_ids.py` says the file holds more than 15 entries.
+**Append-only. Newest entry at the bottom.** Never edit earlier entries; add a correcting entry instead. The one exception is the one-time effort backfill: adding the **Effort:** line to an earlier entry ([../playbooks/record-effort.md](../playbooks/record-effort.md), DEC-<PR>.1). Template: [../templates/handoff.md](../templates/handoff.md). Read the last ~5 entries at session start. This file keeps only the newest entries: older ones are moved, unchanged, to [../../history/handoff-archive/](../../history/handoff-archive/) by `tools/rotate_handoffs.py` (DEC-152.1), which you run when `tools/check_ids.py` says the file holds more than 15 entries.
 
 ---
 
@@ -196,3 +196,20 @@
 - **Next:** watch the first stack after merge: an upper PR's Windows/macOS result appears only after GitHub retargets it to `main`.
 - **Traps:** a bare `--parallel` means "unlimited" for make; always pass a number. Git Bash rewrites `/X` switches into paths unless `MSYS_NO_PATHCONV=1`.
 - **Records:** DEC-196.1, DEC-196.2, DEC-196.3, HND-196.1.
+
+---
+
+### HND-<PR>.1 — Hours and tokens per story in every handoff entry
+- **Date:** 2026-12-03
+- **Agent:** claude-code/opus-5.5/effort-thread
+- **Work:** PR #<PR> (no issue)
+- **Goal:** record real effort per story for the SRS A Section 10 rework (DEC-<PR>.1).
+- **Result:** Done, awaiting review. Handoff template, protocol step 26, review rule, the `record-effort` playbook with the one-time backfill, `tools/session_effort.py` (+ 6 tests) and the `check_ids.py` Effort check.
+- **Files changed:** `tools/session_effort.py`, `tools/tests/test_session_effort.py`, `tools/check_ids.py`, `docs/agents/{AGENT-PROTOCOL.md,README.md,templates/handoff.md,playbooks/record-effort.md,state/handoff-log.md}`, `docs/process/code-review.md`, `docs/guidelines/git-workflow.md`, decision log and index.
+- **Verified:** `python3 -m unittest discover -s tools/tests` pass; `check_ids.py`, `check_boot.py` (54.9 of 60 KB), `check_md_links.py` pass; `session_effort.py` on this cloud session's own transcript printed its time and tokens.
+- **Not verified:** a transcript from Windows Claude Code (folder naming under `~/.claude/projects/` assumed the same rule); Codex transcripts are not read.
+- **Repo state:** no build change; pushed.
+- **Next:** after merge, each member runs the backfill in `playbooks/record-effort.md` and opens one PR; then the SRS Section 10 rework reads the Effort lines and the `Review:` lines of approving reviews.
+- **Traps:** a session started outside the repository folder records branch `HEAD`; use `--window`. Streamed replies repeat a message id with the same usage; count each id once.
+- **Records:** DEC-<PR>.1, HND-<PR>.1.
+- **Effort:** EFFORT_TBD
