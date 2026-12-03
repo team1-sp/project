@@ -211,3 +211,4 @@
 - **Next:** the human imports the organization and repository on sonarcloud.io (`testing/code-quality.md` §1).
 - **Traps:** a CI-based Sonar scan and automatic analysis cannot both be on; turn automatic analysis off first if a CI scan is ever added.
 - **Records:** DEC-205.1, DEC-205.2, HND-205.1.
+- **Effort:** agent 0.6 h; total 1.3 h; human ? h; tokens 10.10M (input 139, output 0.03M, cache write 0.25M, cache read 9.82M); measured (session_effort.py from PR #204 with --window 15:09/16:30 UTC; the cloud session ran outside the repo folder, so no branch split; includes reading the first Sonar report)
