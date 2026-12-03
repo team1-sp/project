@@ -2020,13 +2020,13 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Date:** 2026-12-03
 - **Status:** Accepted (decided in the conversation; carried by PR #204, binding once a human merges it, DEC-052)
 - **Decided by:** Işık Dönger (thread "Rework effort estimates from sprint data", 2026-12-03)   **Recorded by:** claude-code/effort thread
-- **Human's words:** "I was thinking a docs pr that changes handoff so it also has the work hours and total token used." … "I would prefer if each handoff logs each stories time and token if possible. … I would want it to work sameway backwards and forwards, one time breaking the rule is fine." Review time: chose "In the approving review".
+- **Human's words:** "I was thinking a docs pr that changes handoff so it also has the work hours and total token used." … "I would prefer if each handoff logs each stories time and token if possible. … I would want it to work sameway backwards and forwards, one time breaking the rule is fine." Review time: chose "In the approving review". Backfill: "I want every members commit once and in commit summary to specify which team members change it is. For example isikdonger: Handoff log backfill."
 - **Context:** SRS A Section 10 is to be reworked from real sprint data, but GitHub holds no hours: nobody logged time, and story PRs are one or two squashed commits. Only start and merge times and story points exist.
 - **Decision:**
   1. Every handoff entry ends with an **Effort:** line for its story: active agent time, the person's own hours (stated, or estimated when recalled later), tokens by kind, and the source. Format and steps: `agents/playbooks/record-effort.md`.
   2. `tools/session_effort.py` measures agent time and tokens from Claude Code's session transcripts and splits a session by the git branch of each step, so every story of a stack gets its own numbers; a time window or a story-point split is the fallback.
   3. The reviewer states the review time in the approving review (`Review: 0.5 h`); it is read from GitHub, not from a file.
-  4. One-time exception to the append-only handoff log: each member's agent adds the Effort line to that member's earlier entries (live log and archive), one PR per member, and nothing else.
+  4. One-time exception to the append-only handoff log: each member's agent adds the Effort line to that member's earlier entries (live log and archive), and nothing else, as one commit per member on this PR's branch titled `<github-login>: Handoff log backfill`, before the PR merges.
   5. `tools/check_ids.py` fails a PR whose new handoff entry has no Effort line.
 - **Rationale:** one format for past and future work lets the estimation compare them directly; the transcript already holds exact tokens and timestamps, while human and review hours only people can give.
 - **Consequences:** agents ask the person for their hours before writing a handoff. Codex and other tools without transcripts write `?` where they cannot measure.

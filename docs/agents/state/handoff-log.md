@@ -209,7 +209,7 @@
 - **Verified:** `python3 -m unittest discover -s tools/tests` pass; `check_ids.py`, `check_boot.py` (54.9 of 60 KB), `check_md_links.py` pass; `session_effort.py` on this cloud session's own transcript printed its time and tokens.
 - **Not verified:** a transcript from Windows Claude Code (folder naming under `~/.claude/projects/` assumed the same rule); Codex transcripts are not read.
 - **Repo state:** no build change; pushed.
-- **Next:** after merge, each member runs the backfill in `playbooks/record-effort.md` and opens one PR; then the SRS Section 10 rework reads the Effort lines and the `Review:` lines of approving reviews.
+- **Next:** before merge, each member's agent runs the backfill in `playbooks/record-effort.md` and pushes one commit `<github-login>: Handoff log backfill` to this branch; after merge, the SRS Section 10 rework reads the Effort lines and the `Review:` lines of approving reviews.
 - **Traps:** a session started outside the repository folder records branch `HEAD`; use `--window`. Streamed replies repeat a message id with the same usage; count each id once.
 - **Records:** DEC-204.1, HND-204.1.
 - **Effort:** agent 0.1 h; human ? h; tokens 5.12M (input 47, output 0.02M, cache write 0.04M, cache read 5.06M); measured (session_effort.py --since 13:58 UTC; the cloud session ran outside the repo folder, so no branch split)

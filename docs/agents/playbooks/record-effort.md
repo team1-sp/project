@@ -37,15 +37,18 @@ The reviewer writes the time they spent in the body of the approving review, on 
 
 ## Backfill (one time)
 
-Entries written before DEC-204.1 have no Effort line. For this backfill only, agents may edit earlier handoff entries, in `state/handoff-log.md` and in `history/handoff-archive/`, to add the Effort line and nothing else. Each member does their own stories:
+Entries written before DEC-204.1 have no Effort line. For this backfill only, agents may edit earlier handoff entries, in `state/handoff-log.md` and in `history/handoff-archive/*.md`, to add the Effort line and nothing else. It happens on PR #204's branch, `docs/204-effort-in-handoffs`, before that PR merges: each member's agent makes **exactly one commit** there, titled `<github-login>: Handoff log backfill` (for example `isikdonger: Handoff log backfill`).
 
-1. List your entries: the handoff entries whose Work line names a story or PR you made (`git log --author` and the PR list help).
-2. Find the sessions:
-   - Claude Code on your computer: run `python tools/session_effort.py --since 2026-11-01` in the repository folder (add the folder under `~/.claude/projects/` as an argument if you worked in another copy). Its branch split gives each story.
-   - Project threads in the Claude app: open the thread that did the story and read its usage. A thread that did several stories is split by story points.
-   - Other chats: ask Claude in that chat to report the tokens of the conversation, or write `tokens ?`.
-3. Human hours: your best recollection, marked `(estimated)`.
-4. Source: `backfilled (session_effort.py)`, `backfilled (thread usage)` or `backfilled (split by SP)`.
-5. Open one PR per member with only these edits (`docs/<n>-backfill-effort-<name>`, label `no-issue`).
+1. **Get the branch:** `git fetch origin docs/204-effort-in-handoffs` and `git switch docs/204-effort-in-handoffs` (or `git merge origin/docs/204-effort-in-handoffs` if you already have it).
+2. **Find your entries:** the entries whose Work line names a story, issue or PR that you made. Your PRs: `gh pr list --author <github-login> --state merged --limit 100`. Older entries (`HND-0xx`) name the work in the title; match them to your PRs by story id or date.
+3. **Measure each one,** from the first source that has it:
+   - Claude Code on your computer: run `python tools/session_effort.py --since 2026-10-01` in the repository folder. If you worked in another folder or copy, pass that folder's transcript folder (`~/.claude/projects/<folder with every non-letter or digit replaced by ->`; on Windows `%USERPROFILE%\.claude\projects\…`). The branch split gives each story. Use `--window STORY=START/END` for a session that was not on the story branch.
+   - Project threads in the Claude app: open the thread that did the story and read its usage. A thread or session that did several stories is split by story points.
+   - Other tools or deleted chats: write `?` for what you cannot find.
+4. **Human hours:** ask the member for each entry (their best recollection) and mark them `(estimated)`.
+5. **Source:** `backfilled (session_effort.py)`, `backfilled (thread usage)`, `backfilled (split by SP)` or `backfilled (unknown)`.
+6. **Add the line** as the entry's last bullet. Change nothing else in any entry.
+7. **Check and commit once:** `python tools/check_ids.py` must pass. Show the member the diff, then commit with the title `<github-login>: Handoff log backfill` and one body line per entry (`HND-46.1 US-2.1: agent 2.1 h, human 1 h, 4.2M tokens`).
+8. **Push without rewriting:** `git fetch origin docs/204-effort-in-handoffs`, `git merge FETCH_HEAD` (members edit different entries, so this merges cleanly), then `git push origin docs/204-effort-in-handoffs`. Never rebase or force-push this branch. If a push is rejected, fetch and merge again.
 
 After the backfill, the append-only rule applies again.
