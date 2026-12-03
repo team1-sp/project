@@ -1,4 +1,4 @@
-"""Tests for tools/session_effort.py (DEC-203.1).
+"""Tests for tools/session_effort.py (DEC-204.1).
 
 Run: python3 -m unittest discover -s tools/tests
 """
@@ -43,7 +43,7 @@ class SessionEffortTest(unittest.TestCase):
     def test_story_from_branch(self):
         self.assertEqual(effort.story_of("feat/us-18.1-hierarchy-tree"), "US-18.1")
         self.assertEqual(effort.story_of("feat/us-11-2-read-only-assistant"), "US-11.2")
-        self.assertEqual(effort.story_of("docs/203-effort-in-handoffs"), "#203")
+        self.assertEqual(effort.story_of("docs/204-effort-in-handoffs"), "#204")
         self.assertIsNone(effort.story_of("HEAD"))
 
     def test_stack_is_split_per_branch(self):

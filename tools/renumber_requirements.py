@@ -20,7 +20,7 @@ Pending change files (docs/requirements/changes/, DEC-153.1) are rewritten too, 
 ids stay right; feature work writes those files and tools/apply_requirement_changes.py applies
 them and then calls this script.
 
-User stories are numbered the same way (DEC-203.2): the `## US-<n>.<k>` headings of each epic file
+User stories are numbered the same way (DEC-<PR>.2): the `## US-<n>.<k>` headings of each epic file
 run 1..n in file order, a new story may carry a placeholder (`## US-14.new ...`), and every
 `US-<n>.<k>` reference is rewritten, docs/requirements/stories.md included. A removed story's id
 is then taken by the next story, so the script refuses while a story whose id would change has a

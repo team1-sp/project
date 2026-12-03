@@ -2016,9 +2016,9 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Revisit when:** a later deliverable wants the full list back.
 - **Supersedes / Related:** DEC-152.2, DEC-152.3, DEC-153.1.
 
-### DEC-203.1 — Handoff entries record each story's hours and tokens; review time goes in the approving review
+### DEC-204.1 — Handoff entries record each story's hours and tokens; review time goes in the approving review
 - **Date:** 2026-12-03
-- **Status:** Accepted (decided in the conversation; carried by PR #203, binding once a human merges it, DEC-052)
+- **Status:** Accepted (decided in the conversation; carried by PR #204, binding once a human merges it, DEC-052)
 - **Decided by:** Işık Dönger (thread "Rework effort estimates from sprint data", 2026-12-03)   **Recorded by:** claude-code/effort thread
 - **Human's words:** "I was thinking a docs pr that changes handoff so it also has the work hours and total token used." … "I would prefer if each handoff logs each stories time and token if possible. … I would want it to work sameway backwards and forwards, one time breaking the rule is fine." Review time: chose "In the approving review".
 - **Context:** SRS A Section 10 is to be reworked from real sprint data, but GitHub holds no hours: nobody logged time, and story PRs are one or two squashed commits. Only start and merge times and story points exist.

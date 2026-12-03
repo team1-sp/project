@@ -13,7 +13,7 @@ Always checked (CI and the .githooks hooks):
 - decision index rows are one line of at most 120 characters, and only superseded or rejected
   decisions sit in its Archived table (DEC-152.1);
 - the live handoff log holds at most 15 entries (rotate with tools/rotate_handoffs.py, DEC-152.1);
-- in a pull request, every new handoff entry has an **Effort:** line (DEC-203.1, agents/playbooks/record-effort.md).
+- in a pull request, every new handoff entry has an **Effort:** line (DEC-204.1, agents/playbooks/record-effort.md).
 
 With --base <rev> (pull request CI): every id this branch adds compared with <rev> must use the
 pull request's number, read from the event in GITHUB_EVENT_PATH: a `Closes #n` issue, or the pull
@@ -210,7 +210,7 @@ def entry_body(text, record):
 
 
 def check_effort(rel, text, before):
-    """Handoff entries added since the base end with the story's Effort line (DEC-203.1)."""
+    """Handoff entries added since the base end with the story's Effort line (DEC-204.1)."""
     return [f"{rel}: new entry {record} has no '- **Effort:**' line; run tools/session_effort.py and "
             "see docs/agents/playbooks/record-effort.md"
             for record in dict.fromkeys(headings(text, "HND"))
