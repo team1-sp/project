@@ -12,7 +12,9 @@ whole stack is split per story at each branch switch. When a transcript has no u
 
 Active time adds up the gaps between consecutive transcript lines, but a gap longer than --idle
 minutes (default 5) counts as --idle at most, so a session left open overnight does not count.
-Human hours are not in the transcript: the person states them.
+Total time counts the same gaps with a longer cap, --total-idle (default 15 minutes): it is the
+time the person and the agent spent on the story together (prompting, reading, testing by hand,
+waiting on CI), measured instead of recalled. Human hours stated by the person are optional.
 
 Examples:
   python tools/session_effort.py                              # all sessions of this folder
@@ -101,12 +103,13 @@ def parse_window(text):
     return story, parse_time(start), parse_time(end)
 
 
-def measure(events, windows=(), idle_minutes=5.0, since=None, until=None):
-    """Return {story: {"seconds", "sessions", "first", "last", tokens...}}."""
+def measure(events, windows=(), idle_minutes=5.0, since=None, until=None, total_idle_minutes=15.0):
+    """Return {story: {"seconds", "total_seconds", "sessions", "first", "last", tokens...}}."""
     idle = idle_minutes * 60
+    total_idle = total_idle_minutes * 60
     events = sorted((e for e in events if (not since or e[0] >= since) and (not until or e[0] <= until)),
                     key=lambda e: e[0])
-    result = collections.defaultdict(lambda: {"seconds": 0.0, "sessions": set(), "first": None,
+    result = collections.defaultdict(lambda: {"seconds": 0.0, "total_seconds": 0.0, "sessions": set(), "first": None,
                                               "last": None, **{k: 0 for k in TOKEN_KINDS}})
     usage_by_id = {}
     previous = {}  # session -> time of its previous line
@@ -117,7 +120,9 @@ def measure(events, windows=(), idle_minutes=5.0, since=None, until=None):
         row["first"] = min(row["first"] or when, when)
         row["last"] = max(row["last"] or when, when)
         if session in previous:
-            row["seconds"] += min((when - previous[session]).total_seconds(), idle)
+            gap = (when - previous[session]).total_seconds()
+            row["seconds"] += min(gap, idle)
+            row["total_seconds"] += min(gap, total_idle)
         previous[session] = when
         if usage:
             usage_by_id[(session, message_id)] = (story, usage)  # streamed replies repeat; keep the last
@@ -136,7 +141,8 @@ def millions(n):
 
 def effort_line(row):
     total = sum(row[k] for k in TOKEN_KINDS)
-    return (f"agent {row['seconds'] / 3600:.1f} h; human ? h (stated); tokens {millions(total)} "
+    return (f"agent {row['seconds'] / 3600:.1f} h; total {row['total_seconds'] / 3600:.1f} h; human ? h (stated); "
+            f"tokens {millions(total)} "
             f"(input {millions(row['input'])}, output {millions(row['output'])}, "
             f"cache write {millions(row['cache_write'])}, cache read {millions(row['cache_read'])}); "
             f"measured (session_effort.py)")
@@ -151,6 +157,8 @@ def main(argv=None):
     parser.add_argument("--window", type=parse_window, action="append", default=[],
                         help="STORY=START/END: count lines in this time span for STORY, whatever the branch")
     parser.add_argument("--idle", type=float, default=5.0, help="longest gap in minutes that counts as work")
+    parser.add_argument("--total-idle", type=float, default=15.0,
+                        help="longest gap in minutes that counts toward the total time (person and agent)")
     parser.add_argument("--json", action="store_true", help="print JSON instead of Effort lines")
     args = parser.parse_args(argv)
 
@@ -160,11 +168,12 @@ def main(argv=None):
         print(f"No transcripts found in {', '.join(map(str, paths))}. Pass the folder under "
               "~/.claude/projects/ that belongs to this repository.", file=sys.stderr)
         return 1
-    rows = measure(read_events(files), args.window, args.idle, args.since, args.until)
+    rows = measure(read_events(files), args.window, args.idle, args.since, args.until, args.total_idle)
     if args.story:
         rows = {s: r for s, r in rows.items() if s in args.story}
     if args.json:
         out = {s: {**{k: r[k] for k in TOKEN_KINDS}, "agent_hours": round(r["seconds"] / 3600, 2),
+                   "total_hours": round(r["total_seconds"] / 3600, 2),
                    "sessions": sorted(x for x in r["sessions"] if x), "first": r["first"].isoformat(),
                    "last": r["last"].isoformat()} for s, r in rows.items()}
         print(json.dumps(out, indent=2))

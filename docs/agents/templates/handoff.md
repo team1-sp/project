@@ -16,7 +16,7 @@ Append to the bottom of `state/handoff-log.md`. Max ~25 lines. Link IDs instead 
 - **Next:** numbered, concrete steps for the next agent.
 - **Traps:** surprises, wrong turns, things that look right but are not.
 - **Records:** PRB-###, DEC-###, Q-### created in this session.
-- **Effort:** agent <h> h; human <h> h (stated); tokens <total> (input <n>, output <n>, cache write <n>, cache read <n>); <source> — one entry per story, from `tools/session_effort.py` ([playbooks/record-effort.md](../playbooks/record-effort.md), DEC-204.1).
+- **Effort:** agent <h> h; total <h> h; human <h> h (stated) or ? h; tokens <total> (input <n>, output <n>, cache write <n>, cache read <n>); <source> — one entry per story, from `tools/session_effort.py` ([playbooks/record-effort.md](../playbooks/record-effort.md), DEC-204.1).
 
 ---
 ```

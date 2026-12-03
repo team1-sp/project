@@ -95,7 +95,7 @@ If you are only *reasonably certain* (e.g. a small implementation detail inside 
 
 ## Phase 5 — Hand off
 
-26. Append a handoff entry to `state/handoff-log.md` using [templates/handoff.md](templates/handoff.md): what you did, what you verified (and how), what you did *not* verify, what to do next, traps, and any decisions awaiting a human. End it with the **Effort:** line: run `tools/session_effort.py` and ask the person for their hours ([playbooks/record-effort.md](playbooks/record-effort.md), DEC-204.1).
+26. Append a handoff entry to `state/handoff-log.md` using [templates/handoff.md](templates/handoff.md): what you did, what you verified (and how), what you did *not* verify, what to do next, traps, and any decisions awaiting a human. End it with the **Effort:** line: run `tools/session_effort.py` (agent and total time, tokens) and optionally ask the person for their own hours ([playbooks/record-effort.md](playbooks/record-effort.md), DEC-204.1).
 27. If you stop before finishing, say so in the handoff and on the issue so a human can hand it on.
 28. Final message to the human (if any): result in 2–4 sentences, files changed, and every `DECISION NEEDED` still open. No narration of steps.
 

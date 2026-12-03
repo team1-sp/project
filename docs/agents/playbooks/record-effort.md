@@ -5,13 +5,14 @@ Every handoff entry carries an **Effort:** line (DEC-204.1). The team uses these
 ## The line
 
 ```markdown
-- **Effort:** agent 1.4 h; human 0.5 h (stated); tokens 12.30M (input 120, output 0.21M, cache write 1.02M, cache read 11.07M); measured (session_effort.py)
+- **Effort:** agent 1.4 h; total 2.1 h; human 0.5 h (stated); tokens 12.30M (input 120, output 0.21M, cache write 1.02M, cache read 11.07M); measured (session_effort.py)
 ```
 
 | Part | What it is | Where it comes from |
 | --- | --- | --- |
 | agent | Active agent time on this story, in hours | `tools/session_effort.py` (gaps over 5 minutes count as 5 minutes) |
-| human | Hours the person spent on this story: prompting, answering, testing by hand, reading the result | The person states it; ask before writing the entry. `(stated)` for the current work, `(estimated)` when recalled later |
+| total | Time the person and the agent spent on the story together, from the first step to the last: prompting, the agent working, reading, testing by hand, waiting on CI. Measured, not recalled (DEC-204.2) | `tools/session_effort.py` (gaps over 15 minutes count as 15 minutes); for a project thread, the thread's message times with the same cap |
+| human | Optional: hours the person says they spent themselves | Ask once; `(stated)` for the current work, `(estimated)` when recalled later, `?` if they don't know |
 | tokens | All tokens of the replies for this story, with the four kinds | `tools/session_effort.py`, or the usage the Claude app shows for a project thread |
 | source | `measured (session_effort.py)`, `measured (thread usage)`, `backfilled (<how>)`, or `unknown` | Say how you got the numbers |
 
@@ -20,7 +21,7 @@ Write `?` for a number you cannot get, never a guess presented as measured. Revi
 ## When you finish a story (forward)
 
 1. Run `python tools/session_effort.py --story US-x.y` from the repository folder. It reads this folder's Claude Code transcripts under `~/.claude/projects/`. On a branch named after the story the split is automatic.
-2. Ask the person: "How many hours did you spend on US-x.y yourself?" Put the answer as `human <h> h (stated)`. If they do not answer, write `human ? h`.
+2. Optionally ask the person: "How many hours did you spend on US-x.y yourself?" Put the answer as `human <h> h (stated)`. If they do not know, write `human ? h`: the measured `total` already covers their time.
 3. Paste the line into the handoff entry.
 
 Tools other than Claude Code (Codex and others) keep usage elsewhere: give their numbers if the tool shows them, else `tokens ?` and `source unknown`.
@@ -43,9 +44,9 @@ Entries written before DEC-204.1 have no Effort line. For this backfill only, ag
 2. **Find your entries:** the entries whose Work line names a story, issue or PR that you made. Your PRs: `gh pr list --author <github-login> --state merged --limit 100`. Older entries (`HND-0xx`) name the work in the title; match them to your PRs by story id or date.
 3. **Measure each one,** from the first source that has it:
    - Claude Code on your computer: run `python tools/session_effort.py --since 2026-10-01` in the repository folder. If you worked in another folder or copy, pass that folder's transcript folder (`~/.claude/projects/<folder with every non-letter or digit replaced by ->`; on Windows `%USERPROFILE%\.claude\projects\…`). The branch split gives each story. Use `--window STORY=START/END` for a session that was not on the story branch.
-   - Project threads in the Claude app: open the thread that did the story and read its usage. A thread or session that did several stories is split by story points.
+   - Project threads in the Claude app: the thread's usage gives agent time and tokens, and its message times give `total` (gaps over 15 minutes count as 15 minutes). A thread or session that did several stories is split by story points.
    - Other tools or deleted chats: write `?` for what you cannot find.
-4. **Human hours:** ask the member for each entry (their best recollection) and mark them `(estimated)`.
+4. **Human hours (optional):** ask the member once whether they remember their own hours; mark them `(estimated)`, else write `human ? h`.
 5. **Source:** `backfilled (session_effort.py)`, `backfilled (thread usage)`, `backfilled (split by SP)` or `backfilled (unknown)`.
 6. **Add the line** as the entry's last bullet. Change nothing else in any entry.
 7. **Check and commit once:** `python tools/check_ids.py` must pass. Show the member the diff, then commit with the title `<github-login>: Handoff log backfill` and one body line per entry (`HND-46.1 US-2.1: agent 2.1 h, human 1 h, 4.2M tokens`).

@@ -66,6 +66,17 @@ class SessionEffortTest(unittest.TestCase):
         ])
         self.assertEqual(self.rows(folder, idle_minutes=5)["US-1.1"]["seconds"], 300)
 
+    def test_total_uses_longer_idle_cap(self):
+        folder = self.write([
+            line("2026-12-01T10:00:00Z", "feat/us-1.1-x"),
+            line("2026-12-01T10:10:00Z", "feat/us-1.1-x"),
+            line("2026-12-01T18:00:00Z", "feat/us-1.1-x"),
+        ])
+        row = self.rows(folder, idle_minutes=5, total_idle_minutes=15)["US-1.1"]
+        self.assertEqual(row["seconds"], 600)
+        self.assertEqual(row["total_seconds"], 1500)
+        self.assertIn("total 0.4 h", effort.effort_line(row))
+
     def test_streamed_reply_counted_once(self):
         folder = self.write([
             line("2026-12-01T10:00:00Z", "feat/us-1.1-x", "assistant", "m1", USAGE),

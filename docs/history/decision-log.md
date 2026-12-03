@@ -2034,3 +2034,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Course documents affected (for humans):** SRS A Section 10 and SRS B Section 1 once the data is analysed (the user reworks them).
 - **Revisit when:** the backfill is done and the Section 10 rework shows which numbers it needs.
 - **Supersedes / Related:** DEC-148.1, DEC-152.1, DEC-158.1.
+
+### DEC-204.2 — The Effort line adds a measured total time; the person's own hours become optional
+- **Date:** 2026-12-03
+- **Status:** Accepted (decided in the conversation; carried by PR #204, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (thread "Backfill Işık's handoff effort data", 2026-12-03)   **Recorded by:** claude-code/effort-backfill thread
+- **Human's words:** "I do not think I can provide that information, I would have to manually read every thread. … Is there a way that total time spent can be writen.?" Chose "Add total time (recommended)" on the decision card.
+- **Context:** Nobody recalls their hours per story for past work, and agent time alone leaves out reading, testing by hand and waiting.
+- **Decision:**
+  1. The Effort line gets `total <h> h` after the agent time: the time the person and the agent spent on the story together, measured from timestamps with gaps over 15 minutes counted as 15 minutes.
+  2. `tools/session_effort.py` prints it (`--total-idle`, default 15). For a project thread it comes from the thread's message times with the same cap.
+  3. `human <h> h` stays but is optional; `human ? h` is fine.
+- **Rationale:** measured, so it needs nobody's memory and is the same for past and future work.
+- **Consequences:** agents no longer need an answer from the person before writing the handoff.
+- **Docs updated:** `agents/playbooks/record-effort.md`, `agents/templates/handoff.md`, `agents/AGENT-PROTOCOL.md` (step 26), `tools/session_effort.py` and its tests, `history/decision-log.md`, `history/decision-index.md`.
+- **Course documents affected (for humans):** none directly.
+- **Revisit when:** the Section 10 rework shows whether 15 minutes is the right cap.
+- **Supersedes / Related:** amends DEC-204.1 (part 1).
