@@ -1947,6 +1947,22 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `requirements/stories.md` (US-2.7 row).
 - **Course documents affected (for humans):** SRS-B (Increment 1 story list and points). The human edits it.
 - **Supersedes / Related:** srs.fr.2.36 to 2.41, 2.100; US-12.2, US-2.22; DEC-195.1; ecs-api-design.md D-7.
+### DEC-202.1 — Scene change, persistent entities and the multi-scene Play snapshot (US-2.11, US-2.13, US-17.4) join Increment 1
+- **Date:** 2026-12-03
+- **Status:** Accepted (decided in the conversation; binding once a human merges PR #202, DEC-052)
+- **Decided by:** Işık Dönger (thread "Prepare SRS V2", 2026-12-03)   **Recorded by:** claude-code/opus-5.5/srs-v2
+- **Human's words:** the demo order includes "Write a custom script that takes player at the end of the camera boundary, at the end load the second scene", "In second scene player entity should have the same player entity", "Player should keep going in the second scene"; asked whether to pull scene change and persistence into Increment 1, chose "Add US-2.11, 2.13, 17.4".
+- **Context:** the demo's project script (DEC-197.2) moves the player to the edge of the camera view and then loads a second scene, where the same player keeps moving into an obstacle; Play, Pause, Stop and Play again follow. A runtime scene change is srs.fr.2.62 (US-2.11), keeping the player and its child is srs.fr.2.61, 2.69 and 2.70 (US-2.11, US-2.13), and returning to the first scene on Stop after a runtime scene change is srs.fr.17.24 to 17.27 (US-17.4). None of them was in Increment 1.
+- **Options considered:** all three stories (9 points); US-2.11 only, with a copy of the player in the second scene (no kept velocity, Stop not guaranteed to restore the first scene); a one-scene demo with no new stories.
+- **Decision:**
+  1. US-2.11 (5 points), US-2.13 (2 points) and US-17.4 (2 points) move to Increment 1 (stories.md: milestone Increment 1, Issue `new`; the story sync creates the issues).
+  2. The demo script marks the player persistent in code (srs.fr.2.61); the Inspector's Persistent checkbox (srs.fr.36.68, US-36.9) stays a later story.
+- **Rationale:** it is the only option in which the player really carries over and keeps moving into the second scene, and Stop returns cleanly to the first scene.
+- **Consequences:** Increment 1 grows by 9 points. US-2.11 also brings additive loading and unloading (srs.fr.2.59, 2.60); the Editor's own multi-scene UI (US-36.9) is not needed for it.
+- **Docs updated:** `requirements/stories.md` (three rows).
+- **Course documents affected (for humans):** SRS-B (Increment 1 story list, walkthrough and system model), updated in the docs repository's SRS V2 pull request.
+- **Supersedes / Related:** DEC-197.2; srs.fr.2.59 to 2.62, 2.69, 2.70, 17.24 to 17.27, 36.68.
+
 ### DEC-110.1 — US-28.2 runs a build on a background thread with a progress dialog; cancel works until publish starts
 - **Date:** 2026-12-01
 - **Status:** Accepted (carried by the US-28.2 pull request, binding once a human merges it, DEC-052)

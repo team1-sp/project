@@ -126,6 +126,20 @@
 - **Next:** US-28.2 (progress dialog) is stacked on this branch.
 - **Traps:** under Xvfb (no window manager) the first click after a GTK dialog closes is lost; click once elsewhere first.
 - **Records:** DEC-125.1, HND-125.1.
+### HND-202.1 — Scope change: scene change and persistent player in Increment 1
+- **Date:** 2026-12-03
+- **Agent:** claude-code/opus-5.5/srs-v2
+- **Work:** PR #202 (no issue), branch `docs/202-scene-change-scope`
+- **Goal:** record the user's choice to pull US-2.11, US-2.13 and US-17.4 into Increment 1 for the demo (DEC-202.1).
+- **Result:** Done, awaiting review. `requirements/stories.md` plans the three stories for Increment 1 (Issue `new`).
+- **Files changed:** `docs/requirements/stories.md`, decision log and index, this log.
+- **Verified:** check_ids, check_requirements, check_boot, unit tests.
+- **Not verified:** the story sync creating the three issues (runs after merge).
+- **Repo state:** pushed; draft PR.
+- **Next:** the demo script marks the player persistent in code and requests the scene change; SRS-B is updated in the docs repository's SRS V2 pull request.
+- **Traps:** none.
+- **Records:** DEC-202.1, HND-202.1.
+
 ### HND-197.1 — Scope changes: Editor fullscreen and US-2.7 in Increment 1
 - **Date:** 2026-12-02
 - **Agent:** claude-code/opus-5.5/scope

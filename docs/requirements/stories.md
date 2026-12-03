@@ -29,9 +29,9 @@ A later story (no issue) is a checklist line in its epic issue's "Later stories"
 | US-2.8 | 5 | Increment 1 | #50 | all |
 | US-2.9 | 5 | — | — | all |
 | US-2.10 | 5 | — | — | all |
-| US-2.11 | 5 | — | — | all |
+| US-2.11 | 5 | Increment 1 | new | all |
 | US-2.12 | 5 | Increment 1 | #51 | all |
-| US-2.13 | 2 | — | — | all |
+| US-2.13 | 2 | Increment 1 | new | all |
 | US-2.14 | 5 | — | — | all |
 | US-2.15 | 5 | — | — | all |
 | US-2.16 | 1 | — | — | all |
@@ -187,7 +187,7 @@ A later story (no issue) is a checklist line in its epic issue's "Later stories"
 | US-17.1 | 3 | Increment 1 | #84 | all |
 | US-17.2 | 3 | Increment 1 | #85 | all |
 | US-17.3 | 2 | — | — | all |
-| US-17.4 | 2 | — | — | all |
+| US-17.4 | 2 | Increment 1 | new | all |
 | US-17.5 | 1 | — | — | all |
 | US-17.6 | 1 | — | — | all |
 | US-18.1 | 3 | Increment 1 | #87 | all |
