@@ -225,4 +225,4 @@
 - **Next:** before merge, each member's agent runs the backfill in `playbooks/record-effort.md` and pushes one commit `<github-login>: Handoff log backfill` to this branch; after merge, the SRS Section 10 rework reads the Effort lines and the `Review:` lines of approving reviews.
 - **Traps:** a session started outside the repository folder records branch `HEAD`; use `--window`. Streamed replies repeat a message id with the same usage; count each id once.
 - **Records:** DEC-204.1, HND-204.1.
-- **Effort:** agent 0.1 h; human ? h; tokens 5.12M (input 47, output 0.02M, cache write 0.04M, cache read 5.06M); measured (session_effort.py --since 13:58 UTC; the cloud session ran outside the repo folder, so no branch split)
+- **Effort:** agent 0.3 h; total 0.3 h; human ? h; tokens 20.84M (input 168, output 0.04M, cache write 0.13M, cache read 20.67M); measured (session_effort.py --since 13:58 --until 14:20 UTC; the cloud session ran outside the repo folder, so no branch split)
