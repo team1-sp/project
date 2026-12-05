@@ -226,3 +226,19 @@
 - **Traps:** a session started outside the repository folder records branch `HEAD`; use `--window`. Streamed replies repeat a message id with the same usage; count each id once.
 - **Records:** DEC-204.1, HND-204.1.
 - **Effort:** agent 0.3 h; total 0.3 h; human ? h; tokens 20.84M (input 168, output 0.04M, cache write 0.13M, cache read 20.67M); measured (session_effort.py --since 13:58 --until 14:20 UTC; the cloud session ran outside the repo folder, so no branch split)
+
+---
+
+### HND-205.1 — SonarQube Cloud quality reports and the engine layer include rule
+- **Date:** 2026-12-03
+- **Agent:** claude-code/opus-5.5/205
+- **Work:** PR #205 (no issue) on `ci/205-sonarcloud`
+- **Goal:** a non-blocking code quality report (DEC-205.1) and a blocking engine → editor/assistant include rule (DEC-205.2).
+- **Result:** Done, awaiting review. `.sonarcloud.properties`; `check_includes.py` layer rules with tests; `testing/code-quality.md`; README badge.
+- **Files changed:** `.sonarcloud.properties`, `tools/check_includes.py`, `tools/tests/test_check_includes.py`, `.github/workflows/ci.yml` (filters, step names), `README.md`, `docs/README.md`, `docs/testing/code-quality.md`, `docs/guidelines/repository-structure.md`, decision log and index.
+- **Verified:** `check_includes.py` reports 0 on the repository and 1 when `#include "editor/selection.hpp"` is added to `engine/core/.../application.hpp`; `python3 -m unittest discover -s tools/tests` passes (7 new tests).
+- **Not verified:** the Sonar analysis itself, which starts only after a human imports the repository on sonarcloud.io; until then the README badge shows "project not found".
+- **Next:** the human imports the organization and repository on sonarcloud.io (`testing/code-quality.md` §1).
+- **Traps:** a CI-based Sonar scan and automatic analysis cannot both be on; turn automatic analysis off first if a CI scan is ever added.
+- **Records:** DEC-205.1, DEC-205.2, HND-205.1.
+- **Effort:** agent 0.6 h; total 1.3 h; human ? h; tokens 10.10M (input 139, output 0.03M, cache write 0.25M, cache read 9.82M); measured (session_effort.py from PR #204 with --window 15:09/16:30 UTC; the cloud session ran outside the repo folder, so no branch split; includes reading the first Sonar report)

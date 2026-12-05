@@ -58,11 +58,13 @@ jobs:
               - 'tools/renumber_requirements.py'
               - 'tools/apply_requirement_changes.py'
               - 'tools/sync_stories.py'
+              - 'tools/check_includes.py'
               - 'tools/tests/**'
               - '**/*.{c,cpp,h,hpp,py,proto}'
             cpp:
               - '**/*.{c,cc,cpp,cxx,h,hh,hpp,hxx,inl}'
               - '.clang-format'
+              - 'tools/check_includes.py'
             build:
               - '**/*.{c,cc,cpp,cxx,h,hh,hpp,hxx,inl,in}'
               - '**/CMakeLists.txt'
@@ -140,7 +142,7 @@ jobs:
         run: python3 tools/renumber_requirements.py --check .
       - name: Pending requirement changes apply cleanly and every RC- id is defined (DEC-153.1)
         run: python3 tools/apply_requirement_changes.py --check .
-      - name: Story change, renumber and sync tools work on a copy (DEC-195.2, DEC-195.3)
+      - name: Story change, renumber, sync and include-check tools work on a copy (DEC-195.2, DEC-195.3, DEC-205.2)
         run: python3 -m unittest discover -s tools/tests
       - name: Agent boot files stay under their size budget (DEC-152.1)
         run: python3 tools/check_boot.py .
@@ -165,7 +167,7 @@ jobs:
           git ls-files -z -- '*.c' '*.cc' '*.cpp' '*.cxx' '*.h' '*.hh' '*.hpp' '*.hxx' '*.inl' \
             ':!:third_party/**' ':!:external/**' \
             | xargs -0 -r "$HOME/.local/bin/clang-format" --dry-run -Werror
-      - name: Box2D and raylib stay in their adapter targets (R-3, R-4)
+      - name: Box2D and raylib stay in their adapter targets; engine includes no Editor or Assistant header (R-1, R-3, R-4)
         run: python3 tools/check_includes.py .
 
   build:

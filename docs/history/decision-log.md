@@ -2051,3 +2051,33 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Course documents affected (for humans):** none directly.
 - **Revisit when:** the Section 10 rework shows whether 15 minutes is the right cap.
 - **Supersedes / Related:** amends DEC-204.1 (part 1).
+### DEC-205.1 — SonarQube Cloud automatic analysis is the project's non-blocking code quality report
+- **Date:** 2026-12-03
+- **Status:** Accepted (decided in the conversation; carried by PR #205, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger ("Set up SonarQube Cloud quality reports" thread, 2026-12-03, choosing "Sonar + engine/editor layer rule")   **Recorded by:** claude-code/opus-5.5/205
+- **Human's words:** "You can start a new thread for implementing SonarQube Cloud"; chose "Sonar + engine/editor layer rule" on the scope question.
+- **Context:** the team wants a code smell, bug and duplication report for the C++ engine and editor and the Python AI services without slowing down or blocking merges. The repository is public, so SonarQube Cloud's free plan applies.
+- **Decision:**
+  1. SonarQube Cloud runs **automatic analysis** (no CI job, no token) on `main` and on pull requests. `.sonarcloud.properties` sets what is analyzed: `benchmarks/`, `docs/` and generated gRPC stubs are left out; `tests/`, `tools/tests/`, `ai-services/tests/` and `*_test.cpp` are test code.
+  2. The Sonar check is **non-blocking**: it is not added to the `main` ruleset's required checks and is not part of `ci-ok`.
+  3. A human with admin rights imports the organization and repository on sonarcloud.io; agents cannot, because it signs in with a personal GitHub account.
+  4. clang-tidy, cppcheck and a CMake target graph get no workflow for now; they are run by hand when wanted (`testing/code-quality.md` §3).
+- **Rationale:** automatic analysis supports C++ and Python without a build, costs no CI minutes and needs no secret. A CI-based scan only adds coverage, which we do not need yet.
+- **Consequences:** no test coverage in Sonar. Getting coverage later means switching to a CI-based scan, which turns automatic analysis off; that needs a new decision.
+- **Docs updated:** `testing/code-quality.md` (new), `docs/README.md`, root `README.md` (badge, link), `guidelines/repository-structure.md`, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Revisit when:** the team wants coverage in reports, or wants the quality gate to block merges.
+- **Supersedes / Related:** DEC-205.2.
+
+### DEC-205.2 — check_includes.py fails when engine/ includes an Editor or AI Assistant header
+- **Date:** 2026-12-03
+- **Status:** Accepted (decided in the conversation; carried by PR #205, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (same thread and choice as DEC-205.1)   **Recorded by:** claude-code/opus-5.5/205
+- **Human's words:** chose "Sonar + engine/editor layer rule"; the option read "a check_includes rule that fails when engine/ includes editor/ headers".
+- **Context:** R-1 and DEC-048 say the engine never depends on the editor or the AI layers. The CMake targets enforce this only as long as nobody adds a link; nothing checked the includes.
+- **Decision:** `tools/check_includes.py` fails on any `#include` of `editor/...` or `aegis/assistant/...` in a file under `engine/`. It runs in the existing CI `format` job, so a violation fails `ci-ok` and blocks the merge. The AI Assistant header prefix is included too because R-1 covers it the same way.
+- **Rationale:** the cheapest check that catches a layering break the moment it is written.
+- **Consequences:** `tools/tests/test_check_includes.py` tests the rules and that the repository has no violation. The `format` job also runs when only `check_includes.py` changes.
+- **Docs updated:** `testing/code-quality.md` §2, `guidelines/repository-structure.md`, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** R-1, DEC-048, DEC-205.1.
