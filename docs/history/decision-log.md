@@ -2048,6 +2048,21 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Rationale:** measured, so it needs nobody's memory and is the same for past and future work.
 - **Consequences:** agents no longer need an answer from the person before writing the handoff.
 - **Docs updated:** `agents/playbooks/record-effort.md`, `agents/templates/handoff.md`, `agents/AGENT-PROTOCOL.md` (step 26), `tools/session_effort.py` and its tests, `history/decision-log.md`, `history/decision-index.md`.
+
+### DEC-204.3 — Human time is total minus agent; 30-minute gap cap from now on; review time backfilled into the Effort line
+- **Date:** 2026-12-05
+- **Status:** Accepted (decided in the conversation; carried by PR #204, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (thread "Rework effort estimates from sprint data", 2026-12-05)   **Recorded by:** claude-code/estimation-rework thread
+- **Human's words:** "If agent and total hours are present, write the human effort as total-agent." … "So I think we can disregard estimated 4 hour, which was a human input and just for for 3.9h total, 1h human." … "switch to 30 for future reference. review plan is fine."
+- **Context:** after the backfill, `human` was `?` almost everywhere, and the one stated figure (4 h) was larger than its measured total. A sample of five project threads showed the 15-minute cap cutting hand-testing time. Past PRs carry no `Review:` line.
+- **Decision:**
+  1. `human` = `total − agent`, written `human <h> h (total − agent)`; `human ? h` when either number is unknown. So total = agent + human; stated hours are no longer used.
+  2. `tools/session_effort.py` caps gaps at 30 minutes for `total` (`--total-idle`, default 30) for new entries. Backfilled totals keep the 15-minute cap.
+  3. Transcript lines without a session id (file-history snapshots) are skipped, so they no longer count as a second session.
+  4. Review time of PRs merged before this decision is backfilled into the story's Effort line as `review <h> h (backfilled, thread|timeline)`: a project thread used for the review, measured by its message times; else the PR timeline from the last of ready for review, review requested and the last commit before it, to the approval. Several PRs reviewed in one sitting are one span split by story points. Gaps over 3 hours and approvals after the merge are left out. New PRs keep `Review: <h> h` in the approving review (DEC-204.1).
+- **Rationale:** every number stays measured and comparable; the 30-minute cap keeps hand testing without counting real breaks.
+- **Consequences:** per-story totals before and after this decision use different caps; Section 10 should note it.
+- **Docs updated:** `agents/playbooks/record-effort.md`, `agents/templates/handoff.md`, `tools/session_effort.py` and its tests, `state/handoff-log.md`, `history/handoff-archive/*.md`, `history/decision-log.md`, `history/decision-index.md`.
 - **Course documents affected (for humans):** none directly.
 - **Revisit when:** the Section 10 rework shows whether 15 minutes is the right cap.
 - **Supersedes / Related:** amends DEC-204.1 (part 1).

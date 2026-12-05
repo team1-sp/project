@@ -5,23 +5,23 @@ Every handoff entry carries an **Effort:** line (DEC-204.1). The team uses these
 ## The line
 
 ```markdown
-- **Effort:** agent 1.4 h; total 2.1 h; human 0.5 h (stated); tokens 12.30M (input 120, output 0.21M, cache write 1.02M, cache read 11.07M); measured (session_effort.py)
+- **Effort:** agent 1.4 h; total 2.1 h; human 0.7 h (total − agent); tokens 12.30M (input 120, output 0.21M, cache write 1.02M, cache read 11.07M); measured (session_effort.py)
 ```
 
 | Part | What it is | Where it comes from |
 | --- | --- | --- |
 | agent | Active agent time on this story, in hours | `tools/session_effort.py` (gaps over 5 minutes count as 5 minutes) |
-| total | Time the person and the agent spent on the story together, from the first step to the last: prompting, the agent working, reading, testing by hand, waiting on CI. Measured, not recalled (DEC-204.2) | `tools/session_effort.py` (gaps over 15 minutes count as 15 minutes); for a project thread, the thread's message times with the same cap |
-| human | Optional: hours the person says they spent themselves | Ask once; `(stated)` for the current work, `(estimated)` when recalled later, `?` if they don't know |
+| total | Time the person and the agent spent on the story together, from the first step to the last: prompting, the agent working, reading, testing by hand, waiting on CI. Measured, not recalled (DEC-204.2) | `tools/session_effort.py` (gaps over 30 minutes count as 30 minutes, DEC-204.3); for a project thread, the thread's message times with the same cap. Entries backfilled before DEC-204.3 used a 15-minute cap |
+| human | The part of the total when the agent was not working: the person prompting, reading, testing by hand | `total − agent`, written `human <h> h (total − agent)`. If either number is `?`, write `human ? h`. A number the person states instead is marked `(stated)` or `(estimated)` |
 | tokens | All tokens of the replies for this story, with the four kinds | `tools/session_effort.py`, or the usage the Claude app shows for a project thread |
 | source | `measured (session_effort.py)`, `measured (thread usage)`, `backfilled (<how>)`, or `unknown` | Say how you got the numbers |
 
-Write `?` for a number you cannot get, never a guess presented as measured. Review time is not on this line: the reviewer writes it in the approving review (see below).
+Write `?` for a number you cannot get, never a guess presented as measured. Review time is not on this line for new work: the reviewer writes it in the approving review (see below). Backfilled entries carry it as a `review` part (DEC-204.3).
 
 ## When you finish a story (forward)
 
 1. Run `python tools/session_effort.py --story US-x.y` from the repository folder. It reads this folder's Claude Code transcripts under `~/.claude/projects/`. On a branch named after the story the split is automatic.
-2. Optionally ask the person: "How many hours did you spend on US-x.y yourself?" Put the answer as `human <h> h (stated)`. If they do not know, write `human ? h`: the measured `total` already covers their time.
+2. Keep the `human` part the script prints (`total − agent`). Ask the person only if the measured times look wrong for this story.
 3. Paste the line into the handoff entry.
 
 Tools other than Claude Code (Codex and others) keep usage elsewhere: give their numbers if the tool shows them, else `tokens ?` and `source unknown`.
@@ -35,6 +35,8 @@ If the session did not work on the story branches (for example it worked outside
 ## Review time
 
 The reviewer writes the time they spent in the body of the approving review, on its own line: `Review: 0.5 h`. It is read from GitHub with the PR, so nothing is edited after the merge. A PR merged without a review (an admin's own PR) has no review time.
+
+For PRs merged before DEC-204.3, the backfill wrote the review time into the story's Effort line as `review <h> h (backfilled, thread)` or `review <h> h (backfilled, timeline)`: from a project thread used only for the review, else from the PR timeline (from the last of ready for review, review requested and the last commit before the review, to the approval). Gaps over 3 hours, overnight gaps and approvals after the merge are left out (`review ? h`). A PR with several stories carries it on its first story's entry.
 
 ## Backfill (one time)
 

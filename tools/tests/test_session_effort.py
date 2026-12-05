@@ -75,7 +75,26 @@ class SessionEffortTest(unittest.TestCase):
         row = self.rows(folder, idle_minutes=5, total_idle_minutes=15)["US-1.1"]
         self.assertEqual(row["seconds"], 600)
         self.assertEqual(row["total_seconds"], 1500)
-        self.assertIn("total 0.4 h", effort.effort_line(row))
+        self.assertIn("agent 0.2 h; total 0.4 h; human 0.2 h (total − agent)", effort.effort_line(row))
+
+    def test_lines_without_session_are_ignored(self):
+        snapshot = json.dumps({"type": "file-history-snapshot", "timestamp": "2026-12-01T10:03:00Z"})
+        folder = self.write([
+            line("2026-12-01T10:00:00Z", "feat/us-1.1-x"),
+            snapshot,
+            line("2026-12-01T10:04:00Z", "feat/us-1.1-x"),
+        ])
+        rows = self.rows(folder)
+        self.assertEqual(rows["US-1.1"]["total_seconds"], 240)
+        self.assertNotIn("(no story)", rows)
+
+    def test_default_total_cap_is_thirty_minutes(self):
+        folder = self.write([
+            line("2026-12-01T10:00:00Z", "feat/us-1.1-x"),
+            line("2026-12-01T10:25:00Z", "feat/us-1.1-x"),
+            line("2026-12-01T12:00:00Z", "feat/us-1.1-x"),
+        ])
+        self.assertEqual(self.rows(folder)["US-1.1"]["total_seconds"], 25 * 60 + 30 * 60)
 
     def test_streamed_reply_counted_once(self):
         folder = self.write([

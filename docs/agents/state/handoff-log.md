@@ -17,7 +17,7 @@
 - **Next:** US-18.2 makes the rows selectable; US-18.3 adds the eye, lock and badges.
 - **Traps:** the icon font is merged into the regular font only, so an icon drawn with `themeFonts().semiBold` shows "?".
 - **Records:** DEC-87.1, HND-87.1.
-- **Effort:** agent 0.2 h; total 0.5 h; human ? h; tokens 22.33M (input 1711, output 0.05M, cache write 0.20M, cache read 22.07M); backfilled (split by SP from the stack total, thread usage)
+- **Effort:** agent 0.2 h; total 0.5 h; human 0.3 h (total − agent); tokens 22.33M (input 1711, output 0.05M, cache write 0.20M, cache read 22.07M); backfilled (split by SP from the stack total, thread usage)
 
 ---
 
@@ -34,7 +34,7 @@
 - **Next:** US-22.1 replaces `drawSelectionSummary`; US-19.1 replaces `drawSceneViewSummary` and draws through `SceneViewCamera`.
 - **Traps:** a selected entity destroyed by undo stays in the selection list; skip IDs the World cannot find.
 - **Records:** DEC-88.1, HND-88.1.
-- **Effort:** agent 0.1 h; total 0.3 h; human ? h; tokens 14.89M (input 1140, output 0.04M, cache write 0.13M, cache read 14.71M); backfilled (split by SP from the stack total, thread usage)
+- **Effort:** agent 0.1 h; total 0.3 h; human 0.2 h (total − agent); tokens 14.89M (input 1140, output 0.04M, cache write 0.13M, cache read 14.71M); backfilled (split by SP from the stack total, thread usage)
 
 ---
 
@@ -51,7 +51,7 @@
 - **Next:** US-18.4 puts `buildCreateEntityEntries` behind the Hierarchy's + button; US-12.2 adds Inventory to the demo Player.
 - **Traps:** xdotool `key ctrl+shift+n` is too fast for ImGui under Xvfb; press and release each key with short sleeps.
 - **Records:** DEC-96.1, HND-96.1.
-- **Effort:** agent 0.2 h; total 0.5 h; human ? h; tokens 22.33M (input 1711, output 0.05M, cache write 0.20M, cache read 22.07M); backfilled (split by SP from the stack total, thread usage)
+- **Effort:** agent 0.2 h; total 0.5 h; human 0.3 h (total − agent); tokens 22.33M (input 1711, output 0.05M, cache write 0.20M, cache read 22.07M); backfilled (split by SP from the stack total, thread usage)
 
 ---
 
@@ -68,7 +68,7 @@
 - **Next:** apply `requirements/changes/89.md` with the next batch; US-18.5/18.6 enable the rest of E-01/E-02; EP-23 brings 18.21/18.22.
 - **Traps:** do not list roots by filtering the EntityInfo pool (that is ID order); use `World::roots()`.
 - **Records:** DEC-89.1, HND-89.1.
-- **Effort:** agent 0.2 h; total 0.5 h; human ? h; tokens 22.33M (input 1711, output 0.05M, cache write 0.20M, cache read 22.07M); backfilled (split by SP from the stack total, thread usage)
+- **Effort:** agent 0.2 h; total 0.5 h; human 0.3 h (total − agent); tokens 22.33M (input 1711, output 0.05M, cache write 0.20M, cache read 22.07M); backfilled (split by SP from the stack total, thread usage)
 
 ### HND-94.1 — US-20.1: Game view size, sound and stats controls
 - **Date:** 2026-12-01
@@ -83,7 +83,7 @@
 - **Next:** the audio stories read `GameViewModel::gameVolume()`; EP-23 fills the sprite assets; EP-27 changes the Rendering settings live.
 - **Traps:** `SpriteRenderer::renderFrame` uses the window size; inside `BeginTextureMode` call `drawWorld` with the texture's size instead. The game sees no key presses until the Game view is clicked in Play mode.
 - **Records:** DEC-94.1, HND-94.1.
-- **Effort:** agent 0.2 h; total 0.8 h; human ? h; tokens 25.40M (input 211, output 0.06M, cache write 0.53M, cache read 24.80M); backfilled (thread usage)
+- **Effort:** agent 0.2 h; total 0.8 h; human 0.6 h (total − agent); tokens 25.40M (input 211, output 0.06M, cache write 0.53M, cache read 24.80M); backfilled (thread usage)
 
 ---
 
@@ -102,7 +102,7 @@
 - **Next:** US-15.2 adds File ▸ Build Settings… / Build and Run; US-28.2 replaces the result toasts with the F-12 progress dialog.
 - **Traps:** `aegis_player` must sit next to the editor executable; a custom output folder for the editor breaks Build unless the player follows it.
 - **Records:** DEC-109.1, HND-109.1.
-- **Effort:** agent 0.3 h; total 1.0 h; human ? h; tokens 37.04M (input 2322, output 0.09M, cache write 0.35M, cache read 36.60M); backfilled (split by SP from the stack total, thread usage)
+- **Effort:** agent 0.3 h; total 1.0 h; human 0.7 h (total − agent); tokens 37.04M (input 2322, output 0.09M, cache write 0.35M, cache read 36.60M); backfilled (split by SP from the stack total, thread usage)
 
 ---
 
@@ -119,7 +119,7 @@
 - **Next:** the user applies the docs-repository patch for DEC-195.4. After the first sync, check a renamed issue and an epic's "Later stories".
 - **Traps:** the sync puts back issue text edited on GitHub. A removed story's id is reused by the next story, so never cite a story id in history without its date.
 - **Records:** DEC-195.1 to DEC-195.4, HND-195.1.
-- **Effort:** agent 0.3 h; total 1.3 h; human ? h; tokens 22.20M (input 210, output 0.10M, cache write 0.31M, cache read 21.80M); backfilled (thread usage)
+- **Effort:** agent 0.3 h; total 1.3 h; human 1.0 h (total − agent); tokens 22.20M (input 210, output 0.10M, cache write 0.31M, cache read 21.80M); backfilled (thread usage)
 ### HND-125.1 — US-15.2: File ▸ Build Settings… and Build and Run
 - **Date:** 2026-12-01
 - **Agent:** claude-code/opus-5.5/us-15.2
@@ -133,7 +133,7 @@
 - **Next:** US-28.2 (progress dialog) is stacked on this branch.
 - **Traps:** under Xvfb (no window manager) the first click after a GTK dialog closes is lost; click once elsewhere first.
 - **Records:** DEC-125.1, HND-125.1.
-- **Effort:** agent 0.1 h; total 0.4 h; human ? h; tokens 14.82M (input 929, output 0.03M, cache write 0.14M, cache read 14.64M); backfilled (split by SP from the stack total, thread usage)
+- **Effort:** agent 0.1 h; total 0.4 h; human 0.3 h (total − agent); tokens 14.82M (input 929, output 0.03M, cache write 0.14M, cache read 14.64M); backfilled (split by SP from the stack total, thread usage)
 ### HND-197.1 — Scope changes: Editor fullscreen and US-2.7 in Increment 1
 - **Date:** 2026-12-02
 - **Agent:** claude-code/opus-5.5/scope
@@ -147,7 +147,7 @@
 - **Next:** the human edits SRS-A/SRS-B. No new button: the title bar's Maximize button works once the window is resizable. US-2.7 is built with a demo script that moves an entity between the screen edges.
 - **Traps:** merge #195 first (merge commit, DEC-158.1).
 - **Records:** DEC-197.1, DEC-197.2, HND-197.1.
-- **Effort:** agent 0.1 h; total 1.3 h; human ? h; tokens 15.73M (input 172, output 0.04M, cache write 0.42M, cache read 15.27M); backfilled (thread usage, whole scope-changes thread)
+- **Effort:** agent 0.1 h; total 1.3 h; human 1.2 h (total − agent); tokens 15.73M (input 172, output 0.04M, cache write 0.42M, cache read 15.27M); backfilled (thread usage, whole scope-changes thread)
 
 ### HND-110.1 — US-28.2: build progress, log, cancel and result buttons
 - **Date:** 2026-12-01
@@ -162,7 +162,7 @@
 - **Next:** US-28.3 (manifest rules on publish) is stacked on this branch.
 - **Traps:** `BuildController::waitForBuild()` + `poll()` finish a build in tests; never read `buildStatus()` from the worker.
 - **Records:** DEC-110.1, HND-110.1.
-- **Effort:** agent 0.2 h; total 0.6 h; human ? h; tokens 22.22M (input 1393, output 0.05M, cache write 0.21M, cache read 21.96M); backfilled (split by SP from the stack total, thread usage)
+- **Effort:** agent 0.2 h; total 0.6 h; human 0.4 h (total − agent); tokens 22.22M (input 1393, output 0.05M, cache write 0.21M, cache read 21.96M); backfilled (split by SP from the stack total, thread usage)
 
 ### HND-111.1 — US-28.3: build manifest and safe copy into the output folder
 - **Date:** 2026-12-01
@@ -177,7 +177,7 @@
 - **Next:** US-28.4 (put back on a failed copy) is stacked on this branch.
 - **Traps:** an output folder written by a US-28.1/28.2 build has no manifest, so the next build fails on its files until they are deleted (intended, DEC-111.1 point 2).
 - **Records:** DEC-111.1, HND-111.1.
-- **Effort:** agent 0.05 h; total 0.2 h; human ? h; tokens 7.41M (input 464, output 0.02M, cache write 0.07M, cache read 7.32M); backfilled (split by SP from the stack total, thread usage)
+- **Effort:** agent 0.05 h; total 0.2 h; human 0.2 h (total − agent); tokens 7.41M (input 464, output 0.02M, cache write 0.07M, cache read 7.32M); backfilled (split by SP from the stack total, thread usage)
 
 ### HND-112.1 — US-28.4: put the previous build back when the copy fails
 - **Date:** 2026-12-01
@@ -192,7 +192,7 @@
 - **Next:** the US-28.x / US-15.2 stack is complete; review and merge bottom up.
 - **Traps:** `FailingFiles` in the test counts copies per file name, and the backup copy of a file is its first copy.
 - **Records:** DEC-112.1, HND-112.1.
-- **Effort:** agent 0.05 h; total 0.2 h; human ? h; tokens 7.41M (input 464, output 0.02M, cache write 0.07M, cache read 7.32M); backfilled (split by SP from the stack total, thread usage)
+- **Effort:** agent 0.05 h; total 0.2 h; human 0.2 h (total − agent); tokens 7.41M (input 464, output 0.02M, cache write 0.07M, cache read 7.32M); backfilled (split by SP from the stack total, thread usage)
 
 ---
 
@@ -208,7 +208,7 @@
 - **Next:** watch the first stack after merge: an upper PR's Windows/macOS result appears only after GitHub retargets it to `main`.
 - **Traps:** a bare `--parallel` means "unlimited" for make; always pass a number. Git Bash rewrites `/X` switches into paths unless `MSYS_NO_PATHCONV=1`.
 - **Records:** DEC-196.1, DEC-196.2, DEC-196.3, HND-196.1.
-- **Effort:** agent 0.2 h; total 0.6 h; human ? h; tokens 25.06M (input 1745, output 0.07M, cache write 0.22M, cache read 24.78M); backfilled (thread usage)
+- **Effort:** agent 0.2 h; total 0.6 h; human 0.4 h (total − agent); tokens 25.06M (input 1745, output 0.07M, cache write 0.22M, cache read 24.78M); backfilled (thread usage)
 
 ---
 
@@ -224,8 +224,8 @@
 - **Repo state:** no build change; pushed.
 - **Next:** before merge, each member's agent runs the backfill in `playbooks/record-effort.md` and pushes one commit `<github-login>: Handoff log backfill` to this branch; after merge, the SRS Section 10 rework reads the Effort lines and the `Review:` lines of approving reviews.
 - **Traps:** a session started outside the repository folder records branch `HEAD`; use `--window`. Streamed replies repeat a message id with the same usage; count each id once.
-- **Records:** DEC-204.1, HND-204.1.
-- **Effort:** agent 0.3 h; total 0.3 h; human ? h; tokens 20.84M (input 168, output 0.04M, cache write 0.13M, cache read 20.67M); measured (session_effort.py --since 13:58 --until 14:20 UTC; the cloud session ran outside the repo folder, so no branch split)
+- **Records:** DEC-204.1, DEC-204.2, DEC-204.3, HND-204.1.
+- **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent); tokens 20.84M (input 168, output 0.04M, cache write 0.13M, cache read 20.67M); measured (session_effort.py --since 13:58 --until 14:20 UTC; the cloud session ran outside the repo folder, so no branch split)
 
 ---
 
@@ -241,4 +241,4 @@
 - **Next:** the human imports the organization and repository on sonarcloud.io (`testing/code-quality.md` §1).
 - **Traps:** a CI-based Sonar scan and automatic analysis cannot both be on; turn automatic analysis off first if a CI scan is ever added.
 - **Records:** DEC-205.1, DEC-205.2, HND-205.1.
-- **Effort:** agent 0.6 h; total 1.3 h; human ? h; tokens 10.10M (input 139, output 0.03M, cache write 0.25M, cache read 9.82M); measured (session_effort.py from PR #204 with --window 15:09/16:30 UTC; the cloud session ran outside the repo folder, so no branch split; includes reading the first Sonar report)
+- **Effort:** agent 0.6 h; total 1.3 h; human 0.7 h (total − agent); tokens 10.10M (input 139, output 0.03M, cache write 0.25M, cache read 9.82M); measured (session_effort.py from PR #204 with --window 15:09/16:30 UTC; the cloud session ran outside the repo folder, so no branch split; includes reading the first Sonar report)

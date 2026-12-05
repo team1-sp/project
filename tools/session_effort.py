@@ -12,9 +12,10 @@ whole stack is split per story at each branch switch. When a transcript has no u
 
 Active time adds up the gaps between consecutive transcript lines, but a gap longer than --idle
 minutes (default 5) counts as --idle at most, so a session left open overnight does not count.
-Total time counts the same gaps with a longer cap, --total-idle (default 15 minutes): it is the
+Total time counts the same gaps with a longer cap, --total-idle (default 30 minutes, DEC-204.3): it is the
 time the person and the agent spent on the story together (prompting, reading, testing by hand,
-waiting on CI), measured instead of recalled. Human hours stated by the person are optional.
+waiting on CI), measured instead of recalled. Human time is total minus agent: the part of the
+total when the agent was not working (the person prompting, reading, testing by hand).
 
 Examples:
   python tools/session_effort.py                              # all sessions of this folder
@@ -87,8 +88,8 @@ def read_events(files):
                 except json.JSONDecodeError:
                     continue
                 stamp = entry.get("timestamp")
-                if not stamp:
-                    continue
+                if not stamp or not entry.get("sessionId"):
+                    continue  # file-history snapshots carry a time but no session: not a step of work
                 message = entry.get("message") if isinstance(entry.get("message"), dict) else {}
                 usage = message.get("usage") if entry.get("type") == "assistant" else None
                 yield (parse_time(stamp), entry.get("gitBranch"), entry.get("sessionId"),
@@ -103,7 +104,7 @@ def parse_window(text):
     return story, parse_time(start), parse_time(end)
 
 
-def measure(events, windows=(), idle_minutes=5.0, since=None, until=None, total_idle_minutes=15.0):
+def measure(events, windows=(), idle_minutes=5.0, since=None, until=None, total_idle_minutes=30.0):
     """Return {story: {"seconds", "total_seconds", "sessions", "first", "last", tokens...}}."""
     idle = idle_minutes * 60
     total_idle = total_idle_minutes * 60
@@ -141,7 +142,8 @@ def millions(n):
 
 def effort_line(row):
     total = sum(row[k] for k in TOKEN_KINDS)
-    return (f"agent {row['seconds'] / 3600:.1f} h; total {row['total_seconds'] / 3600:.1f} h; human ? h (stated); "
+    agent, whole = round(row["seconds"] / 3600, 1), round(row["total_seconds"] / 3600, 1)
+    return (f"agent {agent:.1f} h; total {whole:.1f} h; human {max(whole - agent, 0):.1f} h (total − agent); "
             f"tokens {millions(total)} "
             f"(input {millions(row['input'])}, output {millions(row['output'])}, "
             f"cache write {millions(row['cache_write'])}, cache read {millions(row['cache_read'])}); "
@@ -157,7 +159,7 @@ def main(argv=None):
     parser.add_argument("--window", type=parse_window, action="append", default=[],
                         help="STORY=START/END: count lines in this time span for STORY, whatever the branch")
     parser.add_argument("--idle", type=float, default=5.0, help="longest gap in minutes that counts as work")
-    parser.add_argument("--total-idle", type=float, default=15.0,
+    parser.add_argument("--total-idle", type=float, default=30.0,
                         help="longest gap in minutes that counts toward the total time (person and agent)")
     parser.add_argument("--json", action="store_true", help="print JSON instead of Effort lines")
     args = parser.parse_args(argv)
