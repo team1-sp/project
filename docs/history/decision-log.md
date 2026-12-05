@@ -2016,6 +2016,56 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Revisit when:** a later deliverable wants the full list back.
 - **Supersedes / Related:** DEC-152.2, DEC-152.3, DEC-153.1.
 
+### DEC-204.1 — Handoff entries record each story's hours and tokens; review time goes in the approving review
+- **Date:** 2026-12-03
+- **Status:** Accepted (decided in the conversation; carried by PR #204, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (thread "Rework effort estimates from sprint data", 2026-12-03)   **Recorded by:** claude-code/effort thread
+- **Human's words:** "I was thinking a docs pr that changes handoff so it also has the work hours and total token used." … "I would prefer if each handoff logs each stories time and token if possible. … I would want it to work sameway backwards and forwards, one time breaking the rule is fine." Review time: chose "In the approving review". Backfill: "I want every members commit once and in commit summary to specify which team members change it is. For example isikdonger: Handoff log backfill."
+- **Context:** SRS A Section 10 is to be reworked from real sprint data, but GitHub holds no hours: nobody logged time, and story PRs are one or two squashed commits. Only start and merge times and story points exist.
+- **Decision:**
+  1. Every handoff entry ends with an **Effort:** line for its story: active agent time, the person's own hours (stated, or estimated when recalled later), tokens by kind, and the source. Format and steps: `agents/playbooks/record-effort.md`.
+  2. `tools/session_effort.py` measures agent time and tokens from Claude Code's session transcripts and splits a session by the git branch of each step, so every story of a stack gets its own numbers; a time window or a story-point split is the fallback.
+  3. The reviewer states the review time in the approving review (`Review: 0.5 h`); it is read from GitHub, not from a file.
+  4. One-time exception to the append-only handoff log: each member's agent adds the Effort line to that member's earlier entries (live log and archive), and nothing else, as one commit per member on this PR's branch titled `<github-login>: Handoff log backfill`, before the PR merges.
+  5. `tools/check_ids.py` fails a PR whose new handoff entry has no Effort line.
+- **Rationale:** one format for past and future work lets the estimation compare them directly; the transcript already holds exact tokens and timestamps, while human and review hours only people can give.
+- **Consequences:** agents ask the person for their hours before writing a handoff. Codex and other tools without transcripts write `?` where they cannot measure.
+- **Docs updated:** `agents/templates/handoff.md`, `agents/AGENT-PROTOCOL.md` (step 26), `agents/playbooks/record-effort.md` (new), `agents/README.md`, `agents/state/handoff-log.md` (header), `process/code-review.md`, `guidelines/git-workflow.md`, `tools/check_ids.py`, `tools/session_effort.py` and its tests, `history/decision-log.md`, `history/decision-index.md`.
+- **Course documents affected (for humans):** SRS A Section 10 and SRS B Section 1 once the data is analysed (the user reworks them).
+- **Revisit when:** the backfill is done and the Section 10 rework shows which numbers it needs.
+- **Supersedes / Related:** DEC-148.1, DEC-152.1, DEC-158.1.
+
+### DEC-204.2 — The Effort line adds a measured total time; the person's own hours become optional
+- **Date:** 2026-12-03
+- **Status:** Accepted (decided in the conversation; carried by PR #204, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (thread "Backfill Işık's handoff effort data", 2026-12-03)   **Recorded by:** claude-code/effort-backfill thread
+- **Human's words:** "I do not think I can provide that information, I would have to manually read every thread. … Is there a way that total time spent can be writen.?" Chose "Add total time (recommended)" on the decision card.
+- **Context:** Nobody recalls their hours per story for past work, and agent time alone leaves out reading, testing by hand and waiting.
+- **Decision:**
+  1. The Effort line gets `total <h> h` after the agent time: the time the person and the agent spent on the story together, measured from timestamps with gaps over 15 minutes counted as 15 minutes.
+  2. `tools/session_effort.py` prints it (`--total-idle`, default 15). For a project thread it comes from the thread's message times with the same cap.
+  3. `human <h> h` stays but is optional; `human ? h` is fine.
+- **Rationale:** measured, so it needs nobody's memory and is the same for past and future work.
+- **Consequences:** agents no longer need an answer from the person before writing the handoff.
+- **Docs updated:** `agents/playbooks/record-effort.md`, `agents/templates/handoff.md`, `agents/AGENT-PROTOCOL.md` (step 26), `tools/session_effort.py` and its tests, `history/decision-log.md`, `history/decision-index.md`.
+
+### DEC-204.3 — Human time is total minus agent; 30-minute gap cap from now on; review time backfilled into the Effort line
+- **Date:** 2026-12-05
+- **Status:** Accepted (decided in the conversation; carried by PR #204, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (thread "Rework effort estimates from sprint data", 2026-12-05)   **Recorded by:** claude-code/estimation-rework thread
+- **Human's words:** "If agent and total hours are present, write the human effort as total-agent." … "So I think we can disregard estimated 4 hour, which was a human input and just for for 3.9h total, 1h human." … "switch to 30 for future reference. review plan is fine."
+- **Context:** after the backfill, `human` was `?` almost everywhere, and the one stated figure (4 h) was larger than its measured total. A sample of five project threads showed the 15-minute cap cutting hand-testing time. Past PRs carry no `Review:` line.
+- **Decision:**
+  1. `human` = `total − agent`, written `human <h> h (total − agent)`; `human ? h` when either number is unknown. So total = agent + human; stated hours are no longer used.
+  2. `tools/session_effort.py` caps gaps at 30 minutes for `total` (`--total-idle`, default 30) for new entries. Backfilled totals keep the 15-minute cap.
+  3. Transcript lines without a session id (file-history snapshots) are skipped, so they no longer count as a second session.
+  4. Review time of PRs merged before this decision is backfilled into the story's Effort line as `review <h> h (backfilled, thread|timeline)`: a project thread used for the review, measured by its message times; else the PR timeline from the last of ready for review, review requested and the last commit before it, to the approval. Several PRs reviewed in one sitting are one span split by story points. Gaps over 3 hours and approvals after the merge are left out. New PRs keep `Review: <h> h` in the approving review (DEC-204.1).
+- **Rationale:** every number stays measured and comparable; the 30-minute cap keeps hand testing without counting real breaks.
+- **Consequences:** per-story totals before and after this decision use different caps; Section 10 should note it.
+- **Docs updated:** `agents/playbooks/record-effort.md`, `agents/templates/handoff.md`, `tools/session_effort.py` and its tests, `state/handoff-log.md`, `history/handoff-archive/*.md`, `history/decision-log.md`, `history/decision-index.md`.
+- **Course documents affected (for humans):** none directly.
+- **Revisit when:** the Section 10 rework shows whether 15 minutes is the right cap.
+- **Supersedes / Related:** amends DEC-204.1 (part 1).
 ### DEC-205.1 — SonarQube Cloud automatic analysis is the project's non-blocking code quality report
 - **Date:** 2026-12-03
 - **Status:** Accepted (decided in the conversation; carried by PR #205, binding once a human merges it, DEC-052)
