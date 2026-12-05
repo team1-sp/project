@@ -65,7 +65,8 @@ docs/
 │   ├── test-strategy.md
 │   ├── test-checklists.md
 │   ├── headless-testing.md
-│   └── benchmark-protocol.md       graphics framework / shader benchmark
+│   ├── benchmark-protocol.md       graphics framework / shader benchmark
+│   └── code-quality.md             SonarQube Cloud reports, include rules (DEC-205.1)
 ├── research/                      WHAT we learned from spikes
 │   ├── box2d.md                    Box2D v3.1.1 notes and units (PB-008)
 │   ├── ipc.md                      C++/Python IPC option matrix (PB-065)
