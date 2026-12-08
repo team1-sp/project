@@ -2197,3 +2197,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** this entry, the index, `docs/requirements/changes/201.md`.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** settles DEC-201.5 item 4; DEC-195.2 (story changes through change files), US-14.7, US-27.7.
+
+### DEC-201.7 — Every requirement that PR #207 newly builds in full moves into US-14.7
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the user with the advisor (2026-12-08); the list of requirements below is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** all requirements that this PR newly implements move into US-14.7, and the SRS is updated accordingly (through the docs repo's later sync from `docs/requirements`).
+- **Context:** DEC-201.6 moved only srs.fr.27.31. PR #207 also builds Edit ▸ Preferences… with Ctrl+, (DEC-201.5), the Preferences window's apply-at-once and per-user saving, and auto-scale with window (RC-201.1, DEC-201.3). The window, F11 and restore behaviour (srs.fr.14.42 to 14.45, srs.fr.14.45 reworded) are already in US-14.7.
+- **Decision:**
+  1. `docs/requirements/changes/201.md` moves, in this order, to the end of US-14.7: srs.fr.16.18 (Edit ▸ Preferences… / Ctrl+, opens Preferences; from US-16.3), srs.fr.27.29 (Preferences applies every change at once and saves it per user, not in the project; from US-27.7) and srs.fr.27.31 (UI scale 90/100/125/150 %; from US-27.7, DEC-201.6).
+  2. RC-201.1 (auto-scale with window) is new, so it is not moved: its change is now `## Add at end of US-14.7`, after the moves, instead of `Add after srs.fr.27.31`. A trial apply on a copy gives US-14.7 srs.fr.14.42 to 14.49 (16.18 → 14.46, 27.29 → 14.47, 27.31 → 14.48, RC-201.1 → 14.49).
+  3. Left where they are, because the PR builds only part of them: srs.fr.27.45 (factory defaults; only the Preferences UI scale and auto-scale defaults are built; reworded only), srs.fr.35.18 (only the Preferences half, Esc or ✕ closes without a prompt; the Project Settings half is not this PR's), srs.fr.16.19 (undo history; Preferences changes are not undoable, the rest is other stories'), srs.fr.13.59 (the Hub's UI scale; the Hub settings are not built) and srs.nfr.1.1 (no clipping at every UI scale; DEC-201.3 notes the toolbar groups can touch at 150 % near the minimum width; non-functional requirements belong to no story). srs.fr.14.5 (disabled items) is older and only followed.
+  4. Points are not changed: the change-file rules (`docs/requirements/changes/README.md`) do not require it. US-14.7 is 2 SP and now holds eight requirements, with Preferences, UI scaling and saved window placement well beyond the story's first scope, so its points (and US-27.7's 3 SP, which loses two requirements, and US-16.3's 3 SP, which loses one) should be revisited by the team; that is a backlog decision for a human (`## Reword story US-14.7` with `Points:`).
+- **Rationale:** the story that builds a requirement holds it, so US-14.7's review and acceptance cover all of PR #207 and the later stories do not list work already done; a requirement built only in part stays with the story that finishes it.
+- **Consequences:** the batch apply renumbers EP-14, EP-16 and EP-27 and rewrites every reference (code comments, tests, srs.fr.35.18, srs.fr.16.19, srs.fr.13.59, srs.nfr.1.1). The SRS in the docs repo follows at its next sync; no deliverable is changed here.
+- **Docs updated:** this entry, the index, `docs/requirements/changes/201.md`.
+- **Course documents affected (for humans):** none directly; the SRS follows at the next docs sync.
+- **Supersedes / Related:** extends DEC-201.6; DEC-201.3, DEC-201.5, DEC-195.2, US-14.7, US-16.3, US-27.7.
