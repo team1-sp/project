@@ -2184,3 +2184,16 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** this entry, the index, the handoff, `docs/requirements/changes/201.md`.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-201.3, DEC-201.4, US-27.7, US-13.7.
+
+### DEC-201.6 — srs.fr.27.31 (UI scale) moves from US-27.7 into US-14.7
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the user (2026-12-08), answering the question left open in DEC-201.5 item 4   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** the user chose to move srs.fr.27.31 into US-14.7 because it is already built in PR #207.
+- **Context:** DEC-201.5 built the UI scale of srs.fr.27.31 (Edit ▸ Preferences…, 90/100/125/150 %, with auto-scale, DEC-201.3) in PR #207, while the requirement belonged to US-27.7 (Preferences), a later story.
+- **Decision:** `docs/requirements/changes/201.md` gets `## Move srs.fr.27.31 to end of US-14.7`; the batch apply moves it and renumbers it into the EP-14 group. US-27.7 keeps the rest of Preferences (Theme, External code editor, Autosave, Shortcuts). The code does not change, and the points of US-14.7 and US-27.7 stay as they are.
+- **Rationale:** the story that builds a requirement should hold it, so US-14.7's review and acceptance cover the UI scale and US-27.7 does not list work already done.
+- **Consequences:** after the apply, srs.fr.27.31 becomes the last requirement of US-14.7 (srs.fr.14.46 in a trial apply on a copy), and its references (srs.fr.13.59, code comments) are rewritten by the apply. RC-201.1 (auto-scale) stays after it in US-27.7's place unless a later change moves it too.
+- **Docs updated:** this entry, the index, `docs/requirements/changes/201.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** settles DEC-201.5 item 4; DEC-195.2 (story changes through change files), US-14.7, US-27.7.

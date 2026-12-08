@@ -141,6 +141,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-201.3 | UI grows with window height (×1 to ×1.3, 0.05 steps) via FontScaleMain and dynamic fonts; sizes rescaled | Accepted | 2026-12-08 |
 | DEC-201.4 | Main window reopens at saved size, position and maximized state, fitted onto a monitor; never fullscreen | Accepted | 2026-12-08 |
 | DEC-201.5 | Edit ▸ Preferences: UI scale and auto-scale, per-user editor-settings.json; rest of US-27.7 later | Accepted | 2026-12-08 |
+| DEC-201.6 | srs.fr.27.31 (UI scale) moves from US-27.7 into US-14.7, built in PR #207 | Accepted | 2026-12-08 |
 | DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 | DEC-111.1 | US-28.3: aegis-build.json manifest; replace only listed files; else fail | Accepted | 2026-12-01 |
 | DEC-112.1 | US-28.4: back up to Temp/Build/Backup; failed copy puts it back; else incomplete | Accepted | 2026-12-01 |
