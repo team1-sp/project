@@ -127,6 +127,10 @@ Menu editMenu(IEditorActions& actions) {
     projectSettings.command.run = [&actions] { actions.openAiPrivacySettings(); };
     projectSettings.separatorBefore = true;
 
+    MenuEntry preferences = notBuilt("Preferences...", ctrl(Key::Comma));
+    preferences.command.enabled = [&actions] { return actions.canOpenPreferences(); };
+    preferences.command.run = [&actions] { actions.openPreferences(); };
+
     MenuEntry undo = notBuilt("Undo", ctrl(Key::Z));
     undo.command.enabled = [&actions] { return actions.canUndo(); };
     undo.command.run = [&actions] { actions.undo(); };
@@ -151,7 +155,7 @@ Menu editMenu(IEditorActions& actions) {
                     notBuilt("Frame Selected", plain(Key::F)),
                     notBuilt("Find", ctrl(Key::F)),
                     std::move(projectSettings),
-                    notBuilt("Preferences...", ctrl(Key::Comma)),
+                    std::move(preferences),
                 }};
 }
 

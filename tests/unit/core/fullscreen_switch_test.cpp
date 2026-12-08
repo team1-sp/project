@@ -63,3 +63,15 @@ TEST(FullscreenSwitch, InFullscreen_MaximizedNowDoesNotChangeTheWayBack) {
     EXPECT_FALSE(off.restoreFirst);
     EXPECT_FALSE(off.maximizeAfter);
 }
+
+// DEC-201.4: while fullscreen, the state it returns to is what the Editor saves.
+TEST(FullscreenSwitch, ReturnsMaximized_OnlyWhileFullscreenFromMaximized) {
+    engine::FullscreenSwitch fullscreen;
+    EXPECT_FALSE(fullscreen.returnsMaximized());
+
+    (void)fullscreen.toggle(true);
+    EXPECT_TRUE(fullscreen.returnsMaximized());
+
+    (void)fullscreen.toggle(false);
+    EXPECT_FALSE(fullscreen.returnsMaximized());
+}

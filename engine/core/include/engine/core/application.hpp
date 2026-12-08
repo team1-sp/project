@@ -3,6 +3,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -153,6 +154,9 @@ public:
     // (srs.fr.14.43, IWindow::toggleBorderlessFullscreen). The run, its ticks and its input go on
     // unchanged. Returns false when no window is open or the window cannot do it.
     bool toggleBorderlessFullscreen();
+    // The application window's size, position and state (IWindow::state()); nullopt when no
+    // window is open or the window cannot tell.
+    [[nodiscard]] std::optional<WindowState> windowState() const;
 
     // The tick counter (srs.fr.1.5): 0 when a run starts, one more after every completed tick.
     // While a tick runs, this is that tick's number.

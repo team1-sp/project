@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -47,8 +48,13 @@ public:
     // to. A maximized window is restored first and maximized again afterwards, so that it comes
     // back maximized and its normal size is kept (FullscreenSwitch).
     bool toggleBorderlessFullscreen() override;
+    [[nodiscard]] std::optional<WindowState> state() const override;
 
 private:
+    // Moves the window, opened hidden, to `placement` fitted onto the monitors, shows it and
+    // maximizes it when the placement says so (DEC-201.4).
+    static void place(const WindowPlacement& placement, int minWidth, int minHeight);
+
     // Only open() constructs one, after raylib reports that the window is ready.
     explicit RaylibWindow(double targetFrameSeconds);
 

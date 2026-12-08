@@ -15,6 +15,7 @@
 #include "editor/build_controller.hpp"
 #include "editor/command.hpp"
 #include "editor/console_model.hpp"
+#include "editor/editor_preferences.hpp"
 #include "editor/editor_session.hpp"
 #include "editor/entity_navigation.hpp"
 #include "editor/game_view.hpp"
@@ -49,6 +50,8 @@ public:
     using SetTitle = std::function<void(const std::string&)>;
     // Switches the main window between borderless fullscreen and its state before (US-14.7).
     using ToggleFullscreen = std::function<void()>;
+    // The main window's size, position and state now (DEC-201.4); nullopt when unknown.
+    using WindowStateSource = std::function<std::optional<engine::WindowState>()>;
 
     // `session` and `status` must outlive the view.
     MainWindowView(EditorSession& session, EditorStatus& status, ConsoleModel& console,
@@ -78,6 +81,14 @@ public:
     // What F11 does (srs.fr.14.43); without it F11 does nothing.
     void setToggleFullscreen(ToggleFullscreen toggleFullscreen) {
         toggleFullscreen_ = std::move(toggleFullscreen);
+    }
+
+    // The Editor's per-user preferences (DEC-201.5): Edit > Preferences... changes them, the UI
+    // scale follows them and the main window's size, and the store follows the window through
+    // `windowState`. Null: Preferences stays disabled. `store` must outlive the view.
+    void setPreferences(EditorPreferencesStore* store, WindowStateSource windowState) {
+        preferences_ = store;
+        windowState_ = std::move(windowState);
     }
 
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
@@ -119,8 +130,16 @@ public:
     [[nodiscard]] bool canDiagnoseLastRun() const override;
     void diagnoseLastRun() override;
     void openAiPrivacySettings() override;
+    [[nodiscard]] bool canOpenPreferences() const override { return preferences_ != nullptr; }
+    void openPreferences() override { preferencesOpen_ = preferences_ != nullptr; }
 
 private:
+    // Edit > Preferences... (F-05, DEC-201.5): UI scale, Auto-scale with window and Reset to
+    // Defaults; every change applies at once (srs.fr.27.29).
+    void drawPreferences();
+    // After the frame's last widget: follows the main window, saves the preferences when due and
+    // sets the UI scale the next frame is drawn with (DEC-201.3).
+    void applyPreferences();
     void updateTitle();
     void runShortcuts(const std::vector<MenuEntry>& entries);
     void drawMenuBar();
@@ -193,6 +212,9 @@ private:
     CloseEditor closeEditor_;
     SetTitle setTitle_;
     ToggleFullscreen toggleFullscreen_;
+    EditorPreferencesStore* preferences_ = nullptr;
+    WindowStateSource windowState_;
+    bool preferencesOpen_ = false;
     Platform platform_;
     std::vector<Menu> menus_;
     std::vector<Command> toolbar_;

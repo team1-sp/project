@@ -157,3 +157,18 @@
 - **Traps:** while an edge is dragged on Windows no frame is drawn (the system's resize loop), so the last frame stretches until release. raylib's `MaximizeWindow`/`RestoreWindow` do nothing on a non-resizable window.
 - **Records:** DEC-201.1, DEC-201.2, HND-201.1.
 - **Effort:** agent ? h; total ? h; human ? h; tokens ?; unknown (run as a subagent; no session transcript in the cloud container for session_effort.py)
+
+### HND-201.2 — US-14.7 follow-up: UI scale with the window, Edit ▸ Preferences and a saved main window
+- **Date:** 2026-12-08
+- **Agent:** claude-code/opus-5.5/us-14.7
+- **Work:** #201 (US-14.7), draft PR #207 on `feat/us-14.7-fullscreen-main-window`
+- **Goal:** the hand test of PR #207 on Windows 11 asked that text grows a little with the window, that Edit ▸ Preferences changes the font size, and that the window size and font size survive a restart.
+- **Result:** Done, awaiting review and a second hand test on Windows 11. Text and sizes follow UI scale × window factor (DEC-201.3); Preferences window with UI scale 90/100/125/150 %, Auto-scale with window and Reset to Defaults (DEC-201.5); per-user `editor-settings.json` with the window's normal rectangle and maximized state, restored onto a visible monitor (DEC-201.4). The toolbar's tick counter ends in "…" when space runs out.
+- **Files changed:** `engine/core` (`window.hpp`, new `window_placement.{hpp,cpp}`, `application.{hpp,cpp}`, `fullscreen_switch.hpp`), `engine/rendering-raylib/.../raylib_window.{hpp,cpp}`, `editor/` (new `editor_preferences.{hpp,cpp}`, `main_menu.{hpp,cpp}`, `main.cpp`, `main_window_view.{hpp,cpp}`, `theme.{hpp,cpp}`, `CMakeLists.txt`), tests (new `window_placement_test.cpp`, `editor_preferences_test.cpp`; `main_menu_test.cpp`, `fullscreen_switch_test.cpp`, `application_test.cpp`), `docs/requirements/changes/201.md`, `architecture/engine-layer.md`, decision log and index.
+- **Verified:** Linux (GCC 13, raylib on): `ctest` 763 pass, `headless` preset 750 pass (24 new tests). Under Xvfb with xdotool: Ctrl+, opened Preferences; at 1900 × 1060 the UI drew at 120 % with sharp text; the settings file held the moved window; a saved position at x = −5000 reopened centred at 360,190; 150 % applied at start. clang-format 19 and the repo's check scripts pass.
+- **Not verified:** Windows 11 (maximized restore, Restore button size after a maximized start, multiple monitors, %APPDATA% file, display scaling above 100 %), macOS.
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** a member repeats the hand test steps in the PR on Windows 11; the team decides whether srs.fr.27.31 moves into US-14.7 and whether finer font sizes than the SRS's four values are wanted.
+- **Traps:** UI scale changes take effect from the next frame (set after the last widget). At 150 % near the 960 px minimum width the toolbar groups can touch. Dear ImGui writes no `imgui.ini`; the dock layout is still the Default layout on every start.
+- **Records:** DEC-201.3, DEC-201.4, DEC-201.5, HND-201.2.
+- **Effort:** agent ? h; total ? h; human ? h; tokens ?; unknown (run as a subagent; no session transcript in the cloud container for session_effort.py)

@@ -31,6 +31,7 @@
 #include "editor/assistant_entry_points.hpp"
 #include "editor/build_controller.hpp"
 #include "editor/console_model.hpp"
+#include "editor/editor_preferences.hpp"
 #include "editor/editor_session.hpp"
 #include "editor/editor_types.hpp"
 #include "editor/entity_navigation.hpp"
@@ -311,14 +312,25 @@ int main(int argc, char** argv) {
             return editor::makeChatId(std::chrono::system_clock::now(), ++chatCounter);
         });
 
+    // The Editor's per-user preferences (DEC-201.5): UI scale, auto-scaling and where the main
+    // window was. A missing or damaged file gives the defaults.
+    editor::EditorPreferencesStore preferences(editor::editorSettingsFile(
+        editor::currentSettingsPlatform(), editor::processEnvironment()));
+    if (!preferences.load()) {
+        std::printf("Could not read the editor settings; using the defaults.\n");
+    }
+
     config.window.widthPixels = 1280;
     config.window.heightPixels = 720;
     config.window.title = session.mainWindowTitle();
     // srs.fr.14.42: the main window is resizable, so the title bar's Maximize button works; it
-    // keeps at least the size the Default layout needs. It always opens windowed (srs.fr.14.45).
+    // keeps at least the size the Default layout needs. It opens where it was last closed, moved
+    // onto a monitor if needed, and maximized if it was; never fullscreen (srs.fr.14.45,
+    // DEC-201.4).
     config.window.resizable = true;
     config.window.minWidthPixels = 960;
     config.window.minHeightPixels = 540;
+    config.window.placement = preferences.preferences().window;
     // Escape stops a headless run in the Editor (D-06); it must not close the main window.
     config.window.escapeClosesWindow = false;
     // Closing the main window applies the unsaved-changes check first (srs.fr.14.3).
@@ -394,6 +406,7 @@ int main(int argc, char** argv) {
         project ? &project->aiSettings : nullptr);
     mainWindow.setToggleFullscreen(
         [&runningApp] { (void)runningApp->toggleBorderlessFullscreen(); });
+    mainWindow.setPreferences(&preferences, [&runningApp] { return runningApp->windowState(); });
     mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);
@@ -411,6 +424,11 @@ int main(int argc, char** argv) {
         return exitCodeStartFailed;
     }
     const int exitCode = app.run();
+    // The last change, such as the window's last move, is written even if its delay has not
+    // passed (DEC-201.5).
+    if (!preferences.saveNow()) {
+        std::printf("%s\n", preferences.lastError().c_str());
+    }
     app.shutdown();
     return exitCode;
 }

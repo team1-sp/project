@@ -2107,7 +2107,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
   1. `WindowConfig` gets `resizable` (off by default, so a game's window does not change) and `minWidthPixels`/`minHeightPixels` (0 = no limit). The Editor sets `resizable` and a minimum of 960 × 540 pixels, so the toolbar and the Default layout keep room.
   2. `IWindow::toggleBorderlessFullscreen()` (default: returns false, changes nothing) and `Application::toggleBorderlessFullscreen()` switch fullscreen. `RaylibWindow` uses raylib's `ToggleBorderlessWindowed()` (a borderless window the size of the monitor the window is on, which keeps its size and position to return to), not exclusive fullscreen, so the display mode does not change and switching is quick.
   3. raylib's switch does not handle a maximized window, so the window-free `engine::FullscreenSwitch` (`engine/core/fullscreen_switch.hpp`) gives the steps: a maximized window is restored first and maximized again after switching back; a windowed one returns to its size and position.
-  4. Nothing about the window state is saved; the Editor always opens windowed at 1280 × 720 (srs.fr.14.45).
+  4. The Editor never opens fullscreen (srs.fr.14.45). Changed before the merge by DEC-201.4: it now reopens at its saved size, position and maximized state instead of always at 1280 × 720.
 - **Rationale:** the smallest change that turns on the operating system's own Maximize, double-click and edge resizing; borderless windowed mode is what editors use for F11 and keeps Alt+Tab quick.
 - **Consequences:** while an edge is dragged on Windows the system runs its own resize loop and no frame is drawn, so the last frame is stretched until the mouse is released; the next frame draws at the new size.
 - **Docs updated:** `architecture/engine-layer.md`, this entry, the index, the handoff.
@@ -2129,3 +2129,58 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** this entry, the index, the handoff.
 - **Course documents affected (for humans):** none. If the team wants the SRS to say it, srs.fr.14.44 could add "also while a text field has focus or a dialog is open"; change it through `docs/requirements/changes/` (P-13).
 - **Supersedes / Related:** DEC-201.1, DEC-94.1 (Game view keyboard capture).
+
+### DEC-201.3 — Text and controls grow gently with the main window's height, re-rendered sharp by Dear ImGui's dynamic fonts
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; the person who hand-tested PR #207 asked for it; the numbers are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** "now fonts present a clear problem, they should grow with the window size a bit and also should allow for font size changes through the Edit>Preferences. Also the window-size and font sizes etc. should be persistent through opening the editor." (hand test of PR #207 on Windows 11)
+- **Context:** after US-14.7 the window can be maximized or made fullscreen, but the interface stayed at the design's 13 px, which looks small on a large window. The Editor uses Dear ImGui 1.93 with rlImGui, whose backend sets `ImGuiBackendFlags_RendererHasTextures`: Dear ImGui then rasterizes each font at the size it is drawn at and updates the texture itself.
+- **Options considered:**
+  1. Rebuild the font atlas at a new pixel size and reload rlImGui's font texture — the pre-1.92 way; needs work outside the frame and a backend call.
+  2. `FontGlobalScale` on the old atlas — blurry text.
+  3. Set `style.FontScaleMain` and scale the style's sizes from the design's values — Dear ImGui 1.92+ renders the glyphs at the new size, sharp, with no atlas code.
+- **Decision:**
+  1. Option 3. `editor::setThemeScale(scale)` sets `FontScaleMain = scale`, keeps `FontScaleDpi` at the display scale and sets every size again from the design's values times display scale × `scale` (`ImGuiStyle::ScaleAllSizes`), so changes never add up.
+  2. `scale` = UI scale (DEC-201.5) × `windowScaleFactor(height)` while Auto-scale with window is on. The factor uses the window's height at 100 % display scaling: 1 up to 720 px (the default window), then √(height / 720), rounded down to steps of 0.05 and at most 1.3 (about 1.15 for a maximized window on a 1080p monitor, 1.3 from about 1 300 px). It never shrinks below 1, so the 960 × 540 minimum window keeps the design's size.
+  3. The new scale is set after the frame's last widget and used from the next frame, so a frame never mixes sizes. The 0.05 steps keep resizing from re-rendering the glyphs on every pixel.
+  4. The tick counter in the toolbar ends in "…" when a large scale leaves it too little room, instead of running under AI Assistant.
+- **Rationale:** sharp text with the least code; the window-free factor is unit-tested in `editor_core`.
+- **Consequences:** text and spacing change size when the window crosses a step, which the user can turn off in Preferences. At 150 % in a window near its 960 px minimum width the toolbar's groups can still touch (srs.nfr.1.1); a toolbar that wraps or hides groups is left to the layout stories.
+- **Docs updated:** this entry, the index, the handoff, `docs/requirements/changes/201.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-064 (fonts), DEC-201.5, RC-201.1.
+
+### DEC-201.4 — The main window reopens where it was closed, moved onto a monitor if needed, maximized if it was, never fullscreen
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; the person who hand-tested PR #207 asked for it; the details are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** "now fonts present a clear problem, they should grow with the window size a bit and also should allow for font size changes through the Edit>Preferences. Also the window-size and font sizes etc. should be persistent through opening the editor." (hand test of PR #207 on Windows 11)
+- **Context:** DEC-201.1 item 4 opened the Editor at 1280 × 720 every time. srs.fr.14.45 says it opens "windowed, not fullscreen, whatever its state was when it was last closed".
+- **Decision:**
+  1. The Editor saves the main window's normal rectangle (its size and position while neither maximized, minimized nor fullscreen, which is what Restore returns to) and whether it is maximized, in the per-user settings file (DEC-201.5). Fullscreen is not saved: a window closed in fullscreen reopens in the state F11 would return it to, maximized or not, as srs.fr.14.45 asks. A fullscreen start risks a borderless window on a monitor that changed and has no title bar to recover with.
+  2. `WindowConfig::placement` opens the window hidden, sizes and moves it, shows it and then maximizes it if saved so. `engine::fitOnMonitors` (window-free, unit-tested) first shrinks it to its monitor (not below the 960 × 540 minimum) and, when less than 64 px of its top edge lies on any monitor (a monitor unplugged or a resolution changed), centres it on the monitor it overlaps most, or the first one.
+  3. `IWindow::state()` / `Application::windowState()` report the window's rectangle and its maximized, minimized and fullscreen states each frame; `EditorPreferencesStore::observeWindow` keeps the normal rectangle from them.
+  4. The dock layout is not saved: Dear ImGui still writes no `imgui.ini` and every start shows the Default layout, as before; saved layouts belong to the layout stories.
+- **Rationale:** what desktop editors do; the monitor check makes a saved position safe.
+- **Consequences:** srs.fr.14.45 should say what is restored; proposed as a reword in `docs/requirements/changes/201.md`.
+- **Docs updated:** DEC-201.1 item 4 (changed before the merge), `architecture/engine-layer.md`, this entry, the index, the handoff, `docs/requirements/changes/201.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-201.1 item 4, DEC-201.5.
+
+### DEC-201.5 — Edit ▸ Preferences… opens with UI scale and Auto-scale with window, saved per user in editor-settings.json; the rest of US-27.7 stays a later story
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; the person who hand-tested PR #207 asked for it in this PR; the scope split is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** "now fonts present a clear problem, they should grow with the window size a bit and also should allow for font size changes through the Edit>Preferences. Also the window-size and font sizes etc. should be persistent through opening the editor." (hand test of PR #207 on Windows 11)
+- **Context:** Preferences is US-27.7 (F-05; srs.fr.27.29 to 27.36), a later story with no milestone; Edit ▸ Preferences… (srs.fr.16.18, Ctrl+,) was shown disabled (srs.fr.14.5). srs.fr.27.31 offers UI scale 90, 100, 125 and 150 % and keeps it in the per-user setting the Hub shares (srs.fr.13.59); the Hub settings (US-13.7) are not built. No Figma frame for F-05 exists, so the window follows Project Settings (F-04) loosely.
+- **Decision:**
+  1. Edit ▸ Preferences… and Ctrl+, open a small Preferences window: "UI scale (font size)" as four buttons with the srs.fr.27.31 values, an "Auto-scale with window" checkbox (on by default, DEC-201.3), Reset to Defaults (UI scale 100 %, auto-scale on; the window's place stays) and Close; every change applies at once (srs.fr.27.29) and Esc or ✕ closes it without a prompt (srs.fr.35.18). Theme, External code editor, Autosave and Shortcuts stay with US-27.7.
+  2. The file is per user, not per project: `%APPDATA%\Aegis\editor-settings.json` on Windows, `~/Library/Application Support/Aegis/editor-settings.json` on macOS, `$XDG_CONFIG_HOME/aegis/editor-settings.json` (default `~/.config`) on Linux. It holds `version`, `uiScalePercent`, `autoScaleWithWindow` and `window`. A missing or damaged file, or a damaged field, gives the default for that field; nothing stops the Editor from starting. When the Hub settings are built, they share `uiScalePercent` from this file (srs.fr.13.59).
+  3. `EditorPreferencesStore` writes the file 1 s after the last change (one write per slider or window drag), and at exit; it writes beside the file and renames over it.
+  4. US-14.7 implements srs.fr.16.18 (opening Preferences) and srs.fr.27.31 (UI scale) in part of US-27.7; the issue and the stories are not changed. Whether srs.fr.27.31 should move into US-14.7 is a question for the team.
+- **Rationale:** the user asked for it in this PR; the values and the per-user rule come from the SRS, so a later US-27.7 adds fields to the same window and file.
+- **Consequences:** US-27.7 starts from this window and file. The new requirement for auto-scaling and the reworded srs.fr.14.45 and srs.fr.27.45 are in `docs/requirements/changes/201.md`.
+- **Docs updated:** this entry, the index, the handoff, `docs/requirements/changes/201.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-201.3, DEC-201.4, US-27.7, US-13.7.

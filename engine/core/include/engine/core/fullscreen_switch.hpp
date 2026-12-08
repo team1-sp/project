@@ -25,6 +25,8 @@ public:
     [[nodiscard]] FullscreenSwitchSteps toggle(bool maximizedNow);
     // True after a switch to fullscreen until the switch back.
     [[nodiscard]] bool fullscreen() const { return fullscreen_; }
+    // While fullscreen: whether the window is maximized again when fullscreen ends.
+    [[nodiscard]] bool returnsMaximized() const { return fullscreen_ && wasMaximized_; }
 
 private:
     bool fullscreen_ = false;

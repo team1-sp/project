@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <vector>
 
 #include <raylib.h>
 
@@ -82,7 +83,15 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     if (config.resizable) {
         SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     }
-    InitWindow(config.widthPixels, config.heightPixels, config.title.c_str());
+    // A window with a saved placement opens hidden, so it does not flash at the centre of the
+    // primary monitor before it moves (DEC-201.4).
+    const bool placed = config.placement.has_value() && !config.fullscreen;
+    if (placed) {
+        SetConfigFlags(FLAG_WINDOW_HIDDEN);
+    }
+    const int openWidth = placed ? config.placement->normal.width : config.widthPixels;
+    const int openHeight = placed ? config.placement->normal.height : config.heightPixels;
+    InitWindow(openWidth, openHeight, config.title.c_str());
     // InitWindow reports a failure only through this flag. CloseWindow must not run for a window
     // that never became ready, so the object is created only after the check.
     if (!IsWindowReady()) {
@@ -93,6 +102,9 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     }
     if (config.resizable && (config.minWidthPixels > 0 || config.minHeightPixels > 0)) {
         SetWindowMinSize(config.minWidthPixels, config.minHeightPixels);
+    }
+    if (placed) {
+        place(*config.placement, config.minWidthPixels, config.minHeightPixels);
     }
 
     // With VSync the swap waits for the monitor, so Target FPS is ignored (srs.fr.4.10).
@@ -134,6 +146,35 @@ bool RaylibWindow::toggleBorderlessFullscreen() {
         MaximizeWindow();
     }
     return true;
+}
+
+std::optional<WindowState> RaylibWindow::state() const {
+    WindowState state;
+    const Vector2 position = GetWindowPosition();
+    state.current = WindowRect{static_cast<int>(position.x), static_cast<int>(position.y),
+                               GetScreenWidth(), GetScreenHeight()};
+    state.fullscreen = fullscreen_.fullscreen();
+    state.maximized = state.fullscreen ? fullscreen_.returnsMaximized() : IsWindowMaximized();
+    state.minimized = IsWindowMinimized();
+    return state;
+}
+
+void RaylibWindow::place(const WindowPlacement& placement, int minWidth, int minHeight) {
+    std::vector<MonitorArea> monitors;
+    const int count = GetMonitorCount();
+    for (int i = 0; i < count; ++i) {
+        const Vector2 position = GetMonitorPosition(i);
+        monitors.push_back(MonitorArea{static_cast<int>(position.x), static_cast<int>(position.y),
+                                       GetMonitorWidth(i), GetMonitorHeight(i)});
+    }
+    const WindowRect rect = fitOnMonitors(placement.normal, monitors, minWidth, minHeight);
+    SetWindowSize(rect.width, rect.height);
+    SetWindowPosition(rect.x, rect.y);
+    ClearWindowState(FLAG_WINDOW_HIDDEN);
+    // After showing it: the window keeps `rect` as the size the Restore button returns to.
+    if (placement.maximized) {
+        MaximizeWindow();
+    }
 }
 
 void RaylibWindow::collectInput() {

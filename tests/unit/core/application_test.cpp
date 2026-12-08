@@ -1195,6 +1195,16 @@ TEST_F(ApplicationTest, ToggleBorderlessFullscreen_ReachesOpenWindowOnly) {
     EXPECT_EQ(log_, (CallLog{"open", "fullscreen", "fullscreen"}));
 }
 
+// DEC-201.4: the Editor reads the open window's state; without a window there is none.
+TEST_F(ApplicationTest, WindowState_ComesFromTheOpenWindowOnly) {
+    engine::Application app(simulation_, renderer_, windowFactory({}), timeSource());
+    EXPECT_FALSE(app.windowState().has_value());
+    ASSERT_TRUE(app.init(engine::ApplicationConfig{}));
+
+    // The test window cannot tell.
+    EXPECT_FALSE(app.windowState().has_value());
+}
+
 // A window that cannot switch, such as a test window, reports it.
 TEST(ApplicationWindow, ToggleBorderlessFullscreen_DefaultWindowCannotSwitch) {
     class PlainWindow final : public engine::IWindow {

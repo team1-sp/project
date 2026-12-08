@@ -17,6 +17,9 @@ namespace editor {
 namespace {
 
 ThemeFonts fonts;
+// The display's scale factor applyTheme() was given; setThemeScale() multiplies it.
+float displayScale = 1.0F;
+float userScale = 1.0F;
 
 // The design's interface text is 12 to 13 px.
 constexpr float fontSizePixels = 13.0F;
@@ -114,7 +117,6 @@ void setSizes(ImGuiStyle& style, float uiScale) {
     style.DockingSeparatorSize = 2.0F;
     style.DisabledAlpha = 0.45F;
     style.ScaleAllSizes(uiScale);
-    style.FontScaleDpi = uiScale;
 }
 
 } // namespace
@@ -126,10 +128,30 @@ void applyTheme(float uiScale) {
     fonts.regular = addFont(interRegularTtf, interRegularTtfSize, fontSizePixels);
     ImGui::GetIO().FontDefault = fonts.regular;
 
+    displayScale = uiScale > 0.0F ? uiScale : 1.0F;
+    userScale = 1.0F;
     ImGuiStyle& style = ImGui::GetStyle();
     style = ImGuiStyle();
     setColours(style);
-    setSizes(style, uiScale);
+    setSizes(style, displayScale);
+    style.FontScaleDpi = displayScale;
+}
+
+void setThemeScale(float scale) {
+    if (scale <= 0.0F || scale == userScale) {
+        return;
+    }
+    userScale = scale;
+    // Sizes are set again from the design's values, so repeated changes never add up. Dear ImGui
+    // renders the glyphs at the new size itself (dynamic fonts, DEC-201.3), so text stays sharp.
+    ImGuiStyle& style = ImGui::GetStyle();
+    setSizes(style, displayScale * userScale);
+    style.FontScaleDpi = displayScale;
+    style.FontScaleMain = userScale;
+}
+
+float themeDisplayScale() {
+    return displayScale;
 }
 
 const ThemeFonts& themeFonts() {

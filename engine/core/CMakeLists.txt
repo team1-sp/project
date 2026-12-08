@@ -16,6 +16,7 @@ add_library(engine_core STATIC
     src/run_options.cpp
     src/tick_phase.cpp
     src/version.cpp
+    src/window_placement.cpp
 )
 add_library(engine::core ALIAS engine_core)
 target_include_directories(engine_core PUBLIC include "${CMAKE_CURRENT_BINARY_DIR}/include")

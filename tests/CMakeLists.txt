@@ -14,6 +14,7 @@ add_executable(engine_tests
     unit/core/run_options_test.cpp
     unit/core/tick_phase_test.cpp
     unit/core/version_test.cpp
+    unit/core/window_placement_test.cpp
     unit/ecs/command_buffer_components_test.cpp
     unit/ecs/command_buffer_test.cpp
     unit/ecs/component_pool_test.cpp
@@ -48,6 +49,7 @@ add_executable(engine_tests
     unit/editor/build_job_test.cpp
     unit/editor/build_output_test.cpp
     unit/editor/build_settings_test.cpp
+    unit/editor/editor_preferences_test.cpp
     unit/editor/entity_creation_test.cpp
     unit/editor/game_build_test.cpp
     unit/editor/game_view_test.cpp
