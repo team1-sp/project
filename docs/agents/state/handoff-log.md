@@ -4,108 +4,6 @@
 
 ---
 
-### HND-87.1 — US-18.1: Hierarchy tree and search
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-18.1
-- **Work:** #87 (US-18.1) on `feat/us-18.1-hierarchy-tree`, stacked on US-4.2 (#181)
-- **Goal:** srs.fr.18.1 to 18.7.
-- **Result:** Done, awaiting review (DEC-87.1). `HierarchyPanelModel` (tree, text/`t:`/`id:` search, highlights, fold and Alt+fold, `reveal`); the Hierarchy panel draws it with a search box and ✕; `SceneWorkspace::world()`.
-- **Files changed:** `editor/` (`hierarchy_panel.*`, `scene_workspace.hpp`, `main_window_view.*`, `theme.hpp`, `CMakeLists.txt`), `tests/unit/editor/hierarchy_panel_test.cpp`, `tests/CMakeLists.txt`, decision log and index.
-- **Verified:** Linux GCC 13 Debug with raylib: build clean, `engine_tests` pass (10 new). Under Xvfb, with a project whose `Level1.scene` has a nested tree: Open Recent showed the tree under "Level1" with the disabled Door muted; typing "ge" kept Player > Shield > Gem with "Ge" highlighted; ✕ cleared it; the fold arrow collapsed Player.
-- **Not verified:** MSVC, Apple Clang (CI); Alt+click by hand (unit test only).
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** US-18.2 makes the rows selectable; US-18.3 adds the eye, lock and badges.
-- **Traps:** the icon font is merged into the regular font only, so an icon drawn with `themeFonts().semiBold` shows "?".
-- **Records:** DEC-87.1, HND-87.1.
-- **Effort:** agent 0.2 h; total 0.5 h; human 0.3 h (total − agent); tokens 22.33M (input 1711, output 0.05M, cache write 0.20M, cache read 22.07M); backfilled (split by SP from the stack total, thread usage)
-
----
-
-### HND-88.1 — US-18.2: select one or several entities in the Hierarchy
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-18.2
-- **Work:** #88 (US-18.2) on `feat/us-18.2-hierarchy-selection`, stacked on US-18.1 (#182)
-- **Goal:** srs.fr.18.8 to 18.11.
-- **Result:** Done, awaiting review (DEC-88.1). `EntityNavigation` holds several entities; `HierarchyPanelModel::click` (plain, Ctrl, Shift); `SceneViewCamera::centreOn`; Hierarchy rows are selectable; the Inspector lists the selection and the Scene view names its camera centre until their stories.
-- **Files changed:** `editor/` (`entity_navigation.*`, `hierarchy_panel.*`, `scene_view_camera.*`, `main_window_view.*`, `main.cpp`, `CMakeLists.txt`), `tests/unit/editor/hierarchy_panel_test.cpp`, decision log and index.
-- **Verified:** Linux GCC 13 Debug with raylib: build clean, `engine_tests` pass (5 new). Under Xvfb: click Sword then Ctrl+click Gem listed both in the Inspector with Gem as primary; click Camera then Shift+click Shield selected Camera, Player, Sword, Shield; a double-click on Gem selected it alone.
-- **Not verified:** MSVC, Apple Clang (CI); the double-click centre by hand with a positioned entity (unit test only).
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** US-22.1 replaces `drawSelectionSummary`; US-19.1 replaces `drawSceneViewSummary` and draws through `SceneViewCamera`.
-- **Traps:** a selected entity destroyed by undo stays in the selection list; skip IDs the World cannot find.
-- **Records:** DEC-88.1, HND-88.1.
-- **Effort:** agent 0.1 h; total 0.3 h; human 0.2 h (total − agent); tokens 14.89M (input 1140, output 0.04M, cache write 0.13M, cache read 14.71M); backfilled (split by SP from the stack total, thread usage)
-
----
-
-### HND-96.1 — US-21.1: create empty, shaped and demo entities from the Entity menu
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-21.1
-- **Work:** #96 (US-21.1) on `feat/us-21.1-entity-menu-create`, stacked on US-18.2 (#183)
-- **Goal:** srs.fr.21.1 to 21.7 with the srs.fr.21.13 placement.
-- **Result:** Done, awaiting review (DEC-96.1). Entity ▸ Create Empty (Ctrl+Shift+N), 2D Object and Demo create entities as one undo step each, select them and reveal their row; Create Empty opens its name for editing in the row. `CollectibleComponent` and `ObjectiveComponent` added.
-- **Files changed:** `engine/ecs` (`gameplay_components.*`, CMake), `editor/` (`entity_creation.*`, `editor_types.cpp`, `scene_workspace.*`, `main_menu.*`, `hierarchy_panel.*`, `main_window_view.*`, CMake), tests (`entity_creation_test.cpp`, main menu, scene workspace, hierarchy), `design/ecs-design.md`, decision log and index.
-- **Verified:** Linux GCC 13 Debug: build clean with and without raylib, all tests pass (10 new). Under Xvfb: Ctrl+Shift+N made "Entity" with its name selected, typing "Spawn" + Enter renamed it; 2D Object ▸ Box with Spawn selected became Spawn's child; Demo ▸ Player with Box selected became Box's child; Edit showed "Undo Create Player".
-- **Not verified:** MSVC, Apple Clang (CI); the entities drawn (no Scene view yet, US-19.1).
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** US-18.4 puts `buildCreateEntityEntries` behind the Hierarchy's + button; US-12.2 adds Inventory to the demo Player.
-- **Traps:** xdotool `key ctrl+shift+n` is too fast for ImGui under Xvfb; press and release each key with short sleeps.
-- **Records:** DEC-96.1, HND-96.1.
-- **Effort:** agent 0.2 h; total 0.5 h; human 0.3 h (total − agent); tokens 22.33M (input 1711, output 0.05M, cache write 0.20M, cache read 22.07M); backfilled (split by SP from the stack total, thread usage)
-
----
-
-### HND-89.1 — US-18.4: create entities and drag them into place in the Hierarchy
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-18.4
-- **Work:** #89 (US-18.4) on `feat/us-18.4-hierarchy-create-drag`, stacked on US-21.1 (#184)
-- **Goal:** srs.fr.18.17 to 18.23, with a saved top-level order (the human's choice).
-- **Result:** Done except 18.21/18.22 (need the Project panel, EP-23), awaiting review (DEC-89.1). `World` root order + `setParent(child, parent, before)`; Hierarchy + button, drag above/onto/below with blue line and highlight, refusal, empty-area drop to root; E-01/E-02 menus; root order used by Hierarchy, renderer, scene save, snapshots, Save As.
-- **Files changed:** `engine/ecs` (`world.*`), `engine/rendering` (`scene_order.*`, `sprite_draw_list.hpp`), `engine/scene/src/scene_file.cpp`, `editor/` (`hierarchy_panel.*`, `scene_state.cpp`, `scene_workspace.cpp`, `main_window_view.*`), tests (world hierarchy, scene file, hierarchy panel, undo, sprite draw list), `design/scene-file-format.md`, `design/ecs-api-design.md`, `requirements/changes/89.md`, decision log and index, handoff rotation.
-- **Verified:** Linux GCC 13 Debug: build clean with and without raylib, all tests pass. Under Xvfb: P dragged above Camera (blue line) moved to the top; Circle dropped onto Camera (highlight) became its child; P dropped onto its child Sprite was refused; E-01 and E-02 menus open with the built items enabled.
-- **Not verified:** MSVC, Apple Clang (CI); the not-allowed cursor (Xvfb screenshots do not show the cursor).
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** apply `requirements/changes/89.md` with the next batch; US-18.5/18.6 enable the rest of E-01/E-02; EP-23 brings 18.21/18.22.
-- **Traps:** do not list roots by filtering the EntityInfo pool (that is ID order); use `World::roots()`.
-- **Records:** DEC-89.1, HND-89.1.
-- **Effort:** agent 0.2 h; total 0.5 h; human 0.3 h (total − agent); tokens 22.33M (input 1711, output 0.05M, cache write 0.20M, cache read 22.07M); backfilled (split by SP from the stack total, thread usage)
-
-### HND-94.1 — US-20.1: Game view size, sound and stats controls
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-20.1
-- **Work:** #94 (US-20.1) on `feat/us-20.1-game-view-size-sound-and-stats-controls`
-- **Goal:** srs.fr.20.1 to 20.8.
-- **Result:** Done, awaiting review (DEC-94.1). The Game view draws the World offscreen (`GameViewRenderer`) at Free Aspect, 1280×720, 1920×1080 or a Custom size, letterboxed and scaled 1× to 4×; Maximize on Play, Mute (volume factor only, no audio yet), Stats overlay; a click in Play mode captures the keyboard for the game until Esc (`ApplicationConfig::acceptKey`).
-- **Files changed:** `engine/core` (`application.*`), `engine/rendering-raylib` (`game_view_renderer.*`, `sprite_renderer.*`, CMake), `editor/` (`game_view.*`, `play_mode.*`, `main_window_view.*`, `main.cpp`, CMake), tests (`game_view_test.cpp`, `play_mode_test.cpp`, `application_test.cpp`), `requirements/changes/94.md`, decision log and index, current-status.
-- **Verified:** Linux GCC 13 Debug with raylib and warnings as errors: build clean, `ctest` 655/655; headless preset builds. Under Xvfb with a new scene and a Demo Player: the Game view showed the placeholder square; Custom… with width 100 showed "Enter a whole number from 320 to 7 680" and disabled Apply; 1640×640 letterboxed; Stats showed FPS, frame, physics, entities, draw calls; Ctrl+P, a click on the image showed the capture hint, Esc removed it; Maximize on Play covered the panels in Play mode and the layout came back on Stop.
-- **Not verified:** MSVC, Apple Clang (CI); the red FPS on a real monitor (Xvfb reports no refresh rate); high-DPI Free Aspect sizes.
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** the audio stories read `GameViewModel::gameVolume()`; EP-23 fills the sprite assets; EP-27 changes the Rendering settings live.
-- **Traps:** `SpriteRenderer::renderFrame` uses the window size; inside `BeginTextureMode` call `drawWorld` with the texture's size instead. The game sees no key presses until the Game view is clicked in Play mode.
-- **Records:** DEC-94.1, HND-94.1.
-- **Effort:** agent 0.2 h; total 0.8 h; human 0.6 h (total − agent); tokens 25.40M (input 211, output 0.06M, cache write 0.53M, cache read 24.80M); backfilled (thread usage)
-
----
-
----
-
-### HND-109.1 — US-28.1: build settings and a basic build with the Aegis player
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-28.1
-- **Work:** #109 (US-28.1) on `feat/us-28.1-build-settings`, bottom of the US-28.x / US-15.2 stack
-- **Goal:** srs.fr.28.1 to 28.9.
-- **Result:** Done, awaiting review (DEC-109.1). `player/` (the Aegis player), `engine/game` (standard types, Rendering JSON, `game.json`), `BuildSettings` + storage, `planGameBuild`/`buildGame`, `BuildController`, the Build Settings window and the unsaved-changes question in `MainWindowView`, the folder picker, `SystemProcessLauncher`.
-- **Files changed:** `CMakeLists.txt`, `player/`, `engine/game/`, `engine/core` (`executable_path.*`), `engine/rendering-raylib` (`text_overlay_renderer.*`), `editor/` (`build_settings.*`, `game_build.*`, `build_controller.*`, `process_launcher.*`, `project_paths.*`, `editor_types.cpp`, `scene_file_dialogs.*`, `main_window_view.*`, `main.cpp`, CMake), tests (`build_*`, `game_build_test.cpp`, `game/game_manifest_test.cpp`), `design/game-build.md`, repository structure, current status, decision log and index.
-- **Verified:** Linux GCC 13 Debug with raylib and warnings as errors: build clean, all `engine_tests` pass (46 new). `tools/check_includes.py`: 0 violations.
-- **Not verified:** MSVC, Apple Clang (CI); the dialog by hand (it is opened from the File menu in US-15.2, which is stacked on this PR; the hand test is there).
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** US-15.2 adds File ▸ Build Settings… / Build and Run; US-28.2 replaces the result toasts with the F-12 progress dialog.
-- **Traps:** `aegis_player` must sit next to the editor executable; a custom output folder for the editor breaks Build unless the player follows it.
-- **Records:** DEC-109.1, HND-109.1.
-- **Effort:** agent 0.3 h; total 1.0 h; human 0.7 h (total − agent); tokens 37.04M (input 2322, output 0.09M, cache write 0.35M, cache read 36.60M); backfilled (split by SP from the stack total, thread usage)
-
----
-
 ### HND-195.1 — User story changes and the story sync with GitHub
 - **Date:** 2026-12-02
 - **Agent:** claude-code/opus-5.5/osc3de
@@ -242,3 +140,20 @@
 - **Traps:** a CI-based Sonar scan and automatic analysis cannot both be on; turn automatic analysis off first if a CI scan is ever added.
 - **Records:** DEC-205.1, DEC-205.2, HND-205.1.
 - **Effort:** agent 0.6 h; total 1.3 h; human 0.7 h (total − agent); tokens 10.10M (input 139, output 0.03M, cache write 0.25M, cache read 9.82M); measured (session_effort.py from PR #204 with --window 15:09/16:30 UTC; the cloud session ran outside the repo folder, so no branch split; includes reading the first Sonar report)
+
+---
+
+### HND-201.1 — US-14.7 Fullscreen main window: resizable window and F11 borderless fullscreen
+- **Date:** 2026-12-08
+- **Agent:** claude-code/opus-5.5/us-14.7
+- **Work:** #201 (US-14.7), draft PR on `feat/us-14.7-fullscreen-main-window`
+- **Goal:** srs.fr.14.42 to 14.45: Maximize, title-bar double-click and edge resizing work and the layout fills the size; F11 switches borderless fullscreen and back; F11 never reaches the game; the Editor always opens windowed.
+- **Result:** Done, awaiting review and a hand test on Windows 11.
+- **Files changed:** `engine/core` (`window.hpp`, `application.{hpp,cpp}`, new `fullscreen_switch.{hpp,cpp}`), `engine/rendering-raylib/.../raylib_window.{hpp,cpp}`, `editor/src/{main.cpp,main_window_view.{hpp,cpp}}`, `tests/unit/core/{fullscreen_switch_test.cpp,application_test.cpp}`, `tests/CMakeLists.txt`, `docs/architecture/engine-layer.md`, decision log and index.
+- **Verified:** Linux (GCC 13, raylib on, warnings as errors): `engine_tests` 733 pass (7 new); `headless` preset build and `ctest`. Under Xvfb with xdotool: the editor opened at 1280 × 720, F11 made it 1920 × 1080 at 0,0, F11 again returned it to 1280 × 720 at 320,180; after resizing to 1400 × 900 a screenshot showed the menu bar, toolbar, dock space and status bar filling the new size. clang-format 19, `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py` pass.
+- **Not verified:** anything on Windows 11 (Maximize button, title-bar double-click, edge drag, the 960 × 540 minimum, maximized → F11 → maximized, multiple monitors). Xvfb has no window manager, so the minimum size was not enforced there.
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** a member runs the hand test in the PR on Windows 11.
+- **Traps:** while an edge is dragged on Windows no frame is drawn (the system's resize loop), so the last frame stretches until release. raylib's `MaximizeWindow`/`RestoreWindow` do nothing on a non-resizable window.
+- **Records:** DEC-201.1, DEC-201.2, HND-201.1.
+- **Effort:** agent ? h; total ? h; human ? h; tokens ?; unknown (run as a subagent; no session transcript in the cloud container for session_effort.py)

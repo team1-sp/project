@@ -149,6 +149,10 @@ public:
     // Changes the title of the application window (srs.fr.14.2). Returns false when no window is
     // open: in headless mode or before init().
     bool setWindowTitle(const std::string& title);
+    // Switches the application window between borderless fullscreen and the state it had before
+    // (srs.fr.14.43, IWindow::toggleBorderlessFullscreen). The run, its ticks and its input go on
+    // unchanged. Returns false when no window is open or the window cannot do it.
+    bool toggleBorderlessFullscreen();
 
     // The tick counter (srs.fr.1.5): 0 when a run starts, one more after every completed tick.
     // While a tick runs, this is that tick's number.

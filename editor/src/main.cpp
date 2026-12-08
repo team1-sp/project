@@ -314,6 +314,11 @@ int main(int argc, char** argv) {
     config.window.widthPixels = 1280;
     config.window.heightPixels = 720;
     config.window.title = session.mainWindowTitle();
+    // srs.fr.14.42: the main window is resizable, so the title bar's Maximize button works; it
+    // keeps at least the size the Default layout needs. It always opens windowed (srs.fr.14.45).
+    config.window.resizable = true;
+    config.window.minWidthPixels = 960;
+    config.window.minHeightPixels = 540;
     // Escape stops a headless run in the Editor (D-06); it must not close the main window.
     config.window.escapeClosesWindow = false;
     // Closing the main window applies the unsaved-changes check first (srs.fr.14.3).
@@ -387,6 +392,8 @@ int main(int argc, char** argv) {
         selection, [&runningApp] { runningApp->requestClose(); },
         [&runningApp](const std::string& title) { runningApp->setWindowTitle(title); },
         project ? &project->aiSettings : nullptr);
+    mainWindow.setToggleFullscreen(
+        [&runningApp] { (void)runningApp->toggleBorderlessFullscreen(); });
     mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);

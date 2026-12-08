@@ -6,13 +6,14 @@
 #include <string>
 #include <vector>
 
+#include "engine/core/fullscreen_switch.hpp"
 #include "engine/core/window.hpp"
 
 namespace engine::rendering_raylib {
 
 // The application window (PB-011.1). It wraps raylib's InitWindow, WindowShouldClose,
-// PollInputEvents, SwapScreenBuffer, SetWindowTitle and CloseWindow; nothing else in the engine
-// calls them. raylib
+// PollInputEvents, SwapScreenBuffer, SetWindowTitle, the window state functions and CloseWindow;
+// nothing else in the engine calls them. raylib
 // keeps one global window, so at most one RaylibWindow exists at a time.
 class RaylibWindow final : public IWindow {
 public:
@@ -42,6 +43,10 @@ public:
     // previous presentFrame().
     void presentFrame() override;
     void setTitle(const std::string& title) override;
+    // raylib's ToggleBorderlessWindowed(), which keeps the window's size and position to return
+    // to. A maximized window is restored first and maximized again afterwards, so that it comes
+    // back maximized and its normal size is kept (FullscreenSwitch).
+    bool toggleBorderlessFullscreen() override;
 
 private:
     // Only open() constructs one, after raylib reports that the window is ready.
@@ -51,6 +56,7 @@ private:
     double targetFrameSeconds_;
     // raylib time, in seconds, at the end of the previous presentFrame().
     double lastPresentSeconds_;
+    FullscreenSwitch fullscreen_;
     std::array<bool, keyCount> keyDown_{};
     std::vector<KeyEvent> keyEvents_;
 };

@@ -27,6 +27,12 @@ struct WindowConfig {
     // Pressing Escape asks to close the window, as the close button does. The Editor turns this
     // off: Escape has other uses there (srs.fr.14.3).
     bool escapeClosesWindow = true;
+    // The user can change the window's size: the title bar's Maximize button, a double-click on
+    // the title bar and dragging the edges work (srs.fr.14.42). Off for a game's window.
+    bool resizable = false;
+    // The smallest size the user can drag a resizable window to; 0 means no limit.
+    int minWidthPixels = 0;
+    int minHeightPixels = 0;
 };
 
 // The application window of windowed mode (srs.fr.1.7). engine/core knows only this interface;
@@ -57,6 +63,10 @@ public:
     virtual void presentFrame() = 0;
     // Changes the title shown in the window's title bar (srs.fr.14.2).
     virtual void setTitle(const std::string& title) = 0;
+    // Switches between borderless fullscreen on the monitor the window is on and the windowed or
+    // maximized state the window had before (srs.fr.14.43). Returns false, changing nothing, when
+    // the window cannot do it.
+    virtual bool toggleBorderlessFullscreen() { return false; }
 };
 
 // Opens a window, or returns nullptr when it cannot be created. Application calls it once in

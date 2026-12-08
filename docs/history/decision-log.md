@@ -2096,3 +2096,36 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `testing/code-quality.md` §2, `guidelines/repository-structure.md`, this entry, the index, the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** R-1, DEC-048, DEC-205.1.
+
+### DEC-201.1 — US-14.7: the Editor's main window is resizable with a minimum size, and F11 uses raylib's borderless windowed mode
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; Işık Dönger asked for the story; the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** "No new UI button. The existing Windows title-bar Maximize button must work." (task for US-14.7, #201)
+- **Context:** srs.fr.14.42 to 14.45. The main window was opened without `FLAG_WINDOW_RESIZABLE`, so the title bar's Maximize button was disabled and the edges could not be dragged. The Dear ImGui dock space, the toolbar and the status bar already follow the main viewport, which rlImGui sizes from `GetScreenWidth()`/`GetScreenHeight()` every frame, and the Game view sizes its image from its panel every frame.
+- **Decision:**
+  1. `WindowConfig` gets `resizable` (off by default, so a game's window does not change) and `minWidthPixels`/`minHeightPixels` (0 = no limit). The Editor sets `resizable` and a minimum of 960 × 540 pixels, so the toolbar and the Default layout keep room.
+  2. `IWindow::toggleBorderlessFullscreen()` (default: returns false, changes nothing) and `Application::toggleBorderlessFullscreen()` switch fullscreen. `RaylibWindow` uses raylib's `ToggleBorderlessWindowed()` (a borderless window the size of the monitor the window is on, which keeps its size and position to return to), not exclusive fullscreen, so the display mode does not change and switching is quick.
+  3. raylib's switch does not handle a maximized window, so the window-free `engine::FullscreenSwitch` (`engine/core/fullscreen_switch.hpp`) gives the steps: a maximized window is restored first and maximized again after switching back; a windowed one returns to its size and position.
+  4. Nothing about the window state is saved; the Editor always opens windowed at 1280 × 720 (srs.fr.14.45).
+- **Rationale:** the smallest change that turns on the operating system's own Maximize, double-click and edge resizing; borderless windowed mode is what editors use for F11 and keeps Alt+Tab quick.
+- **Consequences:** while an edge is dragged on Windows the system runs its own resize loop and no frame is drawn, so the last frame is stretched until the mouse is released; the next frame draws at the new size.
+- **Docs updated:** `architecture/engine-layer.md`, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-197.1 (the story), DEC-201.2.
+
+### DEC-201.2 — F11 is a window key of the Editor that acts everywhere and never reaches the game
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; the reading below is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** "F11 should not leak into game input during Play mode." (task for US-14.7, #201)
+- **Context:** srs.fr.14.43 and 14.44 ask F11 in Edit and Play mode, also while the Game view captures the keyboard. srs.fr.14.37 and 14.40 keep shortcuts away from text fields and modal dialogs; they do not say whether F11 is such a shortcut.
+- **Decision:**
+  1. `MainWindowView` switches fullscreen when F11 goes down (`ImGui::IsKeyPressed(ImGuiKey_F11, false)`), in every state: Edit and Play mode, a text field with focus, an open dialog and Game view keyboard capture. F11 is read as a window key, like the title bar's buttons, not as a shortcut on the scene that srs.fr.14.37 or 14.40 keep away.
+  2. F11 has no menu item, no button and no entry in the Shortcuts list, and it cannot be rebound.
+  3. F11 is not an `engine::Key`, so `RaylibWindow` never reports it as a key event and it never reaches the keyboard queue or the game (srs.fr.14.44).
+- **Rationale:** a window key that stops working while a dialog is open or the game has the keyboard surprises users; no text field or dialog uses F11.
+- **Consequences:** if `engine::Key` ever gets F11, the Game view's `acceptKey` must keep it from the game.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none. If the team wants the SRS to say it, srs.fr.14.44 could add "also while a text field has focus or a dialog is open"; change it through `docs/requirements/changes/` (P-13).
+- **Supersedes / Related:** DEC-201.1, DEC-94.1 (Game view keyboard capture).

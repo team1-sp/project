@@ -6,6 +6,7 @@ add_executable(engine_tests
     unit/core/application_test.cpp
     unit/core/fixed_timestep_test.cpp
     unit/core/frame_clock_test.cpp
+    unit/core/fullscreen_switch_test.cpp
     unit/core/input_actions_test.cpp
     unit/core/input_map_test.cpp
     unit/core/input_recording_test.cpp

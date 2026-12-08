@@ -6,6 +6,7 @@ add_library(engine_core STATIC
     src/executable_path.cpp
     src/fixed_timestep.cpp
     src/frame_clock.cpp
+    src/fullscreen_switch.cpp
     src/input_actions.cpp
     src/input_map.cpp
     src/input_recording.cpp

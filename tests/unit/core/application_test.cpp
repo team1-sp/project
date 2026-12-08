@@ -154,6 +154,10 @@ public:
     [[nodiscard]] std::span<const engine::KeyEvent> keyEvents() const override { return keys_; }
     void beginFrame() override { log_.push_back("begin"); }
     void setTitle(const std::string& title) override { log_.push_back("title " + title); }
+    bool toggleBorderlessFullscreen() override {
+        log_.push_back("fullscreen");
+        return true;
+    }
     void presentFrame() override {
         log_.push_back("present");
         if (framesPresented_ < frameTimes_.size()) {
@@ -1177,6 +1181,33 @@ TEST_F(ApplicationTest, SetWindowTitle_ReachesOpenWindowOnly) {
     EXPECT_TRUE(app.setWindowTitle("Aegis Editor 0.1"));
 
     EXPECT_EQ(log_, (CallLog{"open", "title Aegis Editor 0.1"}));
+}
+
+// US-14.7, srs.fr.14.43: F11 reaches the open window, each press one switch.
+TEST_F(ApplicationTest, ToggleBorderlessFullscreen_ReachesOpenWindowOnly) {
+    engine::Application app(simulation_, renderer_, windowFactory({}), timeSource());
+    EXPECT_FALSE(app.toggleBorderlessFullscreen());
+    ASSERT_TRUE(app.init(engine::ApplicationConfig{}));
+
+    EXPECT_TRUE(app.toggleBorderlessFullscreen());
+    EXPECT_TRUE(app.toggleBorderlessFullscreen());
+
+    EXPECT_EQ(log_, (CallLog{"open", "fullscreen", "fullscreen"}));
+}
+
+// A window that cannot switch, such as a test window, reports it.
+TEST(ApplicationWindow, ToggleBorderlessFullscreen_DefaultWindowCannotSwitch) {
+    class PlainWindow final : public engine::IWindow {
+    public:
+        [[nodiscard]] bool shouldClose() const override { return true; }
+        void collectInput() override {}
+        void beginFrame() override {}
+        void presentFrame() override {}
+        void setTitle(const std::string&) override {}
+    };
+    PlainWindow window;
+
+    EXPECT_FALSE(window.toggleBorderlessFullscreen());
 }
 
 namespace {

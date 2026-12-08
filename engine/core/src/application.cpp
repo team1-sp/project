@@ -170,6 +170,10 @@ bool Application::setWindowTitle(const std::string& title) {
     return true;
 }
 
+bool Application::toggleBorderlessFullscreen() {
+    return window_ && window_->toggleBorderlessFullscreen();
+}
+
 bool Application::requestPause() {
     if (!runningWindowed_) {
         return false;

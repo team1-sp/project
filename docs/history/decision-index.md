@@ -136,6 +136,8 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-197.2 | US-2.7 (project-script component and system types) joins Increment 1; demo script moves an entity | Accepted | 2026-12-02 |
 | DEC-205.1 | SonarQube Cloud automatic analysis (free plan) as a non-blocking quality report | Accepted | 2026-12-03 |
 | DEC-205.2 | check_includes.py fails when engine/ includes an Editor or AI Assistant header (R-1) | Accepted | 2026-12-03 |
+| DEC-201.1 | Editor main window resizable (min 960 × 540); F11 uses raylib borderless windowed, maximized state restored | Accepted | 2026-12-08 |
+| DEC-201.2 | F11 is an Editor window key: acts in dialogs, text fields and Game view capture; never reaches the game | Accepted | 2026-12-08 |
 | DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 | DEC-111.1 | US-28.3: aegis-build.json manifest; replace only listed files; else fail | Accepted | 2026-12-01 |
 | DEC-112.1 | US-28.4: back up to Temp/Build/Backup; failed copy puts it back; else incomplete | Accepted | 2026-12-01 |

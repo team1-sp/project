@@ -79,6 +79,9 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     if (config.vsync) {
         SetConfigFlags(FLAG_VSYNC_HINT);
     }
+    if (config.resizable) {
+        SetConfigFlags(FLAG_WINDOW_RESIZABLE);
+    }
     InitWindow(config.widthPixels, config.heightPixels, config.title.c_str());
     // InitWindow reports a failure only through this flag. CloseWindow must not run for a window
     // that never became ready, so the object is created only after the check.
@@ -87,6 +90,9 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     }
     if (!config.escapeClosesWindow) {
         SetExitKey(KEY_NULL);
+    }
+    if (config.resizable && (config.minWidthPixels > 0 || config.minHeightPixels > 0)) {
+        SetWindowMinSize(config.minWidthPixels, config.minHeightPixels);
     }
 
     // With VSync the swap waits for the monitor, so Target FPS is ignored (srs.fr.4.10).
@@ -112,6 +118,22 @@ bool RaylibWindow::shouldClose() const {
 
 void RaylibWindow::setTitle(const std::string& title) {
     SetWindowTitle(title.c_str());
+}
+
+bool RaylibWindow::toggleBorderlessFullscreen() {
+    const FullscreenSwitchSteps steps = fullscreen_.toggle(IsWindowMaximized());
+    // RestoreWindow() and MaximizeWindow() act only on a resizable window; on another one the
+    // switch still works, from and back to the window's size.
+    if (steps.restoreFirst) {
+        RestoreWindow();
+    }
+    if (steps.switchBorderless) {
+        ToggleBorderlessWindowed();
+    }
+    if (steps.maximizeAfter) {
+        MaximizeWindow();
+    }
+    return true;
 }
 
 void RaylibWindow::collectInput() {

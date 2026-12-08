@@ -164,6 +164,12 @@ void MainWindowView::draw() {
     if (gameView_ != nullptr && !isPlaying()) {
         gameView_->playStopped();
     }
+    // srs.fr.14.43, 14.44: F11 switches fullscreen in Edit and Play mode, also while a text field
+    // has focus, a dialog is open or the Game view captures the keyboard. It is a window key, not
+    // a shortcut on the scene, and no engine::Key, so it never reaches the game.
+    if (toggleFullscreen_ && ImGui::IsKeyPressed(ImGuiKey_F11, false)) {
+        toggleFullscreen_();
+    }
     for (const Menu& menu : menus_) {
         runShortcuts(menu.entries);
     }

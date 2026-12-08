@@ -5,6 +5,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assistant_chat_panel.hpp"
@@ -46,6 +47,8 @@ public:
     using CloseEditor = std::function<void()>;
     // Shows a new title in the main window's title bar.
     using SetTitle = std::function<void(const std::string&)>;
+    // Switches the main window between borderless fullscreen and its state before (US-14.7).
+    using ToggleFullscreen = std::function<void()>;
 
     // `session` and `status` must outlive the view.
     MainWindowView(EditorSession& session, EditorStatus& status, ConsoleModel& console,
@@ -72,6 +75,10 @@ public:
     void setGameView(GameViewModel* model, engine::rendering_raylib::GameViewRenderer* renderer,
                      engine::rendering::SceneOrder* sceneOrder,
                      engine::rendering::RenderingSettings settings);
+    // What F11 does (srs.fr.14.43); without it F11 does nothing.
+    void setToggleFullscreen(ToggleFullscreen toggleFullscreen) {
+        toggleFullscreen_ = std::move(toggleFullscreen);
+    }
 
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
     void draw();
@@ -185,6 +192,7 @@ private:
     std::vector<ShownToast> shownToasts_;
     CloseEditor closeEditor_;
     SetTitle setTitle_;
+    ToggleFullscreen toggleFullscreen_;
     Platform platform_;
     std::vector<Menu> menus_;
     std::vector<Command> toolbar_;
