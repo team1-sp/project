@@ -20,6 +20,7 @@
 #include "editor/hierarchy_panel.hpp"
 #include "editor/main_menu.hpp"
 #include "editor/play_mode.hpp"
+#include "editor/scene_view.hpp"
 #include "editor/scene_view_camera.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
@@ -32,7 +33,8 @@ struct SceneOrder;
 
 namespace engine::rendering_raylib {
 class GameViewRenderer;
-}
+class SceneViewRenderer;
+} // namespace engine::rendering_raylib
 
 namespace editor {
 
@@ -65,6 +67,11 @@ public:
     void setBuild(BuildController* build);
     // The Editor's selection, which the Hierarchy changes (US-18.2); null in views without one.
     void setSelection(EntityNavigation* selection) { selection_ = selection; }
+    // The renderer that draws the World into the Scene view (US-19.1); null while no project is
+    // open. It draws in the scene order given to setGameView() and must outlive the view.
+    void setSceneViewRenderer(engine::rendering_raylib::SceneViewRenderer* renderer) {
+        sceneRenderer_ = renderer;
+    }
     // The Game view (US-20.1): its controls and keyboard capture, the renderer that draws the
     // World into it, the scene order it draws in (kept to the loaded scene here) and the project's
     // Rendering settings, for the Stats overlay's target rate. Null while no project is open; all
@@ -133,10 +140,12 @@ private:
     void drawEntityContextMenu(engine::EntityId id, const std::string& name);
     void drawEmptyAreaContextMenu();
     void selectChildren(engine::EntityId id);
-    // Until the Inspector (US-22.1) and the Scene view (US-19.1) are built, they name the selection
-    // and the Scene view camera's centre, so selection can be seen (US-18.2).
+    // Until the Inspector (US-22.1) is built, it names the selection, so selection can be seen
+    // (US-18.2).
     void drawSelectionSummary();
-    void drawSceneViewSummary();
+    // The Scene view (C-03, US-19.1): the canvas with its grid, sprites, collider outlines and
+    // camera bounds, pan and zoom, the zoom percentage and the cursor's world coordinates.
+    void drawSceneViewPanel();
     // The Game view (C-04, US-20.1): Resolution ▾, Scale, Maximize on Play, Mute and Stats above
     // the game image, the Custom… dialog and the Stats overlay.
     void drawGameViewPanel();
@@ -207,6 +216,8 @@ private:
     HierarchyPanelModel hierarchy_;
     EntityNavigation* selection_ = nullptr;
     SceneViewCamera sceneCamera_;
+    SceneViewModel sceneView_{sceneCamera_};
+    engine::rendering_raylib::SceneViewRenderer* sceneRenderer_ = nullptr;
     std::array<char, 256> hierarchySearch_{};
     // The name being edited in a Hierarchy row (srs.fr.21.1): 64 bytes and the terminator.
     std::array<char, 65> renameBuffer_{};

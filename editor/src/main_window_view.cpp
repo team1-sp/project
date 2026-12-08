@@ -20,6 +20,7 @@
 #include "engine/ecs/world.hpp"
 #include "engine/rendering/scene_order.hpp"
 #include "engine/rendering_raylib/game_view_renderer.hpp"
+#include "engine/rendering_raylib/scene_view_renderer.hpp"
 #include "theme.hpp"
 #include <IconsFontAwesome6.h>
 
@@ -1170,8 +1171,9 @@ void MainWindowView::drawPanels() {
                 drawConsolePanel();
             } else if (panel == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene()) {
                 drawHierarchyPanel();
-            } else if (panel == Panel::Scene && scenes_ != nullptr && scenes_->hasScene()) {
-                drawSceneViewSummary();
+            } else if (panel == Panel::Scene && scenes_ != nullptr && scenes_->hasScene() &&
+                       sceneRenderer_ != nullptr && sceneOrder_ != nullptr) {
+                drawSceneViewPanel();
             } else if (panel == Panel::Game && scenes_ != nullptr && scenes_->hasScene() &&
                        gameView_ != nullptr && gameRenderer_ != nullptr) {
                 if (gameView_->fillsMainWindow(isPlaying())) {
@@ -1531,10 +1533,78 @@ void MainWindowView::drawSelectionSummary() {
     }
 }
 
-void MainWindowView::drawSceneViewSummary() {
-    const engine::Vec2 center = sceneCamera_.center();
-    ImGui::TextDisabled("Scene view centre: (%.2f, %.2f) m", static_cast<double>(center.x),
-                        static_cast<double>(center.y));
+void MainWindowView::drawSceneViewPanel() {
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    if (avail.x < 1.0F || avail.y < 1.0F) {
+        return;
+    }
+    // The canvas takes the mouse, so a drag on it does not move the window, and the overlay's
+    // zoom button drawn later may lie on top of it.
+    ImGui::SetNextItemAllowOverlap();
+    ImGui::InvisibleButton("##SceneCanvas", avail,
+                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonMiddle);
+    const bool hovered = ImGui::IsItemHovered();
+    if (hovered) {
+        ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY); // the wheel zooms instead of scrolling
+    }
+
+    // The model and the image work in physical pixels, like the Game view (srs.fr.20.2).
+    const ImGuiIO& io = ImGui::GetIO();
+    const ImVec2 fb = io.DisplayFramebufferScale;
+    SceneViewInput input;
+    input.canvasPixels = engine::Vec2{avail.x * fb.x, avail.y * fb.y};
+    input.mousePixels =
+        engine::Vec2{(io.MousePos.x - origin.x) * fb.x, (io.MousePos.y - origin.y) * fb.y};
+    input.hovered = hovered;
+    input.leftDown = io.MouseDown[ImGuiMouseButton_Left];
+    input.middleDown = io.MouseDown[ImGuiMouseButton_Middle];
+    input.altDown = io.KeyAlt;
+    input.wheel = hovered ? io.MouseWheel : 0.0F;
+    input.handTool = false; // the toolbar's tools come with US-17.1 (DEC-91.1)
+    sceneView_.update(input);
+
+    // srs.fr.19.1: grid under the sprites; collider outlines and camera bounds over them.
+    sceneOrder_->scenes = {scenes_->sceneId()};
+    const engine::World& world = std::as_const(*scenes_).world();
+    const engine::rendering::ViewTransform view = sceneView_.view();
+    const std::vector<engine::rendering::WorldLine> grid = gridLines(view, input.canvasPixels);
+    std::vector<engine::rendering::WorldLine> helpers = colliderOutlines(world, *sceneOrder_);
+    const std::vector<engine::rendering::WorldLine> bounds =
+        cameraBoundsOutlines(world, *sceneOrder_);
+    helpers.insert(helpers.end(), bounds.begin(), bounds.end());
+    sceneRenderer_->render(static_cast<int>(input.canvasPixels.x),
+                           static_cast<int>(input.canvasPixels.y), view, grid, helpers);
+
+    const ImVec2 end(origin.x + avail.x, origin.y + avail.y);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->PushClipRect(origin, end, true);
+    sceneRenderer_->drawImage(origin.x, origin.y, end.x, end.y);
+
+    // srs.fr.19.4, 19.5: the zoom percentage in the top-right corner; a click resets it.
+    const float pad = ImGui::GetStyle().ItemSpacing.x;
+    const std::string zoom = sceneView_.zoomLabel();
+    const float zoomWidth =
+        ImGui::CalcTextSize(zoom.c_str()).x + ImGui::GetStyle().FramePadding.x * 2.0F;
+    ImGui::SetCursorScreenPos(ImVec2(end.x - zoomWidth - pad, origin.y + pad));
+    if (ImGui::SmallButton(zoom.c_str())) {
+        sceneView_.resetZoom();
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) {
+        ImGui::SetTooltip("Reset zoom to 100 %%");
+    }
+
+    // srs.fr.19.6: the cursor's world coordinates in the lower-right corner.
+    if (const std::optional<engine::Vec2> cursor = sceneView_.cursorWorld()) {
+        const std::string text = cursorLabel(*cursor);
+        const ImVec2 size = ImGui::CalcTextSize(text.c_str());
+        const ImVec2 at(end.x - size.x - pad, end.y - size.y - pad);
+        draw->AddRectFilled(ImVec2(at.x - pad / 2.0F, at.y - pad / 2.0F),
+                            ImVec2(end.x - pad / 2.0F, end.y - pad / 2.0F), IM_COL32(0, 0, 0, 0xB0),
+                            4.0F);
+        draw->AddText(at, IM_COL32(0xE0, 0xE0, 0xE0, 0xFF), text.c_str());
+    }
+    draw->PopClipRect();
 }
 
 void MainWindowView::drawGameViewPanel() {

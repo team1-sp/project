@@ -2096,3 +2096,35 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `testing/code-quality.md` §2, `guidelines/repository-structure.md`, this entry, the index, the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** R-1, DEC-048, DEC-205.1.
+
+### DEC-91.1 — US-19.1: panning with the Hand tool is a model input until US-17.1 builds the tools
+- **Date:** 2026-12-09
+- **Status:** Accepted (decided in the conversation; carried by the US-19.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-19.1 thread, 2026-12-09)   **Recorded by:** claude-code/opus-5.5/us-19.1
+- **Human's words:** chose "B: Model input only" on the question how srs.fr.19.3 should work while choosing tools belongs to US-17.1 (#84).
+- **Context:** srs.fr.19.3 pans on a left drag "when the Hand tool is active", but nothing in the Editor tracks the active tool yet: the toolbar's Hand button and Q have no action, and choosing tools is srs.fr.17.1 (US-17.1, #84, which waits for US-19.2).
+- **Options considered:** (A) add only "Hand is active" to US-19.1, set by the Hand button and Q; (B) the Scene view model takes "Hand tool active" as an input that nothing sets until US-17.1.
+- **Decision:** B. `SceneViewInput::handTool` pans on a left drag when true; the Editor passes false until US-17.1 sets it from the toolbar. US-19.1 stays in its scope.
+- **Consequences:** srs.fr.19.3 is covered by `SceneViewModel.LeftDrag_PansOnlyWithTheHandTool` and cannot be tried by hand until US-17.1; US-17.1 passes the active tool to the model.
+- **Docs updated:** this entry, the index, the handoff; comments in `editor/scene_view.hpp` and `main_window_view.cpp`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-91.2.
+
+### DEC-91.2 — US-19.1: how the Scene view pans, zooms and draws its helpers
+- **Date:** 2026-12-09
+- **Status:** Accepted (decisions for review in the US-19.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** the reviewer of the US-19.1 PR   **Recorded by:** claude-code/opus-5.5/us-19.1
+- **Context:** srs.fr.19.1 to 19.6 leave the zoom limits and step, the grid at small zoom, the helper colours and the drawing path open.
+- **Decision:**
+  1. Like the Game view (DEC-94.1): `editor::SceneViewModel` has no window and moves the existing `SceneViewCamera`; `engine::rendering_raylib::SceneViewRenderer` draws into an offscreen image through the view it is given, with `rendering::WorldLine` helper lines under and over the sprites. The engine knows nothing of the editor (R-1); raylib stays in its target (R-4).
+  2. `SpriteRenderer::drawSprites(target, view)` draws the sprites through a given view without clearing; `drawWorld` keeps its behaviour and now calls it.
+  3. Pan: middle drag, Alt + left drag, or left drag with the Hand tool (DEC-91.1), started over the canvas and followed until release, also outside it.
+  4. Zoom: ×1.2 per wheel notch about the cursor, from 10 % to 1000 %; the overlay's percentage button resets to 100 % and keeps the centre.
+  5. Grid: a line per meter (the default grid step of srs.fr.19.13), every 10th or 100th when lines would be closer than 8 px; the lines through the origin are brighter.
+  6. Collider outlines follow srs.fr.3.40 (sizes by the absolute world scale, a circle by the larger axis, offsets and polygon vertices by the signed scale), green, for enabled entities and colliders; circles have 32 segments. Camera bounds: the bounds rectangle of each enabled Camera that has bounds, yellow.
+  7. The cursor's coordinates show only while the mouse is over the canvas, as "X 1.25  Y -3.00" (meters, two decimals). The Scene view's renderer logs nothing, so a missing sprite image is reported once, by the Game view.
+- **Rationale:** reuses the Game view's pattern and the sprite drawing, so both views show the same sprites, and keeps the pan and zoom rules testable without a window.
+- **Consequences:** the Scene panel no longer prints the camera centre. US-19.3 (grid toggle and step, Gizmos ▾) changes the grid step and which helpers are drawn.
+- **Docs updated:** this entry, the index, `agents/state/current-status.md` (Rendering, Editor), the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-94.1, DEC-88.1, DEC-91.1.

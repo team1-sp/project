@@ -48,14 +48,17 @@ void SpriteRenderer::renderFrame() {
 }
 
 int SpriteRenderer::drawWorld(Vec2 screen, rendering::CameraFollow follow) {
-    int drawn = 0;
     ClearBackground(colorOf(options_.settings.clearColor)); // srs.fr.4.9
     const rendering::ActiveView active = rendering::activeView(world_, sceneOrder_, screen, follow);
     if (!active.camera && !warnedNoCamera_ && log_ != nullptr) {
         warnedNoCamera_ = true; // once per run (srs.fr.4.15)
         log_->write(LogEntry{LogSeverity::Warning, "No active camera", {}, {}, {}, {}});
     }
-    const rendering::ViewTransform& view = active.view;
+    return drawSprites(screen, active.view);
+}
+
+int SpriteRenderer::drawSprites(Vec2 screen, const rendering::ViewTransform& view) {
+    int drawn = 0;
     for (const rendering::SpriteDraw& draw : rendering::buildSpriteDrawList(world_, sceneOrder_)) {
         auto [it, isNew] = textures_->byAsset.try_emplace(draw.sprite);
         if (isNew) {

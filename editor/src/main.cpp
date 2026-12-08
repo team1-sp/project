@@ -58,6 +58,7 @@
 #include "engine/rendering_raylib/game_view_renderer.hpp"
 #include "engine/rendering_raylib/imgui_renderer.hpp"
 #include "engine/rendering_raylib/raylib_window.hpp"
+#include "engine/rendering_raylib/scene_view_renderer.hpp"
 #include "engine/scene/editor_ids.hpp"
 #ifdef AEGIS_WITH_GRPC_BRIDGE
 #include "engine/bridge/grpc_agent_bridge.hpp"
@@ -107,19 +108,25 @@ private:
     engine::Application*& app_;
 };
 
-// The Editor's render frame: the main window through Dear ImGui, inside which the Game view draws
-// the World (US-20.1). The Game view's images are released before Dear ImGui and the window.
+// The Editor's render frame: the main window through Dear ImGui, inside which the Game view
+// (US-20.1) and the Scene view (US-19.1) draw the World. Their images are released before Dear
+// ImGui and the window.
 class EditorFrameRenderer final : public engine::IFrameRenderer {
 public:
     EditorFrameRenderer(engine::rendering_raylib::ImGuiRenderer& ui,
-                        std::optional<engine::rendering_raylib::GameViewRenderer>& gameView)
+                        std::optional<engine::rendering_raylib::GameViewRenderer>& gameView,
+                        std::optional<engine::rendering_raylib::SceneViewRenderer>& sceneView)
         : ui_(ui)
-        , gameView_(gameView) {}
+        , gameView_(gameView)
+        , sceneView_(sceneView) {}
 
     void renderFrame() override { ui_.renderFrame(); }
     void releaseGraphics() override {
         if (gameView_) {
             gameView_->releaseGraphics();
+        }
+        if (sceneView_) {
+            sceneView_->releaseGraphics();
         }
         ui_.releaseGraphics();
     }
@@ -127,6 +134,7 @@ public:
 private:
     engine::rendering_raylib::ImGuiRenderer& ui_;
     std::optional<engine::rendering_raylib::GameViewRenderer>& gameView_;
+    std::optional<engine::rendering_raylib::SceneViewRenderer>& sceneView_;
 };
 
 // The game loop's simulation: Play mode when a project is open, otherwise nothing runs.
@@ -369,6 +377,7 @@ int main(int argc, char** argv) {
     const engine::rendering::MapSpriteAssets spriteAssets;
     engine::rendering::SceneOrder sceneOrder;
     std::optional<engine::rendering_raylib::GameViewRenderer> gameRenderer;
+    std::optional<engine::rendering_raylib::SceneViewRenderer> sceneRenderer;
     const engine::rendering::RenderingSettings rendering =
         project ? project->metadata.rendering : engine::rendering::RenderingSettings{};
     if (project) {
@@ -376,6 +385,9 @@ int main(int argc, char** argv) {
         engine::rendering_raylib::SpriteRendererOptions options;
         options.settings = rendering;
         gameRenderer.emplace(world, spriteAssets, sceneOrder, &console, options);
+        // The Scene view (US-19.1) draws the same sprites; it logs nothing, so a missing image
+        // is reported once, by the Game view.
+        sceneRenderer.emplace(world, spriteAssets, sceneOrder, nullptr, options);
     }
     // srs.fr.20.8: the game gets the keyboard only while the Game view has captured it.
     config.acceptKey = [&gameView](const engine::KeyEvent& event) {
@@ -394,9 +406,10 @@ int main(int argc, char** argv) {
     mainWindow.setBuild(build ? &*build : nullptr);
     mainWindow.setGameView(project ? &gameView : nullptr, gameRenderer ? &*gameRenderer : nullptr,
                            &sceneOrder, rendering);
+    mainWindow.setSceneViewRenderer(sceneRenderer ? &*sceneRenderer : nullptr);
     engine::rendering_raylib::ImGuiRenderer ui([&mainWindow] { mainWindow.draw(); },
                                                editor::applyTheme);
-    EditorFrameRenderer renderer(ui, gameRenderer);
+    EditorFrameRenderer renderer(ui, gameRenderer, sceneRenderer);
 
     engine::Application app(simulation, renderer, engine::rendering_raylib::RaylibWindow::open);
     runningApp = &app;
