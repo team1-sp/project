@@ -213,4 +213,4 @@
 - **Next:** a member hand-tests on Windows 11 with the steps in the PR. Later stories keep their parts (DEC-200.6).
 - **Traps:** a World must be destroyed or reset before the `GameTypes` whose library it uses. The scripts SDK is the build tree's own; an Editor copied elsewhere cannot build scripts. Closing the Editor waits for a running scripts build.
 - **Records:** DEC-200.1 to DEC-200.6, HND-200.1.
-- **Effort:** agent ? h; total ? h; human ? h; tokens ?; unknown (run as a subagent; no session transcript in the cloud container for session_effort.py)
+- **Effort:** agent 0.5 h; total 0.6 h; human 0.1 h (total − agent); tokens 37.25M (input 295, output 0.14M, cache write 0.32M, cache read 36.79M); measured (thread usage of the cloud build thread, filled in after the entry was written: agent = sum of its turn durations, total = its message times 20:15–20:50 UTC on 2026-12-09, tokens = its cumulative usage; the Windows hand test is not yet counted)
