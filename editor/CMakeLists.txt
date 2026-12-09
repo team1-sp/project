@@ -28,6 +28,7 @@ add_library(editor_core STATIC
     src/process_launcher.cpp
     src/project_paths.cpp
     src/scene_state.cpp
+    src/scene_view.cpp
     src/scene_view_camera.cpp
     src/scene_workspace.cpp
     src/status_bar.cpp

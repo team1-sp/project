@@ -57,6 +57,7 @@ add_executable(engine_tests
     unit/editor/inspector_test.cpp
     unit/editor/main_menu_test.cpp
     unit/editor/project_paths_test.cpp
+    unit/editor/scene_view_test.cpp
     unit/editor/scene_workspace_test.cpp
     unit/editor/undo_history_test.cpp
     unit/editor/play_mode_test.cpp

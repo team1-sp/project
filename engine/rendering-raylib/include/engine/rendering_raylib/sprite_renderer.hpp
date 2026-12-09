@@ -56,6 +56,11 @@ public:
     // the draw calls of the Stats overlay (srs.fr.20.7).
     int drawWorld(Vec2 targetPixels, rendering::CameraFollow follow);
 
+    // Draws the World's sprites on a target of `targetPixels` through `view`, without clearing it
+    // and without looking for the active camera: a view with its own camera, such as the Editor's
+    // Scene view (US-19.1), clears and adds its helpers itself. Returns the sprites drawn.
+    int drawSprites(Vec2 targetPixels, const rendering::ViewTransform& view);
+
 private:
     struct Textures; // raylib types stay in the .cpp file
 

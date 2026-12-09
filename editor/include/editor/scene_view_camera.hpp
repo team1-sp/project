@@ -18,6 +18,8 @@ public:
     [[nodiscard]] engine::Vec2 center() const { return center_; }
     [[nodiscard]] float zoom() const { return zoom_; }
     void setCenter(engine::Vec2 center) { center_ = center; }
+    // US-19.1: SceneViewModel keeps it within its zoom limits.
+    void setZoom(float zoom) { zoom_ = zoom; }
 
     // srs.fr.18.11: centres the view on the entity's world position, keeping the zoom. Returns
     // false, leaving the view unchanged, when the World has no entity `id`.

@@ -146,6 +146,8 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 | DEC-111.1 | US-28.3: aegis-build.json manifest; replace only listed files; else fail | Accepted | 2026-12-01 |
 | DEC-112.1 | US-28.4: back up to Temp/Build/Backup; failed copy puts it back; else incomplete | Accepted | 2026-12-01 |
+| DEC-91.1 | US-19.1: Hand-tool pan is a model input; the toolbar sets it with US-17.1 | Accepted | 2026-12-09 |
+| DEC-91.2 | US-19.1: window-free SceneViewModel, SceneViewRenderer, zoom 10–1000 % ×1.2 per notch, grid thins out | Accepted | 2026-12-09 |
 | DEC-98.1 | US-22.1: tags and layers in aegis.project (Player after Obstacle); Inspector header, plain component foldouts | Accepted | 2026-12-09 |
 
 ## Archived

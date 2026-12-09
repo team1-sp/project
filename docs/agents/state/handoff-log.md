@@ -143,6 +143,20 @@
 
 ---
 
+### HND-91.1 — US-19.1: Scene view pan, zoom and helpers
+- **Date:** 2026-12-09
+- **Agent:** claude-code/opus-5.5/us-19.1
+- **Work:** #91 (US-19.1) on `feat/us-19.1-scene-view-navigation`, on Elifnur Özçelik's computer
+- **Goal:** srs.fr.19.1 to 19.6.
+- **Result:** Done, awaiting review. `SceneViewModel` (pan, zoom about the cursor, reset, cursor coordinates), `gridLines`, `colliderOutlines`, `cameraBoundsOutlines`; `SceneViewRenderer` and `SpriteRenderer::drawSprites`; the Scene panel draws them with the zoom button and the coordinates (DEC-91.1, DEC-91.2).
+- **Files changed:** `editor/` (`scene_view.*` new, `scene_view_camera.hpp`, `main_window_view.*`, `main.cpp`, CMake), `engine/rendering/world_line.hpp` (new), `engine/rendering-raylib/` (`scene_view_renderer.*` new, `sprite_renderer.*`, CMake), `tests/unit/editor/scene_view_test.cpp` (new), decision log and index, `current-status.md`.
+- **Verified:** Windows, Visual Studio 2022 Debug (`cmake --build --preset windows-debug`): clean build; `ctest --preset windows-debug` 746/746 pass (14 new `SceneView*` tests); clang-format 19.1.7; `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py` pass.
+- **Not verified:** the Scene view by hand in the Editor (pan, wheel zoom, reset button, coordinates, high-DPI scaling); GCC and Apple Clang (CI).
+- **Repo state:** builds and tests pass; not yet committed (the member approves each commit and push, DEC-058).
+- **Next:** 1. Hand test in the Editor with a scene that has sprites, colliders and a bounded camera. 2. US-17.1 passes the active tool as `SceneViewInput::handTool` (DEC-91.1). 3. US-19.3 makes the grid step and the helpers configurable.
+- **Traps:** the `cmake` and `ctest` on this computer are Visual Studio 2022's, not on the Git Bash PATH. `session_effort.py` needs `PYTHONIOENCODING=utf-8` in a Turkish-locale Windows console. Işık's draft PR #207 also changes `main_window_view.*`.
+- **Records:** DEC-91.1, DEC-91.2, HND-91.1.
+- **Effort:** agent 0.3 h; total 0.4 h; human 0.1 h (total − agent); tokens 9.32M (input 90, output 0.05M, cache write 0.08M, cache read 9.19M); measured (session_effort.py --story US-19.1; the planning before the branch was created, on `main`, is not counted)
 ### HND-201.1 — US-14.7 Fullscreen main window: resizable window and F11 borderless fullscreen
 - **Date:** 2026-12-08
 - **Agent:** claude-code/opus-5.5/us-14.7
