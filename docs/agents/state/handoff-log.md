@@ -170,7 +170,7 @@
 - **Next:** a member runs the hand test in the PR on Windows 11.
 - **Traps:** while an edge is dragged on Windows no frame is drawn (the system's resize loop), so the last frame stretches until release. raylib's `MaximizeWindow`/`RestoreWindow` do nothing on a non-resizable window.
 - **Records:** DEC-201.1, DEC-201.2, HND-201.1.
-- **Effort:** agent ? h; total ? h; human ? h; tokens ?; unknown (run as a subagent; no session transcript in the cloud container for session_effort.py)
+- **Effort:** agent 0.2 h; total 0.5 h; human 0.3 h (total − agent); tokens ? (counted in HND-201.2, which carries the whole thread's tokens for US-14.7); measured (thread message times, filled in later by DEC-211.1: agent = 09:35–09:49 UTC on 2026-12-08 from the request to the CI report, total = to the hand-test reply at 10:08)
 
 ### HND-201.2 — US-14.7 follow-up: UI scale with the window, Edit ▸ Preferences and a saved main window
 - **Date:** 2026-12-08
@@ -185,7 +185,7 @@
 - **Next:** a member repeats the hand test steps in the PR on Windows 11; the team decides whether srs.fr.27.31 moves into US-14.7 and whether finer font sizes than the SRS's four values are wanted.
 - **Traps:** UI scale changes take effect from the next frame (set after the last widget). At 150 % near the 960 px minimum width the toolbar groups can touch. Dear ImGui writes no `imgui.ini`; the dock layout is still the Default layout on every start.
 - **Records:** DEC-201.3, DEC-201.4, DEC-201.5, HND-201.2.
-- **Effort:** agent ? h; total ? h; human ? h; tokens ?; unknown (run as a subagent; no session transcript in the cloud container for session_effort.py)
+- **Effort:** agent 0.8 h; total 2.1 h; human 1.3 h (total − agent); tokens 41.40M for the whole US-14.7 thread with HND-201.1 (input 707, output 0.19M, cache write 1.10M, cache read 40.31M); measured (thread usage and message times, filled in later by DEC-211.1: agent = the thread's working spans from 10:08 UTC on 2026-12-08, including the scale-drift fix, the DEC-201.7 moves and the merge of main on 2026-12-09; total = message times with gaps capped at 30 minutes; tokens = the thread's cumulative usage)
 ### HND-98.1 — Inspector entity header (US-22.1)
 - **Date:** 2026-12-09
 - **Agent:** claude-code/opus-5.5/us-22.1
@@ -200,3 +200,18 @@
 - **Traps:** tags are indexes: never reorder `TagsAndLayers::tags`, only append (Obstacle is 1, DEC-98.1). The Name field commits on Enter only. #207 and #208 also touch `main_window_view.{hpp,cpp}`, `main.cpp` and `editor/CMakeLists.txt`; expect small conflicts in the declaration block and the CMake source list.
 - **Records:** DEC-98.1, HND-98.1.
 - **Effort:** agent 0.6 h; total 0.7 h; human 0.1 h (total − agent); tokens 11.30M (input 138, output 0.05M, cache write 0.11M, cache read 11.14M); measured (session_effort.py --story US-22.1; idle gaps are capped at 30 minutes, so much of the hand test falls outside the measured total)
+
+### HND-211.1 — Fill the unknown Effort lines of HND-201.1 and HND-201.2
+- **Date:** 2026-12-10
+- **Agent:** claude-code/opus-5.5/211
+- **Work:** no issue, PR on `docs/211-handoff-effort-fill`
+- **Goal:** replace the `?` Effort lines that the US-14.7 cloud thread wrote with numbers from that thread (asked by Işık Dönger, 2026-12-09).
+- **Result:** Done. Both lines now carry agent, total and human hours from the thread's message times, and the thread's tokens (DEC-211.1). HND-200.1 on PR #210's branch was filled the same way in that PR.
+- **Files changed:** `docs/agents/state/handoff-log.md`, decision log and index.
+- **Verified:** `check_ids.py` passes.
+- **Not verified:** nothing else.
+- **Repo state:** docs only; pushed.
+- **Next:** a member reviews and merges.
+- **Traps:** a project thread's usage is read with `list_events(session_<id>, kinds=["result"])`; the last result's `modelUsage` is the thread's cumulative tokens, and each result's `duration_ms` is a turn's working time.
+- **Records:** DEC-211.1, HND-211.1.
+- **Effort:** agent 0.3 h; total 0.3 h; human 0 h (total − agent); tokens ?; measured (this thread's message times; its tokens were not read)
