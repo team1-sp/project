@@ -1,12 +1,17 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "aegis/assistant/chat_store.hpp"
 #include "engine/core/entity_id.hpp"
+#include "engine/ecs/tag_id.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 
 namespace editor {
@@ -16,7 +21,8 @@ inline constexpr const char* projectFileName = "aegis.project";
 
 // Where an open project keeps its files. Window-free, so the tests and every later story use the
 // same layout (DEC-80.1):
-//   <root>/aegis.project   project ID, name and the Editor ID watermark (srs.fr.2.63)
+//   <root>/aegis.project   project ID, name, the Editor ID watermark (srs.fr.2.63), Rendering
+//                          settings, tags and layers
 //   <root>/Assets/         the project's assets; the scene file pickers start here
 //   <root>/.aegis/user/    this user's settings, chats and recent scenes; ignored by git
 //   <root>/Temp/           files the Editor makes and throws away, such as a build's staging
@@ -44,6 +50,26 @@ private:
     std::filesystem::path root_;
 };
 
+// The project's tags and layers (srs.fr.2.54, 2.55). An entity's tag is an index into `tags`
+// (DEC-042 item 7) and its layer an index into `layers`. A new project has the tags Untagged,
+// Obstacle and Player and the layer Default (srs.fr.2.81); Player comes last so that scenes saved
+// with the Phase 1 list (Untagged, Obstacle) keep their tags (DEC-98.1). Unnamed layer slots are
+// empty; the Tags and Layers tab (srs.fr.36.48) names them later.
+struct TagsAndLayers {
+    static constexpr std::size_t layerCount = 32;
+    static constexpr std::size_t maxNameBytes = 64;
+
+    std::vector<std::string> tags{"Untagged", "Obstacle", "Player"};
+    std::array<std::string, layerCount> layers{"Default"};
+
+    friend bool operator==(const TagsAndLayers&, const TagsAndLayers&) = default;
+};
+
+// Why `name` cannot be added to `labels`' tag list (srs.fr.22.6), or empty when it can: a tag name
+// is 1 to 64 bytes, has no leading or trailing space and is not already in the list, whatever
+// its letter case.
+[[nodiscard]] std::string tagNameProblem(const TagsAndLayers& labels, std::string_view name);
+
 // What `aegis.project` holds.
 struct ProjectMetadata {
     std::string id;
@@ -54,6 +80,9 @@ struct ProjectMetadata {
     // A missing member or value gives the factory default (srs.fr.27.45); Project Settings >
     // Rendering (EP-27) edits them later.
     engine::rendering::RenderingSettings rendering;
+    // The project's tag list and layer names (srs.fr.2.54, 2.55), kept as the `tags` and `layers`
+    // members. A missing or damaged member gives the new-project lists (srs.fr.2.81).
+    TagsAndLayers tagsAndLayers;
 };
 
 struct ProjectMetadataResult {
@@ -67,6 +96,17 @@ struct ProjectMetadataResult {
 // Members this build does not know are kept. Returns the reason on failure, empty on success.
 [[nodiscard]] std::string writeProjectMetadata(const std::filesystem::path& file,
                                                const ProjectMetadata& metadata);
+
+// The result of addProjectTag(): the new tag, or why there is none.
+struct AddTagResult {
+    std::optional<engine::TagId> tag;
+    std::string error; // empty on success
+};
+
+// Add Tag… (srs.fr.22.6): appends `name` to `metadata`'s tag list and writes `metadata` to
+// `projectFile`. `metadata` changes only when the file was written.
+[[nodiscard]] AddTagResult addProjectTag(const std::filesystem::path& projectFile,
+                                         ProjectMetadata& metadata, std::string_view name);
 
 // Writes `text` to `file` through a temporary file in the same folder, so a failed write never
 // leaves half a file. Returns the reason on failure, empty on success.

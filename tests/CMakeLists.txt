@@ -51,6 +51,7 @@ add_executable(engine_tests
     unit/editor/game_build_test.cpp
     unit/editor/game_view_test.cpp
     unit/editor/hierarchy_panel_test.cpp
+    unit/editor/inspector_test.cpp
     unit/editor/main_menu_test.cpp
     unit/editor/project_paths_test.cpp
     unit/editor/scene_workspace_test.cpp

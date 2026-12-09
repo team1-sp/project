@@ -394,6 +394,13 @@ int main(int argc, char** argv) {
     mainWindow.setBuild(build ? &*build : nullptr);
     mainWindow.setGameView(project ? &gameView : nullptr, gameRenderer ? &*gameRenderer : nullptr,
                            &sceneOrder, rendering);
+    // The Inspector's Tag ▾ and Layer ▾ (US-22.1); Add Tag… writes aegis.project (srs.fr.22.6).
+    if (project) {
+        mainWindow.setTagsAndLayers(
+            &project->metadata.tagsAndLayers, [&open = *project](std::string_view name) {
+                return editor::addProjectTag(open.paths.projectFile(), open.metadata, name);
+            });
+    }
     engine::rendering_raylib::ImGuiRenderer ui([&mainWindow] { mainWindow.draw(); },
                                                editor::applyTheme);
     EditorFrameRenderer renderer(ui, gameRenderer);

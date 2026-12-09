@@ -212,7 +212,10 @@ jobs:
             Windows)
               curl -sSfL -o "$RUNNER_TEMP/ccache.zip" "$CCACHE_WINDOWS_ZIP"
               echo "$CCACHE_WINDOWS_SHA256  $RUNNER_TEMP/ccache.zip" | sha256sum -c -
-              unzip -q -j "$RUNNER_TEMP/ccache.zip" '*/ccache.exe' -d "$RUNNER_TEMP/ccache"
+              # Git Bash has no unzip; Windows' own tar.exe (bsdtar) reads zip files.
+              mkdir -p "$RUNNER_TEMP/ccache-zip" "$RUNNER_TEMP/ccache"
+              /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP/ccache.zip" -C "$RUNNER_TEMP/ccache-zip"
+              cp "$RUNNER_TEMP"/ccache-zip/*/ccache.exe "$RUNNER_TEMP/ccache/ccache.exe"
               cp "$RUNNER_TEMP/ccache/ccache.exe" "$RUNNER_TEMP/ccache/cl.exe"
               cygpath -w "$RUNNER_TEMP/ccache" >> "$GITHUB_PATH"
               echo "CCACHE_TOOL_DIR=$(cygpath -w "$RUNNER_TEMP/ccache")" >> "$GITHUB_ENV"
