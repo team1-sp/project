@@ -143,6 +143,35 @@
 
 ---
 
+### HND-201.1 — US-14.7 Fullscreen main window: resizable window and F11 borderless fullscreen
+- **Date:** 2026-12-08
+- **Agent:** claude-code/opus-5.5/us-14.7
+- **Work:** #201 (US-14.7), draft PR on `feat/us-14.7-fullscreen-main-window`
+- **Goal:** srs.fr.14.42 to 14.45: Maximize, title-bar double-click and edge resizing work and the layout fills the size; F11 switches borderless fullscreen and back; F11 never reaches the game; the Editor always opens windowed.
+- **Result:** Done, awaiting review and a hand test on Windows 11.
+- **Files changed:** `engine/core` (`window.hpp`, `application.{hpp,cpp}`, new `fullscreen_switch.{hpp,cpp}`), `engine/rendering-raylib/.../raylib_window.{hpp,cpp}`, `editor/src/{main.cpp,main_window_view.{hpp,cpp}}`, `tests/unit/core/{fullscreen_switch_test.cpp,application_test.cpp}`, `tests/CMakeLists.txt`, `docs/architecture/engine-layer.md`, decision log and index.
+- **Verified:** Linux (GCC 13, raylib on, warnings as errors): `engine_tests` 733 pass (7 new); `headless` preset build and `ctest`. Under Xvfb with xdotool: the editor opened at 1280 × 720, F11 made it 1920 × 1080 at 0,0, F11 again returned it to 1280 × 720 at 320,180; after resizing to 1400 × 900 a screenshot showed the menu bar, toolbar, dock space and status bar filling the new size. clang-format 19, `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py` pass.
+- **Not verified:** anything on Windows 11 (Maximize button, title-bar double-click, edge drag, the 960 × 540 minimum, maximized → F11 → maximized, multiple monitors). Xvfb has no window manager, so the minimum size was not enforced there.
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** a member runs the hand test in the PR on Windows 11.
+- **Traps:** while an edge is dragged on Windows no frame is drawn (the system's resize loop), so the last frame stretches until release. raylib's `MaximizeWindow`/`RestoreWindow` do nothing on a non-resizable window.
+- **Records:** DEC-201.1, DEC-201.2, HND-201.1.
+- **Effort:** agent ? h; total ? h; human ? h; tokens ?; unknown (run as a subagent; no session transcript in the cloud container for session_effort.py)
+
+### HND-201.2 — US-14.7 follow-up: UI scale with the window, Edit ▸ Preferences and a saved main window
+- **Date:** 2026-12-08
+- **Agent:** claude-code/opus-5.5/us-14.7
+- **Work:** #201 (US-14.7), draft PR #207 on `feat/us-14.7-fullscreen-main-window`
+- **Goal:** the hand test of PR #207 on Windows 11 asked that text grows a little with the window, that Edit ▸ Preferences changes the font size, and that the window size and font size survive a restart.
+- **Result:** Done, awaiting review and a second hand test on Windows 11. Text and sizes follow UI scale × window factor (DEC-201.3); Preferences window with UI scale 90/100/125/150 %, Auto-scale with window and Reset to Defaults (DEC-201.5); per-user `editor-settings.json` with the window's normal rectangle and maximized state, restored onto a visible monitor (DEC-201.4). The toolbar's tick counter ends in "…" when space runs out.
+- **Files changed:** `engine/core` (`window.hpp`, new `window_placement.{hpp,cpp}`, `application.{hpp,cpp}`, `fullscreen_switch.hpp`), `engine/rendering-raylib/.../raylib_window.{hpp,cpp}`, `editor/` (new `editor_preferences.{hpp,cpp}`, `main_menu.{hpp,cpp}`, `main.cpp`, `main_window_view.{hpp,cpp}`, `theme.{hpp,cpp}`, `CMakeLists.txt`), tests (new `window_placement_test.cpp`, `editor_preferences_test.cpp`; `main_menu_test.cpp`, `fullscreen_switch_test.cpp`, `application_test.cpp`), `docs/requirements/changes/201.md`, `architecture/engine-layer.md`, decision log and index.
+- **Verified:** Linux (GCC 13, raylib on): `ctest` 763 pass, `headless` preset 750 pass (24 new tests). Under Xvfb with xdotool: Ctrl+, opened Preferences; at 1900 × 1060 the UI drew at 120 % with sharp text; the settings file held the moved window; a saved position at x = −5000 reopened centred at 360,190; 150 % applied at start. clang-format 19 and the repo's check scripts pass.
+- **Not verified:** Windows 11 (maximized restore, Restore button size after a maximized start, multiple monitors, %APPDATA% file, display scaling above 100 %), macOS.
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** a member repeats the hand test steps in the PR on Windows 11; the team decides whether srs.fr.27.31 moves into US-14.7 and whether finer font sizes than the SRS's four values are wanted.
+- **Traps:** UI scale changes take effect from the next frame (set after the last widget). At 150 % near the 960 px minimum width the toolbar groups can touch. Dear ImGui writes no `imgui.ini`; the dock layout is still the Default layout on every start.
+- **Records:** DEC-201.3, DEC-201.4, DEC-201.5, HND-201.2.
+- **Effort:** agent ? h; total ? h; human ? h; tokens ?; unknown (run as a subagent; no session transcript in the cloud container for session_effort.py)
 ### HND-98.1 — Inspector entity header (US-22.1)
 - **Date:** 2026-12-09
 - **Agent:** claude-code/opus-5.5/us-22.1

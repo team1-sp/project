@@ -2097,6 +2097,123 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** R-1, DEC-048, DEC-205.1.
 
+### DEC-201.1 — US-14.7: the Editor's main window is resizable with a minimum size, and F11 uses raylib's borderless windowed mode
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; Işık Dönger asked for the story; the choices below are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** "No new UI button. The existing Windows title-bar Maximize button must work." (task for US-14.7, #201)
+- **Context:** srs.fr.14.42 to 14.45. The main window was opened without `FLAG_WINDOW_RESIZABLE`, so the title bar's Maximize button was disabled and the edges could not be dragged. The Dear ImGui dock space, the toolbar and the status bar already follow the main viewport, which rlImGui sizes from `GetScreenWidth()`/`GetScreenHeight()` every frame, and the Game view sizes its image from its panel every frame.
+- **Decision:**
+  1. `WindowConfig` gets `resizable` (off by default, so a game's window does not change) and `minWidthPixels`/`minHeightPixels` (0 = no limit). The Editor sets `resizable` and a minimum of 960 × 540 pixels, so the toolbar and the Default layout keep room.
+  2. `IWindow::toggleBorderlessFullscreen()` (default: returns false, changes nothing) and `Application::toggleBorderlessFullscreen()` switch fullscreen. `RaylibWindow` uses raylib's `ToggleBorderlessWindowed()` (a borderless window the size of the monitor the window is on, which keeps its size and position to return to), not exclusive fullscreen, so the display mode does not change and switching is quick.
+  3. raylib's switch does not handle a maximized window, so the window-free `engine::FullscreenSwitch` (`engine/core/fullscreen_switch.hpp`) gives the steps: a maximized window is restored first and maximized again after switching back; a windowed one returns to its size and position.
+  4. The Editor never opens fullscreen (srs.fr.14.45). Changed before the merge by DEC-201.4: it now reopens at its saved size, position and maximized state instead of always at 1280 × 720.
+- **Rationale:** the smallest change that turns on the operating system's own Maximize, double-click and edge resizing; borderless windowed mode is what editors use for F11 and keeps Alt+Tab quick.
+- **Consequences:** while an edge is dragged on Windows the system runs its own resize loop and no frame is drawn, so the last frame is stretched until the mouse is released; the next frame draws at the new size.
+- **Docs updated:** `architecture/engine-layer.md`, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-197.1 (the story), DEC-201.2.
+
+### DEC-201.2 — F11 is a window key of the Editor that acts everywhere and never reaches the game
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; the reading below is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** "F11 should not leak into game input during Play mode." (task for US-14.7, #201)
+- **Context:** srs.fr.14.43 and 14.44 ask F11 in Edit and Play mode, also while the Game view captures the keyboard. srs.fr.14.37 and 14.40 keep shortcuts away from text fields and modal dialogs; they do not say whether F11 is such a shortcut.
+- **Decision:**
+  1. `MainWindowView` switches fullscreen when F11 goes down (`ImGui::IsKeyPressed(ImGuiKey_F11, false)`), in every state: Edit and Play mode, a text field with focus, an open dialog and Game view keyboard capture. F11 is read as a window key, like the title bar's buttons, not as a shortcut on the scene that srs.fr.14.37 or 14.40 keep away.
+  2. F11 has no menu item, no button and no entry in the Shortcuts list, and it cannot be rebound.
+  3. F11 is not an `engine::Key`, so `RaylibWindow` never reports it as a key event and it never reaches the keyboard queue or the game (srs.fr.14.44).
+- **Rationale:** a window key that stops working while a dialog is open or the game has the keyboard surprises users; no text field or dialog uses F11.
+- **Consequences:** if `engine::Key` ever gets F11, the Game view's `acceptKey` must keep it from the game.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none. If the team wants the SRS to say it, srs.fr.14.44 could add "also while a text field has focus or a dialog is open"; change it through `docs/requirements/changes/` (P-13).
+- **Supersedes / Related:** DEC-201.1, DEC-94.1 (Game view keyboard capture).
+
+### DEC-201.3 — Text and controls grow gently with the main window's height, re-rendered sharp by Dear ImGui's dynamic fonts
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; the person who hand-tested PR #207 asked for it; the numbers are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** "now fonts present a clear problem, they should grow with the window size a bit and also should allow for font size changes through the Edit>Preferences. Also the window-size and font sizes etc. should be persistent through opening the editor." (hand test of PR #207 on Windows 11)
+- **Context:** after US-14.7 the window can be maximized or made fullscreen, but the interface stayed at the design's 13 px, which looks small on a large window. The Editor uses Dear ImGui 1.93 with rlImGui, whose backend sets `ImGuiBackendFlags_RendererHasTextures`: Dear ImGui then rasterizes each font at the size it is drawn at and updates the texture itself.
+- **Options considered:**
+  1. Rebuild the font atlas at a new pixel size and reload rlImGui's font texture — the pre-1.92 way; needs work outside the frame and a backend call.
+  2. `FontGlobalScale` on the old atlas — blurry text.
+  3. Set `style.FontScaleMain` and scale the style's sizes from the design's values — Dear ImGui 1.92+ renders the glyphs at the new size, sharp, with no atlas code.
+- **Decision:**
+  1. Option 3. `editor::setThemeScale(scale)` sets `FontScaleMain = scale`, keeps `FontScaleDpi` at the display scale and sets every size again from the design's values times display scale × `scale` (`ImGuiStyle::ScaleAllSizes`), so changes never add up.
+  2. `scale` = UI scale (DEC-201.5) × `windowScaleFactor(height)` while Auto-scale with window is on. The factor uses the window's height at 100 % display scaling: 1 up to 720 px (the default window), then √(height / 720), rounded down to steps of 0.05 and at most 1.3 (about 1.15 for a maximized window on a 1080p monitor, 1.3 from about 1 300 px). It never shrinks below 1, so the 960 × 540 minimum window keeps the design's size.
+  3. The new scale is set after the frame's last widget and used from the next frame, so a frame never mixes sizes. The 0.05 steps keep resizing from re-rendering the glyphs on every pixel.
+  4. The tick counter in the toolbar ends in "…" when a large scale leaves it too little room, instead of running under AI Assistant.
+- **Rationale:** sharp text with the least code; the window-free factor is unit-tested in `editor_core`.
+- **Consequences:** text and spacing change size when the window crosses a step, which the user can turn off in Preferences. At 150 % in a window near its 960 px minimum width the toolbar's groups can still touch (srs.nfr.1.1); a toolbar that wraps or hides groups is left to the layout stories.
+- **Docs updated:** this entry, the index, the handoff, `docs/requirements/changes/201.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-064 (fonts), DEC-201.5, RC-201.1.
+
+### DEC-201.4 — The main window reopens where it was closed, moved onto a monitor if needed, maximized if it was, never fullscreen
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; the person who hand-tested PR #207 asked for it; the details are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** "now fonts present a clear problem, they should grow with the window size a bit and also should allow for font size changes through the Edit>Preferences. Also the window-size and font sizes etc. should be persistent through opening the editor." (hand test of PR #207 on Windows 11)
+- **Context:** DEC-201.1 item 4 opened the Editor at 1280 × 720 every time. srs.fr.14.45 says it opens "windowed, not fullscreen, whatever its state was when it was last closed".
+- **Decision:**
+  1. The Editor saves the main window's normal rectangle (its size and position while neither maximized, minimized nor fullscreen, which is what Restore returns to) and whether it is maximized, in the per-user settings file (DEC-201.5). Fullscreen is not saved: a window closed in fullscreen reopens in the state F11 would return it to, maximized or not, as srs.fr.14.45 asks. A fullscreen start risks a borderless window on a monitor that changed and has no title bar to recover with.
+  2. `WindowConfig::placement` opens the window hidden, sizes and moves it, shows it and then maximizes it if saved so. `engine::fitOnMonitors` (window-free, unit-tested) first shrinks it to its monitor (not below the 960 × 540 minimum) and, when less than 64 px of its top edge lies on any monitor (a monitor unplugged or a resolution changed), centres it on the monitor it overlaps most, or the first one.
+  3. `IWindow::state()` / `Application::windowState()` report the window's rectangle and its maximized, minimized and fullscreen states each frame; `EditorPreferencesStore::observeWindow` keeps the normal rectangle from them.
+  4. The dock layout is not saved: Dear ImGui still writes no `imgui.ini` and every start shows the Default layout, as before; saved layouts belong to the layout stories.
+- **Rationale:** what desktop editors do; the monitor check makes a saved position safe.
+- **Consequences:** srs.fr.14.45 should say what is restored; proposed as a reword in `docs/requirements/changes/201.md`.
+- **Docs updated:** DEC-201.1 item 4 (changed before the merge), `architecture/engine-layer.md`, this entry, the index, the handoff, `docs/requirements/changes/201.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-201.1 item 4, DEC-201.5.
+
+### DEC-201.5 — Edit ▸ Preferences… opens with UI scale and Auto-scale with window, saved per user in editor-settings.json; the rest of US-27.7 stays a later story
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; the person who hand-tested PR #207 asked for it in this PR; the scope split is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** "now fonts present a clear problem, they should grow with the window size a bit and also should allow for font size changes through the Edit>Preferences. Also the window-size and font sizes etc. should be persistent through opening the editor." (hand test of PR #207 on Windows 11)
+- **Context:** Preferences is US-27.7 (F-05; srs.fr.27.29 to 27.36), a later story with no milestone; Edit ▸ Preferences… (srs.fr.16.18, Ctrl+,) was shown disabled (srs.fr.14.5). srs.fr.27.31 offers UI scale 90, 100, 125 and 150 % and keeps it in the per-user setting the Hub shares (srs.fr.13.59); the Hub settings (US-13.7) are not built. No Figma frame for F-05 exists, so the window follows Project Settings (F-04) loosely.
+- **Decision:**
+  1. Edit ▸ Preferences… and Ctrl+, open a small Preferences window: "UI scale (font size)" as four buttons with the srs.fr.27.31 values, an "Auto-scale with window" checkbox (on by default, DEC-201.3), Reset to Defaults (UI scale 100 %, auto-scale on; the window's place stays) and Close; every change applies at once (srs.fr.27.29) and Esc or ✕ closes it without a prompt (srs.fr.35.18). Theme, External code editor, Autosave and Shortcuts stay with US-27.7.
+  2. The file is per user, not per project: `%APPDATA%\Aegis\editor-settings.json` on Windows, `~/Library/Application Support/Aegis/editor-settings.json` on macOS, `$XDG_CONFIG_HOME/aegis/editor-settings.json` (default `~/.config`) on Linux. It holds `version`, `uiScalePercent`, `autoScaleWithWindow` and `window`. A missing or damaged file, or a damaged field, gives the default for that field; nothing stops the Editor from starting. When the Hub settings are built, they share `uiScalePercent` from this file (srs.fr.13.59).
+  3. `EditorPreferencesStore` writes the file 1 s after the last change (one write per slider or window drag), and at exit; it writes beside the file and renames over it.
+  4. US-14.7 implements srs.fr.16.18 (opening Preferences) and srs.fr.27.31 (UI scale) in part of US-27.7; the issue and the stories are not changed. Whether srs.fr.27.31 should move into US-14.7 is a question for the team.
+- **Rationale:** the user asked for it in this PR; the values and the per-user rule come from the SRS, so a later US-27.7 adds fields to the same window and file.
+- **Consequences:** US-27.7 starts from this window and file. The new requirement for auto-scaling and the reworded srs.fr.14.45 and srs.fr.27.45 are in `docs/requirements/changes/201.md`.
+- **Docs updated:** this entry, the index, the handoff, `docs/requirements/changes/201.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-201.3, DEC-201.4, US-27.7, US-13.7.
+
+### DEC-201.6 — srs.fr.27.31 (UI scale) moves from US-27.7 into US-14.7
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the user (2026-12-08), answering the question left open in DEC-201.5 item 4   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** the user chose to move srs.fr.27.31 into US-14.7 because it is already built in PR #207.
+- **Context:** DEC-201.5 built the UI scale of srs.fr.27.31 (Edit ▸ Preferences…, 90/100/125/150 %, with auto-scale, DEC-201.3) in PR #207, while the requirement belonged to US-27.7 (Preferences), a later story.
+- **Decision:** `docs/requirements/changes/201.md` gets `## Move srs.fr.27.31 to end of US-14.7`; the batch apply moves it and renumbers it into the EP-14 group. US-27.7 keeps the rest of Preferences (Theme, External code editor, Autosave, Shortcuts). The code does not change, and the points of US-14.7 and US-27.7 stay as they are.
+- **Rationale:** the story that builds a requirement should hold it, so US-14.7's review and acceptance cover the UI scale and US-27.7 does not list work already done.
+- **Consequences:** after the apply, srs.fr.27.31 becomes the last requirement of US-14.7 (srs.fr.14.46 in a trial apply on a copy), and its references (srs.fr.13.59, code comments) are rewritten by the apply. RC-201.1 (auto-scale) stays after it in US-27.7's place unless a later change moves it too.
+- **Docs updated:** this entry, the index, `docs/requirements/changes/201.md`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** settles DEC-201.5 item 4; DEC-195.2 (story changes through change files), US-14.7, US-27.7.
+
+### DEC-201.7 — Every requirement that PR #207 newly builds in full moves into US-14.7
+- **Date:** 2026-12-08
+- **Status:** Accepted (carried by the US-14.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the user with the advisor (2026-12-08); the list of requirements below is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-14.7
+- **Human's words:** all requirements that this PR newly implements move into US-14.7, and the SRS is updated accordingly (through the docs repo's later sync from `docs/requirements`).
+- **Context:** DEC-201.6 moved only srs.fr.27.31. PR #207 also builds Edit ▸ Preferences… with Ctrl+, (DEC-201.5), the Preferences window's apply-at-once and per-user saving, and auto-scale with window (RC-201.1, DEC-201.3). The window, F11 and restore behaviour (srs.fr.14.42 to 14.45, srs.fr.14.45 reworded) are already in US-14.7.
+- **Decision:**
+  1. `docs/requirements/changes/201.md` moves, in this order, to the end of US-14.7: srs.fr.16.18 (Edit ▸ Preferences… / Ctrl+, opens Preferences; from US-16.3), srs.fr.27.29 (Preferences applies every change at once and saves it per user, not in the project; from US-27.7) and srs.fr.27.31 (UI scale 90/100/125/150 %; from US-27.7, DEC-201.6).
+  2. RC-201.1 (auto-scale with window) is new, so it is not moved: its change is now `## Add at end of US-14.7`, after the moves, instead of `Add after srs.fr.27.31`. A trial apply on a copy gives US-14.7 srs.fr.14.42 to 14.49 (16.18 → 14.46, 27.29 → 14.47, 27.31 → 14.48, RC-201.1 → 14.49).
+  3. Left where they are, because the PR builds only part of them: srs.fr.27.45 (factory defaults; only the Preferences UI scale and auto-scale defaults are built; reworded only), srs.fr.35.18 (only the Preferences half, Esc or ✕ closes without a prompt; the Project Settings half is not this PR's), srs.fr.16.19 (undo history; Preferences changes are not undoable, the rest is other stories'), srs.fr.13.59 (the Hub's UI scale; the Hub settings are not built) and srs.nfr.1.1 (no clipping at every UI scale; DEC-201.3 notes the toolbar groups can touch at 150 % near the minimum width; non-functional requirements belong to no story). srs.fr.14.5 (disabled items) is older and only followed.
+  4. Points are not changed: the change-file rules (`docs/requirements/changes/README.md`) do not require it. US-14.7 is 2 SP and now holds eight requirements, with Preferences, UI scaling and saved window placement well beyond the story's first scope, so its points (and US-27.7's 3 SP, which loses two requirements, and US-16.3's 3 SP, which loses one) should be revisited by the team; that is a backlog decision for a human (`## Reword story US-14.7` with `Points:`).
+- **Rationale:** the story that builds a requirement holds it, so US-14.7's review and acceptance cover all of PR #207 and the later stories do not list work already done; a requirement built only in part stays with the story that finishes it.
+- **Consequences:** the batch apply renumbers EP-14, EP-16 and EP-27 and rewrites every reference (code comments, tests, srs.fr.35.18, srs.fr.16.19, srs.fr.13.59, srs.nfr.1.1). The SRS in the docs repo follows at its next sync; no deliverable is changed here.
+- **Docs updated:** this entry, the index, `docs/requirements/changes/201.md`.
+- **Course documents affected (for humans):** none directly; the SRS follows at the next docs sync.
+- **Supersedes / Related:** extends DEC-201.6; DEC-201.3, DEC-201.5, DEC-195.2, US-14.7, US-16.3, US-27.7.
 ### DEC-98.1 — US-22.1 keeps the project's tags and layers in aegis.project, adds Player after Obstacle, and draws the Inspector header with plain component foldouts
 - **Date:** 2026-12-09
 - **Status:** Accepted (carried by the US-22.1 pull request, binding once a human merges it, DEC-052)
