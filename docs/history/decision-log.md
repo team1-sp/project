@@ -2096,3 +2096,24 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `testing/code-quality.md` §2, `guidelines/repository-structure.md`, this entry, the index, the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** R-1, DEC-048, DEC-205.1.
+
+### DEC-98.1 — US-22.1 keeps the project's tags and layers in aegis.project, adds Player after Obstacle, and draws the Inspector header with plain component foldouts
+- **Date:** 2026-12-09
+- **Status:** Accepted (carried by the US-22.1 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik chose items 1 and 2 (2026-12-09); the other choices are the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-22.1
+- **Human's words:** chose "Untagged, Obstacle, Player (Recommended)" for the tag order and "Plain headers only (Recommended)" for what US-22.1 draws below the header.
+- **Context:** srs.fr.22.5 to 22.7 pick from the project's tag list and named layers, and Add Tag… adds a tag to the project, but the project kept neither: `TagId` indexed a list that existed only in DEC-042's text (Untagged, Obstacle), and srs.fr.2.81 asks for Untagged, Player and Obstacle. srs.fr.22.1 ends with "one foldout per component", which US-22.2 (#99) builds.
+- **Decision:**
+  1. **Tag order.** A new project's tag list is Untagged, Obstacle, Player. Player is index 2, so scenes and code that use index 1 for Obstacle (DEC-042, `entity_creation.cpp`) stay right; srs.fr.2.81 names the tags but not their order.
+  2. **Foldouts.** Below the header the Inspector draws one collapsing header per component that every shown entity has (srs.fr.22.9), named from its type ("Box Collider"), with no ⋮ menu, checkbox or fields; the built-in Name, EntityInfo and Hierarchy components are left out because the header shows them. US-22.2 and US-22.3 fill them in.
+  3. **Storage.** `aegis.project` gets `tags` (list of names, index = `TagId`) and `layers` (32 names, empty = unnamed, slot 0 always Default) in `editor::TagsAndLayers` inside `ProjectMetadata`. A missing member gives the new-project lists; a damaged tag list is replaced whole (entities hold indexes) and keeps the project openable. The Engine reads no names yet, so the lists stay in the Editor until a story needs them in a built game.
+  4. **Add Tag….** A dialog asks for the name (1 to 64 bytes, no leading or trailing space, not already a tag in any letter case), appends it, writes `aegis.project` at once and sets it on the shown entities. Adding the tag is not undone; setting it is an undo step. It is disabled in Play mode with "Stop Play mode first" (srs.fr.17.26).
+  5. **Layer ▾** lists the named layers (Default until the Tags and Layers tab, srs.fr.36.48, names more) plus the shown layer if it has no name ("Layer 5"); Edit Layers… (srs.fr.36.53) waits for that tab.
+  6. **Edits.** Each header edit applies to every shown entity and is one undo step in Edit mode ("Rename Ball", "Disable 3 Entities", "Set Tag of Crate"). In Play mode the header shows live values under the yellow bar and an edit applies at once, between ticks; it is not on the undo history, and Stop restores the snapshot (srs.fr.17.18). Name commits on Enter only; Escape or leaving the field keeps the old name. Values the shown entities do not share show "—"; the enabled checkbox shows ImGui's mixed mark, and a click enables all.
+  7. **Padlock.** Locking keeps the entities shown when it was clicked; a lock whose entities are all gone opens by itself.
+  8. **Not doable yet:** srs.fr.22.7's physics half (a layer change during a run reaching the bodies, srs.fr.3.61) needs layer filtering in the Physics Adapter, which US-3.3 (#55) builds; the Inspector already writes the layer the adapter will read.
+- **Rationale:** the smallest change that gives the Inspector real lists without breaking saved scenes, and leaves US-22.2 the foldout seam.
+- **Consequences:** a project file written by this Editor has `tags` and `layers`; older Editors keep them as unknown members. US-3.3 must apply `EntityInfo.layer` changes per srs.fr.3.61; until then that criterion stays unchecked on #98.
+- **Docs updated:** design/ecs-design.md §2, design/ecs-api-design.md, design/scene-file-format.md (tag list), this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** extends DEC-042 item 7 (tag list); DEC-82.1 (undo), DEC-85.1 (Play mode), DEC-88.1 (selection); srs.fr.22.1 to 22.9, 2.54, 2.55, 2.81, 17.18, 17.26.

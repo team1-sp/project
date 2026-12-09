@@ -5,6 +5,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "assistant_chat_panel.hpp"
@@ -18,6 +19,7 @@
 #include "editor/entity_navigation.hpp"
 #include "editor/game_view.hpp"
 #include "editor/hierarchy_panel.hpp"
+#include "editor/inspector.hpp"
 #include "editor/main_menu.hpp"
 #include "editor/play_mode.hpp"
 #include "editor/scene_view_camera.hpp"
@@ -72,6 +74,11 @@ public:
     void setGameView(GameViewModel* model, engine::rendering_raylib::GameViewRenderer* renderer,
                      engine::rendering::SceneOrder* sceneOrder,
                      engine::rendering::RenderingSettings settings);
+    // The open project's tags and layers, which the Inspector's Tag ▾ and Layer ▾ list, and how
+    // Add Tag… adds one to the project (US-22.1). Null and empty while no project is open; the
+    // list must outlive the view.
+    using AddTag = std::function<AddTagResult(std::string_view name)>;
+    void setTagsAndLayers(const TagsAndLayers* labels, AddTag addTag);
 
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
     void draw();
@@ -133,9 +140,17 @@ private:
     void drawEntityContextMenu(engine::EntityId id, const std::string& name);
     void drawEmptyAreaContextMenu();
     void selectChildren(engine::EntityId id);
-    // Until the Inspector (US-22.1) and the Scene view (US-19.1) are built, they name the selection
-    // and the Scene view camera's centre, so selection can be seen (US-18.2).
-    void drawSelectionSummary();
+    // The Inspector panel (C-05, inspector_panel.cpp): the entity header of US-22.1, the Add Tag
+    // dialog and one foldout per shared component. A header edit is one undo step in Edit mode and
+    // applies at once in Play mode (srs.fr.17.18).
+    void drawInspectorPanel();
+    void drawEntityHeader(const EntityHeader& header);
+    void drawTagCombo(const EntityHeader& header, const TagsAndLayers& labels);
+    void drawLayerCombo(const EntityHeader& header, const TagsAndLayers& labels);
+    void drawAddTagDialog();
+    void applyHeaderEdit(std::string_view action, const std::vector<engine::EntityId>& ids,
+                         const std::function<void()>& change);
+    // Until the Scene view (US-19.1) is built, it names the Scene view camera's centre.
     void drawSceneViewSummary();
     // The Game view (C-04, US-20.1): Resolution ▾, Scale, Maximize on Play, Mute and Stats above
     // the game image, the Custom… dialog and the Stats overlay.
@@ -211,6 +226,16 @@ private:
     // The name being edited in a Hierarchy row (srs.fr.21.1): 64 bytes and the terminator.
     std::array<char, 65> renameBuffer_{};
     bool renameFocusPending_ = false;
+    // The Inspector (US-22.1): its padlock, the project's tags and layers, the Name field's text
+    // and the Add Tag dialog's name, error and entities.
+    InspectorModel inspector_;
+    const TagsAndLayers* tagsAndLayers_ = nullptr;
+    AddTag addTag_;
+    std::array<char, 65> inspectorName_{};
+    std::array<char, 65> newTagName_{};
+    std::string newTagError_;
+    std::vector<engine::EntityId> addTagFor_;
+    bool addTagPending_ = false;
     std::array<char, 512> serviceAddress_{};
     bool projectSettingsOpen_ = false;
     GameViewModel* gameView_ = nullptr;

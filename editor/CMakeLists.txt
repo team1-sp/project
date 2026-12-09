@@ -21,6 +21,7 @@ add_library(editor_core STATIC
     src/build_output.cpp
     src/game_build.cpp
     src/hierarchy_panel.cpp
+    src/inspector.cpp
     src/main_menu.cpp
     src/play_mode.cpp
     src/process_launcher.cpp
@@ -52,6 +53,7 @@ engine_set_warnings(editor_core)
 if(ENGINE_WITH_RAYLIB)
     add_executable(editor
         src/assistant_chat_panel.cpp
+        src/inspector_panel.cpp
         src/main.cpp
         src/main_window_view.cpp
         src/scene_file_dialogs.cpp
