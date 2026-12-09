@@ -110,9 +110,16 @@ std::vector<WorldLine> gridLines(const engine::rendering::ViewTransform& view, V
     if (canvasPixels.x <= 0.0F || canvasPixels.y <= 0.0F || view.zoom <= 0.0F) {
         return lines;
     }
+    // Steps of 1, 2 and 5 times a power of ten, so the lines thin out a little at a time.
+    double decade = 1.0;
     double step = 1.0;
-    while (step * engine::rendering::pixelsPerMeter * view.zoom < minGridSpacingPixels) {
-        step *= 10.0;
+    for (int i = 0; step * engine::rendering::pixelsPerMeter * view.zoom < minGridSpacingPixels;
+         ++i) {
+        constexpr std::array<double, 3> factors{2.0, 5.0, 10.0};
+        step = decade * factors[static_cast<std::size_t>(i % 3)];
+        if (i % 3 == 2) {
+            decade *= 10.0;
+        }
     }
     const Vec2 half{canvasPixels.x / (2.0F * engine::rendering::pixelsPerMeter * view.zoom),
                     canvasPixels.y / (2.0F * engine::rendering::pixelsPerMeter * view.zoom)};

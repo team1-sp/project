@@ -95,9 +95,10 @@ inline constexpr std::uint32_t cameraBounds = 0xE0E040FFu;
 } // namespace sceneViewColor
 
 // srs.fr.19.1: the grid lines that cross a canvas of `canvasPixels` seen through `view`, one per
-// meter; where they would lie closer than minGridSpacingPixels apart, only every 10th (then
-// every 100th) is kept. The lines through the world origin use the axis colour.
-inline constexpr float minGridSpacingPixels = 8.0F;
+// meter; where they would lie closer than minGridSpacingPixels apart, only every 2nd, then 5th,
+// 10th, 20th, 50th, 100th and so on is kept. The lines through the world origin use the axis
+// colour. 20 px thins the grid from below 62.5 % zoom (a meter is 32 px at 100 %).
+inline constexpr float minGridSpacingPixels = 20.0F;
 [[nodiscard]] std::vector<engine::rendering::WorldLine>
 gridLines(const engine::rendering::ViewTransform& view, engine::Vec2 canvasPixels);
 

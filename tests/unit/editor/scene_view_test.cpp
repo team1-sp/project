@@ -227,9 +227,26 @@ TEST(SceneViewGrid, OneLinePerMeterAcrossTheCanvas) {
     EXPECT_EQ(axes, 2);
 }
 
-// srs.fr.19.1: zoomed far out, the lines thin out to every 10th meter.
+// srs.fr.19.1: zoomed out, the lines thin out in steps of 1, 2 and 5 times a power of ten.
+TEST(SceneViewGrid, ThinsOutToEverySecondMeterAtHalfZoom) {
+    // At 50 % a meter is 16 px, below the 20 px minimum, so the step becomes 2 m (32 px).
+    const std::vector<WorldLine> lines = editor::gridLines({Vec2{}, 0.5F}, Vec2{160.0F, 16.0F});
+    // 160 px is 10 m wide: x = -4, -2, 0, 2, 4, and y = 0 only.
+    EXPECT_EQ(lines.size(), 6U);
+    EXPECT_TRUE(hasLine(lines, Vec2{-4.0F, -0.5F}, Vec2{-4.0F, 0.5F}));
+    EXPECT_FALSE(hasLine(lines, Vec2{-3.0F, -0.5F}, Vec2{-3.0F, 0.5F}));
+}
+
+TEST(SceneViewGrid, ThinsOutToEveryFifthMeterAtQuarterZoom) {
+    // At 25 % 2 m is 16 px, still below 20 px, so the step becomes 5 m (40 px).
+    const std::vector<WorldLine> lines = editor::gridLines({Vec2{}, 0.25F}, Vec2{160.0F, 16.0F});
+    // 160 px is 20 m wide: x = -10, -5, 0, 5, 10, and y = 0 only.
+    EXPECT_EQ(lines.size(), 6U);
+    EXPECT_TRUE(hasLine(lines, Vec2{-10.0F, -1.0F}, Vec2{-10.0F, 1.0F}));
+}
+
 TEST(SceneViewGrid, ThinsOutWhenZoomedOut) {
-    // At 10 % a meter is 3.2 px, below the 8 px minimum, so the step becomes 10 m.
+    // At 10 % a meter is 3.2 px and 5 m is 16 px, below the 20 px minimum, so the step is 10 m.
     const std::vector<WorldLine> lines = editor::gridLines({Vec2{}, 0.1F}, Vec2{320.0F, 32.0F});
     // 320 px is 100 m wide: x from -50 to 50 in steps of 10, and y = 0 only.
     EXPECT_EQ(lines.size(), 12U);
