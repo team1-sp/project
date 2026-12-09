@@ -149,6 +149,12 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-91.1 | US-19.1: Hand-tool pan is a model input; the toolbar sets it with US-17.1 | Accepted | 2026-12-09 |
 | DEC-91.2 | US-19.1: window-free SceneViewModel, SceneViewRenderer, zoom 10–1000 % ×1.2 per notch, grid thins out | Accepted | 2026-12-09 |
 | DEC-98.1 | US-22.1: tags and layers in aegis.project (Player after Obstacle); Inspector header, plain component foldouts | Accepted | 2026-12-09 |
+| DEC-200.1 | Project scripts: one module library beside the engine; reload = save scene, World::reset, migrate, load | Accepted | 2026-12-09 |
+| DEC-200.2 | Scripts build at project open and after each saved Scripts/ file, no new UI; results in the Console | Accepted | 2026-12-09 |
+| DEC-200.3 | Scripts build against the Editor's own build tree (developer SDK file); packaged SDK later | Accepted | 2026-12-09 |
+| DEC-200.4 | Built games ship aegis_scripts next to the executable, named in game.json; the player loads it | Accepted | 2026-12-09 |
+| DEC-200.5 | Entity ▸ Demo and Collectible/Unlockable/Objective stay for now; removal is a later story | Accepted | 2026-12-09 |
+| DEC-200.6 | US-2.7 pulls in no later story (US-36.4, US-2.22, 2.119, 36.1, 26.3, 6.9, 17.9/17.10); US-12.2 untouched | Accepted | 2026-12-09 |
 
 ## Archived
 

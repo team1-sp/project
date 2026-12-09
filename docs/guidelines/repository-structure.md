@@ -29,6 +29,7 @@ project/
 │   ├── rendering/            window-free rendering: sprite draw list, screen mapping, asset lookup (US-4.1), camera view, Rendering settings (US-4.2)
 │   ├── rendering-raylib/     the ONLY target that links raylib (PRIVATE)
 │   ├── game/                 what the Editor and a built game share: standard component types, Rendering settings JSON, Data/game.json (US-28.1, DEC-109.1)
+│   ├── scripting/            project scripts: the script API, the scripts library loader and the developer scripts SDK (US-2.7, DEC-200.1, DEC-200.3)
 │   ├── input/                action layer, scripted replay, agent action source
 │   ├── telemetry/            recording + export (what the semantic layer reads)
 │   ├── headless/             headless runner, limits, exit codes
@@ -37,6 +38,7 @@ project/
 ├── editor/                   C++ editor app; hosts engine::Application and owns the main window (DEC-048)
 ├── player/                   the Aegis player: the program every built game runs, copied by Build as <Game>.exe (DEC-109.1)
 ├── sandbox/                  developer and CI test host on engine::Application; not the product, not the demo game
+├── samples/<name>/           sample projects to open with `editor --project`; edge-patrol/ has the US-2.7 sample script
 ├── games/<name>/             demo game, levels, bug-injected variants — `[UNDECIDED]`: the team has not chosen the game (Q-016)
 ├── tests/                    GoogleTest, mirrors engine/ (unit/, integration/, scenarios/, benchmarks/)
 ├── proto/                    production AgentBridge gRPC/protobuf contract

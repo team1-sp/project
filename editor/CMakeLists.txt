@@ -31,6 +31,8 @@ add_library(editor_core STATIC
     src/scene_view.cpp
     src/scene_view_camera.cpp
     src/scene_workspace.cpp
+    src/script_host.cpp
+    src/scripts_build.cpp
     src/status_bar.cpp
     src/undo_history.cpp
 )
@@ -41,7 +43,7 @@ find_package(Threads REQUIRED)
 # An open project (DEC-80.1) keeps its aegis.project file as JSON; the loaded scene (US-15.1)
 # lives in an ECS World and is read and written with engine/scene.
 target_link_libraries(editor_core PUBLIC aegis::assistant engine::bridge engine::core engine::ecs
-                      engine::game engine::rendering engine::scene
+                      engine::game engine::rendering engine::scene engine::scripting
                       PRIVATE Threads::Threads nlohmann_json::nlohmann_json)
 # Open Folder after a build uses ShellExecuteW (US-28.2).
 if(WIN32)
@@ -79,6 +81,10 @@ if(ENGINE_WITH_RAYLIB)
         nfd
     )
     engine_set_warnings(editor)
+    # The project scripts build against this build tree's engine (US-2.7, DEC-200.3): the Editor
+    # reads the scripts SDK that engine/scripting writes for its own configuration.
+    target_compile_definitions(editor PRIVATE
+        AEGIS_SCRIPT_SDK_FILE="${AEGIS_SCRIPT_SDK_DIR}/aegis-script-sdk.json")
     # Build copies the Aegis player next to the editor into the build's output folder (DEC-109.1),
     # so building the editor builds the player too.
     add_dependencies(editor player)

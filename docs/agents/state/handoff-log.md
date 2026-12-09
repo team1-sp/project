@@ -200,3 +200,17 @@
 - **Traps:** tags are indexes: never reorder `TagsAndLayers::tags`, only append (Obstacle is 1, DEC-98.1). The Name field commits on Enter only. #207 and #208 also touch `main_window_view.{hpp,cpp}`, `main.cpp` and `editor/CMakeLists.txt`; expect small conflicts in the declaration block and the CMake source list.
 - **Records:** DEC-98.1, HND-98.1.
 - **Effort:** agent 0.6 h; total 0.7 h; human 0.1 h (total − agent); tokens 11.30M (input 138, output 0.05M, cache write 0.11M, cache read 11.14M); measured (session_effort.py --story US-22.1; idle gaps are capped at 30 minutes, so much of the hand test falls outside the measured total)
+### HND-200.1 — US-2.7 project scripts: build, load, hot reload, built games and the edge-patrol sample
+- **Date:** 2026-12-09
+- **Agent:** claude-code/opus-5.5/us-2.7
+- **Work:** #200 (US-2.7), draft PR on `feat/us-2.7-custom-component-and-system-types`
+- **Goal:** srs.fr.2.37 to 2.42 with the user's choices A to E (DEC-200.2 to DEC-200.6) and a sample script that moves an entity between the screen edges.
+- **Result:** Done, awaiting review and a Windows 11 hand test. New `engine/scripting` (script API, loader, developer SDK files), `World::reset`, `migrateSceneText`, `editor::ScriptHost` (build at open and on save, reload outside Play mode), built games ship and load the library, `samples/edge-patrol/`.
+- **Files changed:** `engine/scripting/` (new), `engine/ecs` (`world`, `type_registry`, `command_buffer`), `engine/scene/scene_file`, `engine/game/game_manifest`, `editor/` (new `script_host`, `scripts_build`; `scene_workspace`, `game_build`, `build_controller`, `main.cpp`), `player/src/main.cpp`, `tests/` (new `scripting/` fixtures, unit and integration tests), root `CMakeLists.txt` (position-independent code), docs.
+- **Verified:** Linux (GCC 13, Ninja): `headless` preset 818 tests pass, 37 new, including `SampleScriptsTest`, which builds the sample with the real SDK, loads it and checks the turn at the edge. Editor and player built with raylib on; under Xvfb the Editor opened a copy of the sample, built and loaded its scripts and exited cleanly; a hand-made game folder with the library ran in the player, and a missing library stopped it with the reason. clang-format 19.1.7, `check_includes.py`, `check_md_links.py`, `check_boot.py`, `check_ids.py` clean.
+- **Not verified:** Windows 11 and macOS (Visual Studio generator scripts build, `_wpopen` quoting, DLL copy and unload, Build with scripts); hot reload by hand in a running Editor (covered by unit tests with two real libraries).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** a member hand-tests on Windows 11 with the steps in the PR. Later stories keep their parts (DEC-200.6).
+- **Traps:** a World must be destroyed or reset before the `GameTypes` whose library it uses. The scripts SDK is the build tree's own; an Editor copied elsewhere cannot build scripts. Closing the Editor waits for a running scripts build.
+- **Records:** DEC-200.1 to DEC-200.6, HND-200.1.
+- **Effort:** agent ? h; total ? h; human ? h; tokens ?; unknown (run as a subagent; no session transcript in the cloud container for session_effort.py)

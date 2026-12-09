@@ -3,7 +3,8 @@
 // The main window has the menu bar, toolbar, panels and status bar of srs.fr.14.1 (US-14.1),
 // drawn with Dear ImGui (DEC-063); the status bar shows the Editor's state (US-14.2) and the
 // panels' contents come with their own stories. With a project open (DEC-80.1) the File menu
-// creates, opens and saves scenes in the Editor's ECS World (US-15.1).
+// creates, opens and saves scenes in the Editor's ECS World (US-15.1), and the project's Scripts/
+// are built and loaded into it (US-2.7).
 //
 // Usage: editor [--project FOLDER] [--max-ticks N]
 //   --project FOLDER  open the project in FOLDER (DEC-80.1); a folder without aegis.project
@@ -17,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -33,7 +35,6 @@
 #include "editor/console_model.hpp"
 #include "editor/editor_preferences.hpp"
 #include "editor/editor_session.hpp"
-#include "editor/editor_types.hpp"
 #include "editor/entity_navigation.hpp"
 #include "editor/external_code_editor.hpp"
 #include "editor/game_view.hpp"
@@ -41,6 +42,8 @@
 #include "editor/process_launcher.hpp"
 #include "editor/project_paths.hpp"
 #include "editor/scene_workspace.hpp"
+#include "editor/script_host.hpp"
+#include "editor/scripts_build.hpp"
 #include "editor/status_bar.hpp"
 #include "editor/undo_history.hpp"
 #include "engine/core/application.hpp"
@@ -51,7 +54,6 @@
 #include "engine/core/tick.hpp"
 #include "engine/core/tick_phase.hpp"
 #include "engine/core/version.hpp"
-#include "engine/ecs/input_systems.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 #include "engine/rendering/scene_order.hpp"
@@ -61,6 +63,7 @@
 #include "engine/rendering_raylib/raylib_window.hpp"
 #include "engine/rendering_raylib/scene_view_renderer.hpp"
 #include "engine/scene/editor_ids.hpp"
+#include "engine/scripting/script_library.hpp"
 #ifdef AEGIS_WITH_GRPC_BRIDGE
 #include "engine/bridge/grpc_agent_bridge.hpp"
 #endif
@@ -121,7 +124,17 @@ public:
         , gameView_(gameView)
         , sceneView_(sceneView) {}
 
-    void renderFrame() override { ui_.renderFrame(); }
+    // Runs at the start of every render frame, before anything is drawn.
+    void setBeforeFrame(std::function<void()> beforeFrame) {
+        beforeFrame_ = std::move(beforeFrame);
+    }
+
+    void renderFrame() override {
+        if (beforeFrame_) {
+            beforeFrame_();
+        }
+        ui_.renderFrame();
+    }
     void releaseGraphics() override {
         if (gameView_) {
             gameView_->releaseGraphics();
@@ -136,6 +149,7 @@ private:
     engine::rendering_raylib::ImGuiRenderer& ui_;
     std::optional<engine::rendering_raylib::GameViewRenderer>& gameView_;
     std::optional<engine::rendering_raylib::SceneViewRenderer>& sceneView_;
+    std::function<void()> beforeFrame_;
 };
 
 // The game loop's simulation: Play mode when a project is open, otherwise nothing runs.
@@ -351,12 +365,27 @@ int main(int argc, char** argv) {
         std::printf("%s\n", projectMessage.c_str());
     }
 
+    // The open project's scripts (US-2.7): the last built library loads before the World exists,
+    // so the scene loads with its script components; the build at project open and the builds
+    // after a saved script file reload them (DEC-200.1, DEC-200.2).
+    editor::SystemCommandRunner commandRunner;
+    std::optional<editor::ScriptHost> scripts;
+    std::unique_ptr<engine::scripting::GameTypes> standardTypes;
+    if (project) {
+        const editor::ScriptsSdkResult sdk = editor::readScriptsSdk(AEGIS_SCRIPT_SDK_FILE);
+        scripts.emplace(editor::scriptsLayout(project->paths), sdk.sdk, sdk.problem, commandRunner,
+                        console);
+        scripts->loadLastBuild();
+    } else {
+        standardTypes = engine::scripting::GameTypes::standard();
+    }
+    const engine::scripting::GameTypes& startTypes = scripts ? scripts->current() : *standardTypes;
+
     // The Editor's ECS World holds the loaded scene (US-15.1). Its systems run only in Play mode
-    // (US-17.2); Increment 1's are the input systems, and the demo adds its gameplay systems.
-    const engine::TypeRegistry types = editor::makeEditorTypes();
-    engine::World world(types);
+    // (US-17.2): the input systems and the project scripts' gameplay systems.
+    engine::World world(startTypes.types());
     world.setLogSink(&console);
-    engine::addInputSystems(world.systems());
+    editor::addGameSystems(world, startTypes);
     AppLoopControl loopControl(runningApp);
     EditorSimulation simulation;
 
@@ -384,6 +413,18 @@ int main(int argc, char** argv) {
         // Build Settings and Build (US-28.1).
         build.emplace(project->paths, project->metadata.name, project->metadata.rendering,
                       aegisPlayerPath(), *scenes, session, *fileDialogs, processes, toasts);
+        // A built game gets the scripts library too (DEC-200.4).
+        build->setScriptsLibrary([layout = editor::scriptsLayout(project->paths)] {
+            return editor::hasCompiledSources(editor::snapshotScripts(layout.sources))
+                       ? layout.library
+                       : std::filesystem::path();
+        });
+        // srs.fr.2.41: a reload keeps the open scene and never happens during Play mode.
+        scripts->setApplyTypes([&world, &scenes, &console](const engine::scripting::GameTypes& t) {
+            return editor::applyScriptTypes(world, *scenes, t, console);
+        });
+        scripts->setIsPlaying([&playMode] { return playMode && playMode->isPlaying(); });
+        scripts->requestBuild();
     }
 
     // The Game view (US-20.1) draws the World with the project's Rendering settings, and the main
@@ -437,6 +478,10 @@ int main(int argc, char** argv) {
     engine::rendering_raylib::ImGuiRenderer ui([&mainWindow] { mainWindow.draw(); },
                                                editor::applyTheme);
     EditorFrameRenderer renderer(ui, gameRenderer, sceneRenderer);
+    // Between render frames the scripts are checked: a saved file, a finished build, a reload.
+    if (scripts) {
+        renderer.setBeforeFrame([&scripts] { scripts->poll(editor::ScriptHost::Clock::now()); });
+    }
 
     engine::Application app(simulation, renderer, engine::rendering_raylib::RaylibWindow::open);
     runningApp = &app;

@@ -2,6 +2,9 @@
 # test target does not link raylib and runs in the headless preset too.
 include(GoogleTest)
 
+# Scripts libraries the project-script tests load (US-2.7).
+add_subdirectory(scripting)
+
 add_executable(engine_tests
     unit/core/application_test.cpp
     unit/core/fixed_timestep_test.cpp
@@ -40,10 +43,13 @@ add_executable(engine_tests
     unit/ecs/world_components_test.cpp
     unit/ecs/world_entities_test.cpp
     unit/ecs/world_hierarchy_test.cpp
+    unit/ecs/world_reset_test.cpp
     unit/game/game_manifest_test.cpp
+    unit/scripting/game_types_test.cpp
     unit/scene/editor_ids_test.cpp
     unit/scene/entity_copy_test.cpp
     unit/scene/scene_file_test.cpp
+    unit/scene/scene_migration_test.cpp
     unit/ecs/write_tracking_test.cpp
     unit/editor/build_controller_test.cpp
     unit/editor/build_job_test.cpp
@@ -59,6 +65,8 @@ add_executable(engine_tests
     unit/editor/project_paths_test.cpp
     unit/editor/scene_view_test.cpp
     unit/editor/scene_workspace_test.cpp
+    unit/editor/script_host_test.cpp
+    unit/editor/scripts_build_test.cpp
     unit/editor/undo_history_test.cpp
     unit/editor/play_mode_test.cpp
     unit/editor/ai_privacy_settings_test.cpp
@@ -99,9 +107,22 @@ target_link_libraries(engine_tests PRIVATE
     engine::physics_box2d
     engine::physics_sync
     engine::rendering
+    engine::scripting
     GTest::gtest_main
 )
 engine_set_warnings(engine_tests)
+# The test scripts libraries, by path (US-2.7).
+add_dependencies(engine_tests test_scripts_patrol_v1 test_scripts_patrol_v2
+                 test_scripts_no_description test_scripts_duplicate_name
+                 test_scripts_wrong_signature test_scripts_not_scripts)
+target_compile_definitions(engine_tests PRIVATE
+    AEGIS_TEST_SCRIPTS_PATROL_V1="$<TARGET_FILE:test_scripts_patrol_v1>"
+    AEGIS_TEST_SCRIPTS_PATROL_V2="$<TARGET_FILE:test_scripts_patrol_v2>"
+    AEGIS_TEST_SCRIPTS_NO_DESCRIPTION="$<TARGET_FILE:test_scripts_no_description>"
+    AEGIS_TEST_SCRIPTS_DUPLICATE_NAME="$<TARGET_FILE:test_scripts_duplicate_name>"
+    AEGIS_TEST_SCRIPTS_WRONG_SIGNATURE="$<TARGET_FILE:test_scripts_wrong_signature>"
+    AEGIS_TEST_SCRIPTS_NOT_SCRIPTS="$<TARGET_FILE:test_scripts_not_scripts>"
+)
 
 # PB-008 spike. The scene uses Box2D only, so these tests need no window; the target only
 # exists when raylib is on, because sandbox/ is not built in the headless preset.
@@ -119,6 +140,16 @@ if(TARGET editor_ui_style)
     target_link_libraries(engine_tests PRIVATE editor::ui_style)
 endif()
 gtest_discover_tests(engine_tests)
+
+# The sample project script built for real with the Editor's scripts build (US-2.7). A test of
+# its own, because it runs CMake and the compiler and takes seconds, not milliseconds.
+add_executable(sample_scripts_tests integration/sample_scripts_test.cpp)
+target_link_libraries(sample_scripts_tests PRIVATE editor::core GTest::gtest_main)
+engine_set_warnings(sample_scripts_tests)
+target_compile_definitions(sample_scripts_tests PRIVATE
+    AEGIS_SCRIPT_SDK_FILE="${AEGIS_SCRIPT_SDK_DIR}/aegis-script-sdk.json"
+    AEGIS_SAMPLE_PROJECT="${PROJECT_SOURCE_DIR}/samples/edge-patrol")
+gtest_discover_tests(sample_scripts_tests PROPERTIES TIMEOUT 600)
 
 # PB-011.3: a headless sandbox run must exit with code 0 and, in MSVC Debug builds, without a C
 # runtime leak report (engine/core/leak_check.hpp). It opens no window, so it also runs in CI.

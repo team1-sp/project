@@ -22,11 +22,13 @@ struct GameBuildRequest {
     BuildSettings settings;
     // The project's Rendering settings (US-4.2), which the game uses.
     engine::rendering::RenderingSettings rendering;
+    // The project's built scripts library (US-2.7, DEC-200.4), copied next to the executable;
+    // empty when the project has no scripts.
+    std::filesystem::path scriptsLibrary;
 };
 
 // One file of a built game: copied from `source`, or written with `content` when there is no
-// source. `path` is relative to the output folder. A later scripts library (US-2.7) is one more
-// file here.
+// source. `path` is relative to the output folder.
 struct BuildFile {
     std::filesystem::path path;
     std::optional<std::filesystem::path> source;
@@ -47,9 +49,9 @@ struct BuildPlan {
 [[nodiscard]] std::string gameExecutableName(const std::string& projectName);
 
 // Works out the files of the build of `request` from the saved files (srs.fr.28.8): the player as
-// the game's executable, each ticked scene under Data/ by its asset name, and Data/game.json. A
-// missing player, a scene file that is missing or cannot be loaded, or no ticked scene is an
-// error naming it.
+// the game's executable, the scripts library next to it, each ticked scene under Data/ by its
+// asset name, and Data/game.json. A missing player or scripts library, a scene file that is
+// missing or cannot be loaded, or no ticked scene is an error naming it.
 [[nodiscard]] BuildPlan planGameBuild(const ProjectPaths& paths, const GameBuildRequest& request);
 
 // What a build did.
