@@ -213,3 +213,4 @@
 - **Next:** 1) Team review: points (3 SP) and the assignee (physics is Zeynep Ertürk's area; Play mode and build hosts were Işık Dönger's). 2) After the batch apply, the story sync creates the US-3.21 issue under EP-03. 3) The builder wires the Box2D adapter into the Play mode and built-game hosts; the acceptance test is RC-212.5.
 - **Traps:** US-3.5 already exists ("Motion write timing"); new stories always go at the end of the epic. A script that writes Position teleports a body through colliders by design (srs.fr.3.22); that is not this story's bug.
 - **Records:** DEC-212.1, HND-212.1.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens ? (not available: the cloud container keeps no session transcript for session_effort.py); measured (thread timestamps: user message 23:21:48 UTC, agent work 23:21:58 to 23:25 UTC on the container clock, one prompt and no hand test)
