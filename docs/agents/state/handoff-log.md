@@ -200,3 +200,16 @@
 - **Traps:** tags are indexes: never reorder `TagsAndLayers::tags`, only append (Obstacle is 1, DEC-98.1). The Name field commits on Enter only. #207 and #208 also touch `main_window_view.{hpp,cpp}`, `main.cpp` and `editor/CMakeLists.txt`; expect small conflicts in the declaration block and the CMake source list.
 - **Records:** DEC-98.1, HND-98.1.
 - **Effort:** agent 0.6 h; total 0.7 h; human 0.1 h (total − agent); tokens 11.30M (input 138, output 0.05M, cache write 0.11M, cache read 11.14M); measured (session_effort.py --story US-22.1; idle gaps are capped at 30 minutes, so much of the hand test falls outside the measured total)
+### HND-212.1 — New story US-3.21: physics in Play mode and built games
+- **Date:** 2026-12-09
+- **Agent:** claude-code/opus-5.5/physics-play-story
+- **Work:** no issue; PR #212 on `docs/212-physics-play-mode-story` (story change only, no code)
+- **Goal:** record as a story the gap found in the Editor: Play mode and the built game never create the physics world or run sync-in, step and sync-out, so physics never runs there.
+- **Result:** Done, awaiting review. `docs/requirements/changes/212.md` adds US-3.21 (3 SP, Increment 1, RC-212.1 to RC-212.5) at the end of EP-03; DEC-212.1 says why it is a new story and not part of US-3.4, and which overlapping requirements stay in their stories.
+- **Files changed:** `docs/requirements/changes/212.md`, `docs/history/decision-log.md`, `docs/history/decision-index.md`, this entry.
+- **Verified:** `python3 tools/apply_requirement_changes.py --check` (all valid); a trial apply on a scratch worktree gave `## US-3.21 Physics in Play mode and built games` and the stories.md row `| US-3.21 | 3 | Increment 1 | new | all |`; `tools/check_ids.py`, `check_md_links.py`, `check_requirements.py .` pass.
+- **Not verified:** the story sync (it creates the issue only after the merge and the batch apply).
+- **Repo state:** docs only; pushed; draft PR.
+- **Next:** 1) Team review: points (3 SP) and the assignee (physics is Zeynep Ertürk's area; Play mode and build hosts were Işık Dönger's). 2) After the batch apply, the story sync creates the US-3.21 issue under EP-03. 3) The builder wires the Box2D adapter into the Play mode and built-game hosts; the acceptance test is RC-212.5.
+- **Traps:** US-3.5 already exists ("Motion write timing"); new stories always go at the end of the epic. A script that writes Position teleports a body through colliders by design (srs.fr.3.22); that is not this story's bug.
+- **Records:** DEC-212.1, HND-212.1.

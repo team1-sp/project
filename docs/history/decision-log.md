@@ -2265,3 +2265,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** design/ecs-design.md §2, design/ecs-api-design.md, design/scene-file-format.md (tag list), this entry, the index, the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** extends DEC-042 item 7 (tag list); DEC-82.1 (undo), DEC-85.1 (Play mode), DEC-88.1 (selection); srs.fr.22.1 to 22.9, 2.54, 2.55, 2.81, 17.18, 17.26.
+
+### DEC-212.1 — New story US-3.21 "Physics in Play mode and built games" in Increment 1
+- **Date:** 2026-12-09
+- **Status:** Accepted (carried by PR #212, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (StaringLight) chose a story change; the agent chose a new story over US-3.4, for review   **Recorded by:** claude-code/opus-5.5/physics-play-story
+- **Human's words:** "Either add this to US-3.4 or add it as US-3.5."
+- **Context:** a Rigidbody check in the Editor found that Play mode and the built game never create the Box2D adapter or run PhysicsSyncIn, the physics step and PhysicsSyncOut, so the merged engine-side physics (US-3.1, US-3.2) never runs in the Editor: a dynamic Rigidbody with a collider and a Velocity does not move or collide. srs.fr.1.12 (US-1.3) already names the three physics tick phases, but no requirement says that the Play mode and built-game hosts create the physics world, step it and drop it on Stop.
+- **Decision:**
+  1. A new story is added at the end of EP-03 (`docs/requirements/changes/212.md`), 3 SP, milestone Increment 1, issue created by the story sync after the merge. It gets the id **US-3.21**, not US-3.5: US-3.5 is "Motion write timing", and new stories go at the end of their epic (DEC-195.2).
+  2. Requirements RC-212.1 to RC-212.5: Play mode creates the physics world from the project's Physics settings or their defaults; each tick (and Step) runs sync-in, step and sync-out, and nothing steps while paused; Stop destroys the world before the snapshot restore; a built game does the same and releases it on close; acceptance: a dynamic box moving by Velocity stops at a static box and is back at its Edit position after Stop.
+  3. Not US-3.4: US-3.4 (#56, open, Zeynep Ertürk, 5 SP) is about who owns position and velocity (srs.fr.3.18 to 3.26); the hosts that run physics are Play mode (US-17.2) and build (US-28.x) work, so adding it there would grow an in-progress story with work outside its subject.
+  4. Not pulled in (overlaps, left in their stories): srs.fr.3.63 (US-3.20, later: sync-in and sync-out as declared systems shown in the Semantic Graph); srs.fr.27.6 and 27.8 (US-27.2, later: the Physics tab that edits gravity and sub-steps); srs.fr.7.1 (EP-07, headless runs also run physics); srs.fr.3.24 layer filtering (US-3.4). US-3.21 only needs the three phases to run in Play mode and the built game.
+- **Rationale:** the gap is small and separate from ownership rules, so its own story keeps US-3.4's scope and points, and gives the board a card someone can pick up for the prototype.
+- **Consequences:** Increment 1 grows by 3 SP. The story has no assignee yet; physics is Zeynep Ertürk's area, while Play mode and build were built by Işık Dönger. A script that moves a body by writing Position still teleports it, without collision, as srs.fr.3.22 states; moving by Velocity or forces is what collides.
+- **Docs updated:** `docs/requirements/changes/212.md`, this entry, the index, the handoff.
+- **Course documents affected (for humans):** SRS A EP-03 gains US-3.21 at the next docs sync; Section 10 counts (stories, SP) change.
+- **Supersedes / Related:** DEC-195.2 (story change files), DEC-85.1 (Play mode), DEC-153.1; srs.fr.1.12, 17.9, 17.14, 17.25, 28.9, 28.14, 3.63.
