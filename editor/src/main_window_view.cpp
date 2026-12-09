@@ -165,6 +165,12 @@ void MainWindowView::draw() {
     if (gameView_ != nullptr && !isPlaying()) {
         gameView_->playStopped();
     }
+    // srs.fr.14.43, 14.44: F11 switches fullscreen in Edit and Play mode, also while a text field
+    // has focus, a dialog is open or the Game view captures the keyboard. It is a window key, not
+    // a shortcut on the scene, and no engine::Key, so it never reaches the game.
+    if (toggleFullscreen_ && ImGui::IsKeyPressed(ImGuiKey_F11, false)) {
+        toggleFullscreen_();
+    }
     for (const Menu& menu : menus_) {
         runShortcuts(menu.entries);
     }
@@ -187,6 +193,7 @@ void MainWindowView::draw() {
     drawPanels();
     openRequestedProjectSettings();
     drawProjectSettings();
+    drawPreferences();
     if (build_ != nullptr) {
         build_->poll();
     }
@@ -196,6 +203,7 @@ void MainWindowView::draw() {
     drawUnsavedChangesDialog();
     drawToasts();
     drawPlayTint();
+    applyPreferences();
     if (frameIndex_ < 2) {
         ++frameIndex_;
     }
@@ -985,18 +993,32 @@ void MainWindowView::drawToolbar() {
             ImGui::SameLine(0.0F, 2.0F);
         }
         groupGap();
-        ImGui::PushFont(themeFonts().mono, 0.0F);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(themeColor::mutedText), "%s", tickText);
-        ImGui::PopFont();
-
-        // Right: AI Assistant and the layout menu.
+        // Right: AI Assistant and the layout menu. Measured first, so the tick counter ends in
+        // "..." instead of running under them when a large UI scale leaves too little room.
         const std::string layoutLabel = std::string("Layout: Default ") + ICON_FA_CARET_DOWN;
         const float rightWidth =
             ImGui::CalcTextSize((std::string(icons.at(aiButton)) + " AI Assistant").c_str()).x +
             ImGui::CalcTextSize(layoutLabel.c_str()).x + 4.0F * style.FramePadding.x +
             style.ItemSpacing.x;
-        ImGui::SameLine(ImGui::GetWindowWidth() - rightWidth - style.WindowPadding.x);
+        const float rightX = ImGui::GetWindowWidth() - rightWidth - style.WindowPadding.x;
+
+        ImGui::PushFont(themeFonts().mono, 0.0F);
+        ImGui::AlignTextToFramePadding();
+        const float tickRoom = rightX - style.ItemSpacing.x - ImGui::GetCursorPosX();
+        ImGui::PushStyleColor(ImGuiCol_Text, themeColor::mutedText);
+        if (ImGui::CalcTextSize(tickText).x <= tickRoom) {
+            ImGui::TextUnformatted(tickText);
+        } else if (tickRoom > 0.0F) {
+            const ImVec2 min = ImGui::GetCursorScreenPos();
+            const ImVec2 max(min.x + tickRoom, min.y + ImGui::GetTextLineHeight());
+            ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), min, max, max.x, tickText,
+                                      nullptr, nullptr);
+            ImGui::Dummy(ImVec2(tickRoom, ImGui::GetTextLineHeight()));
+        }
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+
+        ImGui::SameLine(rightX);
         button(aiButton);
         ImGui::SameLine();
         ImGui::BeginDisabled();
@@ -1181,20 +1203,20 @@ void MainWindowView::drawPanels() {
                 } else {
                     drawGameViewPanel();
                 }
-            } else if (panel == Panel::Inspector && !isPlaying() && scenes_ != nullptr &&
-                       scenes_->hasScene()) {
-                drawSelectionSummary();
-            } else if (panel == Panel::Inspector && isPlaying()) {
-                // srs.fr.17.18.
-                ImGui::PushStyleColor(ImGuiCol_ChildBg, themeColor::playModeBar);
-                ImGui::PushStyleColor(ImGuiCol_Text, 0xFF000000);
-                if (ImGui::BeginChild("##PlayModeBar", ImVec2(0.0F, ImGui::GetFrameHeight()),
-                                      ImGuiChildFlags_None)) {
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted(" Changes in Play mode are not saved");
+            } else if (panel == Panel::Inspector && scenes_ != nullptr && scenes_->hasScene()) {
+                if (isPlaying()) {
+                    // srs.fr.17.18.
+                    ImGui::PushStyleColor(ImGuiCol_ChildBg, themeColor::playModeBar);
+                    ImGui::PushStyleColor(ImGuiCol_Text, 0xFF000000);
+                    if (ImGui::BeginChild("##PlayModeBar", ImVec2(0.0F, ImGui::GetFrameHeight()),
+                                          ImGuiChildFlags_None)) {
+                        ImGui::AlignTextToFramePadding();
+                        ImGui::TextUnformatted(" Changes in Play mode are not saved");
+                    }
+                    ImGui::EndChild();
+                    ImGui::PopStyleColor(2);
                 }
-                ImGui::EndChild();
-                ImGui::PopStyleColor(2);
+                drawInspectorPanel();
             } else {
                 ImGui::TextDisabled("%s", session_.isProjectOpen() ? "" : "No project open");
             }
@@ -1512,25 +1534,6 @@ void MainWindowView::selectChildren(engine::EntityId id) {
     }
     selection_->selectEntities(std::move(ids));
     hierarchy_.reveal(world, world.get<engine::HierarchyComponent>(*e).firstChild);
-}
-
-void MainWindowView::drawSelectionSummary() {
-    if (selection_ == nullptr || selection_->selectedEntities().empty()) {
-        return;
-    }
-    const engine::World& world = scenes_->world();
-    const std::vector<engine::EntityId>& ids = selection_->selectedEntities();
-    ImGui::TextDisabled("%zu selected", ids.size());
-    for (const engine::EntityId id : ids) {
-        const std::optional<engine::Entity> e = world.find(id);
-        if (!e) {
-            continue;
-        }
-        const std::string_view name = world.get<engine::NameComponent>(*e).name.view();
-        const bool primary = selection_->selectedEntity() == id;
-        ImGui::Text("%s%.*s  (ID %llu)", primary ? "> " : "  ", static_cast<int>(name.size()),
-                    name.data(), static_cast<unsigned long long>(id));
-    }
 }
 
 void MainWindowView::drawSceneViewPanel() {
@@ -1968,6 +1971,117 @@ void MainWindowView::drawConsolePanel() {
         ImGui::TextDisabled("Stack trace");
         ImGui::TextUnformatted(selected->stackTrace->c_str());
     }
+}
+
+void MainWindowView::drawPreferences() {
+    if (!preferencesOpen_ || preferences_ == nullptr) {
+        return;
+    }
+    const double now = ImGui::GetTime();
+    const float em = ImGui::GetFontSize();
+    // The width follows the UI scale; a height of 0 fits the contents.
+    ImGui::SetNextWindowSize(ImVec2(em * 36.0F, 0.0F), ImGuiCond_Always);
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
+    constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking |
+                                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize;
+    if (!ImGui::Begin("Preferences", &preferencesOpen_, flags)) {
+        ImGui::End();
+        return;
+    }
+    // srs.fr.35.18: Esc closes Preferences without a prompt; changes stay applied.
+    if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        preferencesOpen_ = false;
+    }
+
+    const EditorPreferences& current = preferences_->preferences();
+    const float labelWidth = em * 11.0F;
+
+    ImGui::PushFont(themeFonts().semiBold, 0.0F);
+    ImGui::TextUnformatted("Appearance");
+    ImGui::PopFont();
+    ImGui::Spacing();
+
+    // srs.fr.27.31: the four UI scale values, as one row of buttons.
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("UI scale (font size)");
+    ImGui::SameLine(labelWidth);
+    for (const int preset : uiScalePresetsPercent) {
+        const bool selected = preset == current.uiScalePercent;
+        if (selected) {
+            ImGui::PushStyleColor(ImGuiCol_Button, themeColor::accent);
+        }
+        const std::string label = std::to_string(preset) + " %##UiScale";
+        if (ImGui::Button(label.c_str(), ImVec2(em * 4.0F, 0.0F))) {
+            preferences_->setUiScalePercent(preset, now);
+        }
+        if (selected) {
+            ImGui::PopStyleColor();
+        }
+        ImGui::SameLine();
+    }
+    ImGui::NewLine();
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Auto-scale with window");
+    ImGui::SameLine(labelWidth);
+    bool autoScale = current.autoScaleWithWindow;
+    if (ImGui::Checkbox("##AutoScale", &autoScale)) {
+        preferences_->setAutoScaleWithWindow(autoScale, now);
+    }
+    const float logicalHeight = ImGui::GetIO().DisplaySize.y / themeDisplayScale();
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetColorU32(ImGuiCol_TextDisabled));
+    ImGui::TextWrapped("Text and controls grow a little as the main window gets taller, up to "
+                       "%d %% of the UI scale. Now drawn at %d %%.",
+                       static_cast<int>(windowScaleMax * 100.0F + 0.5F),
+                       static_cast<int>(uiScaleFor(current, logicalHeight) * 100.0F + 0.5F));
+    ImGui::PopStyleColor();
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    if (ImGui::Button("Reset to Defaults")) {
+        preferences_->resetToDefaults(now);
+    }
+    ImGui::SameLine();
+    const char* hint = "Changes apply at once";
+    const float closeWidth =
+        ImGui::CalcTextSize("Close").x + ImGui::GetStyle().FramePadding.x * 2.0F;
+    const float hintWidth = ImGui::CalcTextSize(hint).x;
+    const float rightGroup = hintWidth + ImGui::GetStyle().ItemSpacing.x + closeWidth;
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
+                         std::max(0.0F, ImGui::GetContentRegionAvail().x - rightGroup));
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("%s", hint);
+    ImGui::SameLine();
+    ImGui::PushStyleColor(ImGuiCol_Button, themeColor::accent);
+    if (ImGui::Button("Close")) {
+        preferencesOpen_ = false;
+    }
+    ImGui::PopStyleColor();
+    if (!preferences_->lastError().empty()) {
+        ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "%s",
+                           preferences_->lastError().c_str());
+    }
+    ImGui::End();
+}
+
+void MainWindowView::applyPreferences() {
+    if (preferences_ == nullptr) {
+        return;
+    }
+    const double now = ImGui::GetTime();
+    if (windowState_) {
+        if (const std::optional<engine::WindowState> state = windowState_()) {
+            preferences_->observeWindow(*state, now);
+        }
+    }
+    (void)preferences_->saveIfDue(now);
+    // DEC-201.3: the window's height in pixels at 100 % display scaling decides how much the
+    // text grows. The new size is used from the next frame on.
+    const float logicalHeight = ImGui::GetIO().DisplaySize.y / themeDisplayScale();
+    setThemeScale(uiScaleFor(preferences_->preferences(), logicalHeight));
 }
 
 void MainWindowView::drawProjectSettings() {

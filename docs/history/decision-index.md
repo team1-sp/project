@@ -136,11 +136,19 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-197.2 | US-2.7 (project-script component and system types) joins Increment 1; demo script moves an entity | Accepted | 2026-12-02 |
 | DEC-205.1 | SonarQube Cloud automatic analysis (free plan) as a non-blocking quality report | Accepted | 2026-12-03 |
 | DEC-205.2 | check_includes.py fails when engine/ includes an Editor or AI Assistant header (R-1) | Accepted | 2026-12-03 |
+| DEC-201.1 | Editor main window resizable (min 960 × 540); F11 uses raylib borderless windowed, maximized state restored | Accepted | 2026-12-08 |
+| DEC-201.2 | F11 is an Editor window key: acts in dialogs, text fields and Game view capture; never reaches the game | Accepted | 2026-12-08 |
+| DEC-201.3 | UI grows with window height (×1 to ×1.3, 0.05 steps) via FontScaleMain and dynamic fonts; sizes rescaled | Accepted | 2026-12-08 |
+| DEC-201.4 | Main window reopens at saved size, position and maximized state, fitted onto a monitor; never fullscreen | Accepted | 2026-12-08 |
+| DEC-201.5 | Edit ▸ Preferences: UI scale and auto-scale, per-user editor-settings.json; rest of US-27.7 later | Accepted | 2026-12-08 |
+| DEC-201.6 | srs.fr.27.31 (UI scale) moves from US-27.7 into US-14.7, built in PR #207 | Accepted | 2026-12-08 |
+| DEC-201.7 | All requirements PR #207 builds in full move to US-14.7: srs.fr.16.18, 27.29, 27.31, RC-201.1; points to revisit | Accepted | 2026-12-08 |
 | DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 | DEC-111.1 | US-28.3: aegis-build.json manifest; replace only listed files; else fail | Accepted | 2026-12-01 |
 | DEC-112.1 | US-28.4: back up to Temp/Build/Backup; failed copy puts it back; else incomplete | Accepted | 2026-12-01 |
 | DEC-91.1 | US-19.1: Hand-tool pan is a model input; the toolbar sets it with US-17.1 | Accepted | 2026-12-09 |
 | DEC-91.2 | US-19.1: window-free SceneViewModel, SceneViewRenderer, zoom 10–1000 % ×1.2 per notch, grid thins out | Accepted | 2026-12-09 |
+| DEC-98.1 | US-22.1: tags and layers in aegis.project (Player after Obstacle); Inspector header, plain component foldouts | Accepted | 2026-12-09 |
 
 ## Archived
 

@@ -51,6 +51,8 @@ public:
     [[nodiscard]] bool canDiagnoseLastRun() const override { return runAvailable; }
     void diagnoseLastRun() override { calls.push_back("diagnose run"); }
     void openAiPrivacySettings() override { calls.push_back("open AI settings"); }
+    [[nodiscard]] bool canOpenPreferences() const override { return preferencesAvailable; }
+    void openPreferences() override { calls.push_back("open preferences"); }
 
     std::vector<std::string> calls;
     std::vector<std::string> recent;
@@ -60,6 +62,7 @@ public:
     bool selectionAvailable = false;
     bool runAvailable = false;
     bool assistantOpen = false;
+    bool preferencesAvailable = false;
 };
 
 const Menu& menuTitled(const std::vector<Menu>& menus, const char* title) {
@@ -192,6 +195,25 @@ TEST(MainMenuTest, ProjectAndAiSettingsUseTheSameAvailableAction) {
     projectSettings.run();
     aiSettings.run();
     EXPECT_EQ(actions.calls, (std::vector<std::string>{"open AI settings", "open AI settings"}));
+}
+
+// srs.fr.16.18, DEC-201.5: Edit > Preferences... on Ctrl+, opens Preferences once the Editor
+// keeps them.
+TEST(MainMenuTest, Preferences_OnCtrlCommaFollowsItsAction) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const editor::Command& preferences =
+        entryLabelled(menuTitled(menus, "Edit").entries, "Preferences...").command;
+
+    EXPECT_FALSE(preferences.isEnabled());
+    ASSERT_TRUE(preferences.shortcut.has_value());
+    EXPECT_EQ(preferences.shortcut->key, Key::Comma);
+    EXPECT_TRUE(preferences.shortcut->ctrl);
+
+    actions.preferencesAvailable = true;
+    ASSERT_TRUE(preferences.isEnabled());
+    preferences.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"open preferences"}));
 }
 
 // srs.fr.14.22, 14.23: Window > General lists the panels in order, on Ctrl+1 to Ctrl+6.

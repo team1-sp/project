@@ -12,6 +12,7 @@ add_library(editor_core STATIC
     src/build_settings.cpp
     src/command.cpp
     src/console_model.cpp
+    src/editor_preferences.cpp
     src/editor_session.cpp
     src/editor_types.cpp
     src/entity_creation.cpp
@@ -21,6 +22,7 @@ add_library(editor_core STATIC
     src/build_output.cpp
     src/game_build.cpp
     src/hierarchy_panel.cpp
+    src/inspector.cpp
     src/main_menu.cpp
     src/play_mode.cpp
     src/process_launcher.cpp
@@ -51,8 +53,17 @@ engine_set_warnings(editor_core)
 # so it is built only when raylib is on, like sandbox/ (R-4, R-6). It draws with Dear ImGui
 # (DEC-063) and reaches raylib only through engine::rendering_raylib.
 if(ENGINE_WITH_RAYLIB)
+    # The Editor's Dear ImGui style and its UI scale (DEC-201.3). It needs Dear ImGui but no
+    # window, so the tests check it in every preset that has Dear ImGui.
+    add_library(editor_ui_style STATIC src/ui_style.cpp)
+    add_library(editor::ui_style ALIAS editor_ui_style)
+    target_include_directories(editor_ui_style PUBLIC src/ui_style)
+    target_link_libraries(editor_ui_style PUBLIC imgui)
+    engine_set_warnings(editor_ui_style)
+
     add_executable(editor
         src/assistant_chat_panel.cpp
+        src/inspector_panel.cpp
         src/main.cpp
         src/main_window_view.cpp
         src/scene_file_dialogs.cpp
@@ -60,6 +71,7 @@ if(ENGINE_WITH_RAYLIB)
     )
     target_link_libraries(editor PRIVATE
         editor::core
+        editor::ui_style
         engine::core
         engine::rendering_raylib
         imgui

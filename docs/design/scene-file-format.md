@@ -58,7 +58,7 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 | entity | `id` | The entity ID, 1 to 2^32 − 1 (the Editor range). |
 | entity | `name` | At most 64 bytes of UTF-8. A longer name is cut when it is loaded, with a warning. |
 | entity | `enabled` | The entity enabled flag (srs.fr.2.5). |
-| entity | `tag` | The index of the tag in the project's tag list; Phase 1: 0 Untagged, 1 Obstacle (DEC-042). |
+| entity | `tag` | The index of the tag in the project's tag list; a new project: 0 Untagged, 1 Obstacle, 2 Player (DEC-042, DEC-98.1). |
 | entity | `layer` | 0 to 31; 0 is Default (srs.fr.2.55). |
 | entity | `parent` | The parent's ID, which must be an entity of the same file, or 0 for a root. |
 | entity | `components` | The entity's components, in registration order of their types, then the kept components of unregistered types. |

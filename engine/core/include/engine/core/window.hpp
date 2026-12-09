@@ -2,10 +2,12 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 
 #include "engine/core/keys.hpp"
+#include "engine/core/window_placement.hpp"
 
 namespace engine {
 
@@ -27,6 +29,27 @@ struct WindowConfig {
     // Pressing Escape asks to close the window, as the close button does. The Editor turns this
     // off: Escape has other uses there (srs.fr.14.3).
     bool escapeClosesWindow = true;
+    // The user can change the window's size: the title bar's Maximize button, a double-click on
+    // the title bar and dragging the edges work (srs.fr.14.42). Off for a game's window.
+    bool resizable = false;
+    // The smallest size the user can drag a resizable window to; 0 means no limit.
+    int minWidthPixels = 0;
+    int minHeightPixels = 0;
+    // Where a resizable window opens, in place of widthPixels x heightPixels centred on the
+    // primary monitor: the Editor reopens where it was closed (DEC-201.4). The window moves it
+    // onto a monitor first (fitOnMonitors), so it never opens out of reach.
+    std::optional<WindowPlacement> placement;
+};
+
+// What the window looks like at the moment (DEC-201.4). `current` is its rectangle now, also
+// while it is maximized or fullscreen.
+struct WindowState {
+    WindowRect current;
+    bool maximized = false;
+    bool minimized = false;
+    // Borderless fullscreen (srs.fr.14.43). `maximized` then says whether the window returns to
+    // the maximized state when fullscreen ends.
+    bool fullscreen = false;
 };
 
 // The application window of windowed mode (srs.fr.1.7). engine/core knows only this interface;
@@ -57,6 +80,12 @@ public:
     virtual void presentFrame() = 0;
     // Changes the title shown in the window's title bar (srs.fr.14.2).
     virtual void setTitle(const std::string& title) = 0;
+    // Switches between borderless fullscreen on the monitor the window is on and the windowed or
+    // maximized state the window had before (srs.fr.14.43). Returns false, changing nothing, when
+    // the window cannot do it.
+    virtual bool toggleBorderlessFullscreen() { return false; }
+    // The window's size, position and state now; nullopt when the window cannot tell.
+    [[nodiscard]] virtual std::optional<WindowState> state() const { return std::nullopt; }
 };
 
 // Opens a window, or returns nullptr when it cannot be created. Application calls it once in

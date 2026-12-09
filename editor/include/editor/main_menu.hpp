@@ -78,6 +78,9 @@ public:
     virtual void diagnoseLastRun() = 0;
     // Opens Project Settings at AI and Privacy, with project-backed controls when available.
     virtual void openAiPrivacySettings() = 0;
+    // Edit > Preferences... (srs.fr.16.18): the Editor's per-user preferences (DEC-201.5).
+    [[nodiscard]] virtual bool canOpenPreferences() const { return false; }
+    virtual void openPreferences() {}
 };
 
 // One line of a menu: a command, or a submenu of further entries.

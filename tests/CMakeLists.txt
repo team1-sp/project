@@ -6,6 +6,7 @@ add_executable(engine_tests
     unit/core/application_test.cpp
     unit/core/fixed_timestep_test.cpp
     unit/core/frame_clock_test.cpp
+    unit/core/fullscreen_switch_test.cpp
     unit/core/input_actions_test.cpp
     unit/core/input_map_test.cpp
     unit/core/input_recording_test.cpp
@@ -13,6 +14,7 @@ add_executable(engine_tests
     unit/core/run_options_test.cpp
     unit/core/tick_phase_test.cpp
     unit/core/version_test.cpp
+    unit/core/window_placement_test.cpp
     unit/ecs/command_buffer_components_test.cpp
     unit/ecs/command_buffer_test.cpp
     unit/ecs/component_pool_test.cpp
@@ -47,10 +49,12 @@ add_executable(engine_tests
     unit/editor/build_job_test.cpp
     unit/editor/build_output_test.cpp
     unit/editor/build_settings_test.cpp
+    unit/editor/editor_preferences_test.cpp
     unit/editor/entity_creation_test.cpp
     unit/editor/game_build_test.cpp
     unit/editor/game_view_test.cpp
     unit/editor/hierarchy_panel_test.cpp
+    unit/editor/inspector_test.cpp
     unit/editor/main_menu_test.cpp
     unit/editor/project_paths_test.cpp
     unit/editor/scene_view_test.cpp
@@ -107,6 +111,12 @@ if(TARGET sandbox_falling_box)
         unit/sandbox/world_to_screen_test.cpp
     )
     target_link_libraries(engine_tests PRIVATE sandbox_falling_box)
+endif()
+# The Editor's UI style and its scaling (DEC-201.3) need Dear ImGui but no window; the library
+# only exists when raylib is on, because the headless preset does not fetch Dear ImGui.
+if(TARGET editor_ui_style)
+    target_sources(engine_tests PRIVATE unit/editor/ui_style_test.cpp)
+    target_link_libraries(engine_tests PRIVATE editor::ui_style)
 endif()
 gtest_discover_tests(engine_tests)
 

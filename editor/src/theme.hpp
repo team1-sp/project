@@ -17,6 +17,13 @@ struct ThemeFonts {
 // frame; `uiScale` multiplies fonts and sizes for high-DPI displays.
 void applyTheme(float uiScale);
 
+// Draws text and controls `scale` times the design's size on top of the display's scaling
+// (Preferences' UI scale and the main window's size, DEC-201.3). Call it outside a frame or after
+// the frame's last widget; the next frame uses it.
+void setThemeScale(float scale);
+// The display's scale factor given to applyTheme(); 1 before.
+[[nodiscard]] float themeDisplayScale();
+
 [[nodiscard]] const ThemeFonts& themeFonts();
 
 // Colours of the design that widgets use directly, as 0xAABBGGRR values for ImDrawList and

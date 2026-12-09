@@ -1,5 +1,6 @@
 #include "editor/project_paths.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -31,6 +32,51 @@ std::string ensureFolder(const std::filesystem::path& folder) {
         return "cannot create " + folder.string() + ": " + reasonOf(error);
     }
     return {};
+}
+
+char lowerAscii(char c) {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
+
+bool sameIgnoringCase(std::string_view a, std::string_view b) {
+    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+               return lowerAscii(x) == lowerAscii(y);
+           });
+}
+
+// A list of strings that starts with Untagged, or the new-project list: entities hold indexes,
+// so a damaged list is not repaired entry by entry (srs.fr.2.81).
+std::vector<std::string> tagsFromJson(const nlohmann::json& json) {
+    const TagsAndLayers defaults;
+    if (!json.is_array() || json.empty()) {
+        return defaults.tags;
+    }
+    std::vector<std::string> tags;
+    for (const nlohmann::json& tag : json) {
+        if (!tag.is_string()) {
+            return defaults.tags;
+        }
+        tags.push_back(tag.get<std::string>());
+    }
+    if (tags.front() != defaults.tags.front()) {
+        return defaults.tags;
+    }
+    return tags;
+}
+
+// Up to 32 names; anything that is not a string leaves its slot unnamed. Slot 0 is always
+// Default, which cannot be renamed (srs.fr.2.81).
+std::array<std::string, TagsAndLayers::layerCount> layersFromJson(const nlohmann::json& json) {
+    std::array<std::string, TagsAndLayers::layerCount> layers = TagsAndLayers{}.layers;
+    if (!json.is_array()) {
+        return layers;
+    }
+    for (std::size_t slot = 1; slot < layers.size() && slot < json.size(); ++slot) {
+        if (json[slot].is_string()) {
+            layers.at(slot) = json[slot].get<std::string>();
+        }
+    }
+    return layers;
 }
 
 } // namespace
@@ -138,6 +184,12 @@ ProjectMetadataResult readProjectMetadata(const std::filesystem::path& file) {
     if (json.contains("rendering")) {
         result.metadata.rendering = engine::game::renderingFromJson(json["rendering"]);
     }
+    if (json.contains("tags")) {
+        result.metadata.tagsAndLayers.tags = tagsFromJson(json["tags"]);
+    }
+    if (json.contains("layers")) {
+        result.metadata.tagsAndLayers.layers = layersFromJson(json["layers"]);
+    }
     return result;
 }
 
@@ -160,7 +212,45 @@ std::string writeProjectMetadata(const std::filesystem::path& file,
     json["name"] = metadata.name;
     json["editorIdWatermark"] = static_cast<std::uint64_t>(metadata.editorIdWatermark);
     json["rendering"] = engine::game::renderingToJson(metadata.rendering);
+    json["tags"] = metadata.tagsAndLayers.tags;
+    json["layers"] = metadata.tagsAndLayers.layers;
     return writeFileAtomically(file, json.dump(2) + "\n");
+}
+
+std::string tagNameProblem(const TagsAndLayers& labels, std::string_view name) {
+    if (name.empty()) {
+        return "Enter a tag name";
+    }
+    if (name.size() > TagsAndLayers::maxNameBytes) {
+        return "A tag name can have at most 64 bytes";
+    }
+    if (name.front() == ' ' || name.back() == ' ') {
+        return "A tag name cannot start or end with a space";
+    }
+    for (const std::string& tag : labels.tags) {
+        if (sameIgnoringCase(tag, name)) {
+            return "The tag " + tag + " already exists";
+        }
+    }
+    return {};
+}
+
+AddTagResult addProjectTag(const std::filesystem::path& projectFile, ProjectMetadata& metadata,
+                           std::string_view name) {
+    AddTagResult result;
+    result.error = tagNameProblem(metadata.tagsAndLayers, name);
+    if (!result.error.empty()) {
+        return result;
+    }
+    ProjectMetadata updated = metadata;
+    updated.tagsAndLayers.tags.emplace_back(name);
+    result.error = writeProjectMetadata(projectFile, updated);
+    if (!result.error.empty()) {
+        return result;
+    }
+    metadata = std::move(updated);
+    result.tag = engine::TagId{static_cast<std::uint32_t>(metadata.tagsAndLayers.tags.size() - 1)};
+    return result;
 }
 
 std::string makeProjectId() {
