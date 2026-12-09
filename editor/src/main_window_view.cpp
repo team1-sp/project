@@ -1201,20 +1201,20 @@ void MainWindowView::drawPanels() {
                 } else {
                     drawGameViewPanel();
                 }
-            } else if (panel == Panel::Inspector && !isPlaying() && scenes_ != nullptr &&
-                       scenes_->hasScene()) {
-                drawSelectionSummary();
-            } else if (panel == Panel::Inspector && isPlaying()) {
-                // srs.fr.17.18.
-                ImGui::PushStyleColor(ImGuiCol_ChildBg, themeColor::playModeBar);
-                ImGui::PushStyleColor(ImGuiCol_Text, 0xFF000000);
-                if (ImGui::BeginChild("##PlayModeBar", ImVec2(0.0F, ImGui::GetFrameHeight()),
-                                      ImGuiChildFlags_None)) {
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted(" Changes in Play mode are not saved");
+            } else if (panel == Panel::Inspector && scenes_ != nullptr && scenes_->hasScene()) {
+                if (isPlaying()) {
+                    // srs.fr.17.18.
+                    ImGui::PushStyleColor(ImGuiCol_ChildBg, themeColor::playModeBar);
+                    ImGui::PushStyleColor(ImGuiCol_Text, 0xFF000000);
+                    if (ImGui::BeginChild("##PlayModeBar", ImVec2(0.0F, ImGui::GetFrameHeight()),
+                                          ImGuiChildFlags_None)) {
+                        ImGui::AlignTextToFramePadding();
+                        ImGui::TextUnformatted(" Changes in Play mode are not saved");
+                    }
+                    ImGui::EndChild();
+                    ImGui::PopStyleColor(2);
                 }
-                ImGui::EndChild();
-                ImGui::PopStyleColor(2);
+                drawInspectorPanel();
             } else {
                 ImGui::TextDisabled("%s", session_.isProjectOpen() ? "" : "No project open");
             }
@@ -1532,25 +1532,6 @@ void MainWindowView::selectChildren(engine::EntityId id) {
     }
     selection_->selectEntities(std::move(ids));
     hierarchy_.reveal(world, world.get<engine::HierarchyComponent>(*e).firstChild);
-}
-
-void MainWindowView::drawSelectionSummary() {
-    if (selection_ == nullptr || selection_->selectedEntities().empty()) {
-        return;
-    }
-    const engine::World& world = scenes_->world();
-    const std::vector<engine::EntityId>& ids = selection_->selectedEntities();
-    ImGui::TextDisabled("%zu selected", ids.size());
-    for (const engine::EntityId id : ids) {
-        const std::optional<engine::Entity> e = world.find(id);
-        if (!e) {
-            continue;
-        }
-        const std::string_view name = world.get<engine::NameComponent>(*e).name.view();
-        const bool primary = selection_->selectedEntity() == id;
-        ImGui::Text("%s%.*s  (ID %llu)", primary ? "> " : "  ", static_cast<int>(name.size()),
-                    name.data(), static_cast<unsigned long long>(id));
-    }
 }
 
 void MainWindowView::drawSceneViewSummary() {

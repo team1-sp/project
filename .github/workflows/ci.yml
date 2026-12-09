@@ -94,7 +94,7 @@ jobs:
       - name: Branch name and linked issue
         run: python3 tools/check_pr.py
       - name: Conventional Commit PR title
-        uses: amannn/action-semantic-pull-request@c5e23b7e584519ee15caa684cf60d056aa9f035f # v6.1.3
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -212,7 +212,10 @@ jobs:
             Windows)
               curl -sSfL -o "$RUNNER_TEMP/ccache.zip" "$CCACHE_WINDOWS_ZIP"
               echo "$CCACHE_WINDOWS_SHA256  $RUNNER_TEMP/ccache.zip" | sha256sum -c -
-              unzip -q -j "$RUNNER_TEMP/ccache.zip" '*/ccache.exe' -d "$RUNNER_TEMP/ccache"
+              # Git Bash has no unzip; Windows' own tar.exe (bsdtar) reads zip files.
+              mkdir -p "$RUNNER_TEMP/ccache-zip" "$RUNNER_TEMP/ccache"
+              /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP/ccache.zip" -C "$RUNNER_TEMP/ccache-zip"
+              cp "$RUNNER_TEMP"/ccache-zip/*/ccache.exe "$RUNNER_TEMP/ccache/ccache.exe"
               cp "$RUNNER_TEMP/ccache/ccache.exe" "$RUNNER_TEMP/ccache/cl.exe"
               cygpath -w "$RUNNER_TEMP/ccache" >> "$GITHUB_PATH"
               echo "CCACHE_TOOL_DIR=$(cygpath -w "$RUNNER_TEMP/ccache")" >> "$GITHUB_ENV"

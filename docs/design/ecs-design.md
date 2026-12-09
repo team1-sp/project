@@ -102,7 +102,7 @@ Events are **pushed**, not read later in the tick. A system or the PhysicsSyncOu
 
 - **Fixed step:** systems read `ctx.fixedDeltaSeconds()` (1/60 s, R-5). Nothing reads wall-clock time.
 - **Randomness:** one gameplay generator, PCG32 seeded with the run's seed (srs.fr.7.5). Systems reach it with `ctx.random()` and must declare `usesRandom()`. Draws happen in system run order, so the same seed gives the same sequence.
-- **`AssetId`:** 64-bit FNV-1a of the asset name (as for `TypeId`); the registry keeps the name so telemetry and the schema show it. **`TagId`:** index into the project's tag list; Phase 1 list: `Untagged`, `Obstacle`.
+- **`AssetId`:** 64-bit FNV-1a of the asset name (as for `TypeId`); the registry keeps the name so telemetry and the schema show it. **`TagId`:** index into the project's tag list, kept in `aegis.project`; a new project's list: `Untagged`, `Obstacle`, `Player` (DEC-98.1).
 - **Errors:** precondition and access violations throw `engine::RunError` with the message, tick, system and `EntityId`. Only the game loop catches it: it logs the message and tick, goes to Error Pause in the Editor, and exits with a non-zero code headless (srs.fr.1.11). These checks are on in every build. Recoverable problems (a skipped command at playback) are logged warnings. Exceptions never cross the Physics Adapter boundary.
 
 ## 7. Scenes and the World (DEC-042)
