@@ -21,13 +21,13 @@ story issue that no row names is closed as "not planned" with a comment: its sto
 Closed issues are never reopened, and Projects board fields (status, sprint, assignee) are never
 touched.
 
-Blocked-by links come from docs/requirements/dependencies.md (DEC-213.2): for each row it adds the
+Blocked-by links come from docs/requirements/dependencies.md (DEC-214.2): for each row it adds the
 missing GitHub issue dependency "blocked by" between the story issues, through the REST issue
 dependencies API (closed story issues are left alone). It never removes a link; a link on GitHub that the file does not list is
 reported. A story without an issue number is skipped; issues that this run creates are linked in
 the same run, after they exist. Every write is followed by a pause of about 1.2 s
 (SYNC_WRITE_PAUSE), and a 403 or 429 rate-limit answer is retried after its Retry-After or
-X-RateLimit-Reset time, or with a growing backoff (DEC-213.3).
+X-RateLimit-Reset time, or with a growing backoff (DEC-214.3).
 
 Without --apply (or with --check) it only lists the differences and exits 1 when there are any.
 The `Story sync` workflow runs --apply after every push to main that changes docs/requirements/,
@@ -441,7 +441,7 @@ def blockers_on_github(repo, issue):
 
 
 def link(repo, deps, stories, issues):
-    """Plan the missing blocked-by links of dependencies.md (DEC-213.2). Never removes one.
+    """Plan the missing blocked-by links of dependencies.md (DEC-214.2). Never removes one.
 
     Returns (plan, waiting): waiting counts the links whose story or blocker has no issue number
     yet ("new" ones are created by --apply before the links are made; "—" ones are later stories).

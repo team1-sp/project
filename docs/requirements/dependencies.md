@@ -1,6 +1,6 @@
 # Story Dependencies
 
-Which user stories block which (DEC-213.2). This file is the source of the GitHub "blocked by" links between story issues: `tools/sync_stories.py` adds every link listed here that GitHub lacks, never removes one, and reports links on GitHub that this file does not list. A story without an issue number is skipped until its issue exists; the run that creates an issue links it in the same run.
+Which user stories block which (DEC-214.2). This file is the source of the GitHub "blocked by" links between story issues: `tools/sync_stories.py` adds every link listed here that GitHub lacks, never removes one, and reports links on GitHub that this file does not list. A story without an issue number is skipped until its issue exists; the run that creates an issue links it in the same run.
 
 A row lists the stories that must be done before the story can be built or tested: a technical or functional prerequisite, not a preferred order. Stories without blockers have no row. `tools/check_requirements.py` (CI) checks that:
 

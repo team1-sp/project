@@ -18,7 +18,7 @@ stories.md
     story heading, in the order of the epic files (DEC-195.1).
 
 dependencies.md
-    one row `| US-<n>.<k> | US-<a>.<b>, ... | <reason> |` per story with blockers (DEC-213.2): every
+    one row `| US-<n>.<k> | US-<a>.<b>, ... | <reason> |` per story with blockers (DEC-214.2): every
     id is a story, the blocked-by graph has no cycle, and no story is blocked by a story in a later
     milestone (Increment 1 < Increment 2 < Final Product < a later story with milestone `—`).
 
@@ -197,7 +197,7 @@ def milestone_rank(milestone):
 
 
 def check_dependencies(req, errors):
-    """docs/requirements/dependencies.md: known ids, no cycle, no wait for a later milestone (DEC-213.2)."""
+    """docs/requirements/dependencies.md: known ids, no cycle, no wait for a later milestone (DEC-214.2)."""
     path = req / "dependencies.md"
     rel = path.as_posix()
     if not path.exists():

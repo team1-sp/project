@@ -169,7 +169,7 @@ class StoryChanges(Repo):
 
 
 class Dependencies(Repo):
-    """docs/requirements/dependencies.md checks (DEC-213.2). US-1.1 is in Increment 1, the rest later."""
+    """docs/requirements/dependencies.md checks (DEC-214.2). US-1.1 is in Increment 1, the rest later."""
 
     def deps(self, rows, milestones=None):
         index = INDEX
@@ -218,7 +218,7 @@ class Result:
 
 
 class SyncThrottle(unittest.TestCase):
-    """Pause after writes and rate-limit retries of sync_stories.gh (DEC-213.3)."""
+    """Pause after writes and rate-limit retries of sync_stories.gh (DEC-214.3)."""
 
     def setUp(self):
         self.slept, self.calls = [], []
@@ -264,7 +264,7 @@ class SyncThrottle(unittest.TestCase):
 
 
 class SyncLinks(unittest.TestCase):
-    """Blocked-by links from dependencies.md (DEC-213.2)."""
+    """Blocked-by links from dependencies.md (DEC-214.2)."""
 
     def setUp(self):
         self.old = sync.gh, sync.gh_pages
