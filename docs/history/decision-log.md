@@ -2346,3 +2346,16 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/project-scripts.md` §8, this entry, the index.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-200.1.
+
+### DEC-200.7 — Sample projects live in a separate private repository, team1-sp/samples; built games go on its Releases
+- **Date:** 2026-12-10
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-10, in the US-2.7 master thread (chose "No link, separate repos")   **Recorded by:** claude-code/opus-5.5/us-2.7
+- **Human's words:** "I was thinking creating another repository for sample project and builds for the project … samples/build and samples/aegis-projects. And samples/ be a private repository under the team-sp1 organization." and "What I wanted was to make sure there wasnt a blob in the project repo. For builds, it makes the most sense to put it on Github releases. As long as the other team members can reach the builds."
+- **Context:** PR #210 first added `samples/edge-patrol/` to this repository. The user wants sample projects and builds out of the project repository so it never collects large files.
+- **Decision:** the private repository team1-sp/samples holds `aegis-projects/<name>/` (sample projects, edge-patrol first) and an ignored `builds/` folder; built games are shared as GitHub Releases of that repository, which every team member with access can download. The repositories are not linked (no submodule) and this repository has no `samples/` folder. CI stays self-contained: `SampleScriptsTest` builds a small copy, `tests/scripting/edge-patrol-project/`.
+- **Rationale:** no binaries or sample content in this repository's history; CI never needs a second repository or its credentials.
+- **Consequences:** a hand test clones team1-sp/samples next to this repository. The CI copy and the sample can drift; the test copy only has to keep the test meaningful. The user's existing local sample and build folders were not moved and can be added to team1-sp/samples later.
+- **Docs updated:** `design/project-scripts.md` §1, `guidelines/repository-structure.md`, `tests/scripting/edge-patrol-project/README.md`, this entry, the index, HND-200.2.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-200.1; replaces the `samples/` folder added earlier in PR #210.

@@ -1,7 +1,8 @@
-// The sample project script, built for real (US-2.7, DEC-200.3): the Editor's scripts build
-// generates the CMake project, builds samples/edge-patrol/Scripts against this build tree's
-// engine with the CMake and compiler that built it, loads the library and runs the EdgePatrol
-// system, which moves its entity to the right screen edge and back.
+// The edge-patrol test fixture script, built for real (US-2.7, DEC-200.3, DEC-200.7): the
+// Editor's scripts build generates the CMake project, builds
+// tests/scripting/edge-patrol-project/Scripts against this build tree's engine with the CMake and
+// compiler that built it, loads the library and runs the EdgePatrol system, which moves its
+// entity to the right screen edge and back.
 #include <chrono>
 #include <filesystem>
 #include <optional>

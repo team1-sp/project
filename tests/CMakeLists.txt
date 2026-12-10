@@ -141,14 +141,15 @@ if(TARGET editor_ui_style)
 endif()
 gtest_discover_tests(engine_tests)
 
-# The sample project script built for real with the Editor's scripts build (US-2.7). A test of
+# The edge-patrol test fixture project script built for real with the Editor's scripts build
+# (US-2.7; the hand-test sample lives in team1-sp/samples, DEC-200.7). A test of
 # its own, because it runs CMake and the compiler and takes seconds, not milliseconds.
 add_executable(sample_scripts_tests integration/sample_scripts_test.cpp)
 target_link_libraries(sample_scripts_tests PRIVATE editor::core GTest::gtest_main)
 engine_set_warnings(sample_scripts_tests)
 target_compile_definitions(sample_scripts_tests PRIVATE
     AEGIS_SCRIPT_SDK_FILE="${AEGIS_SCRIPT_SDK_DIR}/aegis-script-sdk.json"
-    AEGIS_SAMPLE_PROJECT="${PROJECT_SOURCE_DIR}/samples/edge-patrol")
+    AEGIS_SAMPLE_PROJECT="${CMAKE_CURRENT_SOURCE_DIR}/scripting/edge-patrol-project")
 gtest_discover_tests(sample_scripts_tests PROPERTIES TIMEOUT 600)
 
 # PB-011.3: a headless sandbox run must exit with code 0 and, in MSVC Debug builds, without a C

@@ -17,7 +17,7 @@ static const engine::scripting::ScriptRegistration edgePatrol{
 
 - Component, event and enum types go into the same `TypeRegistry` as the engine's standard types, with the same builders (srs.fr.2.37). `finalize()` refuses a type without a description (srs.fr.2.39) or with a taken name (srs.fr.2.40).
 - Systems are added with `SystemScheduler::addGameplay()` in a group the scripts define, so they are gameplay systems of the GameplayInput or GameplayRules phase (srs.fr.2.38, 6.1).
-- The sample `samples/edge-patrol/` has one script, `EdgePatrol.h/.cpp`: a component and a system that move an entity between the left and right screen edges.
+- The sample `aegis-projects/edge-patrol/` in the separate private repository [team1-sp/samples](https://github.com/team1-sp/samples) has one script, `EdgePatrol.h/.cpp`: a component and a system that move an entity between the left and right screen edges. Clone that repository next to this one and open the sample with `editor --project`. This repository keeps only a copy for CI, `tests/scripting/edge-patrol-project/`, which `SampleScriptsTest` builds with the real SDK, so CI never needs the samples repository (DEC-200.7).
 
 ## 2. Files in a project
 
