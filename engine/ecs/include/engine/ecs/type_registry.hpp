@@ -7,7 +7,6 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include <typeindex>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -234,14 +233,17 @@ private:
     template <typename>
     friend class EnumBuilder;
 
+    // C++ types are compared by their typeid names, not by std::type_index: a project-script
+    // library (US-2.7) has type_info objects of its own for the same type, which only compare
+    // equal by name on every platform.
     struct CppType {
-        std::type_index type;
+        std::string type;
         detail::PoolFactory makePool;
         std::size_t memberCount;
     };
 
     struct EventCppType {
-        std::type_index type;
+        std::string type;
         std::size_t memberCount;
     };
 
@@ -257,8 +259,8 @@ private:
     std::vector<EventTypeInfo> events_;
     std::vector<EventCppType> eventCppTypes_; // parallel to events_
     std::vector<EnumInfo> enums_;
-    std::vector<std::type_index> enumTypes_; // parallel to enums_
-    std::vector<std::string> problems_;      // found while registering, reported by finalize()
+    std::vector<std::string> enumTypes_; // typeid names, parallel to enums_
+    std::vector<std::string> problems_;  // found while registering, reported by finalize()
     std::vector<std::pair<TypeId, std::uint32_t>> byId_;      // sorted by finalize()
     std::vector<std::pair<TypeId, std::uint32_t>> eventById_; // sorted by finalize()
     std::vector<EntityReferenceField> entityReferences_;      // built by finalize()
@@ -280,15 +282,14 @@ ComponentBuilder<T> TypeRegistry::component() {
     info.size = static_cast<std::uint32_t>(sizeof(T));
     info.index = static_cast<std::uint32_t>(components_.size());
     components_.push_back(std::move(info));
-    cppTypes_.push_back(
-        CppType{std::type_index(typeid(T)), &detail::makePool<T>, detail::memberCount<T>()});
+    cppTypes_.push_back(CppType{typeid(T).name(), &detail::makePool<T>, detail::memberCount<T>()});
     return ComponentBuilder<T>(*this, components_.size() - 1);
 }
 
 template <ComponentType T>
 const ComponentTypeInfo* TypeRegistry::find() const {
     const ComponentTypeInfo* info = find(typeIdOf<T>());
-    if (info != nullptr && cppTypes_[info->index].type != std::type_index(typeid(T))) {
+    if (info != nullptr && cppTypes_[info->index].type != typeid(T).name()) {
         throw RunError("TypeRegistry: the type registered as " + info->name +
                        " is a different C++ type");
     }
@@ -307,14 +308,14 @@ EventBuilder<E> TypeRegistry::event() {
     info.size = static_cast<std::uint32_t>(sizeof(E));
     info.index = static_cast<std::uint32_t>(events_.size());
     events_.push_back(std::move(info));
-    eventCppTypes_.push_back(EventCppType{std::type_index(typeid(E)), detail::memberCount<E>()});
+    eventCppTypes_.push_back(EventCppType{typeid(E).name(), detail::memberCount<E>()});
     return EventBuilder<E>(*this, events_.size() - 1);
 }
 
 template <EcsType E>
 const EventTypeInfo* TypeRegistry::findEvent() const {
     const EventTypeInfo* info = findEvent(typeIdOf<E>());
-    if (info != nullptr && eventCppTypes_[info->index].type != std::type_index(typeid(E))) {
+    if (info != nullptr && eventCppTypes_[info->index].type != typeid(E).name()) {
         throw RunError("TypeRegistry: the event type registered as " + info->name +
                        " is a different C++ type");
     }
@@ -381,7 +382,7 @@ EnumBuilder<E> TypeRegistry::enumeration(std::string_view name, std::string_view
                   "enum fields need an enum class with an unsigned underlying type");
     checkOpen("TypeRegistry::enumeration");
     enums_.push_back(EnumInfo{std::string(name), std::string(description), {}});
-    enumTypes_.emplace_back(typeid(E));
+    enumTypes_.emplace_back(typeid(E).name());
     return EnumBuilder<E>(*this, enums_.size() - 1);
 }
 

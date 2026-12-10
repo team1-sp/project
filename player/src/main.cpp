@@ -13,10 +13,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "engine/core/application.hpp"
@@ -28,7 +30,6 @@
 #include "engine/ecs/input_systems.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/game/game_manifest.hpp"
-#include "engine/game/standard_types.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 #include "engine/rendering/scene_order.hpp"
 #include "engine/rendering/sprite_assets.hpp"
@@ -36,6 +37,7 @@
 #include "engine/rendering_raylib/sprite_renderer.hpp"
 #include "engine/rendering_raylib/text_overlay_renderer.hpp"
 #include "engine/scene/scene_file.hpp"
+#include "engine/scripting/script_library.hpp"
 #include "platform.hpp"
 
 namespace {
@@ -178,10 +180,24 @@ int main(int argc, char** argv) {
     engine::ILogSink& log = game.development ? static_cast<engine::ILogSink&>(developmentLog)
                                              : static_cast<engine::ILogSink&>(noLog);
 
-    const engine::TypeRegistry types = engine::makeStandardTypes();
-    engine::World world(types);
+    // The project's scripts library next to the executable, when the game has scripts (US-2.7,
+    // DEC-200.4): its component types and gameplay systems join the standard ones.
+    std::unique_ptr<engine::scripting::GameTypes> gameTypes;
+    if (game.scripts.empty()) {
+        gameTypes = engine::scripting::GameTypes::standard();
+    } else {
+        engine::scripting::GameTypes::LoadResult loadedScripts =
+            engine::scripting::GameTypes::load(dataFolder->parent_path() / game.scripts);
+        if (!loadedScripts.types) {
+            player::reportStartError("Cannot load the game's scripts: " + loadedScripts.problem);
+            return exitCodeStartFailed;
+        }
+        gameTypes = std::move(loadedScripts.types);
+    }
+    engine::World world(gameTypes->types());
     world.setLogSink(&log);
     engine::addInputSystems(world.systems());
+    gameTypes->addSystems(world.systems());
 
     // The first scene of the build is the one the game loads at start (srs.fr.28.2). It is loaded
     // as at runtime: an entity whose ID is taken gets a runtime ID (srs.fr.2.64).

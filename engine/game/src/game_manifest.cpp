@@ -16,7 +16,7 @@ constexpr const char* formatName = "aegis-game";
 } // namespace
 
 std::string gameManifestText(const GameManifest& manifest) {
-    const nlohmann::json json{
+    nlohmann::json json{
         {"format", formatName},
         {"version", gameManifestVersion},
         {"name", manifest.name},
@@ -24,6 +24,9 @@ std::string gameManifestText(const GameManifest& manifest) {
         {"development", manifest.development},
         {"rendering", renderingToJson(manifest.rendering)},
     };
+    if (!manifest.scripts.empty()) {
+        json["scripts"] = manifest.scripts;
+    }
     return json.dump(2) + "\n";
 }
 
@@ -64,6 +67,16 @@ GameManifestResult parseGameManifest(const std::string& text) {
     }
     if (json.contains("rendering")) {
         result.manifest.rendering = renderingFromJson(json["rendering"]);
+    }
+    if (const auto it = json.find("scripts"); it != json.end()) {
+        const std::string scripts = it->is_string() ? it->get<std::string>() : std::string();
+        // A plain file name next to the executable, never a path that leaves the game's folder.
+        if (scripts.empty() || scripts.find_first_of("/\\:") != std::string::npos ||
+            scripts == "." || scripts == "..") {
+            result.error = "game.json names a scripts library that is not a file name";
+            return result;
+        }
+        result.manifest.scripts = scripts;
     }
     return result;
 }

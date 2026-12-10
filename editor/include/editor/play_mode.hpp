@@ -40,8 +40,9 @@ public:
 // scenes, loop, status, Console and toasts must outlive it.
 class PlayMode final : public engine::ISimulation {
 public:
-    // True when the Console shows compile errors (srs.fr.17.10). No compile step exists in
-    // Increment 1 (US-2.7 is later), so the default has none.
+    // True when the Console shows compile errors (srs.fr.17.10). US-2.7 builds the project
+    // scripts, but refusing Play on their errors stays in its own story (DEC-200.6), so the
+    // default has none.
     using HasCompileErrors = std::function<bool()>;
 
     PlayMode(engine::World& world, SceneWorkspace& scenes, IGameLoopControl& loop,

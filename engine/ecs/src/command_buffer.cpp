@@ -47,7 +47,7 @@ void CommandBuffer::destroy(Entity e) {
 void CommandBuffer::setParent(Entity child, Entity parent) {
     world_.checkAlive(child, "CommandBuffer::setParent");
     if (issuer_ != nullptr) {
-        issuer_->checkWrite(*world_.types_.find<HierarchyComponent>(), "commands().setParent");
+        issuer_->checkWrite(*world_.types_->find<HierarchyComponent>(), "commands().setParent");
     }
     if (parent != nullEntity) {
         world_.checkAlive(parent, "CommandBuffer::setParent");
@@ -58,7 +58,7 @@ void CommandBuffer::setParent(Entity child, Entity parent) {
 void CommandBuffer::recordAdd(Entity e, TypeId type, std::string_view typeName, const void* value,
                               std::size_t size) {
     world_.checkAlive(e, "CommandBuffer::add");
-    const ComponentTypeInfo* info = world_.types_.find(type);
+    const ComponentTypeInfo* info = world_.types_->find(type);
     if (info == nullptr || info->name != typeName || info->size != size) {
         throw RunError("CommandBuffer::add: component type " + std::string(typeName) +
                        " is not registered");
@@ -77,7 +77,7 @@ void CommandBuffer::recordAdd(Entity e, TypeId type, std::string_view typeName, 
 
 void CommandBuffer::recordRemove(Entity e, TypeId type, std::string_view typeName) {
     world_.checkAlive(e, "CommandBuffer::remove");
-    const ComponentTypeInfo* info = world_.types_.find(type);
+    const ComponentTypeInfo* info = world_.types_->find(type);
     if (info == nullptr || info->name != typeName) {
         throw RunError("CommandBuffer::remove: component type " + std::string(typeName) +
                        " is not registered");
@@ -125,7 +125,7 @@ void CommandBuffer::playback() {
             }
             break;
         case Kind::Add: {
-            const ComponentTypeInfo& info = *world_.types_.find(command.type);
+            const ComponentTypeInfo& info = *world_.types_->find(command.type);
             IComponentPool& components = *world_.pools_[info.index];
             if (components.contains(command.entity)) {
                 world_.warn(source(command) + ": skipped adding " + info.name + " to " +
@@ -138,7 +138,7 @@ void CommandBuffer::playback() {
             break;
         }
         case Kind::Remove: {
-            const ComponentTypeInfo& info = *world_.types_.find(command.type);
+            const ComponentTypeInfo& info = *world_.types_->find(command.type);
             if (!world_.pools_[info.index]->removeIfPresent(command.entity)) {
                 world_.warn(source(command) + ": skipped removing " + info.name + " from " +
                                 text(command.id) + ": it has none",

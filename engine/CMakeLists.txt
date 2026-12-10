@@ -9,6 +9,7 @@ add_subdirectory(physics-box2d)
 add_subdirectory(physics-sync)
 add_subdirectory(rendering)
 add_subdirectory(game)
+add_subdirectory(scripting)
 
 if(ENGINE_WITH_RAYLIB)
     add_subdirectory(rendering-raylib)

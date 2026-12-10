@@ -739,4 +739,95 @@ SceneLoadResult loadSceneFile(World& world, const std::filesystem::path& path, A
     return loadScene(world, content.str(), scene, options);
 }
 
+namespace {
+
+const FieldInfo* fieldNamed(const ComponentTypeInfo& type, const std::string& name) {
+    for (const FieldInfo& field : type.fields) {
+        if (field.name == name) {
+            return &field;
+        }
+    }
+    return nullptr;
+}
+
+std::string fieldTypeText(const FieldInfo& field) {
+    if (field.type == FieldType::Enum) {
+        return std::string(fieldTypeName(field.type)) + " " + field.enumType;
+    }
+    if (field.type == FieldType::FixedString) {
+        return std::string(fieldTypeName(field.type)) + "<" + std::to_string(field.count) + ">";
+    }
+    return std::string(fieldTypeName(field.type));
+}
+
+} // namespace
+
+SceneMigration migrateSceneText(std::string_view sceneText, const TypeRegistry& from,
+                                const TypeRegistry& to) {
+    SceneMigration result;
+    result.text = std::string(sceneText);
+    Json document = Json::parse(sceneText.begin(), sceneText.end(), nullptr, false);
+    if (headerProblem(document)) {
+        return result;
+    }
+    Json* entities = &document["entities"];
+    for (Json& entity : *entities) {
+        if (!entity.is_object() || !entity.contains("components") ||
+            !entity["components"].is_array()) {
+            continue;
+        }
+        std::string who = "entity";
+        if (const Json* id = member(entity, "id"); id != nullptr && id->is_number_unsigned()) {
+            who += " " + std::to_string(id->get<std::uint64_t>());
+        }
+        if (const Json* name = member(entity, "name"); name != nullptr && name->is_string()) {
+            who += " \"" + name->get<std::string>() + "\"";
+        }
+        for (Json& component : entity["components"]) {
+            const Json* typeName = component.is_object() ? member(component, "type") : nullptr;
+            if (typeName == nullptr || !typeName->is_string() || !component.contains("fields") ||
+                !component["fields"].is_object()) {
+                continue;
+            }
+            const std::string name = typeName->get<std::string>();
+            const ComponentTypeInfo* before = from.find(name);
+            const ComponentTypeInfo* after = to.find(name);
+            if (before == nullptr || after == nullptr) {
+                continue;
+            }
+            Json& fields = component["fields"];
+            std::vector<std::string> dropped;
+            for (const auto& item : fields.items()) {
+                const FieldInfo* old = fieldNamed(*before, item.key());
+                const FieldInfo* now = fieldNamed(*after, item.key());
+                if (old == nullptr) {
+                    continue; // not a field of the old type either: the load reports it
+                }
+                const std::string value = item.value().dump();
+                if (now == nullptr) {
+                    result.warnings.push_back(who + ": " + name + "." + item.key() +
+                                              " was removed from the scripts; its value " + value +
+                                              " is lost");
+                    dropped.push_back(item.key());
+                } else if (now->type != old->type || now->enumType != old->enumType ||
+                           now->count != old->count) {
+                    result.warnings.push_back(who + ": " + name + "." + item.key() +
+                                              " changed type from " + fieldTypeText(*old) + " to " +
+                                              fieldTypeText(*now) + "; its value " + value +
+                                              " was replaced by the default");
+                    dropped.push_back(item.key());
+                }
+            }
+            for (const std::string& key : dropped) {
+                fields.erase(key);
+            }
+            result.changed = result.changed || !dropped.empty();
+        }
+    }
+    if (result.changed) {
+        result.text = document.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
+    }
+    return result;
+}
+
 } // namespace engine

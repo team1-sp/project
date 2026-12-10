@@ -2278,3 +2278,112 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-204.1, DEC-204.2, DEC-204.3.
 
+### DEC-212.1 — New story US-3.21 "Physics in Play mode and built games" in Increment 1
+- **Date:** 2026-12-09
+- **Status:** Accepted (carried by PR #212, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (StaringLight) chose a story change; the agent chose a new story over US-3.4, for review   **Recorded by:** claude-code/opus-5.5/physics-play-story
+- **Human's words:** "Either add this to US-3.4 or add it as US-3.5."
+- **Context:** a Rigidbody check in the Editor found that Play mode and the built game never create the Box2D adapter or run PhysicsSyncIn, the physics step and PhysicsSyncOut, so the merged engine-side physics (US-3.1, US-3.2) never runs in the Editor: a dynamic Rigidbody with a collider and a Velocity does not move or collide. srs.fr.1.12 (US-1.3) already names the three physics tick phases, but no requirement says that the Play mode and built-game hosts create the physics world, step it and drop it on Stop.
+- **Decision:**
+  1. A new story is added at the end of EP-03 (`docs/requirements/changes/212.md`), 3 SP, milestone Increment 1, issue created by the story sync after the merge. It gets the id **US-3.21**, not US-3.5: US-3.5 is "Motion write timing", and new stories go at the end of their epic (DEC-195.2).
+  2. Requirements RC-212.1 to RC-212.5: Play mode creates the physics world from the project's Physics settings or their defaults; each tick (and Step) runs sync-in, step and sync-out, and nothing steps while paused; Stop destroys the world before the snapshot restore; a built game does the same and releases it on close; acceptance: a dynamic box moving by Velocity stops at a static box and is back at its Edit position after Stop.
+  3. Not US-3.4: US-3.4 (#56, open, Zeynep Ertürk, 5 SP) is about who owns position and velocity (srs.fr.3.18 to 3.26); the hosts that run physics are Play mode (US-17.2) and build (US-28.x) work, so adding it there would grow an in-progress story with work outside its subject.
+  4. Not pulled in (overlaps, left in their stories): srs.fr.3.63 (US-3.20, later: sync-in and sync-out as declared systems shown in the Semantic Graph); srs.fr.27.6 and 27.8 (US-27.2, later: the Physics tab that edits gravity and sub-steps); srs.fr.7.1 (EP-07, headless runs also run physics); srs.fr.3.24 layer filtering (US-3.4). US-3.21 only needs the three phases to run in Play mode and the built game.
+- **Rationale:** the gap is small and separate from ownership rules, so its own story keeps US-3.4's scope and points, and gives the board a card someone can pick up for the prototype.
+- **Consequences:** Increment 1 grows by 3 SP. The story has no assignee yet; physics is Zeynep Ertürk's area, while Play mode and build were built by Işık Dönger. A script that moves a body by writing Position still teleports it, without collision, as srs.fr.3.22 states; moving by Velocity or forces is what collides.
+- **Docs updated:** `docs/requirements/changes/212.md`, this entry, the index, the handoff.
+- **Course documents affected (for humans):** SRS A EP-03 gains US-3.21 at the next docs sync; Section 10 counts (stories, SP) change.
+- **Supersedes / Related:** DEC-195.2 (story change files), DEC-85.1 (Play mode), DEC-153.1; srs.fr.1.12, 17.9, 17.14, 17.25, 28.9, 28.14, 3.63.
+### DEC-200.1 — US-2.7: project scripts are one module library loaded beside the engine, and a reload rebuilds the World from the saved scene
+- **Date:** 2026-12-09
+- **Status:** Accepted (carried by the US-2.7 pull request, binding once a human merges it, DEC-052)
+- **Decided by:** the PR reviewer; Işık Dönger asked for the full story (DEC-197.2); the design below is the agent's, for review   **Recorded by:** claude-code/opus-5.5/us-2.7
+- **Human's words:** "Can you start on US-2.7." (2026-12-09)
+- **Context:** srs.fr.2.37 to 2.42. `ecs-api-design.md` §1 left DLL loading and reload to their own design. The registry is frozen after `finalize()` and every Editor panel holds the one `World&`.
+- **Decision:**
+  1. Every `.cpp` under `Scripts/` builds into one module library. Script files register with `ScriptRegistration`/`ScriptRegistrar` (`engine/scripting/script_api.hpp`); the library exports only `aegis_script_signature` and `aegis_register_scripts` and links the engine's static `engine_ecs` and `engine_core` itself. All engine static libraries are built position-independent for this.
+  2. `engine::scripting::GameTypes` loads it, refuses another compiler, configuration or engine version by signature, registers standard plus script types, and checks the systems in a scratch World. C++ types are compared by `typeid` name across the boundary.
+  3. A reload keeps the `World` object: the open scene is saved to text, migrated by field name and type (`migrateSceneText`, srs.fr.2.42), `World::reset(types)` empties it with the new registry, the systems are added again and the scene is loaded back with its IDs. Selection and undo history are cleared. It waits while Play mode runs (srs.fr.2.41).
+- **Rationale:** loading a copy beside the engine needs no exported engine symbols and works the same on Windows, Linux and macOS; reloading through the scene format reuses the loader's placeholder and default handling and keeps every `World&` valid.
+- **Consequences:** a scripts library only loads in a program from the same build; undo history does not survive a reload.
+- **Docs updated:** `design/project-scripts.md` (new), `design/game-build.md`, `guidelines/repository-structure.md`, this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-197.2, DEC-200.2 to DEC-200.6.
+
+### DEC-200.2 — Scripts build at project open and after every saved script file, with no new UI; results go to the Console
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-09, in the US-2.7 master thread   **Recorded by:** claude-code/opus-5.5/us-2.7
+- **Human's words:** confirmed choice B: compile scripts at project open and on each save in Scripts/, no new buttons.
+- **Context:** no requirement says what starts a scripts build.
+- **Decision:** `editor::ScriptHost` builds when the project opens and when a source file under `Scripts/` changes (checked every 0.75 s), on a thread of its own; a request during a build runs after it. The Console gets "building", compiler error lines and a summary, or "reloaded" with the types; the full output goes to `.aegis/scripts/last-build.log`. A failed build keeps the loaded scripts.
+- **Rationale:** the user's choice; no SRS change needed.
+- **Consequences:** Play is not disabled by build errors yet (srs.fr.17.10, US-2.22 stay later).
+- **Docs updated:** `design/project-scripts.md`, this entry, the index.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-200.1.
+
+### DEC-200.3 — For now, scripts build against the Editor's own build tree (developer SDK)
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-09, in the US-2.7 master thread (choice C)   **Recorded by:** claude-code/opus-5.5/us-2.7
+- **Human's words:** accepted the default "scripts build against the editor's build tree" (choice C).
+- **Context:** a packaged SDK does not exist.
+- **Decision:** `engine/scripting/CMakeLists.txt` writes `aegis-script-sdk.json` and `aegis-script-sdk.cmake` per configuration into the build tree (CMake program, generator, platform, toolset, Visual Studio instance, compiler, configuration, include folders, engine libraries). The Editor executable is compiled with that file's path and generates the scripts' `CMakeLists.txt` from it.
+- **Rationale:** the smallest setup that guarantees the same compiler and configuration as the engine.
+- **Consequences:** an Editor moved away from its build tree cannot build scripts and says so in the Console; a packaged SDK is later work.
+- **Docs updated:** `design/project-scripts.md`, this entry, the index.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-200.1.
+
+### DEC-200.4 — Built games ship and load the scripts library
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-09, in the US-2.7 master thread (choice D)   **Recorded by:** claude-code/opus-5.5/us-2.7
+- **Human's words:** confirmed choice D: built games load the scripts DLL.
+- **Context:** `design/game-build.md` foresaw the scripts library as one more build file and manifest member.
+- **Decision:** Build copies `.aegis/scripts/bin/aegis_scripts.dll` next to the game's executable and writes `"scripts": "aegis_scripts.dll"` into `Data/game.json` (a plain file name; anything else is refused). The player loads it at start and adds its systems after the input systems; a library that cannot be loaded stops the start with the reason. A project with script sources but no built library cannot be built.
+- **Rationale:** the demo's script must work in a built game too.
+- **Consequences:** none beyond the above.
+- **Docs updated:** `design/game-build.md`, `design/project-scripts.md`, this entry, the index.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-109.1, DEC-200.1.
+
+### DEC-200.5 — Entity ▸ Demo and the Collectible, Unlockable and Objective components stay for now
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-09, decision card in the US-2.7 master thread ("Keep both for now")   **Recorded by:** claude-code/opus-5.5/us-2.7
+- **Human's words:** "Keep both for now" (removal is a later story).
+- **Context:** the user wants the demo built like any user game (2026-12-01), but about 40 FRs (EP-09 Playtest Agent, EP-07/29 outcomes, EP-12, EP-22, srs.fr.2.83) name these roles as engine types.
+- **Decision:** US-2.7 removes no code and rewords no FR. The Entity ▸ Demo submenu and the role components stay; their removal and the FR rewording are a later story.
+- **Rationale:** the user's choice; keeps US-2.7 to its own requirements.
+- **Consequences:** none now.
+- **Docs updated:** this entry, the index.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-200.1.
+
+### DEC-200.6 — US-2.7 pulls in no later story
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-09, in the US-2.7 master thread (choice E)   **Recorded by:** claude-code/opus-5.5/us-2.7
+- **Human's words:** accepted the default "pull in no later stories".
+- **Context:** US-36.4, US-2.22, srs.fr.2.119, US-36.1, US-26.3, srs.fr.6.9 and srs.fr.17.9/17.10 overlap the scripts work.
+- **Decision:** they stay in their stories. US-2.7 logs results to the Console only; US-12.2 is not touched.
+- **Rationale:** keeps the story to srs.fr.2.37 to 2.42.
+- **Consequences:** no reload toast, no Play disabling on build errors, no New Script dialog yet.
+- **Docs updated:** `design/project-scripts.md` §8, this entry, the index.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-200.1.
+
+### DEC-200.7 — Sample projects live in a separate private repository, team1-sp/samples; built games go on its Releases
+- **Date:** 2026-12-10
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-10, in the US-2.7 master thread (chose "No link, separate repos")   **Recorded by:** claude-code/opus-5.5/us-2.7
+- **Human's words:** "I was thinking creating another repository for sample project and builds for the project … samples/build and samples/aegis-projects. And samples/ be a private repository under the team-sp1 organization." and "What I wanted was to make sure there wasnt a blob in the project repo. For builds, it makes the most sense to put it on Github releases. As long as the other team members can reach the builds."
+- **Context:** PR #210 first added `samples/edge-patrol/` to this repository. The user wants sample projects and builds out of the project repository so it never collects large files.
+- **Decision:** the private repository team1-sp/samples holds `aegis-projects/<name>/` (sample projects, edge-patrol first) and an ignored `builds/` folder; built games are shared as GitHub Releases of that repository, which every team member with access can download. The repositories are not linked (no submodule) and this repository has no `samples/` folder. CI stays self-contained: `SampleScriptsTest` builds a small copy, `tests/scripting/edge-patrol-project/`.
+- **Rationale:** no binaries or sample content in this repository's history; CI never needs a second repository or its credentials.
+- **Consequences:** a hand test clones team1-sp/samples next to this repository. The CI copy and the sample can drift; the test copy only has to keep the test meaningful. The user's existing local sample and build folders were not moved and can be added to team1-sp/samples later.
+- **Docs updated:** `design/project-scripts.md` §1, `guidelines/repository-structure.md`, `tests/scripting/edge-patrol-project/README.md`, this entry, the index, HND-200.2.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-200.1; replaces the `samples/` folder added earlier in PR #210.

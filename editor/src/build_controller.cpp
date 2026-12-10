@@ -147,6 +147,9 @@ void BuildController::runBuild(bool run) {
     request.player = player_;
     request.settings = settings_;
     request.rendering = rendering_;
+    if (scriptsLibrary_) {
+        request.scriptsLibrary = scriptsLibrary_();
+    }
     const ProjectPaths paths = paths_;
     // srs.fr.28.8: the progress dialog (F-12) shows the build.
     if (job_.start([paths, request = std::move(request)](IBuildProgress& progress) {

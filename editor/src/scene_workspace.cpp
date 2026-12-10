@@ -478,6 +478,39 @@ void SceneWorkspace::reportSaveResult(std::size_t saved, std::size_t total,
                   notSaved});
 }
 
+SceneWorkspace::TypesReload SceneWorkspace::reloadTypes(const engine::TypeRegistry& types,
+                                                        const std::function<void()>& resetWorld) {
+    TypesReload result;
+    if (!hasScene_) {
+        resetWorld();
+        result.applied = true;
+        notifyReplaced({});
+        return result;
+    }
+    const engine::SceneSaveResult saved = engine::saveScene(world_, sceneId_, highestId_);
+    if (saved.problem) {
+        result.problem = "the open scene cannot be kept: " + *saved.problem;
+        return result;
+    }
+    engine::SceneMigration migrated = engine::migrateSceneText(saved.text, world_.types(), types);
+    resetWorld();
+    result.applied = true;
+    result.warnings = std::move(migrated.warnings);
+    const engine::SceneLoadResult loaded =
+        engine::loadScene(world_, migrated.text, sceneId_, {&editorIds_, sceneName_});
+    if (loaded.problem) {
+        // Cannot happen with a text this World just wrote; the scene is empty now.
+        result.problem = "the open scene could not be loaded back: " + *loaded.problem;
+        unsaved_ = true;
+    } else {
+        highestId_ = std::max(highestId_, loaded.highestId);
+        unsaved_ = unsaved_ || migrated.changed;
+    }
+    sync();
+    notifyReplaced({});
+    return result;
+}
+
 void SceneWorkspace::sync() {
     session_.setActiveScene(hasScene_ ? sceneName_ : std::string());
     session_.setUnsavedItems(hasUnsavedChanges() ? std::vector<std::string>{displayName()}
