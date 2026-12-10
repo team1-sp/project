@@ -169,3 +169,18 @@
 - **Traps:** the CI copy and the sample in team1-sp/samples can drift; change the test copy only when the test needs it.
 - **Records:** DEC-200.7, HND-200.2.
 - **Effort:** agent 0.1 h; total 0.1 h (thread messages 10:23–10:29 UTC on 2026-12-10, agent time ≈ total, most of it a local CMake build); human 0 h so far (the user's two messages and card choice in the master thread, about 5 min, are counted there); tokens ≈2.5M, estimated (about 30 turns at 60–90k cached context each; the cloud container keeps no transcript for `session_effort.py`)
+
+### HND-213.1 — Issues for the 240 later stories, story dependencies and blocked-by links in the story sync
+- **Date:** 2026-12-10
+- **Agent:** claude-code/opus-5.5/213
+- **Work:** no issue, PR #213 on `ci/213-backlog-issues`
+- **Goal:** give every later story an issue in Increment 2 or Final Product (DEC-213.1), decide the blocked-by dependencies of all later stories and keep them in the repository with the Increment 1 links (DEC-213.2), and throttle the sync's writes (DEC-213.3).
+- **Result:** Done, awaiting review. 240 rows of `stories.md` say `new` with their milestone; `docs/requirements/dependencies.md` has 285 rows, 412 links; the sync adds missing links after it creates issues, never removes one; `check_requirements.py` validates the file.
+- **Files changed:** `docs/requirements/stories.md`, `docs/requirements/dependencies.md` (new), `docs/requirements/README.md`, `tools/sync_stories.py`, `tools/check_requirements.py`, `tools/tests/test_story_tools.py`, `.github/workflows/story-sync.yml`, decision log and index.
+- **Verified:** `python3 tools/check_requirements.py .`, `renumber_requirements.py --check .`, `apply_requirement_changes.py --check .`, `check_md_links.py .`, `check_ids.py .` pass; `python3 -m unittest discover -s tools/tests` 37 tests pass (10 new); `python3 tools/sync_stories.py --check .` plans 240 new issues (140 Increment 2, 100 Final Product), 33 epic body updates, 0 links to add now (the 60 Increment 1 links exist) and 352 once the new issues exist.
+- **Not verified:** a real `--apply` (it runs after the merge); the dependencies API body was taken from the GitHub REST reference as recalled, since docs.github.com was not reachable from the container.
+- **Repo state:** docs and Python tools only; pushed; draft PR.
+- **Next:** 1) Işık Dönger gives the final OK on the epic split, and settles the three crossings listed at the end of `dependencies.md` (move US-15.6 and US-15.7 to Increment 2, US-33.10 and US-18.5 to Final Product, or other). 2) After the merge, watch the Story sync run (up to 180 min) and record the 240 new numbers in `stories.md` from its output in a follow-up PR. 3) Set the Increment 2 and Final Product due dates on GitHub.
+- **Traps:** the issue list API returns `issue_dependencies_summary` as null, so the sync reads blocked_by per open story issue; closed issues are skipped. The pending change file 212.md adds US-3.21 (Increment 1, `new`); it needs a dependencies row (US-3.4) after the batch apply.
+- **Records:** DEC-213.1 to DEC-213.3, HND-213.1.
+- **Effort:** agent 1.1 h; total 1.1 h; human 0 h (total − agent; the user's choices were made in the parent thread); tokens ? (not available: the cloud container keeps no session transcript for session_effort.py); estimated (container clock 10:45 to about 11:50 UTC on 2026-12-10, one delegated subagent run)

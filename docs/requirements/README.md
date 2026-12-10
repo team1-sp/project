@@ -12,6 +12,7 @@ Agents read this folder **on demand** ([reading tiers](../agents/README.md#readi
 | `functional/ep-<nn>-<slug>.md` | One epic: its statement, intro, stories and requirements | 6.1 group `srs.fr.<n>`, 6.3 epic table, 6.4 rows |
 | `non-functional/<name>.md` | One non-functional section (`srs.nfr.<n>.*`) | 7.1 to 7.6 |
 | [stories.md](stories.md) | Each story's points, milestone and GitHub issue (DEC-195.1) | 10.2 points (not generated yet) |
+| [dependencies.md](dependencies.md) | Which stories block which; the source of the issues' "blocked by" links (DEC-213.2) | nothing |
 | [changes/](changes/README.md)`<n>.md` | Pending changes from feature PRs, applied in one batch (DEC-153.1) | nothing until applied |
 
 An epic file looks like this (the order and the line shapes are fixed):
@@ -67,8 +68,9 @@ This folder is the source of the backlog's story and epic issues (DEC-195.3). [s
 | Epic issue title, sentence, counts and "Later stories" | the epic file and stories.md (a later story is one without an issue, or covered in part) |
 | New story issue | a stories.md row with a milestone and Issue `new`; the sync prints the number, which the next change records |
 | Closing as not planned | an open story issue that no row names (its story was removed) |
+| "Blocked by" links between story issues | [dependencies.md](dependencies.md) (DEC-213.2): missing links are added, none is removed, and links only on GitHub are reported. Closed issues and stories without an issue number are skipped; issues created in the same run are linked once they exist |
 
-It never reopens an issue and never touches Projects board fields (status, sprint, assignee); the board's Auto-add workflow adds new issues. The **Story sync** workflow runs it with `--apply` after every push to `main` that changes this folder, since a merged PR is the human approval, and by hand from the Actions tab, to check (default) or apply. Locally: `python tools/sync_stories.py --check .`.
+It pauses about 1.2 s after every write and retries rate-limited (403/429) requests after their Retry-After or reset time (DEC-213.3), so a large apply runs slowly but finishes. It never reopens an issue and never touches Projects board fields (status, sprint, assignee); the board's Auto-add workflow adds new issues. The **Story sync** workflow runs it with `--apply` after every push to `main` that changes this folder, since a merged PR is the human approval, and by hand from the Actions tab, to check (default) or apply. Locally: `python tools/sync_stories.py --check .`.
 
 Edit stories here, not on GitHub: a title or criterion changed on an issue is reported as a difference and put back by the next apply. Planning a later story (a milestone and `new` in stories.md) or changing points is a plain edit of stories.md in a PR; adding, rewording or removing a story is a change file.
 
@@ -93,3 +95,4 @@ No special rule applies to these PRs; review them like any requirement change.
 | --- | --- | --- |
 | 2026-11-24 | Created from SRS 6.1, 6.3, 6.4 and 7.1 to 7.6 (DEC-152.2) | claude-code/opus-5.5/6r0a |
 | 2026-12-02 | Story index, story changes with continuous story ids, story sync with GitHub (DEC-195.1 to DEC-195.4) | claude-code/opus-5.5/osc3de |
+| 2026-12-10 | Story dependencies file and blocked-by links in the sync, write throttle (DEC-213.2, DEC-213.3) | claude-code/opus-5.5/213 |

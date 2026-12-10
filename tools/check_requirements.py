@@ -17,6 +17,11 @@ stories.md
     one row `| US-<n>.<k> | <points> | <milestone or —> | <#issue, new or —> | <all or ids> |` per
     story heading, in the order of the epic files (DEC-195.1).
 
+dependencies.md
+    one row `| US-<n>.<k> | US-<a>.<b>, ... | <reason> |` per story with blockers (DEC-213.2): every
+    id is a story, the blocked-by graph has no cycle, and no story is blocked by a story in a later
+    milestone (Increment 1 < Increment 2 < Final Product < a later story with milestone `—`).
+
 Ids are numbered from 1 without gaps in each group, in file order, and so are the stories of each
 epic. tools/renumber_requirements.py restores that after an edit (DEC-152.3, DEC-195.2).
 
@@ -183,6 +188,67 @@ def check_index(req, epics, errors):
         errors.append(f"{rel}: needs one row per story heading, in the order of the epic files ({detail})")
 
 
+DEP_ROW = re.compile(r"^\| (US-\d+\.\w+) \| (.*?) \| (.*?) \|$")
+MILESTONE_ORDER = ["Increment 1", "Increment 2", "Final Product"]   # a story waits only for the same or an earlier one
+
+
+def milestone_rank(milestone):
+    return MILESTONE_ORDER.index(milestone) if milestone in MILESTONE_ORDER else len(MILESTONE_ORDER)
+
+
+def check_dependencies(req, errors):
+    """docs/requirements/dependencies.md: known ids, no cycle, no wait for a later milestone (DEC-213.2)."""
+    path = req / "dependencies.md"
+    rel = path.as_posix()
+    if not path.exists():
+        return
+    milestones = {}
+    for line in (req / "stories.md").read_text(encoding="utf-8").split("\n"):
+        match = INDEX_ROW.match(line)
+        if match:
+            milestones[match.group(1)] = match.group(3)
+    deps = {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        if not line.startswith("| US-"):
+            continue
+        where = f"{rel}:{number}"
+        match = DEP_ROW.match(line)
+        blockers = [x.strip() for x in match.group(2).split(",")] if match else []
+        if not match or not match.group(3).strip() or not all(re.fullmatch(r"US-\d+\.\d+", x) for x in blockers):
+            errors.append(f"{where}: a row is `| US-<n>.<k> | US-<a>.<b>, ... | <reason> |`")
+            continue
+        story = match.group(1)
+        if story in deps:
+            errors.append(f"{where}: {story} has a second row")
+        if story not in milestones:
+            errors.append(f"{where}: {story} is not a story")
+            continue
+        if len(set(blockers)) != len(blockers) or story in blockers:
+            errors.append(f"{where}: {story} lists a blocker twice or itself")
+        for blocker in blockers:
+            if blocker not in milestones:
+                errors.append(f"{where}: {blocker} is not a story")
+            elif milestone_rank(milestones[blocker]) > milestone_rank(milestones[story]):
+                errors.append(f"{where}: {story} ({milestones[story]}) cannot wait for {blocker} "
+                              f"({milestones[blocker]}), a later milestone; move one of them or drop the link")
+        deps[story] = [b for b in blockers if b in milestones]
+    state = {}
+
+    def visit(story, path_):
+        state[story] = 1
+        for blocker in deps.get(story, []):
+            if state.get(blocker) == 1:
+                cycle = path_[path_.index(blocker):] + [blocker] if blocker in path_ else [story, blocker]
+                errors.append(f"{rel}: blocked-by cycle {' -> '.join(cycle)}")
+            elif not state.get(blocker):
+                visit(blocker, path_ + [blocker])
+        state[story] = 2
+
+    for story in deps:
+        if not state.get(story):
+            visit(story, [story])
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     root = pathlib.Path(argv[0] if argv else ".")
@@ -195,6 +261,7 @@ def main(argv=None):
     if numbers != list(range(1, len(numbers) + 1)):
         errors.append(f"{REQ}/functional: epics must run EP-01 to EP-{len(numbers):02d} without gaps, found {numbers}")
     check_index(req, epics, errors)
+    check_dependencies(req, errors)
     check_nonfunctional(sorted((req / "non-functional").glob("*.md")), errors)
     if not (req / "conventions.md").exists():
         errors.append(f"{REQ}/conventions.md is missing")
