@@ -53,7 +53,7 @@ BOX = re.compile(r"^- \[([ xX])\] \*\*(srs\.fr\.[\w.]+)\*\* (.*)$")
 LATER = re.compile(r"^#{2,6}\s+Later stories\s*$", re.MULTILINE)
 NEXT = re.compile(r"^(?:#{1,6}[ \t].*|---[ \t\r]*)$", re.MULTILINE)
 STORY_TITLE = re.compile(r"^(US-\d+\.\d+)( \(in part\))? ")
-DEP_ROW = re.compile(r"^\| (US-\d+\.\d+) \| (US-\d+\.\d+(?:, US-\d+\.\d+)*) \| (.*?) \|$")
+DEP_ROW = re.compile(r"^\| (US-\d+\.\d+) \| (US-\d+\.\d+(?:, US-\d+\.\d+)*) \| ([^|]*) \|$")
 WRITE_PAUSE = float(os.environ.get("SYNC_WRITE_PAUSE", "1.2"))   # seconds after each write
 MAX_TRIES = 6
 

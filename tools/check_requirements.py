@@ -188,7 +188,7 @@ def check_index(req, epics, errors):
         errors.append(f"{rel}: needs one row per story heading, in the order of the epic files ({detail})")
 
 
-DEP_ROW = re.compile(r"^\| (US-\d+\.\w+) \| (.*?) \| (.*?) \|$")
+DEP_ROW = re.compile(r"^\| (US-\d+\.\w+) \| ([^|]*) \| ([^|]*) \|$")
 MILESTONE_ORDER = ["Increment 1", "Increment 2", "Final Product"]   # a story waits only for the same or an earlier one
 
 
