@@ -19,7 +19,7 @@ std::string text(EntityId id) {
 } // namespace
 
 World::World(const TypeRegistry& types)
-    : types_(types)
+    : types_(&types)
     , events_(types) {
     if (!types.isFinalized()) {
         throw RunError("World: the type registry must be finalized first");
@@ -32,6 +32,33 @@ World::World(const TypeRegistry& types)
 }
 
 World::~World() = default;
+
+void World::reset(const TypeRegistry& types) {
+    checkNotQuerying("World::reset");
+    if (!types.isFinalized()) {
+        throw RunError("World::reset: the type registry must be finalized first");
+    }
+    // Systems first: their instances may come from a project-script library whose types go now.
+    systems_.reset();
+    missing_.clear();
+    hierarchies_ = nullptr;
+    pools_.clear();
+    types_ = &types;
+    entities_ = EntityTable{};
+    events_ = EventBus(types);
+    subtree_.clear();
+    pending_.clear();
+    pendingEnables_.clear();
+    rootOrder_.clear();
+    lastRootOrder_ = 0;
+    random_ = GameplayRandom{};
+    destroyed_.clear();
+    for (const ComponentTypeInfo& info : types.components()) {
+        pools_.push_back(types.makePool(info));
+    }
+    hierarchies_ = &typedPool<HierarchyComponent>("World::reset");
+    systems_ = std::make_unique<SystemScheduler>(*this);
+}
 
 Entity World::createEntity() {
     return createEntity(allocateRuntimeId());
@@ -142,14 +169,14 @@ void World::appendToRoots(Entity e) {
 }
 
 const IComponentPool* World::pool(TypeId type) const {
-    const ComponentTypeInfo* info = types_.find(type);
+    const ComponentTypeInfo* info = types_->find(type);
     return info == nullptr ? nullptr : pools_[info->index].get();
 }
 
 void World::forEachComponent(
     Entity e, const std::function<void(const ComponentTypeInfo&, const void*)>& fn) const {
     checkAlive(e, "World::forEachComponent");
-    for (const ComponentTypeInfo& info : types_.components()) {
+    for (const ComponentTypeInfo& info : types_->components()) {
         if (const void* component = pools_[info.index]->rawOf(e)) {
             fn(info, component);
         }
@@ -241,7 +268,7 @@ std::span<const MissingComponent> World::missingComponents(Entity e) const {
 }
 
 const ComponentTypeInfo& World::typeInfo(TypeId type, std::string_view operation) const {
-    const ComponentTypeInfo* info = types_.find(type);
+    const ComponentTypeInfo* info = types_->find(type);
     if (info == nullptr) {
         throw RunError(std::string(operation) + ": the component type is not registered");
     }
@@ -356,7 +383,7 @@ void World::clearReferences() {
     }
     std::sort(destroyed_.begin(), destroyed_.end());
     const EntityId none = noEntity;
-    for (const EntityReferenceField& field : types_.entityReferences()) {
+    for (const EntityReferenceField& field : types_->entityReferences()) {
         IComponentPool& components = *pools_[field.typeIndex];
         for (std::size_t pos = 0; pos < components.size(); ++pos) {
             std::byte* reference = static_cast<std::byte*>(components.rawAt(pos)) + field.offset;

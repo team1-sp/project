@@ -1,5 +1,6 @@
 // What a build writes (US-28.1; srs.fr.28.2, 28.5, 28.8; DEC-109.1).
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 #include <gtest/gtest.h>
@@ -93,6 +94,35 @@ TEST_F(GameBuildTest, PlanGameBuild_MissingPlayer_IsAnError) {
 
     ASSERT_EQ(plan.errors.size(), 1U);
     EXPECT_NE(plan.errors[0].find("The Aegis player was not found"), std::string::npos);
+}
+
+// US-2.7, DEC-200.4: the scripts library goes next to the executable and into game.json.
+TEST_F(GameBuildTest, BuildGame_WithScripts_CopiesTheLibraryNextToTheExecutable) {
+    saveScene("Level1.scene");
+    const std::filesystem::path library = base_ / "aegis_scripts.dll";
+    std::ofstream(library) << "SCRIPTS";
+    editor::GameBuildRequest built = request();
+    built.scriptsLibrary = library;
+
+    const editor::GameBuildResult result = editor::buildGame(*paths_, built);
+
+    ASSERT_TRUE(result.succeeded) << (result.errors.empty() ? "" : result.errors.front());
+    EXPECT_EQ(readText(output_ / "aegis_scripts.dll"), "SCRIPTS");
+    const engine::game::GameManifestResult manifest =
+        engine::game::readGameManifest(output_ / "Data" / "game.json");
+    ASSERT_TRUE(manifest.succeeded()) << manifest.error;
+    EXPECT_EQ(manifest.manifest.scripts, "aegis_scripts.dll");
+}
+
+TEST_F(GameBuildTest, PlanGameBuild_ScriptsNotBuilt_IsAnError) {
+    saveScene("Level1.scene");
+    editor::GameBuildRequest built = request();
+    built.scriptsLibrary = base_ / "nowhere" / "aegis_scripts.dll";
+
+    const editor::BuildPlan plan = editor::planGameBuild(*paths_, built);
+
+    ASSERT_EQ(plan.errors.size(), 1U);
+    EXPECT_NE(plan.errors[0].find("The project scripts are not built yet"), std::string::npos);
 }
 
 TEST_F(GameBuildTest, BuildGame_MissingScene_FailsNamingItAndWritesNothing) {

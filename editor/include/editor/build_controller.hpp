@@ -5,6 +5,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "editor/build_job.hpp"
@@ -54,6 +55,11 @@ public:
     void moveScene(std::size_t from, std::size_t to);
     // srs.fr.28.5.
     void setDevelopment(bool on);
+    // US-2.7, DEC-200.4: what tells a build where the project's scripts library is; it gives an
+    // empty path when the project has no scripts. Unset, builds have no scripts.
+    void setScriptsLibrary(std::function<std::filesystem::path()> scriptsLibrary) {
+        scriptsLibrary_ = std::move(scriptsLibrary);
+    }
 
     // srs.fr.28.3: Add Open Scene needs a loaded scene.
     [[nodiscard]] bool canAddOpenScene() const;
@@ -111,6 +117,7 @@ private:
     std::string projectName_;
     engine::rendering::RenderingSettings rendering_;
     std::filesystem::path player_;
+    std::function<std::filesystem::path()> scriptsLibrary_;
     SceneWorkspace& scenes_;
     EditorSession& session_;
     IFolderDialog& folders_;

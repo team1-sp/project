@@ -201,7 +201,7 @@ void TypeRegistry::checkOpen(std::string_view operation) const {
 
 const std::string* TypeRegistry::enumNameOf(const std::type_info& type) const {
     for (std::size_t i = 0; i < enumTypes_.size(); ++i) {
-        if (enumTypes_[i] == std::type_index(type)) {
+        if (enumTypes_[i] == type.name()) {
             return &enums_[i].name;
         }
     }

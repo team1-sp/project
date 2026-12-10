@@ -27,6 +27,33 @@ TEST(GameManifestTest, TextThenParse_GivesTheSameManifest) {
     EXPECT_EQ(parsed.manifest, manifest);
 }
 
+// US-2.7, DEC-200.4: the scripts library's file name goes with the manifest.
+TEST(GameManifestTest, Scripts_TextThenParse_KeepsTheLibraryName) {
+    GameManifest manifest;
+    manifest.name = "My Game";
+    manifest.scenes = {"Assets/Level1.scene"};
+    manifest.scripts = "aegis_scripts.dll";
+    const engine::game::GameManifestResult parsed =
+        engine::game::parseGameManifest(engine::game::gameManifestText(manifest));
+    ASSERT_TRUE(parsed.succeeded()) << parsed.error;
+    EXPECT_EQ(parsed.manifest.scripts, "aegis_scripts.dll");
+}
+
+TEST(GameManifestTest, Scripts_NoScripts_WritesNoMember) {
+    GameManifest manifest;
+    manifest.name = "My Game";
+    manifest.scenes = {"Assets/Level1.scene"};
+    EXPECT_EQ(engine::game::gameManifestText(manifest).find("scripts"), std::string::npos);
+}
+
+TEST(GameManifestTest, Scripts_PathLeavingTheGameFolder_IsRefused) {
+    const engine::game::GameManifestResult parsed = engine::game::parseGameManifest(
+        R"({"format": "aegis-game", "version": 1, "name": "G", "scenes": ["a.scene"],
+            "scripts": "../evil.dll"})");
+    EXPECT_FALSE(parsed.succeeded());
+    EXPECT_NE(parsed.error.find("scripts library"), std::string::npos);
+}
+
 TEST(GameManifestTest, Parse_NotJson_IsRefused) {
     EXPECT_FALSE(engine::game::parseGameManifest("{ nope").succeeded());
 }

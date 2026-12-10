@@ -68,6 +68,17 @@ BuildPlan planGameBuild(const ProjectPaths& paths, const GameBuildRequest& reque
         plan.files.push_back(BuildFile{plan.executable, request.player, {}});
     }
 
+    std::string scriptsName;
+    if (!request.scriptsLibrary.empty()) {
+        if (!std::filesystem::is_regular_file(request.scriptsLibrary, error)) {
+            plan.errors.push_back("The project scripts are not built yet: " +
+                                  request.scriptsLibrary.string());
+        } else {
+            scriptsName = request.scriptsLibrary.filename().string();
+            plan.files.push_back(BuildFile{scriptsName, request.scriptsLibrary, {}});
+        }
+    }
+
     const std::vector<std::string> scenes = includedScenes(request.settings);
     if (scenes.empty()) {
         plan.errors.emplace_back("No scene is ticked in Build Settings");
@@ -92,6 +103,7 @@ BuildPlan planGameBuild(const ProjectPaths& paths, const GameBuildRequest& reque
     manifest.scenes = scenes;
     manifest.development = request.settings.development;
     manifest.rendering = request.rendering;
+    manifest.scripts = scriptsName;
     plan.files.push_back(BuildFile{data / engine::game::gameManifestFileName, std::nullopt,
                                    engine::game::gameManifestText(manifest)});
     return plan;

@@ -214,3 +214,32 @@
 - **Traps:** US-3.5 already exists ("Motion write timing"); new stories always go at the end of the epic. A script that writes Position teleports a body through colliders by design (srs.fr.3.22); that is not this story's bug.
 - **Records:** DEC-212.1, HND-212.1.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens ? (not available: the cloud container keeps no session transcript for session_effort.py); measured (thread timestamps: user message 23:21:48 UTC, agent work 23:21:58 to 23:25 UTC on the container clock, one prompt and no hand test)
+### HND-200.1 — US-2.7 project scripts: build, load, hot reload, built games and the edge-patrol sample
+- **Date:** 2026-12-09
+- **Agent:** claude-code/opus-5.5/us-2.7
+- **Work:** #200 (US-2.7), draft PR on `feat/us-2.7-custom-component-and-system-types`
+- **Goal:** srs.fr.2.37 to 2.42 with the user's choices A to E (DEC-200.2 to DEC-200.6) and a sample script that moves an entity between the screen edges.
+- **Result:** Done, awaiting review and a Windows 11 hand test. New `engine/scripting` (script API, loader, developer SDK files), `World::reset`, `migrateSceneText`, `editor::ScriptHost` (build at open and on save, reload outside Play mode), built games ship and load the library, `samples/edge-patrol/`.
+- **Files changed:** `engine/scripting/` (new), `engine/ecs` (`world`, `type_registry`, `command_buffer`), `engine/scene/scene_file`, `engine/game/game_manifest`, `editor/` (new `script_host`, `scripts_build`; `scene_workspace`, `game_build`, `build_controller`, `main.cpp`), `player/src/main.cpp`, `tests/` (new `scripting/` fixtures, unit and integration tests), root `CMakeLists.txt` (position-independent code), docs.
+- **Verified:** Linux (GCC 13, Ninja): `headless` preset 818 tests pass, 37 new, including `SampleScriptsTest`, which builds the sample with the real SDK, loads it and checks the turn at the edge. Editor and player built with raylib on; under Xvfb the Editor opened a copy of the sample, built and loaded its scripts and exited cleanly; a hand-made game folder with the library ran in the player, and a missing library stopped it with the reason. clang-format 19.1.7, `check_includes.py`, `check_md_links.py`, `check_boot.py`, `check_ids.py` clean.
+- **Not verified:** Windows 11 and macOS (Visual Studio generator scripts build, `_wpopen` quoting, DLL copy and unload, Build with scripts); hot reload by hand in a running Editor (covered by unit tests with two real libraries).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** a member hand-tests on Windows 11 with the steps in the PR. Later stories keep their parts (DEC-200.6).
+- **Traps:** a World must be destroyed or reset before the `GameTypes` whose library it uses. The scripts SDK is the build tree's own; an Editor copied elsewhere cannot build scripts. Closing the Editor waits for a running scripts build.
+- **Records:** DEC-200.1 to DEC-200.6, HND-200.1.
+- **Effort:** agent 0.5 h; total 0.6 h; human 0.1 h (total − agent); tokens 37.25M (input 295, output 0.14M, cache write 0.32M, cache read 36.79M); measured (thread usage of the cloud build thread, filled in after the entry was written: agent = sum of its turn durations, total = its message times 20:15–20:50 UTC on 2026-12-09, tokens = its cumulative usage; the Windows hand test is not yet counted)
+
+### HND-200.2 — US-2.7: sample projects move to the private repository team1-sp/samples
+- **Date:** 2026-12-10
+- **Agent:** claude-code/opus-5.5/us-2.7
+- **Work:** #200 (US-2.7), PR #210 on `feat/us-2.7-custom-component-and-system-types`
+- **Goal:** the user's choice "No link, separate repos" (DEC-200.7): no `samples/` folder and no blobs in this repository; sample projects and builds in a separate private repository.
+- **Result:** Done. Created private https://github.com/team1-sp/samples with `aegis-projects/edge-patrol/` (moved from `samples/edge-patrol/`), an ignored `builds/` folder and READMEs saying built games go on that repository's GitHub Releases. Removed `samples/` here; `SampleScriptsTest` now builds the test copy `tests/scripting/edge-patrol-project/`, so CI needs no second repository.
+- **Files changed:** `samples/` (removed), `tests/scripting/edge-patrol-project/` (new test copy and README), `tests/CMakeLists.txt`, `tests/integration/sample_scripts_test.cpp` (comment), `docs/design/project-scripts.md`, `docs/guidelines/repository-structure.md`, decision log and index.
+- **Verified:** Linux GCC 13 `headless`: `SampleScriptsTest` passes with the new path (only the fixture path changed, so the other 817 tests were not re-run locally; CI runs them all). `check_md_links.py`, `check_ids.py`, `check_boot.py` clean.
+- **Not verified:** the Windows 11 hand test from the new samples clone (steps in the PR).
+- **Repo state:** builds and tests pass; pushed. team1-sp/samples `main` has one commit.
+- **Next:** a member hand-tests on Windows 11 from `D:\Projects\CTIS\senior-project\samples`. The user's existing local sample and build folders in `D:\Projects\CTIS\senior-project` were not moved; they can be added to team1-sp/samples later.
+- **Traps:** the CI copy and the sample in team1-sp/samples can drift; change the test copy only when the test needs it.
+- **Records:** DEC-200.7, HND-200.2.
+- **Effort:** agent 0.1 h; total 0.1 h (thread messages 10:23–10:29 UTC on 2026-12-10, agent time ≈ total, most of it a local CMake build); human 0 h so far (the user's two messages and card choice in the master thread, about 5 min, are counted there); tokens ≈2.5M, estimated (about 30 turns at 60–90k cached context each; the cloud container keeps no transcript for `session_effort.py`)

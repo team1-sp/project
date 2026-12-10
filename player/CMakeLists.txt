@@ -25,5 +25,6 @@ target_link_libraries(player PRIVATE
     engine::rendering
     engine::rendering_raylib
     engine::scene
+    engine::scripting
 )
 engine_set_warnings(player)

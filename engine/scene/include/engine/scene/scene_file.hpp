@@ -13,6 +13,7 @@
 
 namespace engine {
 
+class TypeRegistry;
 class World;
 
 // The version of the .scene format this build writes and reads
@@ -85,6 +86,24 @@ SceneLoadResult loadScene(World& world, std::string_view text, AssetId scene,
 // higher. Nothing for a text that is not a scene file, including one without `highestId`. For the
 // Editor's watermark when a project opens (srs.fr.2.63).
 [[nodiscard]] std::optional<EntityId> sceneHighestId(std::string_view text);
+
+// The result of migrateSceneText().
+struct SceneMigration {
+    std::string text;                  // the scene text for the new registry
+    std::vector<std::string> warnings; // one per value that was lost, naming entity and field
+    bool changed = false;              // a field value was dropped
+};
+
+// Prepares the text of a scene saved with the registry `from` for loading with `to`, after the
+// project scripts were rebuilt (srs.fr.2.42). For every component whose type both registries
+// have, a field keeps its value only when `to` has a field of the same name and the same type
+// (and enumeration or text capacity); the value of a removed or retyped field is dropped, so the
+// load gives the field its default, with a warning naming the entity, the field and the old
+// value. New fields get their defaults from the load. Components of types `to` lacks are left
+// as they are: the load keeps them as placeholders (srs.fr.2.22). Text that is not a scene file
+// is returned unchanged.
+[[nodiscard]] SceneMigration migrateSceneText(std::string_view text, const TypeRegistry& from,
+                                              const TypeRegistry& to);
 
 // The same with files. Saving writes a temporary file next to `path` and then replaces `path`,
 // so a failed write never leaves half a scene. Loading names the scene by its file name unless
