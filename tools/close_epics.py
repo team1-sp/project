@@ -31,7 +31,9 @@ EPIC_LABEL = "type:epic"
 DONE_LABEL = "increment-done"
 MAX_LEVELS = 5  # parent chain to walk up from one closed issue
 LATER_HEADING = re.compile(r"^#{2,6}\s+Later stories\s*$", re.IGNORECASE | re.MULTILINE)
-NEXT_HEADING = re.compile(r"^(?:#{1,6}[ \t].*|---[ \t\r]*)$", re.MULTILINE)
+# The Later stories section ends at the next heading or horizontal rule.
+NEXT_HEADING = re.compile(r"^#{1,6}[ \t]", re.MULTILINE)
+RULE_LINE = re.compile(r"^---[ \t\r]*$", re.MULTILINE)
 UNCHECKED = re.compile(r"^[ \t]*[-*+][ \t]+\[ \][ \t]+(.*)$", re.MULTILINE)
 ISSUE_REF = re.compile(r"^(#\d+|https://github\.com/\S+/issues/\d+)\b")
 
@@ -83,8 +85,8 @@ def later_stories(body):
     if not match:
         return []
     rest = body[match.end():]
-    end = NEXT_HEADING.search(rest)
-    section = rest[:end.start()] if end else rest
+    ends = [m.start() for m in (NEXT_HEADING.search(rest), RULE_LINE.search(rest)) if m]
+    section = rest[:min(ends)] if ends else rest
     return [item for item in UNCHECKED.findall(section) if not ISSUE_REF.match(item.strip())]
 
 
