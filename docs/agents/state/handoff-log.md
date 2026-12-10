@@ -4,96 +4,6 @@
 
 ---
 
-### HND-195.1 — User story changes and the story sync with GitHub
-- **Date:** 2026-12-02
-- **Agent:** claude-code/opus-5.5/osc3de
-- **Work:** PR #195 (no issue), branch `ci/194-story-sync` (opened as #195: #194 was taken)
-- **Goal:** a workflow for adding, rewording, removing and splitting stories, and keeping the GitHub issues in step with `docs/requirements/` (DEC-195.1 to DEC-195.4).
-- **Result:** Done, awaiting review. `requirements/stories.md` (story index, seeded from the issues), story operations in change files, continuous story ids in `renumber_requirements.py` with a branch guard, `tools/sync_stories.py` and the `Story sync` workflow, 10 tests in `tools/tests/`.
-- **Files changed:** `tools/{apply_requirement_changes,renumber_requirements,check_requirements,sync_stories}.py`, `tools/tests/test_story_tools.py`, `.github/workflows/{ci,story-sync}.yml`, `docs/requirements/{README,stories}.md`, `docs/requirements/changes/README.md`, `docs/agents/playbooks/change-requirements.md`, decision log and index, this log.
-- **Verified:** `python3 -m unittest discover -s tools/tests` 11/11 (on an example epic, not the real ids); `check_requirements.py`, `renumber_requirements.py --check`, `apply_requirement_changes.py --check`, `check_md_links.py` pass. `sync_stories.py --check` against the real issues lists 93 differences: 49 story titles, 8 story bodies and 36 epic bodies; labels, milestones and parents already match.
-- **Not verified:** `--apply` (it runs after the merge); creating an issue for a `new` row and closing a removed story's issue against GitHub.
-- **Repo state:** pushed; draft PR.
-- **Next:** the user applies the docs-repository patch for DEC-195.4. After the first sync, check a renamed issue and an epic's "Later stories".
-- **Traps:** the sync puts back issue text edited on GitHub. A removed story's id is reused by the next story, so never cite a story id in history without its date.
-- **Records:** DEC-195.1 to DEC-195.4, HND-195.1.
-- **Effort:** agent 0.3 h; total 1.3 h; human 1.0 h (total − agent); tokens 22.20M (input 210, output 0.10M, cache write 0.31M, cache read 21.80M); backfilled (thread usage)
-### HND-125.1 — US-15.2: File ▸ Build Settings… and Build and Run
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-15.2
-- **Work:** #125 (US-15.2, in part) on `feat/us-15.2-build-from-file-menu`, stacked on US-28.1 (#109)
-- **Goal:** srs.fr.15.13, 15.14.
-- **Result:** Done, awaiting review (DEC-125.1). File ▸ Build Settings... (Ctrl+Shift+B) and Build and Run (Ctrl+B) through `IEditorActions`; `BuildController::hasSceneInBuild`/`buildAndRunFromMenu`; no build during Play mode.
-- **Files changed:** `editor/` (`main_menu.*`, `build_controller.*`, `main_window_view.*`), tests (`main_menu_test.cpp`, `build_controller_test.cpp`), `design/game-build.md`, decision log and index.
-- **Verified:** Linux GCC 13 Debug with raylib: build clean, all `engine_tests` pass (4 new). Under Xvfb with a project holding `Assets/Level1.scene` (Camera + Box): File showed Build Settings... enabled and Build and Run disabled; Ctrl+Shift+B opened the dialog; Add Open Scene listed `Assets/Level1.scene` as 0; Development build ticked; Browse... (GTK folder picker, Ctrl+L + path) set the folder; Build and Run wrote `My Game`, `Data/game.json`, `Data/Assets/Level1.scene` and started the game, which drew the Box placeholder with the stats overlay.
-- **Not verified:** MSVC, Apple Clang (CI); the Windows console and message box of the player.
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** US-28.2 (progress dialog) is stacked on this branch.
-- **Traps:** under Xvfb (no window manager) the first click after a GTK dialog closes is lost; click once elsewhere first.
-- **Records:** DEC-125.1, HND-125.1.
-- **Effort:** agent 0.1 h; total 0.4 h; human 0.3 h (total − agent); tokens 14.82M (input 929, output 0.03M, cache write 0.14M, cache read 14.64M); backfilled (split by SP from the stack total, thread usage)
-### HND-197.1 — Scope changes: Editor fullscreen and US-2.7 in Increment 1
-- **Date:** 2026-12-02
-- **Agent:** claude-code/opus-5.5/scope
-- **Work:** PR #197 (no issue), branch `ci/196-editor-fullscreen-scope` (opened as #197: #196 was taken), stacked on #195
-- **Goal:** record the user's scope changes with the story workflow of #195: Editor fullscreen (DEC-197.1) and US-2.7 in Increment 1 (DEC-197.2).
-- **Result:** Done, awaiting review. `requirements/changes/197.md` adds the story "Fullscreen main window" at the end of EP-14 (2 points, Increment 1); `requirements/stories.md` plans US-2.7 for Increment 1 (Issue `new`).
-- **Files changed:** `docs/requirements/changes/197.md`, `docs/requirements/stories.md`, decision log and index, this log.
-- **Verified:** see the PR.
-- **Not verified:** the story sync creating its issue (runs after the change is applied on main).
-- **Repo state:** pushed; draft PR.
-- **Next:** the human edits SRS-A/SRS-B. No new button: the title bar's Maximize button works once the window is resizable. US-2.7 is built with a demo script that moves an entity between the screen edges.
-- **Traps:** merge #195 first (merge commit, DEC-158.1).
-- **Records:** DEC-197.1, DEC-197.2, HND-197.1.
-- **Effort:** agent 0.1 h; total 1.3 h; human 1.2 h (total − agent); tokens 15.73M (input 172, output 0.04M, cache write 0.42M, cache read 15.27M); backfilled (thread usage, whole scope-changes thread)
-
-### HND-110.1 — US-28.2: build progress, log, cancel and result buttons
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-28.2
-- **Work:** #110 (US-28.2) on `feat/us-28.2-build-progress`, stacked on US-15.2 (#125)
-- **Goal:** srs.fr.28.10 to 28.16.
-- **Result:** Done, awaiting review (DEC-110.1). `BuildJob` (background thread), `IBuildProgress` + `runGameBuild` (staging folder in `Temp/Build/Staging`, cancel before publish), the modal Build dialog, Open Folder / Run through `IProcessLauncher::openFolder/start`, Show Errors to the Console.
-- **Files changed:** `editor/` (`build_job.*` new, `game_build.*`, `build_controller.*`, `process_launcher.*`, `main_window_view.*`), tests (`build_job_test.cpp` new, `build_controller_test.cpp`, `build_test_support.hpp`), `design/game-build.md`, decision log and index.
-- **Verified:** Linux GCC 13 Debug with raylib: build clean, all `engine_tests` pass. Under Xvfb: a build showed its log lines, 100% and Open Folder / Run / Close; with the scene file moved away the dialog showed "Build failed · 1 error", the red error line, Show Errors / Close.
-- **Not verified:** clicking Show Errors and Cancel by hand (Show Errors clicks did not reach the modal under Xvfb; a build of one scene is too quick to cancel). Both are covered by unit tests (`BuildProgressTest`, `BuildCancelTest`). MSVC, Apple Clang (CI); Windows Explorer for Open Folder.
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** US-28.3 (manifest rules on publish) is stacked on this branch.
-- **Traps:** `BuildController::waitForBuild()` + `poll()` finish a build in tests; never read `buildStatus()` from the worker.
-- **Records:** DEC-110.1, HND-110.1.
-- **Effort:** agent 0.2 h; total 0.6 h; human 0.4 h (total − agent); tokens 22.22M (input 1393, output 0.05M, cache write 0.21M, cache read 21.96M); backfilled (split by SP from the stack total, thread usage)
-
-### HND-111.1 — US-28.3: build manifest and safe copy into the output folder
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-28.3
-- **Work:** #111 (US-28.3) on `feat/us-28.3-build-staging`, stacked on US-28.2 (#110)
-- **Goal:** srs.fr.28.17.
-- **Result:** Done, awaiting review (DEC-111.1). `editor/build_output.*` (new): `BuildManifest`, `readBuildManifest`, `outputConflicts`, `publishBuild`; `runGameBuild` copies through `publishBuild`.
-- **Files changed:** `editor/` (`build_output.*` new, `game_build.*`, CMake), tests (`build_output_test.cpp` new), `design/game-build.md`, decision log and index.
-- **Verified:** Linux GCC 13 Debug with raylib: build clean, all 721 `engine_tests` pass (11 new).
-- **Not verified:** by hand in the Editor (the Build dialog shows these errors like any other, DEC-110.1); MSVC, Apple Clang (CI).
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** US-28.4 (put back on a failed copy) is stacked on this branch.
-- **Traps:** an output folder written by a US-28.1/28.2 build has no manifest, so the next build fails on its files until they are deleted (intended, DEC-111.1 point 2).
-- **Records:** DEC-111.1, HND-111.1.
-- **Effort:** agent 0.05 h; total 0.2 h; human 0.2 h (total − agent); tokens 7.41M (input 464, output 0.02M, cache write 0.07M, cache read 7.32M); backfilled (split by SP from the stack total, thread usage)
-
-### HND-112.1 — US-28.4: put the previous build back when the copy fails
-- **Date:** 2026-12-01
-- **Agent:** claude-code/opus-5.5/us-28.4
-- **Work:** #112 (US-28.4) on `feat/us-28.4-publish-rollback`, stacked on US-28.3 (#111)
-- **Goal:** srs.fr.28.18.
-- **Result:** Done, awaiting review (DEC-112.1). `publishBuild(PublishFolders, files, onFile, IOutputFiles&)` backs up, records each change and puts it back on failure; `buildBackupFolder()` = `Temp/Build/Backup`.
-- **Files changed:** `editor/` (`build_output.*`, `game_build.*`), tests (`build_output_test.cpp`), `design/game-build.md`, decision log and index.
-- **Verified:** Linux GCC 13 Debug with raylib: build clean, all 726 `engine_tests` pass (5 new `PublishRollbackTest`: failure part way, first copy fails, backup fails, put-back fails, locked executable).
-- **Not verified:** a real locked executable on Windows (the PR's hand test covers it); MSVC, Apple Clang (CI).
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** the US-28.x / US-15.2 stack is complete; review and merge bottom up.
-- **Traps:** `FailingFiles` in the test counts copies per file name, and the backup copy of a file is its first copy.
-- **Records:** DEC-112.1, HND-112.1.
-- **Effort:** agent 0.05 h; total 0.2 h; human 0.2 h (total − agent); tokens 7.41M (input 464, output 0.02M, cache write 0.07M, cache read 7.32M); backfilled (split by SP from the stack total, thread usage)
-
----
-
 ### HND-196.1 — Faster CI builds for stacked PRs
 - **Date:** 2026-12-02
 - **Agent:** claude-code/opus-5.5/196
@@ -200,6 +110,20 @@
 - **Traps:** tags are indexes: never reorder `TagsAndLayers::tags`, only append (Obstacle is 1, DEC-98.1). The Name field commits on Enter only. #207 and #208 also touch `main_window_view.{hpp,cpp}`, `main.cpp` and `editor/CMakeLists.txt`; expect small conflicts in the declaration block and the CMake source list.
 - **Records:** DEC-98.1, HND-98.1.
 - **Effort:** agent 0.6 h; total 0.7 h; human 0.1 h (total − agent); tokens 11.30M (input 138, output 0.05M, cache write 0.11M, cache read 11.14M); measured (session_effort.py --story US-22.1; idle gaps are capped at 30 minutes, so much of the hand test falls outside the measured total)
+### HND-212.1 — New story US-3.21: physics in Play mode and built games
+- **Date:** 2026-12-09
+- **Agent:** claude-code/opus-5.5/physics-play-story
+- **Work:** no issue; PR #212 on `docs/212-physics-play-mode-story` (story change only, no code)
+- **Goal:** record as a story the gap found in the Editor: Play mode and the built game never create the physics world or run sync-in, step and sync-out, so physics never runs there.
+- **Result:** Done, awaiting review. `docs/requirements/changes/212.md` adds US-3.21 (3 SP, Increment 1, RC-212.1 to RC-212.5) at the end of EP-03; DEC-212.1 says why it is a new story and not part of US-3.4, and which overlapping requirements stay in their stories.
+- **Files changed:** `docs/requirements/changes/212.md`, `docs/history/decision-log.md`, `docs/history/decision-index.md`, this entry.
+- **Verified:** `python3 tools/apply_requirement_changes.py --check` (all valid); a trial apply on a scratch worktree gave `## US-3.21 Physics in Play mode and built games` and the stories.md row `| US-3.21 | 3 | Increment 1 | new | all |`; `tools/check_ids.py`, `check_md_links.py`, `check_requirements.py .` pass.
+- **Not verified:** the story sync (it creates the issue only after the merge and the batch apply).
+- **Repo state:** docs only; pushed; draft PR.
+- **Next:** 1) Team review: points (3 SP) and the assignee (physics is Zeynep Ertürk's area; Play mode and build hosts were Işık Dönger's). 2) After the batch apply, the story sync creates the US-3.21 issue under EP-03. 3) The builder wires the Box2D adapter into the Play mode and built-game hosts; the acceptance test is RC-212.5.
+- **Traps:** US-3.5 already exists ("Motion write timing"); new stories always go at the end of the epic. A script that writes Position teleports a body through colliders by design (srs.fr.3.22); that is not this story's bug.
+- **Records:** DEC-212.1, HND-212.1.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens ? (not available: the cloud container keeps no session transcript for session_effort.py); measured (thread timestamps: user message 23:21:48 UTC, agent work 23:21:58 to 23:25 UTC on the container clock, one prompt and no hand test)
 ### HND-200.1 — US-2.7 project scripts: build, load, hot reload, built games and the edge-patrol sample
 - **Date:** 2026-12-09
 - **Agent:** claude-code/opus-5.5/us-2.7
