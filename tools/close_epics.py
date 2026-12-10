@@ -26,14 +26,13 @@ import json
 import os
 import re
 import subprocess
-import sys
 
 EPIC_LABEL = "type:epic"
 DONE_LABEL = "increment-done"
 MAX_LEVELS = 5  # parent chain to walk up from one closed issue
 LATER_HEADING = re.compile(r"^#{2,6}\s+Later stories\s*$", re.IGNORECASE | re.MULTILINE)
-NEXT_HEADING = re.compile(r"^(#{1,6}\s|---\s*$)", re.MULTILINE)
-UNCHECKED = re.compile(r"^\s*[-*+]\s+\[ \]\s+(.*)$", re.MULTILINE)
+NEXT_HEADING = re.compile(r"^(?:#{1,6}[ \t].*|---[ \t\r]*)$", re.MULTILINE)
+UNCHECKED = re.compile(r"^[ \t]*[-*+][ \t]+\[ \][ \t]+(.*)$", re.MULTILINE)
 ISSUE_REF = re.compile(r"^(#\d+|https://github\.com/\S+/issues/\d+)\b")
 
 
@@ -151,18 +150,17 @@ def main():
             parent = parent_of(repo, number)
             if parent is None:
                 print(f"#{number} has no parent issue.")
-                return 0
+                return
             if not check_epic(repo, parent, dry_run):
-                return 0
+                return
             number = parent["number"]
-        return 0
+        return
 
     epics = [i for i in gh_pages(f"repos/{repo}/issues?state=open&labels={EPIC_LABEL}")
              if "pull_request" not in i]
     closed = sum(check_epic(repo, epic, dry_run) for epic in epics)
     print(f"Checked {len(epics)} open epics; {'would close' if dry_run else 'closed'} {closed}.")
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

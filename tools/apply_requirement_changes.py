@@ -66,7 +66,7 @@ REFS = re.compile(rf"^References: (none|{ANY_ID})\s*$")
 STORY_OP = re.compile(r"^## (?:(Add) story at end of EP-(\d+)|(Reword) story (US-\d+\.\d+)|(Remove) story (US-\d+\.\d+)"
                       r"|(Move) (srs\.fr\.\d+\.\w+) to end of (US-\d+\.\d+))\s*$")
 STORY_REFS = re.compile(r"^References: (none|US-\d+\.\d+)\s*$")
-FIELD = re.compile(r"^(Title|Story|Screens|Points|Milestone|Moves): (\S.*?)\s*$")
+FIELD = re.compile(r"^(Title|Story|Screens|Points|Milestone|Moves): (\S.*)$")
 STORY_FIELDS = {"add": {"Title", "Story", "Screens", "Points", "Milestone", "Moves"},
                 "reword": {"Title", "Story", "Screens", "Points", "Milestone"}}
 STORY_ID = re.compile(r"\bUS-\d+\.\d+\b")
@@ -129,6 +129,7 @@ def parse(path):
             current["refs"] = m.group(1)
         elif current["op"] in ("add_story", "reword_story") and FIELD.match(line):
             name, value = FIELD.match(line).groups()
+            value = value.rstrip()
             if name not in STORY_FIELDS["add" if current["op"] == "add_story" else "reword"]:
                 raise Error(f"{where}: {name}: does not belong under this heading")
             if name == "Points" and not value.isdigit():

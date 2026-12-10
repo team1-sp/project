@@ -56,19 +56,24 @@ void EventBus::dispatch(Receivers& receivers) {
     // events handlers publish now collect in deferred_ for the next dispatch point.
     std::swap(batch_, queue_);
     dispatching_ = true;
-    struct Finish {
-        EventBus& bus;
-        ~Finish() { bus.finishDispatch(); }
-    } finish{*this};
-    for (const Queued& event : batch_.events) {
-        const void* payload = batch_.bytes.data() + event.bytesAt;
-        for (const Subscription& subscription : subscribers_[event.typeIndex]) {
-            if (subscription.after >= event.info.seq || !receivers.receives(subscription.system)) {
-                continue; // published before it subscribed (2.77), or disabled (2.113)
+    // finishDispatch() allocates, so it is not run from a destructor (it could throw during
+    // unwinding); a handler's exception still leaves the bus ready for the next dispatch.
+    try {
+        for (const Queued& event : batch_.events) {
+            const void* payload = batch_.bytes.data() + event.bytesAt;
+            for (const Subscription& subscription : subscribers_[event.typeIndex]) {
+                if (subscription.after >= event.info.seq ||
+                    !receivers.receives(subscription.system)) {
+                    continue; // published before it subscribed (2.77), or disabled (2.113)
+                }
+                receivers.deliver(subscription.system, subscription.handler, event.info, payload);
             }
-            receivers.deliver(subscription.system, subscription.handler, event.info, payload);
         }
+    } catch (...) {
+        finishDispatch();
+        throw;
     }
+    finishDispatch();
 }
 
 void EventBus::finishDispatch() {

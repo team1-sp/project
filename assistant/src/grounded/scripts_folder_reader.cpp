@@ -40,8 +40,11 @@ std::optional<std::string> ScriptsFolderReader::readScript(std::string_view path
     }
     const std::filesystem::path resolved =
         std::filesystem::canonical(projectRoot_ / std::filesystem::path(std::string(path)), error);
-    if (error || !isWithin(resolved, scripts) ||
-        !std::filesystem::is_regular_file(resolved, error) || error) {
+    if (error || !isWithin(resolved, scripts)) {
+        return std::nullopt;
+    }
+    const bool regularFile = std::filesystem::is_regular_file(resolved, error);
+    if (error || !regularFile) {
         return std::nullopt;
     }
     const std::uintmax_t size = std::filesystem::file_size(resolved, error);
