@@ -2266,6 +2266,18 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** extends DEC-042 item 7 (tag list); DEC-82.1 (undo), DEC-85.1 (Play mode), DEC-88.1 (selection); srs.fr.22.1 to 22.9, 2.54, 2.55, 2.81, 17.18, 17.26.
 
+### DEC-211.1 — Earlier handoff Effort lines with `?` may be filled in from their project threads
+- **Date:** 2026-12-10
+- **Status:** Accepted (decided in the conversation; carried by PR #211, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (US-2.7 thread, 2026-12-09)   **Recorded by:** claude-code/opus-5.5/211
+- **Human's words:** "Please update that line aswell as the previous entries that have had the same problem."
+- **Context:** cloud threads wrote `agent ? h; total ? h; human ? h; tokens ?; unknown` because `session_effort.py` has no transcript in the cloud container. The thread's own usage and message times were available all along.
+- **Decision:** like the DEC-204.1 backfill, agents may edit those earlier entries (HND-201.1, HND-201.2) to replace the Effort line and nothing else. Hours come from the thread's message times (gaps over 30 minutes count as 30, DEC-204.3), tokens from the thread's cumulative usage; the source says so.
+- **Consequences:** the two lines on main and HND-200.1 on PR #210 carry numbers. The append-only rule applies again after this PR.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-204.1, DEC-204.2, DEC-204.3.
+
 ### DEC-212.1 — New story US-3.21 "Physics in Play mode and built games" in Increment 1
 - **Date:** 2026-12-09
 - **Status:** Accepted (carried by PR #212, binding once a human merges it, DEC-052)
