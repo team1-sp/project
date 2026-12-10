@@ -168,6 +168,138 @@ class StoryChanges(Repo):
         self.assertIn("missing ['US-1.4']", out)
 
 
+class Dependencies(Repo):
+    """docs/requirements/dependencies.md checks (DEC-214.2). US-1.1 is in Increment 1, the rest later."""
+
+    def deps(self, rows, milestones=None):
+        index = INDEX
+        for story, milestone in (milestones or {}).items():
+            index = "\n".join(l.replace(" | — | — |", f" | {milestone} | new |") if l.startswith(f"| {story} |") else l
+                               for l in index.split("\n"))
+        (self.root / "docs/requirements/stories.md").write_text(index, encoding="utf-8")
+        (self.root / "docs/requirements/dependencies.md").write_text(
+            "# Story Dependencies\n\n| Story | Blocked by | Reason |\n| --- | --- | --- |\n" + rows, encoding="utf-8")
+        return quiet(check.main, [str(self.root)])
+
+    def test_valid_file_passes(self):
+        code, out = self.deps("| US-1.2 | US-1.1 | needs alpha |\n| US-1.3 | US-1.1, US-1.2 | needs both |\n")
+        self.assertEqual(code, 0, out)
+
+    def test_unknown_id_and_bad_row(self):
+        code, out = self.deps("| US-1.2 | US-1.9 | ghost |\n| US-1.3 | alpha | x |\n")
+        self.assertEqual(code, 1)
+        self.assertIn("US-1.9 is not a story", out)
+        self.assertIn("a row is", out)
+
+    def test_cycle_is_refused(self):
+        code, out = self.deps("| US-1.2 | US-1.3 | a |\n| US-1.3 | US-1.4 | b |\n| US-1.4 | US-1.2 | c |\n")
+        self.assertEqual(code, 1)
+        self.assertIn("blocked-by cycle", out)
+
+    def test_no_wait_for_a_later_milestone(self):
+        code, out = self.deps("| US-1.1 | US-1.2 | planned waits for later |\n"
+                              "| US-1.3 | US-1.4 | increment 2 waits for final |\n",
+                              {"US-1.3": "Increment 2", "US-1.4": "Final Product"})
+        self.assertEqual(code, 1)
+        self.assertIn("US-1.1 (Increment 1) cannot wait for US-1.2 (—)", out)
+        self.assertIn("US-1.3 (Increment 2) cannot wait for US-1.4 (Final Product)", out)
+        code, out = self.deps("| US-1.4 | US-1.3 | final waits for increment 2 |\n",
+                              {"US-1.3": "Increment 2", "US-1.4": "Final Product"})
+        self.assertEqual(code, 0, out)
+
+    def test_sync_reads_the_rows(self):
+        self.deps("| US-1.3 | US-1.1, US-1.2 | needs both |\n")
+        self.assertEqual(sync.load_dependencies(self.root), {"US-1.3": ["US-1.1", "US-1.2"]})
+
+
+class Result:
+    def __init__(self, code, stdout, stderr=""):
+        self.returncode, self.stdout, self.stderr = code, stdout, stderr
+
+
+class SyncThrottle(unittest.TestCase):
+    """Pause after writes and rate-limit retries of sync_stories.gh (DEC-214.3)."""
+
+    def setUp(self):
+        self.slept, self.calls = [], []
+        self.old = sync.RUN, sync.SLEEP
+        sync.SLEEP = self.slept.append
+
+    def tearDown(self):
+        sync.RUN, sync.SLEEP = self.old
+
+    def answers(self, *results):
+        queue = list(results)
+
+        def run(cmd, **kwargs):
+            self.calls.append(cmd)
+            return queue.pop(0)
+        sync.RUN = run
+
+    def test_pause_after_a_write_only(self):
+        self.answers(Result(0, "HTTP/2.0 200 OK\r\nA: b\r\n\r\n{\"x\": 1}"), Result(0, "HTTP/2.0 201 Created\n\n{}"))
+        self.assertEqual(sync.gh("repos/o/r/issues/1"), {"x": 1})
+        self.assertEqual(self.slept, [])
+        sync.gh("repos/o/r/issues", body={"title": "t"})
+        self.assertEqual(self.slept, [sync.WRITE_PAUSE])
+        self.assertIn("--include", self.calls[0])
+
+    def test_secondary_rate_limit_is_retried_after_retry_after(self):
+        limited = Result(1, "HTTP/2.0 403 Forbidden\nRetry-After: 30\n\n{\"message\": \"You have exceeded a secondary rate limit\"}")
+        self.answers(limited, Result(1, "HTTP/2.0 429 Too Many Requests\n\n{}"), Result(0, "HTTP/2.0 201 Created\n\n{}"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            sync.gh("repos/o/r/issues/1/dependencies/blocked_by", body={"issue_id": 5})
+        self.assertEqual(self.slept, [30.0, 120.0, sync.WRITE_PAUSE])    # Retry-After, then backoff 60 * 2^1
+
+    def test_other_errors_are_not_retried(self):
+        self.answers(Result(1, "HTTP/2.0 403 Forbidden\n\n{\"message\": \"Resource not accessible\"}", "gh: HTTP 403"))
+        with self.assertRaises(RuntimeError):
+            sync.gh("repos/o/r/issues", body={})
+        self.assertEqual(len(self.calls), 1)
+
+    def test_primary_limit_waits_for_the_reset(self):
+        headers = {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1100"}
+        self.assertEqual(sync.rate_limit_wait(403, headers, "", 0, now=1000), 101)
+        self.assertIsNone(sync.rate_limit_wait(404, {}, "rate limit", 0))
+
+
+class SyncLinks(unittest.TestCase):
+    """Blocked-by links from dependencies.md (DEC-214.2)."""
+
+    def setUp(self):
+        self.old = sync.gh, sync.gh_pages
+        self.posts = []
+        on_github = {"/12/": [{"number": 11}, {"number": 99}]}
+        sync.gh_pages = lambda path: next((v for k, v in on_github.items() if k in path), [])
+        sync.gh = lambda *args, body=None: self.posts.append((args[0], body))
+
+    def tearDown(self):
+        sync.gh, sync.gh_pages = self.old
+
+    def test_adds_missing_links_reports_extra_ones_and_waits_for_new_issues(self):
+        stories = {"US-1.1": {"issue": "11"}, "US-1.2": {"issue": "12"}, "US-1.3": {"issue": "new"},
+                   "US-1.4": {"issue": "14"}, "US-1.5": {"issue": None}}
+        issues = {"11": {"number": 11, "id": 1011, "state": "open"},
+                  "12": {"number": 12, "id": 1012, "state": "open", "issue_dependencies_summary": {"total_blocked_by": 2}},
+                  "14": {"number": 14, "id": 1014, "state": "open", "issue_dependencies_summary": {"total_blocked_by": 0}}}
+        deps = {"US-1.2": ["US-1.1"], "US-1.3": ["US-1.1"], "US-1.4": ["US-1.2", "US-1.3", "US-1.5"]}
+        plan, waiting = sync.link("o/r", deps, stories, issues)
+        texts = [t for t, _ in plan.actions]
+        self.assertEqual(texts, ["note: #12 (US-1.2) is blocked by #99 on GitHub, not in docs/requirements/dependencies.md; kept",
+                                 "#14: blocked by #12 (US-1.4 after US-1.2)"])
+        self.assertEqual(waiting, {"new": 2, "none": 1})
+        for _, do in plan.actions:
+            if do:
+                do()
+        self.assertEqual(self.posts, [("repos/o/r/issues/14/dependencies/blocked_by", {"issue_id": 1012})])
+        stories["US-1.3"]["issue"] = "13"          # created by the same --apply run
+        issues["13"] = {"number": 13, "id": 1013, "state": "open", "issue_dependencies_summary": {"total_blocked_by": 0}}
+        plan, waiting = sync.link("o/r", deps, stories, issues)
+        self.assertIn("#13: blocked by #11 (US-1.3 after US-1.1)", [t for t, _ in plan.actions])
+        self.assertIn("#14: blocked by #13 (US-1.4 after US-1.3)", [t for t, _ in plan.actions])
+        self.assertEqual(waiting, {"new": 0, "none": 1})
+
+
 class SyncBodies(unittest.TestCase):
     STORY = {"id": "US-9.2", "heading": "Reports", "epic": 9, "points": 3, "milestone": "Increment 1", "issue": "7",
              "scope": None, "sentence": "As a game developer, I want reports, so that I see bugs.",
@@ -211,6 +343,7 @@ class SyncBodies(unittest.TestCase):
         epics, stories = sync.load(ROOT)
         self.assertEqual(len(epics), 36)
         self.assertTrue(all("points" in s and s["sentence"] for s in stories.values()))
+        self.assertTrue(set(sync.load_dependencies(ROOT)) <= set(stories))
 
 
 if __name__ == "__main__":

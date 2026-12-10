@@ -21,6 +21,14 @@ story issue that no row names is closed as "not planned" with a comment: its sto
 Closed issues are never reopened, and Projects board fields (status, sprint, assignee) are never
 touched.
 
+Blocked-by links come from docs/requirements/dependencies.md (DEC-214.2): for each row it adds the
+missing GitHub issue dependency "blocked by" between the story issues, through the REST issue
+dependencies API (closed story issues are left alone). It never removes a link; a link on GitHub that the file does not list is
+reported. A story without an issue number is skipped; issues that this run creates are linked in
+the same run, after they exist. Every write is followed by a pause of about 1.2 s
+(SYNC_WRITE_PAUSE), and a 403 or 429 rate-limit answer is retried after its Retry-After or
+X-RateLimit-Reset time, or with a growing backoff (DEC-214.3).
+
 Without --apply (or with --check) it only lists the differences and exits 1 when there are any.
 The `Story sync` workflow runs --apply after every push to main that changes docs/requirements/,
 and either mode by hand.
@@ -33,6 +41,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 
 REQ = "docs/requirements"
 INDEX_ROW = re.compile(r"^\| (US-\d+\.\d+) \| (\d+) \| ([^|]*) \| (#\d+|new|—) \| ([^|]*) \|$")
@@ -44,6 +53,9 @@ BOX = re.compile(r"^- \[([ xX])\] \*\*(srs\.fr\.[\w.]+)\*\* (.*)$")
 LATER = re.compile(r"^#{2,6}\s+Later stories\s*$", re.MULTILINE)
 NEXT = re.compile(r"^(?:#{1,6}[ \t].*|---[ \t\r]*)$", re.MULTILINE)
 STORY_TITLE = re.compile(r"^(US-\d+\.\d+)( \(in part\))? ")
+DEP_ROW = re.compile(r"^\| (US-\d+\.\d+) \| (US-\d+\.\d+(?:, US-\d+\.\d+)*) \| ([^|]*) \|$")
+WRITE_PAUSE = float(os.environ.get("SYNC_WRITE_PAUSE", "1.2"))   # seconds after each write
+MAX_TRIES = 6
 
 
 # ---------------------------------------------------------------- the files
@@ -82,6 +94,18 @@ def load(root):
                      issue=None if m.group(4) == "—" else m.group(4).lstrip("#"),
                      scope=None if m.group(5) == "all" else [x.strip() for x in m.group(5).split(",")])
     return epics, stories
+
+
+def load_dependencies(root):
+    """Blocked-by lists by story id, from docs/requirements/dependencies.md ({} when it is missing)."""
+    path = root / REQ / "dependencies.md"
+    deps = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").split("\n"):
+            m = DEP_ROW.match(line)
+            if m:
+                deps[m.group(1)] = [x.strip() for x in m.group(2).split(",")]
+    return deps
 
 
 def covered(story):
@@ -198,14 +222,57 @@ def epic_body(epic, stories, old_body):
 
 # ---------------------------------------------------------------- GitHub
 
+RUN = subprocess.run      # replaced in the tests
+SLEEP = time.sleep
+
+
+def split_response(text):
+    """(status, headers, body) of `gh api --include` output."""
+    text = text or ""
+    head, sep, body = text.replace("\r\n", "\n").partition("\n\n")
+    if not head.startswith("HTTP/"):
+        return 0, {}, text
+    lines = head.split("\n")
+    parts = lines[0].split()
+    status = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+    headers = {}
+    for line in lines[1:]:
+        if ":" in line:
+            key, value = line.split(":", 1)
+            headers[key.strip().lower()] = value.strip()
+    return status, headers, body
+
+
+def rate_limit_wait(status, headers, body, attempt, now=None):
+    """Seconds to wait before retrying a rate-limited request, or None when it is another error."""
+    if status not in (403, 429):
+        return None
+    if headers.get("retry-after", "").isdigit():
+        return float(headers["retry-after"])
+    if headers.get("x-ratelimit-remaining") == "0" and headers.get("x-ratelimit-reset", "").isdigit():
+        return max(1.0, int(headers["x-ratelimit-reset"]) - (now or time.time()) + 1)
+    if status == 429 or "rate limit" in (body or "").lower():
+        return 60.0 * 2 ** attempt      # secondary rate limit without a time: wait at least a minute
+    return None
+
+
 def gh(*args, body=None):
-    cmd = ["gh", "api", *args]
+    write = body is not None or any(a in ("POST", "PATCH", "PUT", "DELETE") for a in args)
+    cmd = ["gh", "api", "--include", *args]
     if body is not None:
         cmd += ["--input", "-"]
-    result = subprocess.run(cmd, input=json.dumps(body) if body is not None else None, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"gh api {' '.join(args[:3])} failed: {result.stderr.strip()}")
-    return json.loads(result.stdout) if result.stdout.strip() else None
+    for attempt in range(MAX_TRIES):
+        result = RUN(cmd, input=json.dumps(body) if body is not None else None, capture_output=True, text=True)
+        status, headers, payload = split_response(result.stdout)
+        if result.returncode == 0:
+            if write:
+                SLEEP(WRITE_PAUSE)
+            return json.loads(payload) if payload.strip() else None
+        wait = rate_limit_wait(status, headers, payload, attempt)
+        if wait is None or attempt == MAX_TRIES - 1:
+            raise RuntimeError(f"gh api {' '.join(args[:3])} failed: {result.stderr.strip() or status}")
+        print(f"rate limited (HTTP {status}) on gh api {' '.join(args[:3])}; retrying in {wait:.0f} s")
+        SLEEP(wait)
 
 
 def gh_pages(path):
@@ -248,9 +315,11 @@ class Plan:
 
 def build(repo, epics, stories):
     plan = Plan()
+    plan.issues = {}
     issues = [i for i in gh_pages(f"repos/{repo}/issues?state=all&labels=type:story") if "pull_request" not in i]
     epic_issues = [i for i in gh_pages(f"repos/{repo}/issues?state=all&labels=type:epic") if "pull_request" not in i]
     by_number = {str(i["number"]): i for i in issues}
+    plan.issues = by_number
     epic_by_number = {}
     for i in epic_issues:
         m = re.match(r"EP-(\d+) ", i["title"])
@@ -295,9 +364,12 @@ def build(repo, epics, stories):
 
             def create(payload=payload, story=story, epic_issue=epic_issue):
                 made = gh(f"repos/{repo}/issues", body=payload)
+                story["issue"] = str(made["number"])          # so that the links of this run can use it
+                by_number[story["issue"]] = made
                 gh(f"repos/{repo}/issues/{epic_issue['number']}/sub_issues", body={"sub_issue_id": made["id"]})
                 print(f"created #{made['number']} for {story['id']}; record `#{made['number']}` in {REQ}/stories.md")
-            plan.add(f"{story['id']}: create its issue under #{epic_issue['number']}", create)
+            plan.add(f"{story['id']}: create its issue under #{epic_issue['number']} in {story.get('milestone') or 'no milestone'}",
+                     create)
             continue
         if not story.get("issue"):
             continue
@@ -360,6 +432,66 @@ def build(repo, epics, stories):
     return plan
 
 
+def blockers_on_github(repo, issue):
+    """Numbers (as strings) of the issues that block this issue on GitHub."""
+    summary = issue.get("issue_dependencies_summary")
+    if summary is not None and not summary.get("total_blocked_by"):
+        return set()
+    return {str(i["number"]) for i in gh_pages(f"repos/{repo}/issues/{issue['number']}/dependencies/blocked_by")}
+
+
+def link(repo, deps, stories, issues):
+    """Plan the missing blocked-by links of dependencies.md (DEC-214.2). Never removes one.
+
+    Returns (plan, waiting): waiting counts the links whose story or blocker has no issue number
+    yet ("new" ones are created by --apply before the links are made; "—" ones are later stories).
+    """
+    plan = Plan()
+    waiting = {"new": 0, "none": 0}
+
+    def number(sid):
+        s = stories.get(sid) or {}
+        return s.get("issue")
+
+    for sid in sorted(deps, key=lambda x: tuple(int(p) for p in x[3:].split("."))):
+        for b in deps[sid]:
+            if b not in stories or sid not in stories:
+                plan.add(f"error: dependencies.md: {sid} <- {b}: no such story")
+        n = number(sid)
+        if n in (None, "new"):
+            waiting["new" if n else "none"] += len(deps[sid])
+            continue
+        issue = issues.get(n)
+        if issue is None or issue.get("state") == "closed":
+            continue        # missing: reported by the issue checks; closed: a done story needs no new blocker
+        have = blockers_on_github(repo, issue)
+        wanted = set()
+        for b in deps[sid]:
+            bn = number(b)
+            if bn in (None, "new"):
+                waiting["new" if bn else "none"] += 1
+                continue
+            wanted.add(bn)
+            if bn in have:
+                continue
+            blocker = issues.get(bn)
+            if blocker is None:
+                plan.add(f"error: {b}: #{bn} is not an issue labelled type:story")
+                continue
+            plan.add(f"#{n}: blocked by #{bn} ({sid} after {b})",
+                     lambda n=n, i=blocker["id"]: gh(f"repos/{repo}/issues/{n}/dependencies/blocked_by",
+                                                     body={"issue_id": i}))
+        for extra in sorted(have - wanted, key=int):
+            plan.add(f"note: #{n} ({sid}) is blocked by #{extra} on GitHub, not in {REQ}/dependencies.md; kept")
+    story_numbers = {s.get("issue"): sid for sid, s in stories.items() if s.get("issue") not in (None, "new")}
+    for n, sid in story_numbers.items():
+        if sid in deps or n not in issues or issues[n].get("state") == "closed":
+            continue
+        for extra in sorted(blockers_on_github(repo, issues[n]), key=int):
+            plan.add(f"note: #{n} ({sid}) is blocked by #{extra} on GitHub, not in {REQ}/dependencies.md; kept")
+    return plan, waiting
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     apply = "--apply" in argv
@@ -373,16 +505,37 @@ def main(argv=None):
             rest.append(arg)
     root = pathlib.Path(rest[0] if rest else ".").resolve()
     epics, stories = load(root)
+    deps = load_dependencies(root)
     plan = build(repo, epics, stories)
+    if not apply:
+        links, waiting = link(repo, deps, stories, plan.issues)
+        plan.actions += links.actions
     errors = [text for text, _ in plan.actions if text.startswith("error:")]
     changes = [(text, do) for text, do in plan.actions if do]
     for text, _ in plan.actions:
         if not apply or not _:
             print(text)
     if not apply:
+        to_link = sum(1 for text, do in links.actions if do)
+        print(f"blocked-by links: {to_link} to add now; {waiting['new']} more once the `new` issues exist "
+              f"(the same --apply run adds them); {waiting['none']} wait for stories without an issue.")
         print(f"{len(changes)} difference(s) between {REQ}/ and the issues." if changes or errors
               else f"The issues match {REQ}/.")
         return 1 if changes or errors else 0
+    failed = run(changes)
+    links, waiting = link(repo, deps, stories, plan.issues)   # after the new issues exist
+    for text, do in links.actions:
+        if not do:
+            print(text)
+    link_changes = [(text, do) for text, do in links.actions if do]
+    failed += run(link_changes)
+    errors += [text for text, _ in links.actions if text.startswith("error:")]
+    total = len(changes) + len(link_changes)
+    print(f"applied {total - failed} of {total} change(s); {waiting['none']} link(s) wait for stories without an issue")
+    return 1 if failed or errors else 0
+
+
+def run(changes):
     failed = 0
     for text, do in changes:
         try:
@@ -391,8 +544,7 @@ def main(argv=None):
         except RuntimeError as exc:
             failed += 1
             print(f"failed: {text}: {exc}")
-    print(f"applied {len(changes) - failed} of {len(changes)} change(s)")
-    return 1 if failed or errors else 0
+    return failed
 
 
 if __name__ == "__main__":

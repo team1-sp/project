@@ -2,7 +2,8 @@
 # After every push to main that changes docs/requirements/ (a merged PR is the human approval)
 # it applies: issue titles, story sentence and acceptance criteria, uc: labels, milestone,
 # sub-issue link, the epics' "Later stories", new issues for rows marked `new`, and closes issues
-# of removed stories as not planned. Run it by hand to only check (the default) or to apply.
+# of removed stories as not planned, and adds the blocked-by links of docs/requirements/dependencies.md
+# (DEC-214.2), pausing after each write and retrying rate limits (DEC-214.3). Run it by hand to only check (the default) or to apply.
 # Projects board fields are never touched; the board's Auto-add workflow adds new issues.
 # tools/sync_stories.py, docs/requirements/README.md#user-stories-and-github
 name: Story sync
@@ -30,6 +31,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 180    # a large apply (hundreds of new issues and links) waits out GitHub's rate limits
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Sync story and epic issues with docs/requirements
