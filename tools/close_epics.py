@@ -34,7 +34,7 @@ LATER_HEADING = re.compile(r"^#{2,6}\s+Later stories\s*$", re.IGNORECASE | re.MU
 # The Later stories section ends at the next heading or horizontal rule.
 NEXT_HEADING = re.compile(r"^#{1,6}[ \t]", re.MULTILINE)
 RULE_LINE = re.compile(r"^---[ \t\r]*$", re.MULTILINE)
-UNCHECKED = re.compile(r"^[ \t]*[-*+][ \t]+\[ \][ \t]+(.*)$", re.MULTILINE)
+UNCHECKED = re.compile(r"^[ \t]*[-*+][ \t]+\[ \][ \t]+(\S.*)$", re.MULTILINE)
 ISSUE_REF = re.compile(r"^(#\d+|https://github\.com/\S+/issues/\d+)\b")
 
 
