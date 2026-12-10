@@ -124,7 +124,8 @@
 - **Next:** a member reviews and merges.
 - **Traps:** a project thread's usage is read with `list_events(session_<id>, kinds=["result"])`; the last result's `modelUsage` is the thread's cumulative tokens, and each result's `duration_ms` is a turn's working time.
 - **Records:** DEC-211.1, HND-211.1.
-- **Effort:** agent 0.3 h; total 0.3 h; human 0 h (total − agent); tokens ?; measured (this thread's message times; its tokens were not read)
+- **Effort:** agent 0.5 h; total 0.5 h; human 0 h (total − agent); tokens 3.07M for the first thread (input 48, output 0.01M, cache write 0.12M, cache read 2.93M); measured (first thread: its message times up to 23:12 UTC on 2026-12-09 and its cumulative usage; plus 0.2 h agent time for the merge of main on 2026-12-10, 10:40–10:55 UTC in a second thread, whose tokens were still running when this line was written)
+
 ### HND-212.1 — New story US-3.21: physics in Play mode and built games
 - **Date:** 2026-12-09
 - **Agent:** claude-code/opus-5.5/physics-play-story
