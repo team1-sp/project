@@ -1,9 +1,11 @@
 #include "aegis/assistant/grounded/context_assembly.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <iterator>
 #include <utility>
+#include <variant>
 
 #include "aegis/assistant/grounded/content_hash.hpp"
 
@@ -254,9 +256,16 @@ template <typename Record, typename Keep>
 } // namespace
 
 std::string_view contextItemName(const ContextItem& item) {
-    constexpr std::string_view names[] = {"Selection",   "Last run", "Graph",     "Graph nodes",
-                                          "Source code", "Asset",    "Log entry", "Component type"};
-    return names[item.index()];
+    constexpr std::array<std::string_view, 8> names = {"Selection",   "Last run",      "Graph",
+                                                       "Graph nodes", "Source code",   "Asset",
+                                                       "Log entry",   "Component type"};
+    static_assert(names.size() == std::variant_size_v<ContextItem>,
+                  "every ContextItem alternative needs a name");
+    const std::size_t index = item.index();
+    if (index >= names.size()) {
+        return {}; // valueless_by_exception
+    }
+    return names[index];
 }
 
 std::optional<std::string> refuseScriptPath(std::string_view path) {

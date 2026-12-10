@@ -126,7 +126,7 @@ def check_nonfunctional(paths, errors):
             errors.append(f"srs.nfr.{group}.*: ids must run from 1 without gaps, found {sorted(items)}; run `python tools/renumber_requirements.py`")
 
 
-INDEX_ROW = re.compile(r"^\| (US-\d+\.\w+) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \|$")
+INDEX_ROW = re.compile(r"^\| (US-\d+\.\w+) \| ([^|]*) \| ([^|]*) \| ([^|]*) \| ([^|]*) \|$")
 
 
 def check_index(req, epics, errors):

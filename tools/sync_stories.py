@@ -35,14 +35,14 @@ import subprocess
 import sys
 
 REQ = "docs/requirements"
-INDEX_ROW = re.compile(r"^\| (US-\d+\.\d+) \| (\d+) \| (.*?) \| (#\d+|new|—) \| (.*?) \|$")
+INDEX_ROW = re.compile(r"^\| (US-\d+\.\d+) \| (\d+) \| ([^|]*) \| (#\d+|new|—) \| ([^|]*) \|$")
 STORY_HEAD = re.compile(r"^## (US-\d+\.\d+) (.+)$")
 FR = re.compile(r"^- \*\*(srs\.fr\.\d+\.\d+)\*\* (.+)$")
 MAP = re.compile(r"^  - Use cases: ([^;]+);")
 CRITERIA = re.compile(r"^### Acceptance criteria\s*$", re.MULTILINE)
 BOX = re.compile(r"^- \[([ xX])\] \*\*(srs\.fr\.[\w.]+)\*\* (.*)$")
 LATER = re.compile(r"^#{2,6}\s+Later stories\s*$", re.MULTILINE)
-NEXT = re.compile(r"^(#{1,6}\s|---\s*$)", re.MULTILINE)
+NEXT = re.compile(r"^(?:#{1,6}[ \t].*|---[ \t\r]*)$", re.MULTILINE)
 STORY_TITLE = re.compile(r"^(US-\d+\.\d+)( \(in part\))? ")
 
 

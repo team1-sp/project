@@ -26,14 +26,15 @@ import json
 import os
 import re
 import subprocess
-import sys
 
 EPIC_LABEL = "type:epic"
 DONE_LABEL = "increment-done"
 MAX_LEVELS = 5  # parent chain to walk up from one closed issue
 LATER_HEADING = re.compile(r"^#{2,6}\s+Later stories\s*$", re.IGNORECASE | re.MULTILINE)
-NEXT_HEADING = re.compile(r"^(#{1,6}\s|---\s*$)", re.MULTILINE)
-UNCHECKED = re.compile(r"^\s*[-*+]\s+\[ \]\s+(.*)$", re.MULTILINE)
+# The Later stories section ends at the next heading or horizontal rule.
+NEXT_HEADING = re.compile(r"^#{1,6}[ \t]", re.MULTILINE)
+RULE_LINE = re.compile(r"^---[ \t\r]*$", re.MULTILINE)
+UNCHECKED = re.compile(r"^[ \t]*[-*+][ \t]+\[ \][ \t]+(\S.*)$", re.MULTILINE)
 ISSUE_REF = re.compile(r"^(#\d+|https://github\.com/\S+/issues/\d+)\b")
 
 
@@ -84,8 +85,8 @@ def later_stories(body):
     if not match:
         return []
     rest = body[match.end():]
-    end = NEXT_HEADING.search(rest)
-    section = rest[:end.start()] if end else rest
+    ends = [m.start() for m in (NEXT_HEADING.search(rest), RULE_LINE.search(rest)) if m]
+    section = rest[:min(ends)] if ends else rest
     return [item for item in UNCHECKED.findall(section) if not ISSUE_REF.match(item.strip())]
 
 
@@ -151,18 +152,17 @@ def main():
             parent = parent_of(repo, number)
             if parent is None:
                 print(f"#{number} has no parent issue.")
-                return 0
+                return
             if not check_epic(repo, parent, dry_run):
-                return 0
+                return
             number = parent["number"]
-        return 0
+        return
 
     epics = [i for i in gh_pages(f"repos/{repo}/issues?state=open&labels={EPIC_LABEL}")
              if "pull_request" not in i]
     closed = sum(check_epic(repo, epic, dry_run) for epic in epics)
     print(f"Checked {len(epics)} open epics; {'would close' if dry_run else 'closed'} {closed}.")
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

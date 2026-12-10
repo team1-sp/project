@@ -113,7 +113,7 @@ def check_decision_rows(rel, text):
         if line.startswith("## "):
             section = line[3:].strip()
             continue
-        match = re.match(r"^\| (DEC-\d+(?:\.\d+)*) \| (.*?) \| (.*?) \| (.*?) \|$", line)
+        match = re.match(r"^\| (DEC-\d+(?:\.\d+)*) \| ([^|]*) \| ([^|]*) \| ([^|]*) \|$", line)
         if not match:
             continue
         record, decision, status = match.group(1), match.group(2), match.group(3)
@@ -222,6 +222,8 @@ def main(argv=None):
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--base", help="git revision the pull request merges into")
     args = parser.parse_args(argv)
+    if args.base and args.base.startswith("-"):
+        parser.error("--base must be a git revision, not an option")  # passed to git as an argument
     root = pathlib.Path(args.root)
 
     numbers = pr_numbers(os.environ.get("GITHUB_EVENT_PATH")) if args.base else set()
