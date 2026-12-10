@@ -2394,7 +2394,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Decided by:** Işık Dönger (StaringLight), 2026-12-08, in the backlog project thread; the epic split below was proposed there and waits for his final OK in the review of PR #214   **Recorded by:** claude-code/opus-5.5/214
 - **Human's words:** chose to give every later story an issue now, split between the Increment 2 and Final Product milestones.
 - **Context:** `stories.md` had 292 stories: 52 planned in Increment 1 and 240 (573 SP) with Issue `—`. The story sync creates an issue for a row with a milestone and `new` (DEC-195.3).
-- **Decision:** the 240 rows get Issue `new` and a milestone. Increment 2 (milestone #2): the later stories of EP-01 to EP-10, EP-12, EP-17, EP-18, EP-22, EP-29, EP-31 and EP-33, 140 stories and 350 SP. Final Product (milestone #3): EP-13 to EP-16, EP-19, EP-21, EP-23 to EP-27, EP-30, EP-32 and EP-34 to EP-36, 100 stories and 223 SP. US-2.7 and US-14.7 record their issues #200 and #201. The sprint of each story is planned on the board, not in this repository.
+- **Decision:** the 240 rows get Issue `new` and a milestone. Increment 2 (milestone #2): the later stories of EP-01 to EP-10, EP-12, EP-17, EP-18, EP-22, EP-29, EP-31 and EP-33, 140 stories and 350 SP. Final Product (milestone #3): EP-13 to EP-16, EP-19, EP-21, EP-23 to EP-27, EP-30, EP-32 and EP-34 to EP-36, 100 stories and 223 SP. DEC-214.4 then moves four stories, giving Increment 2 140 stories and 346 SP and Final Product 100 stories and 227 SP. US-2.7 and US-14.7 record their issues #200 and #201. The sprint of each story is planned on the board, not in this repository.
 - **Rationale:** every story is visible and can be linked, sized and assigned on the board; the engine, headless, telemetry, agent and assistant work that the second increment demonstrates comes first.
 - **Consequences:** the Story sync run after the merge creates 240 issues under their epics, adds them to the board through Auto-add and sends notifications to watchers. Three prerequisites cross from Increment 2 to Final Product (listed in `docs/requirements/dependencies.md`); settling them moves up to four stories between the milestones.
 - **Docs updated:** `docs/requirements/stories.md`, this entry, the index.
@@ -2407,7 +2407,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Decided by:** Işık Dönger (StaringLight), 2026-12-10, in the backlog project thread ("Dependencies outside of Increment 1 will not be planned the same way in srs. So we have to do it in this step ourself"); approval: review of PR #214   **Recorded by:** claude-code/opus-5.5/214
 - **Human's words:** see above.
 - **Context:** the Increment 1 issues have 60 blocked-by links set by hand on GitHub. The later stories had none, and the SRS does not plan them.
-- **Decision:** `docs/requirements/dependencies.md` holds one row per story with blockers (`| Story | Blocked by | Reason |`), only for real prerequisites (the story cannot be built or tested without the blocker). It has 285 rows and 412 links: the 60 imported Increment 1 links and 352 for the later stories. `tools/sync_stories.py` adds every missing link through `POST /repos/{owner}/{repo}/issues/{n}/dependencies/blocked_by` with the blocker's issue id, never removes one, reports links found only on GitHub, skips closed issues and stories without an issue number, and links the issues it creates in the same run. `tools/check_requirements.py` refuses unknown ids, cycles and a story blocked by one in a later milestone (Increment 1 < Increment 2 < Final Product < `—`).
+- **Decision:** `docs/requirements/dependencies.md` holds one row per story with blockers (`| Story | Blocked by | Reason |`), only for real prerequisites (the story cannot be built or tested without the blocker). It has 285 rows and 417 links: the 60 imported Increment 1 links and 357 for the later stories (with the five links added by DEC-214.4). `tools/sync_stories.py` adds every missing link through `POST /repos/{owner}/{repo}/issues/{n}/dependencies/blocked_by` with the blocker's issue id, never removes one, reports links found only on GitHub, skips closed issues and stories without an issue number, and links the issues it creates in the same run. `tools/check_requirements.py` refuses unknown ids, cycles and a story blocked by one in a later milestone (Increment 1 < Increment 2 < Final Product < `—`).
 - **Rationale:** the files stay the single source of the backlog (DEC-195.3); a link is reviewed in a PR like a story change; the milestone rule keeps each increment buildable on its own.
 - **Consequences:** three Increment 2 → Final Product prerequisites are kept out of the table until the split moves a story: US-29.4 needs US-15.6 and US-15.7, US-33.10 needs US-35.6, US-18.5 needs US-32.1 and US-35.2. A removed or renumbered story is rewritten here by `tools/renumber_requirements.py` like every `US-` reference.
 - **Docs updated:** `docs/requirements/dependencies.md` (new), `docs/requirements/README.md`, `tools/sync_stories.py`, `tools/check_requirements.py`, `tools/tests/test_story_tools.py`, `.github/workflows/story-sync.yml`, this entry, the index.
@@ -2419,10 +2419,23 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Status:** Accepted
 - **Decided by:** Işık Dönger (StaringLight), 2026-12-10, in the backlog project thread (asked for a pause of about 1 to 1.5 s after each write and backoff on secondary rate limits); approval: review of PR #214   **Recorded by:** claude-code/opus-5.5/214
 - **Human's words:** see Decided by.
-- **Context:** the first apply after DEC-214.1 makes about 870 writes (240 issues, 240 sub-issue links, 352 dependency links, epic bodies). GitHub limits content creation (secondary rate limits) and `GITHUB_TOKEN` requests per hour.
+- **Context:** the first apply after DEC-214.1 makes about 870 writes (240 issues, 240 sub-issue links, 357 dependency links, epic bodies). GitHub limits content creation (secondary rate limits) and `GITHUB_TOKEN` requests per hour.
 - **Decision:** `gh()` in `tools/sync_stories.py` waits `SYNC_WRITE_PAUSE` seconds (default 1.2) after every successful write. A 403 or 429 answer that is a rate limit is retried up to 6 times: after its `Retry-After`, else after `X-RateLimit-Reset` when no requests remain, else after 60 s doubled per try. Other errors fail at once. The Story sync job may run up to 180 minutes.
 - **Rationale:** a slow apply that finishes beats one that fails half-way and leaves the board inconsistent.
 - **Consequences:** the first apply takes roughly 20 to 60 minutes, more when it waits out a limit.
 - **Docs updated:** `tools/sync_stories.py`, `.github/workflows/story-sync.yml`, `docs/requirements/README.md`, this entry, the index.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-214.2.
+
+### DEC-214.4 — Four stories move between Increment 2 and Final Product so that no story waits for a later milestone
+- **Date:** 2026-12-10
+- **Status:** Accepted
+- **Decided by:** Işık Dönger (StaringLight), 2026-12-10, in the backlog project thread   **Recorded by:** claude-code/opus-5.5/214
+- **Human's words:** chose "Apply all three suggested moves".
+- **Context:** three Increment 2 stories needed Final Product stories (DEC-214.1, DEC-214.2): US-29.4 needs US-15.6 and US-15.7, US-33.10 needs US-35.6, and US-18.5 needs US-32.1 and US-35.2.
+- **Decision:** US-15.6 and US-15.7 (1 SP each) move to Increment 2; US-33.10 (1 SP) and US-18.5 (5 SP) move to Final Product. The three links are added to `dependencies.md`.
+- **Rationale:** each story ends up in the same milestone as its prerequisite, with the smallest change in size.
+- **Consequences:** Increment 2 has 140 later stories and 346 SP, Final Product 100 and 227 SP; the dependency file has no milestone crossings left.
+- **Docs updated:** `docs/requirements/stories.md`, `docs/requirements/dependencies.md`, this entry, the index.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-214.1, DEC-214.2.

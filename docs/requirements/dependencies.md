@@ -185,7 +185,7 @@ A row lists the stories that must be done before the story can be built or teste
 | US-18.2 | US-18.1 | existing GitHub link (Increment 1 plan) |
 | US-18.3 | US-18.1, US-3.6 | row badges include missing required components |
 | US-18.4 | US-18.1, US-21.1 | existing GitHub link (Increment 1 plan) |
-| US-18.5 | US-18.2, US-2.6, US-4.3, US-33.1 | context menu actions: prefab, camera target, Ask AI |
+| US-18.5 | US-18.2, US-2.6, US-4.3, US-33.1, US-32.1, US-35.2 | context menu actions: prefab, camera target, Ask AI |
 | US-18.6 | US-18.4 | empty-area menu of the tree |
 | US-19.1 | US-14.1, US-4.1 | existing GitHub link (Increment 1 plan) |
 | US-19.2 | US-19.1, US-18.2 | existing GitHub link (Increment 1 plan) |
@@ -236,7 +236,7 @@ A row lists the stories that must be done before the story can be built or teste
 | US-29.1 | US-7.2, US-7.12 | Headless Run dialog sets limits and seed |
 | US-29.2 | US-29.1 | run in progress |
 | US-29.3 | US-29.2, US-7.4 | run history with outcomes |
-| US-29.4 | US-29.1, US-15.1 | Save and Run in the run dialog |
+| US-29.4 | US-29.1, US-15.1, US-15.6, US-15.7 | Save and Run in the run dialog |
 | US-29.5 | US-29.4 | never-saved scenes in Save and Run |
 | US-30.1 | US-8.2 | Telemetry panel recording switch |
 | US-30.2 | US-30.1, US-8.7 | charts and timeline |
@@ -263,7 +263,7 @@ A row lists the stories that must be done before the story can be built or teste
 | US-33.7 | US-33.6, US-33.11 | consent of typed text and history categories |
 | US-33.8 | US-33.7 | field-level classification |
 | US-33.9 | US-33.5 | scope of AI settings |
-| US-33.10 | US-33.3 | entity citations in answers |
+| US-33.10 | US-33.3, US-35.6 | entity citations in answers |
 | US-33.11 | US-33.6 | answer categories of denied data |
 | US-34.1 | US-14.1 | Help menu |
 | US-34.2 | US-14.1 | About and shortcut reference |
@@ -297,12 +297,8 @@ A row lists the stories that must be done before the story can be built or teste
 | US-36.19 | US-36.7 | unique tag and layer names |
 | US-36.20 | US-21.2, US-2.30 | Create Variant on a dragged instance |
 
-## Prerequisites waiting for the milestone split
+## Crossings between milestones
 
-These prerequisites cross from Increment 2 to Final Product, so they are not rows yet (the check would refuse them). Each one is settled by moving a story between the two milestones in `stories.md`, then adding its row here:
-
-- **US-29.4** Save and Run saves every item with unsaved changes (srs.fr.15.24, US-15.7) and reports the result as srs.fr.15.23 states (US-15.6). Suggested: move US-15.6 and US-15.7 (1 SP each) to Increment 2.
-- **US-33.10** Entity citation navigation is only the navigation rule of srs.fr.35.20 (US-35.6), whose fallback opens telemetry replay (US-30.3). Suggested: move US-33.10 (1 SP) to Final Product.
-- **US-18.5** Entity context menu: "Show in Semantic Graph" opens the Semantic Graph panel (US-32.1) and Delete shows F-02 (US-35.2). Suggested: move US-18.5 (5 SP) to Final Product, or plan it in part without srs.fr.18.26 and srs.fr.18.34.
+Three prerequisites that crossed from Increment 2 to Final Product were settled by moving stories (DEC-214.4): US-15.6 and US-15.7 moved to Increment 2 for US-29.4, and US-33.10 and US-18.5 moved to Final Product.
 
 Two crossings are kept the other way round, as the later story waiting for the earlier one: the Asset, Log entry, Component type and Graph nodes contexts of US-33.7 are tested when US-23.3, US-24.2, US-26.2 and US-32.2 add their "Ask AI" actions (rows of those stories), and "Select Entities" of US-31.3 uses the full rule of US-35.6 once that story is done (row of US-35.6).

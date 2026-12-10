@@ -182,7 +182,7 @@
 - **Repo state:** docs and Python tools only; pushed; draft PR.
 - **Next:** 1) Işık Dönger gives the final OK on the epic split, and settles the three crossings listed at the end of `dependencies.md` (move US-15.6 and US-15.7 to Increment 2, US-33.10 and US-18.5 to Final Product, or other). 2) After the merge, watch the Story sync run (up to 180 min) and record the 240 new numbers in `stories.md` from its output in a follow-up PR. 3) Set the Increment 2 and Final Product due dates on GitHub.
 - **Traps:** the branch is `ci/213-…` but the PR got #214 (#213 was opened a minute earlier), so every record id uses 214. The issue list API returns `issue_dependencies_summary` as null, so the sync reads blocked_by per open story issue; closed issues are skipped. The pending change file 212.md adds US-3.21 (Increment 1, `new`); it needs a dependencies row (US-3.4) after the batch apply.
-- **Records:** DEC-214.1 to DEC-214.3, HND-214.1.
+- **Records:** DEC-214.1 to DEC-214.4, HND-214.1.
 - **Effort:** agent 1.1 h; total 1.1 h; human 0 h (total − agent; the user's choices were made in the parent thread); tokens ? (not available: the cloud container keeps no session transcript for session_effort.py); estimated (container clock 10:45 to about 11:50 UTC on 2026-12-10, one delegated subagent run)
 ### HND-213.1 — Fix the SonarQube Cloud findings on main
 - **Date:** 2026-12-10

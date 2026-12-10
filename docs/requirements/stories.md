@@ -176,8 +176,8 @@ A later story (no issue) is a checklist line in its epic issue's "Later stories"
 | US-15.3 | 2 | Final Product | new | all |
 | US-15.4 | 1 | Final Product | new | all |
 | US-15.5 | 1 | Final Product | new | all |
-| US-15.6 | 1 | Final Product | new | all |
-| US-15.7 | 1 | Final Product | new | all |
+| US-15.6 | 1 | Increment 2 | new | all |
+| US-15.7 | 1 | Increment 2 | new | all |
 | US-15.8 | 1 | Final Product | new | all |
 | US-16.1 | 2 | Increment 1 | #82 | all |
 | US-16.2 | 2 | Final Product | new | all |
@@ -194,7 +194,7 @@ A later story (no issue) is a checklist line in its epic issue's "Later stories"
 | US-18.2 | 2 | Increment 1 | #88 | all |
 | US-18.3 | 2 | Increment 2 | new | all |
 | US-18.4 | 3 | Increment 1 | #89 | all |
-| US-18.5 | 5 | Increment 2 | new | all |
+| US-18.5 | 5 | Final Product | new | all |
 | US-18.6 | 2 | Increment 2 | new | all |
 | US-19.1 | 2 | Increment 1 | #91 | all |
 | US-19.2 | 2 | Increment 1 | #92 | all |
@@ -273,7 +273,7 @@ A later story (no issue) is a checklist line in its epic issue's "Later stories"
 | US-33.7 | 8 | Increment 2 | new | all |
 | US-33.8 | 3 | Increment 2 | new | all |
 | US-33.9 | 1 | Increment 2 | new | all |
-| US-33.10 | 1 | Increment 2 | new | all |
+| US-33.10 | 1 | Final Product | new | all |
 | US-33.11 | 1 | Increment 2 | new | all |
 | US-34.1 | 2 | Final Product | new | all |
 | US-34.2 | 2 | Final Product | new | all |
