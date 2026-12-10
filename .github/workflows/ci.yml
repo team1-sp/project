@@ -12,12 +12,14 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  pull-requests: read
+# Each job states its own token permissions (least privilege); the workflow grants none.
+permissions: {}
 
 jobs:
   changes:
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     outputs:
       docs: ${{ steps.filter.outputs.docs }}
@@ -88,6 +90,9 @@ jobs:
 
   pr-hygiene:
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -129,6 +134,8 @@ jobs:
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -157,11 +164,14 @@ jobs:
   format:
     needs: changes
     if: needs.changes.outputs.cpp == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install clang-format 19 (DEC-031)
-        run: python3 -m pip install --user clang-format==19.1.7
+        run: |
+          python3 -m pip install --user --only-binary=:all: clang-format==19.1.7
       - name: C++ files match .clang-format
         run: |
           git ls-files -z -- '*.c' '*.cc' '*.cpp' '*.cxx' '*.h' '*.hh' '*.hpp' '*.hxx' '*.inl' \
@@ -179,6 +189,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.build-matrix) }}
+    permissions:
+      contents: read
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -210,7 +222,7 @@ jobs:
           case "$RUNNER_OS" in
             macOS) brew install ccache ;;
             Windows)
-              curl -sSfL -o "$RUNNER_TEMP/ccache.zip" "$CCACHE_WINDOWS_ZIP"
+              curl --proto '=https' --tlsv1.2 -sSfL -o "$RUNNER_TEMP/ccache.zip" "$CCACHE_WINDOWS_ZIP"
               echo "$CCACHE_WINDOWS_SHA256  $RUNNER_TEMP/ccache.zip" | sha256sum -c -
               # Git Bash has no unzip; Windows' own tar.exe (bsdtar) reads zip files.
               mkdir -p "$RUNNER_TEMP/ccache-zip" "$RUNNER_TEMP/ccache"
@@ -283,6 +295,8 @@ jobs:
     # pyproject.toml is checked with its own pinned development tools and settings.
     needs: changes
     if: needs.changes.outputs.python == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -312,6 +326,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.bridge == 'true'
     # Pinned so the apt gRPC/protobuf/FlatBuffers versions only change when we bump this line.
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -361,6 +377,8 @@ jobs:
         run: ctest --test-dir build/bridge-ci --output-on-failure
 
   secrets:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -375,6 +393,7 @@ jobs:
     # Skipped when a newer push cancels this run, so superseded runs don't report a failure.
     if: ${{ always() && !cancelled() }}
     needs: [changes, pr-hygiene, dependencies, docs, format, build, python, bridge-benchmark, secrets]
+    permissions: {}
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs passed or were skipped

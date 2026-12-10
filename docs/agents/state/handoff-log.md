@@ -184,3 +184,17 @@
 - **Traps:** the branch is `ci/213-…` but the PR got #214 (#213 was opened a minute earlier), so every record id uses 214. The issue list API returns `issue_dependencies_summary` as null, so the sync reads blocked_by per open story issue; closed issues are skipped. The pending change file 212.md adds US-3.21 (Increment 1, `new`); it needs a dependencies row (US-3.4) after the batch apply.
 - **Records:** DEC-214.1 to DEC-214.3, HND-214.1.
 - **Effort:** agent 1.1 h; total 1.1 h; human 0 h (total − agent; the user's choices were made in the parent thread); tokens ? (not available: the cloud container keeps no session transcript for session_effort.py); estimated (container clock 10:45 to about 11:50 UTC on 2026-12-10, one delegated subagent run)
+### HND-213.1 — Fix the SonarQube Cloud findings on main
+- **Date:** 2026-12-10
+- **Agent:** claude-code/opus-5.5/sonar-fixes
+- **Work:** no-issue fix PR #213 on `fix/213-sonarqube-findings`
+- **Goal:** fix the real findings of the latest SonarQube Cloud analysis (31 open issues, read 2026-12-10).
+- **Result:** Done, awaiting review. Fixed: `contextItemName` index guard + `static_assert` (blocker), `EventBus::dispatch` no longer runs the allocating `finishDispatch()` from a destructor, sandbox option parsing has no side effect inside `||`, clearer error checks in `ScriptsFolderReader::readScript`, linear regexes for Markdown table rows, explicit `^`/`$` grouping in `sync_stories.py`/`close_epics.py`, `close_epics.main()` no longer returns a constant, `check_ids.py --base` refuses option-like values, CI jobs get their own token permissions, Windows ccache download is HTTPS-only, and `clang-format`/`pyyaml` installs are pinned and wheel-only.
+- **Files changed:** `assistant/src/grounded/{context_assembly,scripts_folder_reader}.cpp`, `engine/ecs/src/event_bus.cpp`, `sandbox/src/main.cpp`, `tools/{apply_requirement_changes,check_requirements,sync_stories,close_epics,check_ids}.py`, `.github/workflows/{ci,label-sync}.yml`.
+- **Verified:** Linux GCC 13 `headless`: 818 tests pass; `tools/tests` 27 pass; `check_ids.py`, `check_requirements.py`, `sync_stories.py` run clean on the repo; clang-format 19.1.7 clean; both workflow files parse.
+- **Not verified:** `sandbox/` is not built by `headless` (CI builds it on Windows and macOS).
+- **Repo state:** builds and tests pass; pushed.
+- **Next:** in SonarQube Cloud, mark the remaining findings as the PR lists them (false positives / accepted). Pinning `ai-services` dependencies with a lock file is a separate team call.
+- **Traps:** none.
+- **Records:** HND-213.1.
+- **Effort:** agent 0.4 h; total 0.4 h (thread messages 10:52–11:20 UTC on 2026-12-10); human 0 h; tokens ≈3M, estimated (the cloud container keeps no transcript for `session_effort.py`)
