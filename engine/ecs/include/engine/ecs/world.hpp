@@ -53,7 +53,16 @@ public:
     World& operator=(World&&) = delete;
     ~World();
 
-    [[nodiscard]] const TypeRegistry& types() const { return types_; }
+    [[nodiscard]] const TypeRegistry& types() const { return *types_; }
+
+    // Empties the World and gives it another finalized registry (srs.fr.2.41): the Editor's
+    // reload of project-script types after a rebuild. Every entity, component, kept placeholder,
+    // system, group, event and subscription goes; the pools of the new registry's types and an
+    // empty scheduler take their place, and runtime IDs and the random sequence start again.
+    // Observers and the log sink stay. The caller saves what it keeps (the open scene) before
+    // and loads it back after, and adds its systems again. Refused during a query. `types` must
+    // outlive the World; the old registry may be destroyed once this returns.
+    void reset(const TypeRegistry& types);
 
     // --- Entities (srs.fr.2.1 to 2.5) ---
 
@@ -269,7 +278,7 @@ private:
 
     template <ComponentType T>
     [[nodiscard]] const ComponentTypeInfo& infoOf(std::string_view operation) const {
-        const ComponentTypeInfo* info = types_.find<T>();
+        const ComponentTypeInfo* info = types_->find<T>();
         if (info == nullptr) {
             throw RunError(std::string(operation) + ": component type " + std::string(T::typeName) +
                            " is not registered");
@@ -326,7 +335,7 @@ private:
 
     template <EcsType E>
     [[nodiscard]] const EventTypeInfo& eventInfoOf(std::string_view operation) const {
-        const EventTypeInfo* info = types_.findEvent<E>();
+        const EventTypeInfo* info = types_->findEvent<E>();
         if (info == nullptr) {
             throw RunError(std::string(operation) + ": event type " + std::string(E::typeName) +
                            " is not registered");
@@ -334,7 +343,7 @@ private:
         return *info;
     }
 
-    const TypeRegistry& types_;
+    const TypeRegistry* types_;
     EntityTable entities_;
     std::vector<std::unique_ptr<IComponentPool>> pools_; // by type index
     ComponentPool<HierarchyComponent>* hierarchies_ = nullptr;

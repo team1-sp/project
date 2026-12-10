@@ -29,6 +29,7 @@ project/
 │   ├── rendering/            window-free rendering: sprite draw list, screen mapping, asset lookup (US-4.1), camera view, Rendering settings (US-4.2)
 │   ├── rendering-raylib/     the ONLY target that links raylib (PRIVATE)
 │   ├── game/                 what the Editor and a built game share: standard component types, Rendering settings JSON, Data/game.json (US-28.1, DEC-109.1)
+│   ├── scripting/            project scripts: the script API, the scripts library loader and the developer scripts SDK (US-2.7, DEC-200.1, DEC-200.3)
 │   ├── input/                action layer, scripted replay, agent action source
 │   ├── telemetry/            recording + export (what the semantic layer reads)
 │   ├── headless/             headless runner, limits, exit codes
@@ -49,6 +50,8 @@ project/
 └── .github/                  workflows, CODEOWNERS, issue forms, PR template, labels
 ```
 
+Sample projects to open with `editor --project` and shared built games are not in this repository. They live in the separate private repository [team1-sp/samples](https://github.com/team1-sp/samples) (`aegis-projects/<name>/`; built games on its GitHub Releases), cloned next to this one. The two are not linked and this repository never needs it to build or test (DEC-200.7). Test-only copies, such as `tests/scripting/edge-patrol-project/`, stay under `tests/`.
+
 CMake targets: each engine folder builds `engine_<folder>` (alias `engine::<folder>`, `-` becomes `_`) with public headers under `include/engine/<folder>/`; executables are `editor`, `player` (file `aegis_player`, built into the editor's folder; DEC-109.1), `sandbox`, `camera_demo` (US-4.2 hand-test host) and `engine_tests`. Options: `ENGINE_WITH_RAYLIB` (off in `headless`: no raylib fetch, no `rendering-raylib`, no `editor`, no `player`, no `sandbox`), `ENGINE_BUILD_TESTS`, `ENGINE_WARNINGS_AS_ERRORS` (on in CI). Build output goes to `build/<preset>/` (git-ignored).
 
 `assistant/` builds `aegis_assistant` (`aegis::assistant`) and depends only on the transport-neutral
@@ -63,7 +66,7 @@ Dependency checks: only `physics-box2d` includes Box2D and only `rendering-rayli
 
 1. One concept per file; names follow `coding-standards.md`.
 2. Tests mirror source folders.
-3. Assets: only what is needed; record license/source in `assets/README.md`. Do not commit large binaries casually (check `.gitignore`).
+3. Assets: only what is needed; record license/source in `assets/README.md`. Do not commit large binaries casually (check `.gitignore`); built games go on team1-sp/samples Releases, never in git.
 4. Generated files and build output are git-ignored.
 5. Moving or renaming a folder = a task + doc update (this file and any link).
 

@@ -17,8 +17,9 @@
 #include "engine/scene/editor_ids.hpp"
 
 namespace engine {
+class TypeRegistry;
 class World;
-}
+} // namespace engine
 
 namespace editor {
 
@@ -128,6 +129,22 @@ public:
     // ID, at `placement` (srs.fr.21.13), and marks the scene changed. Nothing when no scene is
     // loaded or no Editor ID is left (a toast says why).
     std::optional<engine::EntityId> createEntity(NewEntityKind kind, const Placement& placement);
+
+    // What reloadTypes() did.
+    struct TypesReload {
+        bool applied = false;              // the World now uses the new types
+        std::string problem;               // why it did not, or what went wrong after
+        std::vector<std::string> warnings; // values lost to changed fields (srs.fr.2.42)
+    };
+    // The project scripts were rebuilt (srs.fr.2.41): saves the loaded scene with the World's
+    // current types, calls `resetWorld`, which must give the World `types` and its systems
+    // (World::reset()), and loads the scene back with the same entity IDs, migrating the field
+    // values of changed component types (srs.fr.2.42). The unsaved flag stays, and is set when a
+    // value was lost; the selection and undo history are cleared like after Open Scene, because
+    // their component data has the old layouts. Refused, leaving the World as it was, when the
+    // scene cannot be saved.
+    TypesReload reloadTypes(const engine::TypeRegistry& types,
+                            const std::function<void()>& resetWorld);
 
     // File > New Scene, Ctrl+N (srs.fr.15.1).
     void newScene();

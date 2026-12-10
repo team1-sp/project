@@ -29,6 +29,9 @@ struct GameManifest {
     bool development = false;
     // The project's Rendering settings (US-4.2).
     rendering::RenderingSettings rendering;
+    // The project's scripts library (US-2.7, DEC-200.4): its file name next to the game's
+    // executable, which the player loads at start; empty when the project has no scripts.
+    std::string scripts;
 
     friend bool operator==(const GameManifest&, const GameManifest&) = default;
 };
