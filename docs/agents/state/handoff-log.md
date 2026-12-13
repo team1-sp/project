@@ -109,6 +109,22 @@
 
 ---
 
+### HND-55.1 — US-3.3: collision events with collider pairs, and raycasts
+- **Date:** 2026-12-13
+- **Agent:** claude (US-3.3 session), working with Zeynep Ertürk
+- **Work:** #55 (US-3.3)
+- **Goal:** CollisionEvents for contacts and sensors with collider pairs and the step's tick, and the raycast of srs.fr.3.17 (srs.fr.3.15 to 3.17, with 3.53, 3.54, 3.56, 3.62).
+- **Result:** Done. The Box2D adapter keeps touching collider pairs per entity pair (contacts and sensors apart), applies Box2D's end then begin notifications in sorted order, and reports Begin/End when a set goes between empty and not empty; removing a shape or body drops its pairs with no End. PhysicsSyncOut publishes them as the ECS event `Collision` (`a`, `b`, `phase`, `sensor`, `colliderPairs` bit set; DEC-55.1). Raycast: layers (shape category bit = layer), sensors only when asked, ties to the lower EntityId, start inside = distance 0, errors for zero direction or a bad distance; gameplay reaches it through `PhysicsQueries`.
+- **Files changed:** `engine/physics/*` (CollisionEvent, RaycastHit, LayerMask, ShapeDesc kind and layer, raycast signature), `engine/physics-box2d/*`, `engine/physics-sync/*`, `engine/ecs/physics_components.{hpp,cpp}` (ColliderKind, CollisionPhase, CollisionEvent), tests, `design/physics-adapter-design.md`, `design/ecs-event-bus-design.md`, decision log and index, current-status.
+- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 829/829 (11 new); clang-format 19.1.7 clean; check_includes, check_ids, check_boot, check_md_links and the requirement checks pass.
+- **Not verified:** Windows, macOS and windowed builds (CI).
+- **Next:** US-6.3 (#65) can subscribe to `Collision`. US-3.4 (#56) and the layer collision matrix (srs.fr.3.24) are separate stories.
+- **Traps:** raycasts are not declared in system descriptions, so the Semantic Graph does not show them. A collider kind must stay below 5 for the bit set. Shape categories are layer bits, but every shape still collides with every layer until srs.fr.3.24 is built.
+- **Records:** DEC-55.1, HND-55.1.
+- **Effort:** agent ? h; total 0.2 h; human ? h; tokens 26.45M (input 104, output 0.05M, cache write 0.54M, cache read 25.86M); measured (thread usage since the 2026-12-05 backfill total)
+
+---
+
 ### HND-92.1 — US-19.2: selection and gizmos in the Scene view
 - **Date:** 2026-12-13
 - **Agent:** claude-code/opus-5.5/us-19.2

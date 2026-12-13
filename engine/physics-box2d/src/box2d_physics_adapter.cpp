@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <map>
+#include <optional>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -19,6 +21,7 @@ using physics::BodyState;
 using physics::BodyType;
 using physics::CollisionEvent;
 using physics::ContactPhase;
+using physics::LayerMask;
 using physics::RaycastHit;
 using physics::ShapeDesc;
 using physics::ShapeId;
@@ -80,6 +83,48 @@ struct Box2DPhysicsAdapter::World {
     std::map<ShapeId, BodyId> shapes;
     std::vector<CollisionEvent> events;
 
+    // srs.fr.3.53, 3.54, 3.62: a collider is its entity and its kind. Shapes destroyed since the
+    // last step stay here until that step's notifications are processed, so a late notification
+    // can still be associated (srs.fr.3.62).
+    struct Collider {
+        EntityId entity;
+        std::uint8_t kind;
+    };
+    std::map<ShapeId, Collider> colliders;
+    std::vector<ShapeId> destroyedShapes;
+
+    // The touching collider pairs (kind on the lower entity, kind on the higher one) of each
+    // entity pair, separately for contacts and sensor overlaps (srs.fr.3.53, 3.62).
+    using PairKey = std::tuple<EntityId, EntityId, bool>; // lower, higher, sensor
+    using ColliderPair = std::pair<std::uint8_t, std::uint8_t>;
+    std::map<PairKey, std::set<ColliderPair>> touching;
+
+    // srs.fr.3.56: a shape the adapter removes takes its pairs with it, with no End event.
+    void forgetShape(ShapeId shape) {
+        const auto it = colliders.find(shape);
+        if (it == colliders.end()) {
+            return;
+        }
+        const Collider removed = it->second;
+        for (auto pair = touching.begin(); pair != touching.end();) {
+            const auto& [low, high, sensor] = pair->first;
+            std::erase_if(pair->second, [&](const ColliderPair& p) {
+                return (low == removed.entity && p.first == removed.kind) ||
+                       (high == removed.entity && p.second == removed.kind);
+            });
+            pair = pair->second.empty() ? touching.erase(pair) : std::next(pair);
+        }
+        destroyedShapes.push_back(shape);
+    }
+
+    std::optional<Collider> colliderOf(b2ShapeId shape) const {
+        const auto it = colliders.find(toShapeId(shape));
+        if (it == colliders.end()) {
+            return std::nullopt; // srs.fr.3.62: a notification without a collider is ignored
+        }
+        return it->second;
+    }
+
     void error(const std::string& message) const {
         if (log != nullptr) {
             log->write(LogEntry{LogSeverity::Error, "Physics Adapter: " + message, {}, {}, {}, {}});
@@ -93,17 +138,6 @@ struct Box2DPhysicsAdapter::World {
             return nullptr;
         }
         return &it->second;
-    }
-
-    std::optional<EntityId> entityOfShape(b2ShapeId shape) const {
-        if (!b2Shape_IsValid(shape)) {
-            return std::nullopt;
-        }
-        const auto it = bodies.find(toBodyId(b2Shape_GetBody(shape)));
-        if (it == bodies.end()) {
-            return std::nullopt;
-        }
-        return it->second.entity;
     }
 
     // srs.fr.3.46: Box2D computes the mass data from the shapes, then the RigidBody mass
@@ -183,6 +217,11 @@ void Box2DPhysicsAdapter::destroyBody(BodyId body) {
     if (record == nullptr) {
         return;
     }
+    for (const auto& [shape, owner] : world_->shapes) {
+        if (owner == body) {
+            world_->forgetShape(shape);
+        }
+    }
     b2DestroyBody(toB2(body)); // also destroys its shapes
     std::erase_if(world_->shapes, [body](const auto& entry) { return entry.second == body; });
     world_->bodyOfEntity.erase(record->entity);
@@ -220,6 +259,11 @@ ShapeId Box2DPhysicsAdapter::addShape(BodyId body, const ShapeDesc& desc) {
     def.enableContactEvents = true;
     def.enableSensorEvents = true;
     def.updateBodyMass = false; // applyMass runs once below
+    if (desc.colliderKind >= physics::maxColliderKinds || desc.layer > 31) {
+        world_->error("addShape: the collider kind must be below 5 and the layer 0 to 31");
+        return physics::noShape;
+    }
+    def.filter.categoryBits = std::uint64_t{1} << desc.layer; // srs.fr.3.17 raycast layers
 
     const b2BodyId b2Body = toB2(body);
     b2ShapeId shape{};
@@ -270,6 +314,8 @@ ShapeId Box2DPhysicsAdapter::addShape(BodyId body, const ShapeDesc& desc) {
 
     const ShapeId id = toShapeId(shape);
     world_->shapes.emplace(id, body);
+    world_->colliders.insert_or_assign(
+        id, World::Collider{world_->bodies.at(body).entity, desc.colliderKind});
     world_->applyMass(body); // srs.fr.3.33
     return id;
 }
@@ -281,6 +327,7 @@ void Box2DPhysicsAdapter::removeShape(ShapeId shape) {
         return;
     }
     const BodyId body = it->second;
+    world_->forgetShape(shape);
     b2DestroyShape(toB2(shape), false);
     world_->shapes.erase(it);
     world_->applyMass(body); // srs.fr.3.33
@@ -318,29 +365,99 @@ void Box2DPhysicsAdapter::step(float dtSeconds) {
     }
     b2World_Step(world_->id, dtSeconds, world_->subStepCount);
 
-    // Contact events are only valid until the next step, so translate them now (ip.fr.3.6).
-    // Sensor events, tick numbers and collider pairs come with US-3.3.
-    const b2ContactEvents contacts = b2World_GetContactEvents(world_->id);
-    const auto add = [this](b2ShapeId a, b2ShapeId b, ContactPhase phase) {
-        const std::optional<EntityId> entityA = world_->entityOfShape(a);
-        const std::optional<EntityId> entityB = world_->entityOfShape(b);
-        if (entityA && entityB) {
-            const auto [low, high] = std::minmax(*entityA, *entityB);
-            world_->events.push_back(CollisionEvent{low, high, phase});
+    // srs.fr.3.62: Box2D's notifications are raw input to the touching sets, ends before begins,
+    // each in sorted collider-pair order; they are only valid until the next step.
+    struct Raw {
+        EntityId low;
+        std::uint8_t lowKind;
+        EntityId high;
+        std::uint8_t highKind;
+        bool sensor;
+        auto key() const { return std::tie(low, lowKind, high, highKind, sensor); }
+    };
+    const auto raw = [this](b2ShapeId a, b2ShapeId b, bool sensor) -> std::optional<Raw> {
+        const auto colliderA = world_->colliderOf(a);
+        const auto colliderB = world_->colliderOf(b);
+        if (!colliderA || !colliderB || colliderA->entity == colliderB->entity) {
+            return std::nullopt;
+        }
+        const auto [low, high] = colliderA->entity < colliderB->entity
+                                     ? std::pair{*colliderA, *colliderB}
+                                     : std::pair{*colliderB, *colliderA};
+        return Raw{low.entity, low.kind, high.entity, high.kind, sensor};
+    };
+    std::vector<Raw> ends;
+    std::vector<Raw> begins;
+    const auto collect = [&](std::vector<Raw>& into, b2ShapeId a, b2ShapeId b, bool sensor) {
+        if (const std::optional<Raw> r = raw(a, b, sensor)) {
+            into.push_back(*r);
         }
     };
-    for (int i = 0; i < contacts.beginCount; ++i) {
-        add(contacts.beginEvents[i].shapeIdA, contacts.beginEvents[i].shapeIdB,
-            ContactPhase::Begin);
-    }
+    const b2ContactEvents contacts = b2World_GetContactEvents(world_->id);
     for (int i = 0; i < contacts.endCount; ++i) {
-        add(contacts.endEvents[i].shapeIdA, contacts.endEvents[i].shapeIdB, ContactPhase::End);
+        collect(ends, contacts.endEvents[i].shapeIdA, contacts.endEvents[i].shapeIdB, false);
     }
-    std::sort(world_->events.begin(), world_->events.end(),
-              [](const CollisionEvent& x, const CollisionEvent& y) {
-                  return std::tie(x.entityA, x.entityB, x.phase) <
-                         std::tie(y.entityA, y.entityB, y.phase);
-              });
+    for (int i = 0; i < contacts.beginCount; ++i) {
+        collect(begins, contacts.beginEvents[i].shapeIdA, contacts.beginEvents[i].shapeIdB, false);
+    }
+    const b2SensorEvents sensors = b2World_GetSensorEvents(world_->id);
+    for (int i = 0; i < sensors.endCount; ++i) {
+        collect(ends, sensors.endEvents[i].sensorShapeId, sensors.endEvents[i].visitorShapeId,
+                true);
+    }
+    for (int i = 0; i < sensors.beginCount; ++i) {
+        collect(begins, sensors.beginEvents[i].sensorShapeId, sensors.beginEvents[i].visitorShapeId,
+                true);
+    }
+    const auto byKey = [](const Raw& x, const Raw& y) { return x.key() < y.key(); };
+    std::sort(ends.begin(), ends.end(), byKey);
+    std::sort(begins.begin(), begins.end(), byKey);
+
+    // srs.fr.3.53: compare each changed entity pair's set before and after the notifications.
+    std::map<World::PairKey, std::set<World::ColliderPair>> before;
+    const auto apply = [&](const Raw& r, bool add) {
+        const World::PairKey key{r.low, r.high, r.sensor};
+        std::set<World::ColliderPair>& pairs = world_->touching[key];
+        before.try_emplace(key, pairs);
+        if (add) {
+            pairs.insert({r.lowKind, r.highKind});
+        } else {
+            pairs.erase({r.lowKind, r.highKind});
+        }
+    };
+    for (const Raw& r : ends) {
+        apply(r, false);
+    }
+    for (const Raw& r : begins) {
+        apply(r, true);
+    }
+    const auto mask = [](const std::set<World::ColliderPair>& pairs) {
+        std::uint32_t bits = 0;
+        for (const auto& [kindA, kindB] : pairs) {
+            bits |= physics::colliderPairBit(kindA, kindB);
+        }
+        return bits;
+    };
+    for (const auto& [key, was] : before) { // in (lower, higher, sensor) order
+        const auto& [low, high, sensor] = key;
+        const auto it = world_->touching.find(key);
+        const bool isTouching = it != world_->touching.end() && !it->second.empty();
+        if (was.empty() && isTouching) {
+            world_->events.push_back(
+                CollisionEvent{low, high, ContactPhase::Begin, sensor, mask(it->second)});
+        } else if (!was.empty() && !isTouching) {
+            world_->events.push_back(
+                CollisionEvent{low, high, ContactPhase::End, sensor, mask(was)});
+        }
+        if (it != world_->touching.end() && it->second.empty()) {
+            world_->touching.erase(it);
+        }
+    }
+
+    for (const ShapeId shape : world_->destroyedShapes) {
+        world_->colliders.erase(shape);
+    }
+    world_->destroyedShapes.clear();
 }
 
 BodyState Box2DPhysicsAdapter::bodyState(BodyId body) const {
@@ -357,25 +474,68 @@ std::span<const CollisionEvent> Box2DPhysicsAdapter::collisionEvents() const {
 }
 
 std::optional<RaycastHit> Box2DPhysicsAdapter::raycast(Vec2 originMeters, Vec2 direction,
-                                                       float maxDistanceMeters) const {
+                                                       float maxDistanceMeters, LayerMask layers,
+                                                       bool includeSensors) const {
     const float length = std::hypot(direction.x, direction.y);
-    if (!(length > 0.0f) || !(maxDistanceMeters > 0.0f && std::isfinite(maxDistanceMeters))) {
-        world_->error("raycast needs a direction and a maximum distance above 0");
+    if (!(length > 0.0f && std::isfinite(length)) ||
+        !(maxDistanceMeters > 0.0f && std::isfinite(maxDistanceMeters))) {
+        world_->error("raycast needs a direction and a maximum distance that is a finite number "
+                      "above 0");
         return std::nullopt;
     }
-    // Closest hit only; layers, sensors and ties come with US-3.3 (srs.fr.3.17).
+    b2QueryFilter filter = b2DefaultQueryFilter();
+    filter.maskBits = layers; // a shape's category bit is its layer
+
+    struct Search {
+        const World* world;
+        bool includeSensors;
+        b2Vec2 origin;
+        float maxDistance;
+        std::optional<RaycastHit> best;
+
+        void consider(b2ShapeId shape, RaycastHit hit) {
+            const std::optional<World::Collider> collider = world->colliderOf(shape);
+            if (!collider || (!includeSensors && b2Shape_IsSensor(shape))) {
+                return;
+            }
+            hit.entity = collider->entity;
+            if (!best || hit.distanceMeters < best->distanceMeters ||
+                (hit.distanceMeters == best->distanceMeters && hit.entity < best->entity)) {
+                best = hit;
+            }
+        }
+    } search{world_.get(), includeSensors, toB2(originMeters), maxDistanceMeters, std::nullopt};
+
+    // A start inside a collider is a hit at distance 0 at the start (srs.fr.3.17).
+    constexpr float tiny = 1e-4f;
+    const b2AABB around{b2Vec2{originMeters.x - tiny, originMeters.y - tiny},
+                        b2Vec2{originMeters.x + tiny, originMeters.y + tiny}};
+    b2World_OverlapAABB(
+        world_->id, around, filter,
+        [](b2ShapeId shape, void* context) {
+            auto& s = *static_cast<Search*>(context);
+            if (b2Shape_TestPoint(shape, s.origin)) {
+                s.consider(shape, RaycastHit{noEntity, fromB2(s.origin), Vec2{}, 0.0f});
+            }
+            return true;
+        },
+        &search);
+    if (search.best) {
+        return search.best;
+    }
+
     const b2Vec2 translation{direction.x / length * maxDistanceMeters,
                              direction.y / length * maxDistanceMeters};
-    const b2RayResult result =
-        b2World_CastRayClosest(world_->id, toB2(originMeters), translation, b2DefaultQueryFilter());
-    if (!result.hit) {
-        return std::nullopt;
-    }
-    const std::optional<EntityId> entity = world_->entityOfShape(result.shapeId);
-    if (!entity) {
-        return std::nullopt;
-    }
-    return RaycastHit{*entity, fromB2(result.point), fromB2(result.normal)};
+    b2World_CastRay(
+        world_->id, toB2(originMeters), translation, filter,
+        [](b2ShapeId shape, b2Vec2 point, b2Vec2 normal, float fraction, void* context) {
+            auto& s = *static_cast<Search*>(context);
+            s.consider(shape, RaycastHit{noEntity, fromB2(point), fromB2(normal),
+                                         fraction * s.maxDistance});
+            return 1.0f; // keep going: every hit is compared, for the tie rule
+        },
+        &search);
+    return search.best;
 }
 
 float Box2DPhysicsAdapter::bodyMassKilograms(BodyId body) const {

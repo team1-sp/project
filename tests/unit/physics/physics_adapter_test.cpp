@@ -51,7 +51,9 @@ public:
     void step(float) override {}
     BodyState bodyState(BodyId body) const override { return bodies_.at(body).state; }
     std::span<const CollisionEvent> collisionEvents() const override { return events_; }
-    std::optional<RaycastHit> raycast(Vec2, Vec2, float) const override { return std::nullopt; }
+    std::optional<RaycastHit> raycast(Vec2, Vec2, float, LayerMask, bool) const override {
+        return std::nullopt;
+    }
 
 private:
     struct Body {

@@ -48,7 +48,9 @@ public:
     std::span<const physics::CollisionEvent> collisionEvents() const override;
 
     std::optional<physics::RaycastHit> raycast(Vec2 originMeters, Vec2 direction,
-                                               float maxDistanceMeters) const override;
+                                               float maxDistanceMeters,
+                                               physics::LayerMask layers = physics::allLayers,
+                                               bool includeSensors = false) const override;
 
     // The mass Box2D uses for a body now (kilograms); for tests and diagnostics.
     float bodyMassKilograms(physics::BodyId body) const;

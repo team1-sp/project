@@ -108,7 +108,7 @@ ShapeDesc shapeDescOf(const PolygonColliderComponent& polygon) {
 }
 
 // The collider of kind `kind` on the entity as a shape, if it has one.
-std::optional<ShapeDesc> colliderShape(SystemContext& ctx, Entity e, ColliderKind kind) {
+std::optional<ShapeDesc> colliderShapeOfKind(SystemContext& ctx, Entity e, ColliderKind kind) {
     switch (kind) {
     case ColliderKind::Box:
         if (const auto* box = ctx.tryGet<const BoxColliderComponent>(e)) {
@@ -127,6 +127,17 @@ std::optional<ShapeDesc> colliderShape(SystemContext& ctx, Entity e, ColliderKin
         break;
     }
     return std::nullopt;
+}
+
+// The collider of kind `kind` on the entity as a shape, tagged with its kind and the entity's
+// layer (srs.fr.3.17, 3.54).
+std::optional<ShapeDesc> colliderShape(SystemContext& ctx, Entity e, ColliderKind kind) {
+    std::optional<ShapeDesc> shape = colliderShapeOfKind(ctx, e, kind);
+    if (shape) {
+        shape->colliderKind = static_cast<std::uint8_t>(kind);
+        shape->layer = ctx.get<const EntityInfoComponent>(e).layer;
+    }
+    return shape;
 }
 
 constexpr std::array<ColliderKind, colliderKindCount> colliderKinds{
@@ -151,8 +162,9 @@ void PhysicsSyncInSystem::describe(SystemDescription& d) const {
         .purpose("Creates, changes and destroys physics bodies and shapes to match the "
                  "entities' RigidBody and collider components.")
         .phase(TickPhase::PhysicsSyncIn)
-        .reads<HierarchyComponent, PositionComponent, VelocityComponent, RigidBodyComponent,
-               BoxColliderComponent, CircleColliderComponent, PolygonColliderComponent>();
+        .reads<HierarchyComponent, EntityInfoComponent, PositionComponent, VelocityComponent,
+               RigidBodyComponent, BoxColliderComponent, CircleColliderComponent,
+               PolygonColliderComponent>();
 }
 
 void PhysicsSyncInSystem::update(SystemContext& ctx) {
@@ -270,7 +282,8 @@ void PhysicsSyncOutSystem::describe(SystemDescription& d) const {
         .purpose("Writes the positions and velocities physics computed back to the entities.")
         .phase(TickPhase::PhysicsSyncOut)
         .reads<HierarchyComponent>()
-        .writesUntracked<PositionComponent, VelocityComponent>();
+        .writesUntracked<PositionComponent, VelocityComponent>()
+        .publishes<CollisionEvent>();
 }
 
 void PhysicsSyncOutSystem::update(SystemContext& ctx) {
@@ -296,6 +309,19 @@ void PhysicsSyncOutSystem::update(SystemContext& ctx) {
             ctx.writeUntracked(*e, VelocityComponent{body.linearVelocityMetersPerSecond.x,
                                                      body.linearVelocityMetersPerSecond.y});
         }
+    }
+
+    // srs.fr.3.15, 3.16, 3.53: the adapter already turned the step's notifications into one event
+    // per entity pair, sorted. Destroyed entities get none (srs.fr.2.115).
+    for (const physics::CollisionEvent& event : adapter.collisionEvents()) {
+        if (!ctx.find(event.entityA) || !ctx.find(event.entityB)) {
+            continue;
+        }
+        ctx.publish(CollisionEvent{event.entityA, event.entityB,
+                                   event.phase == physics::ContactPhase::Begin
+                                       ? CollisionPhase::Begin
+                                       : CollisionPhase::End,
+                                   event.sensor, event.colliderPairs});
     }
 }
 

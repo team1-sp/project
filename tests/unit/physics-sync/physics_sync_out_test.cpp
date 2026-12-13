@@ -1,18 +1,22 @@
 // The ECS and the physics world in step (US-3.2; srs.fr.3.11 to 3.13, 3.18, 3.22, 3.37, 3.48).
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <numbers>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 
 #include "engine/core/input_actions.hpp"
 #include "engine/core/simulation.hpp"
 #include "engine/core/tick_phase.hpp"
+#include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/ecs_simulation.hpp"
+#include "engine/ecs/event.hpp"
 #include "engine/ecs/physics_components.hpp"
 #include "engine/ecs/system.hpp"
 #include "engine/ecs/system_context.hpp"
@@ -230,4 +234,80 @@ TEST(PhysicsSyncOut, Declaration_WritesPositionAndVelocityUntracked) {
     EXPECT_EQ(game.world.systems().phaseOf(*id), TickPhase::PhysicsSyncOut);
     EXPECT_EQ(game.world.systems().declaration(*id).writesUntracked.size(), 2u);
     EXPECT_TRUE(game.world.systems().declaration(*id).writes.empty());
+}
+
+// --- US-3.3: Collision events and raycasts through the ECS ---
+
+namespace {
+
+// Records every Collision event it receives (GameplayRules phase).
+class CollisionListener final : public engine::ISystem {
+public:
+    explicit CollisionListener(std::vector<engine::CollisionEvent>& received)
+        : received_(received) {}
+    void describe(engine::SystemDescription& d) const override {
+        d.name("CollisionListener")
+            .purpose("Records collisions.")
+            .phase(TickPhase::GameplayRules)
+            .subscribes<engine::CollisionEvent>();
+    }
+    void setup(SystemContext& ctx) override {
+        ctx.subscribe<engine::CollisionEvent>(&CollisionListener::onCollision);
+    }
+    void update(SystemContext&) override {}
+    void onCollision(const engine::EventInfo&, const engine::CollisionEvent& event,
+                     SystemContext&) {
+        received_.push_back(event);
+    }
+
+private:
+    std::vector<engine::CollisionEvent>& received_;
+};
+
+} // namespace
+
+TEST(PhysicsSyncOut, CrateLanding_PublishesOneCollisionNamingTheColliders) {
+    Game game;
+    std::vector<engine::CollisionEvent> received;
+    game.world.systems().add([&] { return std::make_unique<CollisionListener>(received); });
+    const Entity floor = game.body({0, 0}, std::nullopt);
+    game.world.get<BoxColliderComponent>(floor).widthMeters = 20.0f;
+    const Entity crate = game.body({0, 1.5f}, RigidBodyType::Dynamic);
+    game.world.remove<BoxColliderComponent>(crate);
+    game.world.add(crate, engine::CircleColliderComponent{});
+    game.tick(60);
+
+    ASSERT_EQ(received.size(), 1u);
+    EXPECT_EQ(received[0].a, game.world.idOf(floor)); // the lower id
+    EXPECT_EQ(received[0].b, game.world.idOf(crate));
+    EXPECT_EQ(received[0].phase, engine::CollisionPhase::Begin);
+    EXPECT_FALSE(received[0].sensor);
+    EXPECT_TRUE(engine::hasColliderPair(received[0], engine::ColliderKind::Box,
+                                        engine::ColliderKind::Circle));
+    EXPECT_FALSE(engine::hasColliderPair(received[0], engine::ColliderKind::Circle,
+                                         engine::ColliderKind::Box));
+}
+
+TEST(PhysicsSyncOut, ColliderPairBits_MatchTheAdapterNumbering) {
+    for (std::uint8_t a = 0; a < engine::colliderKindCount; ++a) {
+        for (std::uint8_t b = 0; b < engine::colliderKindCount; ++b) {
+            engine::CollisionEvent event;
+            event.colliderPairs = engine::physics::colliderPairBit(a, b);
+            EXPECT_TRUE(
+                engine::hasColliderPair(event, engine::ColliderKind{a}, engine::ColliderKind{b}));
+        }
+    }
+}
+
+TEST(PhysicsQueries, Raycast_FindsAnEntityByItsLayer) {
+    Game game;
+    const Entity wall = game.body({5, 0}, std::nullopt);
+    game.world.get<engine::EntityInfoComponent>(wall).layer = 3;
+    game.tick();
+    const engine::physics_sync::PhysicsQueries queries{game.physics};
+
+    const auto hit = queries.raycast({0, 0}, {1, 0}, 10.0f, engine::physics::LayerMask{1} << 3);
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(hit->entity, game.world.idOf(wall));
+    EXPECT_EQ(queries.raycast({0, 0}, {1, 0}, 10.0f, engine::physics::LayerMask{1}), std::nullopt);
 }
