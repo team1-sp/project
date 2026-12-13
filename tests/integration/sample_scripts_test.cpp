@@ -5,7 +5,9 @@
 // entity to the right screen edge and back.
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -97,3 +99,21 @@ TEST(SampleScriptsTest, EdgePatrolBuildsLoadsAndTurnsAtTheScreenEdge) {
 }
 
 } // namespace
+
+// srs.fr.6.7: a gameplay system never calls the Physics Adapter. Project scripts compile and
+// link only against what the scripts SDK offers, the core and the ECS, so no physics header or
+// library is within their reach; contacts come to them as Collision events.
+TEST(SampleScriptsTest, ScriptsSdk_OffersNoPhysicsToProjectScripts) {
+    const editor::ScriptsSdkResult sdk = editor::readScriptsSdk(AEGIS_SCRIPT_SDK_FILE);
+    ASSERT_TRUE(sdk.sdk) << sdk.problem;
+    ASSERT_FALSE(sdk.sdk->libraries.empty());
+    for (const std::filesystem::path& library : sdk.sdk->libraries) {
+        EXPECT_EQ(library.filename().string().find("physics"), std::string::npos) << library;
+    }
+    std::ifstream file(sdk.sdk->sdkCmake);
+    ASSERT_TRUE(file) << sdk.sdk->sdkCmake;
+    std::stringstream text;
+    text << file.rdbuf();
+    EXPECT_NE(text.str().find("engine/ecs/include"), std::string::npos);
+    EXPECT_EQ(text.str().find("physics"), std::string::npos) << text.str();
+}
