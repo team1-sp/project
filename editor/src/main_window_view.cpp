@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cfloat>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -31,13 +33,12 @@ namespace {
 constexpr const char* dockSpaceName = "MainDockSpace";
 
 // Indexed by Key, in the order of its enumerators.
-constexpr std::array<ImGuiKey, 31> imguiKeys = {
-    ImGuiKey_A,         ImGuiKey_B,  ImGuiKey_C,  ImGuiKey_D,      ImGuiKey_E,      ImGuiKey_F,
-    ImGuiKey_H,         ImGuiKey_N,  ImGuiKey_O,  ImGuiKey_P,      ImGuiKey_Q,      ImGuiKey_R,
-    ImGuiKey_S,         ImGuiKey_T,  ImGuiKey_V,  ImGuiKey_W,      ImGuiKey_X,      ImGuiKey_Y,
-    ImGuiKey_Z,         ImGuiKey_1,  ImGuiKey_2,  ImGuiKey_3,      ImGuiKey_4,      ImGuiKey_5,
-    ImGuiKey_6,         ImGuiKey_F2, ImGuiKey_F4, ImGuiKey_Delete, ImGuiKey_Escape, ImGuiKey_Comma,
-    ImGuiKey_Backslash,
+constexpr std::array<ImGuiKey, 30> imguiKeys = {
+    ImGuiKey_A, ImGuiKey_B, ImGuiKey_C,  ImGuiKey_D,  ImGuiKey_E,      ImGuiKey_F,
+    ImGuiKey_G, ImGuiKey_H, ImGuiKey_N,  ImGuiKey_O,  ImGuiKey_P,      ImGuiKey_Q,
+    ImGuiKey_R, ImGuiKey_S, ImGuiKey_T,  ImGuiKey_V,  ImGuiKey_W,      ImGuiKey_X,
+    ImGuiKey_Y, ImGuiKey_Z, ImGuiKey_1,  ImGuiKey_2,  ImGuiKey_3,      ImGuiKey_4,
+    ImGuiKey_5, ImGuiKey_6, ImGuiKey_F2, ImGuiKey_F4, ImGuiKey_Delete, ImGuiKey_Escape,
 };
 
 // Dear ImGui's Ctrl stands for Cmd on macOS (ConfigMacOSXBehaviors), as srs.fr.14.6 asks.
@@ -180,6 +181,12 @@ void MainWindowView::draw() {
             continue;
         }
         const std::optional<Shortcut> shortcut = command.shortcutOn(platform_);
+        // DEC-84.5: while the game has the keyboard (srs.fr.20.8), the transform tools' plain
+        // keys (Q, W, E, R, T, Z, X) are the game's, as srs.fr.14.41 asks.
+        if (shortcut && !shortcut->ctrl && !shortcut->alt && gameView_ != nullptr &&
+            gameView_->keyboardCaptured()) {
+            continue;
+        }
         if (shortcut && command.isEnabled() &&
             ImGui::Shortcut(keyChord(*shortcut), ImGuiInputFlags_RouteGlobal)) {
             command.run();
@@ -354,6 +361,36 @@ bool MainWindowView::canStep() const {
 void MainWindowView::step() {
     if (play_ != nullptr) {
         play_->step();
+    }
+}
+
+bool MainWindowView::canUseTransformTools() const {
+    // DEC-84.5: with a loaded scene, in Edit and Play mode; Play mode only keeps the choice, as
+    // the Scene view neither selects nor drags then (DEC-92.2).
+    return scenes_ != nullptr && scenes_->hasScene();
+}
+
+void MainWindowView::chooseTransformTool(TransformTool tool) {
+    if (canUseTransformTools()) {
+        transformTools_.tool = tool;
+    }
+}
+
+void MainWindowView::toggleGizmoOrigin() {
+    if (canUseTransformTools()) {
+        transformTools_.origin = toggled(transformTools_.origin);
+    }
+}
+
+void MainWindowView::toggleGizmoAxes() {
+    if (canUseTransformTools()) {
+        transformTools_.axes = toggled(transformTools_.axes);
+    }
+}
+
+void MainWindowView::toggleGridSnap() {
+    if (canUseTransformTools()) {
+        transformTools_.snap = !transformTools_.snap;
     }
 }
 
@@ -925,13 +962,19 @@ void MainWindowView::drawToolbar() {
             const bool named =
                 (index >= firstToggle && index < firstRunButton) || index == aiButton;
             const std::string label = std::string(icons.at(index)) +
-                                      (named ? " " + command.label : std::string()) + "##" +
+                                      (named ? " " + command.shownLabel() : std::string()) + "##" +
                                       command.label;
             ImGui::BeginDisabled(!command.isEnabled());
-            // srs.fr.17.9: Play is blue during Play mode; Pause is blue while paused.
+            // srs.fr.17.9: Play is blue during Play mode; Pause is blue while paused. US-17.1:
+            // the chosen transform tool and Snap while it is on are blue too.
+            // TransformTool lists the tools in the toolbar's order.
+            const bool toolOn =
+                index < firstToggle && static_cast<std::size_t>(transformTools_.tool) == index;
+            const bool snapOn = index == firstRunButton - 1 && transformTools_.snap;
             const bool highlighted = index == aiButton ||
                                      (index == firstRunButton && isPlaying()) ||
-                                     (index == firstRunButton + 1 && isPaused());
+                                     (index == firstRunButton + 1 && isPaused()) ||
+                                     (command.isEnabled() && (toolOn || snapOn));
             if (highlighted) {
                 ImGui::PushStyleColor(ImGuiCol_Button, index == aiButton ? themeColor::aiButton
                                                                          : themeColor::accent);
@@ -1564,7 +1607,8 @@ void MainWindowView::drawSceneViewPanel() {
     input.middleDown = io.MouseDown[ImGuiMouseButton_Middle];
     input.altDown = io.KeyAlt;
     input.wheel = hovered ? io.MouseWheel : 0.0F;
-    input.handTool = false; // the toolbar's tools come with US-17.1 (DEC-91.1)
+    // srs.fr.17.1: a left drag pans with the Hand tool (DEC-91.1).
+    input.handTool = transformTools_.tool == TransformTool::Hand;
     sceneView_.update(input);
     // The gizmo's sizes follow the display and the UI scale, as the 13-pixel font does.
     const float handleScale = fb.x * ImGui::GetFontSize() / 13.0F;
@@ -1679,8 +1723,14 @@ void MainWindowView::drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb,
     const float unit = handleScale / fb.x; // gizmo sizes in screen coordinates
     const ImVec2 o = screen(gizmo->originPixels);
     const float length = gizmoSize::axisLength * unit;
-    const ImVec2 xEnd(o.x + length, o.y);
-    const ImVec2 yEnd(o.x, o.y - length);
+    // srs.fr.17.7: the gizmo's X axis and Y axis (up) on the screen, turned on Local axes.
+    const ImVec2 ax(std::cos(gizmo->axesRadians), -std::sin(gizmo->axesRadians));
+    const ImVec2 ay(-std::sin(gizmo->axesRadians), -std::cos(gizmo->axesRadians));
+    const auto along = [o](ImVec2 x, float a, ImVec2 y, float b) {
+        return ImVec2(o.x + x.x * a + y.x * b, o.y + x.y * a + y.y * b);
+    };
+    const ImVec2 xEnd = along(ax, length, ay, 0.0F);
+    const ImVec2 yEnd = along(ax, 0.0F, ay, length);
     const float thickness = 2.0F * std::max(unit, 1.0F);
     const auto colour = [&gizmo](GizmoHandle handle, ImU32 normal) {
         const bool lit = gizmo->active == handle || (!gizmo->active && gizmo->hovered == handle);
@@ -1699,20 +1749,62 @@ void MainWindowView::drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb,
         const float head = 8.0F * unit;
         const ImU32 x = colour(GizmoHandle::MoveX, red);
         const ImU32 y = colour(GizmoHandle::MoveY, green);
-        draw->AddLine(o, ImVec2(xEnd.x - head, xEnd.y), x, thickness);
-        draw->AddTriangleFilled(xEnd, ImVec2(xEnd.x - head * 1.6F, xEnd.y - head * 0.6F),
-                                ImVec2(xEnd.x - head * 1.6F, xEnd.y + head * 0.6F), x);
-        draw->AddLine(o, ImVec2(yEnd.x, yEnd.y + head), y, thickness);
-        draw->AddTriangleFilled(yEnd, ImVec2(yEnd.x + head * 0.6F, yEnd.y + head * 1.6F),
-                                ImVec2(yEnd.x - head * 0.6F, yEnd.y + head * 1.6F), y);
+        draw->AddLine(o, along(ax, length - head, ay, 0.0F), x, thickness);
+        draw->AddTriangleFilled(xEnd, along(ax, length - head * 1.6F, ay, head * 0.6F),
+                                along(ax, length - head * 1.6F, ay, -head * 0.6F), x);
+        draw->AddLine(o, along(ax, 0.0F, ay, length - head), y, thickness);
+        draw->AddTriangleFilled(yEnd, along(ax, -head * 0.6F, ay, length - head * 1.6F),
+                                along(ax, head * 0.6F, ay, length - head * 1.6F), y);
         square(o, gizmoSize::centreHalf * unit, colour(GizmoHandle::MoveFree, centre));
         break;
     }
-    case TransformTool::Rotate: // srs.fr.17.3: a ring
-        draw->AddCircle(o, gizmoSize::ringRadius * unit,
-                        colour(GizmoHandle::RotateRing, IM_COL32(0x50, 0x90, 0xE0, 0xFF)), 64,
-                        thickness);
+    case TransformTool::Rotate: { // srs.fr.17.3: a ring with a handle on it (DEC-84.7)
+        const ImU32 blue = IM_COL32(0x50, 0x90, 0xE0, 0xFF);
+        const float radius = gizmoSize::ringRadius * unit;
+        // A point on the ring at a world angle (counter-clockwise); the screen has y down.
+        const auto onRing = [o](float r, float radians) {
+            return ImVec2(o.x + r * std::cos(radians), o.y - r * std::sin(radians));
+        };
+        if (gizmo->turnRadians) {
+            // The turn so far, shaded from where the handle started; a full turn or more shades
+            // the whole disc.
+            constexpr float fullTurn = 2.0F * std::numbers::pi_v<float>;
+            const float turn = std::clamp(*gizmo->turnRadians, -fullTurn, fullTurn);
+            const float start = gizmo->handleRadians - *gizmo->turnRadians;
+            const int steps = std::max(1, static_cast<int>(std::fabs(turn) / fullTurn * 64.0F));
+            const ImU32 shade = IM_COL32(0x50, 0x90, 0xE0, 0x40);
+            for (int i = 0; i < steps; ++i) {
+                const float a = start + turn * static_cast<float>(i) / static_cast<float>(steps);
+                const float b =
+                    start + turn * static_cast<float>(i + 1) / static_cast<float>(steps);
+                draw->AddTriangleFilled(o, onRing(radius, a), onRing(radius, b), shade);
+            }
+            draw->AddLine(o, onRing(radius, start), IM_COL32(0x50, 0x90, 0xE0, 0x90),
+                          thickness / 2.0F);
+        }
+        draw->AddCircle(o, radius, colour(GizmoHandle::RotateRing, blue), 64, thickness);
+        // The handle: a spoke from the centre to a knob on the ring, at the entity's rotation.
+        const ImU32 knob = colour(GizmoHandle::RotateHandle, blue);
+        const ImVec2 knobAt = onRing(radius, gizmo->handleRadians);
+        draw->AddLine(o, knobAt, knob, thickness);
+        draw->AddCircleFilled(o, 3.0F * unit, knob);
+        draw->AddCircleFilled(knobAt, gizmoSize::knobRadius * unit, knob);
+        draw->AddCircle(knobAt, gizmoSize::knobRadius * unit, IM_COL32(0xFF, 0xFF, 0xFF, 0xD0), 0,
+                        thickness / 2.0F);
+        if (gizmo->turnRadians) {
+            // The turn in degrees beside the handle, counter-clockwise positive.
+            char text[32];
+            std::snprintf(
+                text, sizeof(text), "%+.1f\xC2\xB0",
+                static_cast<double>(*gizmo->turnRadians * 180.0F / std::numbers::pi_v<float>));
+            const ImVec2 at =
+                onRing(radius + 2.0F * gizmoSize::knobRadius * unit, gizmo->handleRadians);
+            const ImVec2 size = ImGui::CalcTextSize(text);
+            draw->AddText(ImVec2(at.x - size.x / 2.0F, at.y - size.y / 2.0F),
+                          IM_COL32(0xFF, 0xFF, 0xFF, 0xFF), text);
+        }
         break;
+    }
     case TransformTool::Scale: { // srs.fr.17.4: square handles
         draw->AddLine(o, xEnd, colour(GizmoHandle::ScaleX, red), thickness);
         draw->AddLine(o, yEnd, colour(GizmoHandle::ScaleY, green), thickness);
@@ -1721,8 +1813,23 @@ void MainWindowView::drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb,
         square(o, gizmoSize::centreHalf * unit, colour(GizmoHandle::ScaleUniform, centre));
         break;
     }
+    case TransformTool::Rect: { // srs.fr.17.5: corner handles around the sprite
+        constexpr std::array<GizmoHandle, 4> corners{
+            GizmoHandle::RectLowerLeft, GizmoHandle::RectLowerRight, GizmoHandle::RectUpperRight,
+            GizmoHandle::RectUpperLeft};
+        const ImU32 outline = IM_COL32(0x50, 0x90, 0xE0, 0xFF);
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            draw->AddLine(screen(gizmo->rectPixels.at(i)),
+                          screen(gizmo->rectPixels.at((i + 1) % corners.size())), outline,
+                          thickness / 2.0F);
+        }
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            square(screen(gizmo->rectPixels.at(i)), gizmoSize::endHalf * unit,
+                   colour(corners.at(i), outline));
+        }
+        break;
+    }
     case TransformTool::Hand:
-    case TransformTool::Rect:
         break;
     }
 }

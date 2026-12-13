@@ -6,6 +6,7 @@
 
 #include "editor/command.hpp"
 #include "editor/entity_creation.hpp"
+#include "editor/transform_gizmo.hpp"
 
 namespace editor {
 
@@ -65,6 +66,14 @@ public:
     virtual void pause() {}
     [[nodiscard]] virtual bool canStep() const { return false; }
     virtual void step() {}
+    // The toolbar's transform tools and their Pivot/Center, Local/Global and Grid snap options
+    // (US-17.1, srs.fr.17.1 to 17.8). They need a loaded scene, in Edit and Play mode (DEC-84.5).
+    [[nodiscard]] virtual bool canUseTransformTools() const { return false; }
+    [[nodiscard]] virtual TransformToolState transformTools() const { return {}; }
+    virtual void chooseTransformTool(TransformTool /*tool*/) {}
+    virtual void toggleGizmoOrigin() {}
+    virtual void toggleGizmoAxes() {}
+    virtual void toggleGridSnap() {}
     // Entity > Create Empty, 2D Object and Demo (US-21.1). They need a loaded scene.
     [[nodiscard]] virtual bool canCreateEntity() const { return false; }
     virtual void createEntity(NewEntityKind /*kind*/) {}
@@ -113,9 +122,10 @@ struct Menu {
 // them. `actions` must outlive the entries.
 [[nodiscard]] std::vector<MenuEntry> buildCreateEntityEntries(IEditorActions& actions);
 
-// The toolbar buttons of C-01, left to right: the five transform tools, the Pivot, Global and Snap
-// toggles, Play, Pause and Step, and AI Assistant. Play, Pause and Step are the Run menu's
-// commands (srs.fr.17.16); the transform tools and toggles come with the Scene view stories.
+// The toolbar buttons of C-01, left to right: the five transform tools (Q, W, E, R, T), the
+// Pivot/Center (Z), Global/Local (X) and Snap (Ctrl+G, DEC-84.6) toggles, Play, Pause and Step, and
+// AI Assistant. The toggles' labels name the current option (srs.fr.17.6, 17.7). Play, Pause and
+// Step are the Run menu's commands (srs.fr.17.16).
 [[nodiscard]] std::vector<Command> buildToolbar(IEditorActions& actions);
 
 } // namespace editor

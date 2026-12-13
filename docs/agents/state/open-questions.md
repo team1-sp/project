@@ -1,6 +1,6 @@
 ---
-last_updated: 2026-11-24
-updated_by: claude-code/opus-5.5/6r0a
+last_updated: 2026-12-13
+updated_by: claude-code/opus-5.5/us-17.1
 ---
 
 # Open Questions

@@ -75,3 +75,11 @@
 
 ### Q-001 — Is C++ or C# the implementation language?
 - **Status:** Answered 2026-10-13 → **C++** (DEC-013). Also decided: Box2D (DEC-014), Raylib (DEC-015), 2D only (DEC-016).
+
+### Q-84.1 — How should Editor shortcuts behave on non-US keyboard layouts?
+- **To:** human:isik
+- **Asked by:** claude-code/opus-5.5/us-17.1 on 2026-12-13, for Elifnur Özçelik
+- **Status:** Answered 2026-12-13 (option C, Işık Dönger in the stack #460 review)
+- **Context:** shortcuts match physical US keys (PRB-84.1); Ctrl+, needs another key on Turkish Q.
+- **Options:** (A) keep physical keys, documented; (B) match typed characters; (C) change the keys in the SRS (done for Snap). US-14.6 (#344).
+- **Answer:** C for the two punctuation shortcuts: Grid snap Ctrl+G (DEC-84.6), Preferences Ctrl+Shift+E (DEC-84.8).

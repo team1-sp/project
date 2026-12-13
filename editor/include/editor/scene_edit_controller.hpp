@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <functional>
 #include <optional>
 #include <string>
@@ -62,7 +63,8 @@ struct SceneEditContext {
 // release on the empty area leaves the selection as it is; a drag from the empty area draws a
 // selection box that, on release, selects what it covers (srs.fr.19.9). A gizmo drag writes the
 // World live, so the Inspector shows the values as they change, and on release becomes one undo
-// step (srs.fr.19.10, 19.11, DEC-92.2).
+// step (srs.fr.19.10, 19.11, DEC-92.2). The Rect tool's corner handles resize the last selected
+// entity's sprite the same way (srs.fr.17.5, DEC-84.1).
 class SceneEditController {
 public:
     void update(const SceneEditInput& input, const engine::rendering::ViewTransform& view,
@@ -86,6 +88,16 @@ public:
         engine::Vec2 originPixels{};
         std::optional<GizmoHandle> active;
         std::optional<GizmoHandle> hovered;
+        // srs.fr.17.7: the angle of the gizmo's X axis, counter-clockwise (gizmoAxesRadians).
+        float axesRadians = 0.0F;
+        // srs.fr.17.5: the Rect tool's corners in canvas pixels, in rectCorners() order.
+        std::array<engine::Vec2, 4> rectPixels{};
+        // srs.fr.17.3, DEC-84.7: where the Rotate handle sits on the ring, counter-clockwise:
+        // the entity's rotation (rotateHandleRadians), and during a drag that angle plus the turn.
+        float handleRadians = 0.0F;
+        // During a Rotate drag, the turn so far, counter-clockwise; the handle started at
+        // `handleRadians - *turnRadians`. The Scene view shades it and shows it in degrees.
+        std::optional<float> turnRadians{};
     };
     [[nodiscard]] const std::optional<GizmoView>& gizmo() const { return gizmo_; }
 
@@ -110,16 +122,27 @@ private:
         engine::Vec2 startMouse{};
         engine::Vec2 originWorld{};
         engine::Vec2 originPixels{};
+        GizmoAxes axes = GizmoAxes::Global;
+        float axesRadians = 0.0F;
+        // The Rect tool's frame when the drag started.
+        RectFrame rect{};
         std::vector<GizmoTarget> targets;
         // The rotation so far, summed frame by frame so a drag past half a turn keeps going.
         float lastAngle = 0.0F;
         float radians = 0.0F;
+        // Where the Rotate handle sat when the drag started (rotateHandleRadians).
+        float startHandleRadians = 0.0F;
         std::vector<GizmoPose> poses;
     };
     using State = std::variant<Idle, Held, Pressed, Box, Drag>;
 
     void press(const SceneEditInput& input, const engine::rendering::ViewTransform& view,
                SceneEditContext& context);
+    // Starts a drag on a gizmo handle under the mouse; false when there is none.
+    bool pressGizmo(const SceneEditInput& input, const engine::rendering::ViewTransform& view,
+                    SceneEditContext& context);
+    bool pressRect(const SceneEditInput& input, const engine::rendering::ViewTransform& view,
+                   SceneEditContext& context);
     void follow(Drag& drag, const SceneEditInput& input,
                 const engine::rendering::ViewTransform& view, SceneEditContext& context);
     void finish(Drag& drag, SceneEditContext& context);
