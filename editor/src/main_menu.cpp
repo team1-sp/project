@@ -127,7 +127,7 @@ Menu editMenu(IEditorActions& actions) {
     projectSettings.command.run = [&actions] { actions.openAiPrivacySettings(); };
     projectSettings.separatorBefore = true;
 
-    // srs.fr.16.18, reworded in changes/84.md (DEC-84.8): Ctrl+Shift+E, as Ctrl+, needs another
+    // RC-84.1 (replaces srs.fr.16.18, DEC-84.8): Ctrl+Shift+E, as Ctrl+, needs another
     // key on Turkish Q keyboards (PRB-84.1).
     MenuEntry preferences = notBuilt("Preferences...", ctrlShift(Key::E));
     preferences.command.enabled = [&actions] { return actions.canOpenPreferences(); };

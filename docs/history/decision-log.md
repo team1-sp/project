@@ -2565,6 +2565,6 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Options considered:** (A) Ctrl+Shift+E ("Editor preferences"); (B) Ctrl+Shift+O; (C) keep Ctrl+,.
 - **Decision:** A. Ctrl+Shift+E is used by no command or requirement; B was left free as it reads as an Open command next to Ctrl+O. Windows and macOS (Cmd+Shift+E) use the same key. `Key::Comma` is removed as nothing else used it. With DEC-84.6 this answers Q-84.1 with option C (change the SRS keys) for the two punctuation shortcuts the Editor had.
 - **Consequences:** every Editor shortcut is now a letter, digit, F-key, Delete or Esc, at the same place on US and Turkish Q. Letter layouts that move letters (Turkish F, AZERTY) still follow US places; not asked for.
-- **Docs updated:** this entry, the index, PRB-84.1, Q-84.1 (answered, archived), the handoff, `requirements/changes/84.md` (reword srs.fr.16.18).
+- **Docs updated:** this entry, the index, PRB-84.1, Q-84.1 (answered, archived), the handoff, `requirements/changes/84.md` (removes srs.fr.16.18 and adds RC-84.1 with the new key at the end of US-14.7; the pending `changes/201.md` already moved srs.fr.16.18 there, and an id may be changed by only one change file, so that Move line is dropped from 201.md: the result is the same requirement in US-14.7 with the new key).
 - **Course documents affected (for humans):** SRS srs.fr.16.18 and any screen or shortcut table that shows Ctrl+,; Işık edits the SRS.
 - **Supersedes / Related:** DEC-201.5, DEC-84.6, PRB-84.1, Q-84.1.
