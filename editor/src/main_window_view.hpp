@@ -17,6 +17,7 @@
 #include "editor/build_controller.hpp"
 #include "editor/collider_editing.hpp"
 #include "editor/command.hpp"
+#include "editor/component_picker.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_preferences.hpp"
 #include "editor/editor_session.hpp"
@@ -156,6 +157,10 @@ public:
     void toggleGridSnap() override;
     [[nodiscard]] bool canCreateEntity() const override;
     void createEntity(NewEntityKind kind) override;
+    [[nodiscard]] bool canUseComponentMenu() const override;
+    [[nodiscard]] bool canAddComponent(const std::string& typeName) const override;
+    void addComponent(const std::string& typeName) override;
+    void openComponentPicker() override;
     void showPanel(Panel panel) override;
     void openAssistant() override;
     void toggleAssistant() override;
@@ -228,6 +233,12 @@ private:
     void flashField(const std::string& key, std::string problem);
     [[nodiscard]] bool flashing(const std::string& key) const;
     void drawRemoveComponentDialog();
+    // US-22.5: the Add Component button under the foldouts, the Add Component picker (F-03), and
+    // adding a component to entities as one undo step, with a Console warning for each entity
+    // that already had it (srs.fr.22.54) and its foldout shown open at the bottom (srs.fr.22.51).
+    void drawAddComponentButton(const EntityHeader& header);
+    void drawComponentPicker();
+    void addComponentTo(const std::vector<engine::EntityId>& ids, const ComponentChoice& choice);
     void applyHeaderEdit(std::string_view action, const std::vector<engine::EntityId>& ids,
                          const std::function<void()>& change);
     // The Scene view (C-03, US-19.1): the canvas with its grid, sprites, collider outlines and
@@ -344,6 +355,14 @@ private:
     };
     std::optional<PendingRemove> pendingRemove_;
     bool removeDialogPending_ = false;
+    // US-22.5: the picker, where it opens (under the Inspector's button, or centred for the
+    // Component menu), its search text, and the component whose new foldout to scroll to.
+    ComponentPickerModel picker_;
+    bool pickerOpenPending_ = false;
+    bool pickerRefocus_ = false;
+    std::optional<engine::Vec2> pickerAnchor_;
+    std::array<char, 128> pickerSearch_{};
+    std::optional<engine::TypeId> scrollToComponent_;
     IProcessLauncher* launcher_ = nullptr;
     // US-22.3: the text of the number box being typed in, the drag in progress, the fields that
     // flash red with their reason, the asset catalog and the collider whose handles are shown.

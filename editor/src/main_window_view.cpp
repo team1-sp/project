@@ -199,6 +199,7 @@ void MainWindowView::draw() {
     drawToolbar();
     drawStatusBar();
     drawPanels();
+    drawComponentPicker();
     openRequestedProjectSettings();
     drawProjectSettings();
     drawPreferences();
@@ -894,7 +895,7 @@ void MainWindowView::drawMenuBar() {
         return;
     }
     for (const Menu& menu : menus_) {
-        if (ImGui::BeginMenu(menu.title.c_str())) {
+        if (ImGui::BeginMenu(menu.title.c_str(), menu.isEnabled())) {
             drawMenuEntries(menu.entries);
             ImGui::EndMenu();
         }

@@ -63,6 +63,12 @@ public:
     void toggleGizmoOrigin() override { tools.origin = editor::toggled(tools.origin); }
     void toggleGizmoAxes() override { tools.axes = editor::toggled(tools.axes); }
     void toggleGridSnap() override { tools.snap = !tools.snap; }
+    [[nodiscard]] bool canUseComponentMenu() const override { return entitySelected; }
+    [[nodiscard]] bool canAddComponent(const std::string& typeName) const override {
+        return entitySelected && typeName != "AudioSource" && typeName != "Inventory";
+    }
+    void addComponent(const std::string& typeName) override { calls.push_back("add " + typeName); }
+    void openComponentPicker() override { calls.push_back("open picker"); }
 
     std::vector<std::string> calls;
     editor::TransformToolState tools;
@@ -74,6 +80,7 @@ public:
     bool runAvailable = false;
     bool assistantOpen = false;
     bool preferencesAvailable = false;
+    bool entitySelected = false;
 };
 
 const Menu& menuTitled(const std::vector<Menu>& menus, const char* title) {
@@ -624,4 +631,52 @@ TEST(MainMenuTest, BuildCommands_FollowProjectAndBuildSettings) {
     EXPECT_EQ(editor::shortcutText(*settings.shortcut, Platform::Windows), "Ctrl+Shift+B");
     EXPECT_EQ(editor::shortcutText(*buildAndRun.shortcut, Platform::Windows), "Ctrl+B");
     EXPECT_EQ(editor::shortcutText(*buildAndRun.shortcut, Platform::MacOS), "Cmd+B");
+}
+
+// srs.fr.22.53 to 22.55: the Component menu lists the six categories and Search..., opens only
+// with an entity selected, adds the chosen component and opens the picker.
+TEST(MainMenuTest, ComponentMenu_ListsCategoriesAndFollowsTheSelection) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const Menu& component = menuTitled(menus, "Component");
+
+    std::vector<std::string> labels;
+    for (const MenuEntry& entry : component.entries) {
+        labels.push_back(entry.command.label);
+    }
+    EXPECT_EQ(labels, (std::vector<std::string>{"Core", "Rendering", "Audio", "Physics", "Input",
+                                                "Gameplay", "Search..."}));
+    const auto itemsOf = [&component](const char* category) {
+        std::vector<std::string> items;
+        for (const MenuEntry& entry : entryLabelled(component.entries, category).submenu) {
+            items.push_back(entry.command.label);
+        }
+        return items;
+    };
+    // Tag and layer are entity properties, not components.
+    EXPECT_EQ(itemsOf("Core"), (std::vector<std::string>{"Position", "Velocity"}));
+    EXPECT_EQ(itemsOf("Rendering"), (std::vector<std::string>{"Sprite", "Camera"}));
+    EXPECT_EQ(itemsOf("Audio"), (std::vector<std::string>{"Audio Source"}));
+    EXPECT_EQ(itemsOf("Physics"),
+              (std::vector<std::string>{"RigidBody", "Box Collider", "Circle Collider",
+                                        "Polygon Collider"}));
+    EXPECT_EQ(itemsOf("Input"), (std::vector<std::string>{"Player Input"}));
+    EXPECT_EQ(itemsOf("Gameplay"),
+              (std::vector<std::string>{"Inventory", "Collectible", "Unlockable", "Objective"}));
+
+    const MenuEntry& box =
+        entryLabelled(entryLabelled(component.entries, "Physics").submenu, "Box Collider");
+    const MenuEntry& search = entryLabelled(component.entries, "Search...");
+    EXPECT_FALSE(component.isEnabled());
+    EXPECT_FALSE(box.command.isEnabled());
+    EXPECT_FALSE(search.command.isEnabled());
+
+    actions.entitySelected = true;
+    EXPECT_TRUE(component.isEnabled());
+    EXPECT_TRUE(box.command.isEnabled());
+    EXPECT_FALSE(entryLabelled(entryLabelled(component.entries, "Audio").submenu, "Audio Source")
+                     .command.isEnabled());
+    box.command.run();
+    search.command.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"add BoxCollider", "open picker"}));
 }

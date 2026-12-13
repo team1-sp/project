@@ -53,17 +53,17 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 | DEC-045 | No own LLM; users bring their own model provider and key; only free-tier or local use is guaranteed | Accepted | 2026-11-06 |
 | DEC-046 | PB-011: window in `rendering-raylib` behind `IWindow`; loop uses `ISimulation` and `IFrameRenderer` | Accepted | 2026-11-10 |
 | DEC-047 | PB-012: loop follows srs.fr.1.2 to 1.6, at most 5 ticks per frame, exact integer accumulator | Accepted | 2026-11-10 |
-| DEC-048 | The editor hosts `engine::Application` and owns the window; `sandbox` is a dev/CI host; games never host it | Accepted | 2026-11-11 |
-| DEC-049 | PB-025: `IPhysicsAdapter`, bodies addressed by `BodyId` via `findBody(EntityId)`; `Vec2`/`EntityId` in core | Accepted | 2026-11-11 |
+| DEC-048 | The editor hosts `engine::Application` and owns the window; `sandbox` is a dev/CI host | Accepted | 2026-11-11 |
+| DEC-049 | PB-025: `IPhysicsAdapter`, bodies by `BodyId` via `findBody(EntityId)` | Accepted | 2026-11-11 |
 | DEC-050 | Backlog moves from ClickUp to one GitHub project; branches use the issue number and move the card | Accepted | 2026-11-11 |
 | DEC-051 | US-1.1: a frame collects input first via `IWindow::collectInput()`; raylib uses custom frame control | Accepted | 2026-11-12 |
 | DEC-052 | A PR's decisions are written `Accepted`, listed for review and bind on merge; `Proposed` only while asked | Accepted | 2026-11-12 |
 | DEC-053 | Agents commit after a human approves the change, then push and update the draft PR; humans merge | Accepted | 2026-11-12 |
 | DEC-054 | Draft PRs are opened with `tools/open_pr.py`; no workflow creates commits or PRs | Accepted | 2026-11-12 |
-| DEC-055 | Branches merge `main` (never rebase) before push and review; collided ids are renumbered by the later branch | Accepted | 2026-11-12 |
+| DEC-055 | Branches merge `main` (never rebase) before push; the later branch renumbers collided ids | Accepted | 2026-11-12 |
 | DEC-057 | US-1.2: `parseRunOptions()` gives run mode and settings; a `RunError` ends the run with outcome `Error` | Accepted | 2026-11-15 |
 | DEC-058 | Agents ask before committing only on a member's computer; in a cloud copy they commit and push freely | Accepted | 2026-11-15 |
-| DEC-059 | US-1.3: each tick runs the seven `TickPhase`s via `ISimulation::runPhase()`; input comes from `IInputSource` | Accepted | 2026-11-16 |
+| DEC-059 | US-1.3: each tick runs the seven `TickPhase`s via `ISimulation::runPhase()` | Accepted | 2026-11-16 |
 | DEC-060 | US-1.4: `Application` pause, resume and step act at the next tick boundary; one tick per step | Accepted | 2026-11-16 |
 | DEC-061 | Agents work in a cloud copy by default; on a member's computer only when the work needs it or they ask | Accepted | 2026-11-16 |
 | DEC-062 | `Epic close` closes an epic when all sub-issues are closed; with later stories left it gets `increment-done` | Accepted | 2026-11-16 |
@@ -178,6 +178,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-84.8 | US-17.1: Preferences is Ctrl+Shift+E | Accepted | 2026-12-13 |
 | DEC-465.1 | US-3.21: `PhysicsRuntime` owns each run's physics world | Accepted | 2026-12-13 |
 | DEC-465.2 | US-3.21: default Physics settings until US-27.2 | Accepted | 2026-12-13 |
+| DEC-101.1 | US-22.5: menu and picker share one catalog; Custom category | Accepted | 2026-12-13 |
 
 ## Archived
 

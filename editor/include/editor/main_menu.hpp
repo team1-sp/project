@@ -77,6 +77,16 @@ public:
     // Entity > Create Empty, 2D Object and Demo (US-21.1). They need a loaded scene.
     [[nodiscard]] virtual bool canCreateEntity() const { return false; }
     virtual void createEntity(NewEntityKind /*kind*/) {}
+    // The Component menu (US-22.5): enabled only while one or more entities are selected
+    // (srs.fr.22.53). A component can be chosen when its type is registered; choosing it adds it to
+    // every selected entity that lacks it (srs.fr.22.54). Search... opens the Add Component picker
+    // (srs.fr.22.55).
+    [[nodiscard]] virtual bool canUseComponentMenu() const { return false; }
+    [[nodiscard]] virtual bool canAddComponent(const std::string& /*typeName*/) const {
+        return false;
+    }
+    virtual void addComponent(const std::string& /*typeName*/) {}
+    virtual void openComponentPicker() {}
     // Opens the panel, or brings it to the front if it is open (srs.fr.14.22).
     virtual void showPanel(Panel panel) = 0;
     virtual void openAssistant() = 0;
@@ -110,6 +120,11 @@ struct MenuEntry {
 struct Menu {
     std::string title;
     std::vector<MenuEntry> entries;
+    // The condition under which the menu opens; empty: always. A disabled menu's title is drawn
+    // in muted text (srs.fr.14.5).
+    std::function<bool()> enabled;
+
+    [[nodiscard]] bool isEnabled() const { return !enabled || enabled(); }
 };
 
 // The menu bar: File, Edit, Assets, Entity, Component, Run, AI, Window and Help, with the items of

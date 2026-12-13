@@ -23,6 +23,7 @@ add_library(editor_core STATIC
     src/game_build.cpp
     src/hierarchy_panel.cpp
     src/collider_editing.cpp
+    src/component_picker.cpp
     src/field_editing.cpp
     src/inspector.cpp
     src/main_menu.cpp
@@ -71,6 +72,7 @@ if(ENGINE_WITH_RAYLIB)
 
     add_executable(editor
         src/assistant_chat_panel.cpp
+        src/component_picker_panel.cpp
         src/inspector_panel.cpp
         src/main.cpp
         src/main_window_view.cpp
