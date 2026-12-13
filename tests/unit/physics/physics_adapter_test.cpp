@@ -39,6 +39,7 @@ public:
         return ShapeId{nextShape_++};
     }
     void removeShape(ShapeId) override {}
+    void updateShape(ShapeId, const ShapeDesc&) override {}
     void setTransform(BodyId body, Vec2 positionMeters, float angleRadians) override {
         bodies_.at(body).state.positionMeters = positionMeters;
         bodies_.at(body).state.angleRadians = angleRadians;

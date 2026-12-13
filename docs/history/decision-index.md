@@ -163,6 +163,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-200.6 | US-2.7 pulls in no later story (US-36.4, US-2.22, 2.119, 36.1, 26.3, 6.9, 17.9/17.10); US-12.2 untouched | Accepted | 2026-12-09 |
 | DEC-200.7 | Sample projects in private repo team1-sp/samples (builds on its Releases); no samples/ here, CI uses a test copy | Accepted | 2026-12-10 |
 | DEC-55.1 | Collision events carry collider pairs as a bit set; gameplay raycasts through read-only `PhysicsQueries` | Accepted | 2026-12-13 |
+| DEC-56.1 | Gameplay pushes bodies through `PhysicsCommands` (applyForce, applyImpulse), applied by PhysicsSyncIn | Accepted | 2026-12-13 |
 
 ## Archived
 

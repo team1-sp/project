@@ -36,6 +36,9 @@ public:
     // its BodyDesc (srs.fr.3.33, srs.fr.3.46).
     virtual ShapeId addShape(BodyId body, const ShapeDesc& desc) = 0;
     virtual void removeShape(ShapeId shape) = 0;
+    // srs.fr.3.25: a new size, offset, friction or restitution for a shape of the same type and
+    // is-sensor value; a type or is-sensor change needs removeShape and addShape instead.
+    virtual void updateShape(ShapeId shape, const ShapeDesc& desc) = 0;
 
     // Changes from the ECS, applied before the next step
     virtual void setTransform(BodyId body, Vec2 positionMeters, float angleRadians) = 0;

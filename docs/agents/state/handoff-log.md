@@ -214,3 +214,19 @@
 - **Traps:** raycasts are not declared in system descriptions, so the Semantic Graph does not show them. A collider kind must stay below 5 for the bit set. Shape categories are layer bits, but every shape still collides with every layer until srs.fr.3.24 is built.
 - **Records:** DEC-55.1, HND-55.1.
 - **Effort:** agent ? h; total 0.2 h; human ? h; tokens 26.45M (input 104, output 0.05M, cache write 0.54M, cache read 25.86M); measured (thread usage since the 2026-12-05 backfill total)
+
+---
+
+### HND-56.1 — US-3.4: one owner for position and velocity, Box2D settings
+- **Date:** 2026-12-13
+- **Agent:** claude (US-3.4 session), working with Zeynep Ertürk
+- **Work:** #56 (US-3.4), stacked on the US-3.3 PR (#458)
+- **Goal:** srs.fr.3.18 to 3.26: the ownership rules (most came with US-3.2), forces and impulses as commands, sub-steps, the layer collision matrix and runtime collider changes.
+- **Result:** Done. `PhysicsCommands` queues forces and impulses for PhysicsSyncIn (DEC-56.1); pushes on non-dynamic bodies and Velocity writes to static bodies are dropped with one Info per entity (srs.fr.3.59). `Box2DPhysicsConfig` gets the sub-step count (1 to 8) and `layerCollisions`; shape masks follow the matrix. New `updateShape`; PhysicsSyncIn updates a changed collider in place or recreates it for an is-sensor or layer change. Collision events are compared with the last published state, so the adapter's own removals and re-adds publish nothing.
+- **Files changed:** `engine/physics/*` (`updateShape`, `ShapeDesc` equality), `engine/physics-box2d/*`, `engine/physics-sync/*` (`PhysicsCommands`, shape tracking, optional log sink), tests, `design/physics-adapter-design.md`, decision log and index, current-status.
+- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 837/837 (8 new); clang-format 19.1.7 clean; check_includes, check_ids, check_boot, check_md_links pass.
+- **Not verified:** Windows, macOS and windowed builds (CI). Sub-steps and the matrix from the project's Physics settings: those settings do not exist yet (EP-27).
+- **Next:** US-6.3 (#65) after US-3.3 merges. EP-27 passes its settings into `Box2DPhysicsConfig`.
+- **Traps:** merge #458 with **Create a merge commit** (this PR is stacked on it, DEC-158.1). A layer change recreates the shape (srs.fr.3.61's own rules are not built). Commands are not in system declarations, so the Semantic Graph does not show them.
+- **Records:** DEC-56.1, HND-56.1.
+- **Effort:** agent ? h; total 0.1 h; human ? h; tokens 24.83M (input 100, output 0.03M, cache write 0.05M, cache read 24.74M); measured (thread usage since the US-3.3 measurement)

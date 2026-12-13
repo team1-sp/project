@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "engine/core/input_actions.hpp"
+#include "engine/core/logging.hpp"
 #include "engine/core/simulation.hpp"
 #include "engine/core/tick_phase.hpp"
 #include "engine/ecs/built_in_components.hpp"
@@ -310,4 +311,97 @@ TEST(PhysicsQueries, Raycast_FindsAnEntityByItsLayer) {
     ASSERT_TRUE(hit.has_value());
     EXPECT_EQ(hit->entity, game.world.idOf(wall));
     EXPECT_EQ(queries.raycast({0, 0}, {1, 0}, 10.0f, engine::physics::LayerMask{1}), std::nullopt);
+}
+
+// --- US-3.4: runtime collider changes and forces (srs.fr.3.21, 3.25, 3.59) ---
+
+namespace {
+
+struct LogCollector final : engine::ILogSink {
+    void write(engine::LogEntry entry) override { entries.push_back(std::move(entry)); }
+    std::vector<engine::LogEntry> entries;
+};
+
+// A Game whose PhysicsSync logs, and whose gameplay pushes through PhysicsCommands.
+struct LoggingGame {
+    LoggingGame() { engine::physics_sync::connectPhysics(world, simulation, sync, physics); }
+    void tick(int count = 1) {
+        const engine::InputActionState input;
+        for (int i = 0; i < count; ++i) {
+            for (const TickPhase phase : engine::tickPhases) {
+                simulation.runPhase(phase, engine::TickContext{tickNumber, input});
+            }
+            ++tickNumber;
+        }
+    }
+    Entity body(Vec2 at, std::optional<RigidBodyType> type) {
+        const Entity e = world.createEntity();
+        world.add(e, PositionComponent{at.x, at.y, 0.0f, 1.0f, 1.0f});
+        world.add(e, VelocityComponent{});
+        world.add(e, BoxColliderComponent{});
+        if (type) {
+            world.add(e, RigidBodyComponent{*type, 1.0f, 0.0f, 0.0f, false}); // no gravity
+        }
+        return e;
+    }
+
+    LogCollector log;
+    engine::physics_box2d::Box2DPhysicsAdapter physics;
+    engine::physics_sync::PhysicsSync sync{physics, &log};
+    engine::physics_sync::PhysicsCommands commands{sync};
+    World world{types()};
+    engine::EcsSimulation simulation{world};
+    engine::Tick tickNumber = 0;
+};
+
+} // namespace
+
+TEST(PhysicsSyncIn, ColliderResizedAtRuntime_TheShapeFollows) {
+    Game game;
+    const Entity wall = game.body({5, 0}, std::nullopt);
+    game.tick();
+    game.world.get<BoxColliderComponent>(wall).widthMeters = 4.0f;
+    game.tick();
+
+    const engine::physics_sync::PhysicsQueries queries{game.physics};
+    EXPECT_NEAR(queries.raycast({0, 0}, {1, 0}, 10.0f)->distanceMeters, 3.0f, 1e-4f);
+}
+
+TEST(PhysicsSyncIn, ColliderTurnedIntoASensor_StopsHoldingTheCrate) {
+    Game game;
+    const Entity floor = game.body({0, 0}, std::nullopt);
+    game.world.get<BoxColliderComponent>(floor).widthMeters = 20.0f;
+    const Entity crate = game.body({0, 1.0f}, RigidBodyType::Dynamic);
+    game.tick(60);
+    ASSERT_NEAR(game.position(crate).yMeters, 1.0f, 0.02f); // resting
+
+    game.world.get<BoxColliderComponent>(floor).isSensor = true; // recreated as a sensor
+    game.tick(60);
+    EXPECT_LT(game.position(crate).yMeters, -1.0f);
+}
+
+TEST(PhysicsCommands, ImpulseAndForces_MoveADynamicBodyAndAddUp) {
+    LoggingGame game;
+    const Entity jumper = game.body({0, 0}, RigidBodyType::Dynamic);
+    game.tick();
+    game.commands.applyImpulse(game.world.idOf(jumper), Vec2{0.0f, 2.0f}); // 1 kg: +2 m/s
+    game.commands.applyImpulse(game.world.idOf(jumper), Vec2{0.0f, 1.0f}); // adds up: 3 m/s
+    game.tick();
+
+    EXPECT_NEAR(game.world.get<VelocityComponent>(jumper).yMetersPerSecond, 3.0f, 1e-3f);
+    EXPECT_TRUE(game.log.entries.empty());
+}
+
+TEST(PhysicsCommands, PushOnAStaticBody_IsDroppedWithOneInfoMessage) {
+    LoggingGame game;
+    const Entity wall = game.body({0, 0}, std::nullopt);
+    game.tick();
+    game.commands.applyImpulse(game.world.idOf(wall), Vec2{5.0f, 0.0f});
+    game.commands.applyForce(game.world.idOf(wall), Vec2{5.0f, 0.0f});
+    game.tick(2);
+
+    ASSERT_EQ(game.log.entries.size(), 1u);
+    EXPECT_EQ(game.log.entries[0].severity, engine::LogSeverity::Info);
+    EXPECT_EQ(game.log.entries[0].entity, game.world.idOf(wall));
+    EXPECT_EQ(game.world.get<PositionComponent>(wall).xMeters, 0.0f);
 }

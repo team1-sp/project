@@ -389,3 +389,60 @@ TEST(Box2DPhysicsAdapter, Raycast_ZeroDirectionOrBadDistance_LogsAnErrorAndHitsN
     EXPECT_EQ(physics.raycast({0, 0}, {1, 0}, 0.0f), std::nullopt);
     EXPECT_EQ(log.entries.size(), 3u);
 }
+
+// --- US-3.4: layer collision matrix, sub-steps, shape changes (srs.fr.3.23 to 3.25) ---
+
+TEST(Box2DPhysicsAdapter, LayersThatDoNotCollide_PassThroughWithoutEvents) {
+    engine::physics_box2d::Box2DPhysicsConfig config;
+    config.layerCollisions[2] &= ~(LayerMask{1} << 5); // layer 2 and layer 5 never touch
+    Box2DPhysicsAdapter physics(config);
+    BodyDesc floorDesc;
+    floorDesc.positionMeters = Vec2{0.0f, -0.5f};
+    ShapeDesc floorShape = box(20.0f, 1.0f);
+    floorShape.layer = 5;
+    physics.addShape(physics.createBody(ground, floorDesc), floorShape);
+    const BodyId body = physics.createBody(crate, dynamicAt({0.0f, 2.0f}));
+    ShapeDesc crateShape = box(1.0f, 1.0f);
+    crateShape.layer = 2;
+    physics.addShape(body, crateShape);
+
+    EXPECT_TRUE(eventsDuring(physics, 120).empty());
+    EXPECT_LT(physics.bodyState(body).positionMeters.y, -2.0f);
+}
+
+TEST(Box2DPhysicsAdapter, SubStepCountOutsideOneToEight_LogsAnError) {
+    LogCollector log;
+    engine::physics_box2d::Box2DPhysicsConfig config;
+    config.subStepCount = 9;
+    Box2DPhysicsAdapter physics(config, &log);
+
+    EXPECT_EQ(log.entries.size(), 1u);
+}
+
+TEST(Box2DPhysicsAdapter, UpdateShape_ResizesInPlaceButCannotChangeTheType) {
+    LogCollector log;
+    Box2DPhysicsAdapter physics({}, &log);
+    const BodyId body = physics.createBody(crate, BodyDesc{});
+    const ShapeId shape = physics.addShape(body, box(1.0f, 1.0f));
+    physics.updateShape(shape, box(4.0f, 1.0f));
+
+    EXPECT_NEAR(physics.raycast({-10, 0}, {1, 0}, 20.0f)->distanceMeters, 8.0f, 1e-4f);
+    ShapeDesc circle;
+    circle.type = ShapeType::Circle;
+    physics.updateShape(shape, circle);
+    EXPECT_EQ(log.entries.size(), 1u);
+}
+
+TEST(Box2DPhysicsAdapter, RecreatingTheOnlyTouchingShape_PublishesNoEvent) {
+    FloorAndCrate scene(1.0f);
+    eventsDuring(scene.physics, 90); // resting on the floor
+    const BodyId floor = scene.floor;
+    ShapeDesc bigger = box(30.0f, 1.0f);
+    // Remove the floor's shape and add a new one in the same synchronization-in.
+    scene.physics.destroyBody(floor);
+    BodyDesc floorDesc;
+    floorDesc.positionMeters = Vec2{0.0f, -0.5f};
+    scene.physics.addShape(scene.physics.createBody(ground, floorDesc), bigger);
+
+    EXPECT_TRUE(eventsDuring(scene.physics, 30).empty());
+}
