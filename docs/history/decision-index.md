@@ -162,6 +162,8 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-200.5 | Entity ▸ Demo and Collectible/Unlockable/Objective stay for now; removal is a later story | Accepted | 2026-12-09 |
 | DEC-200.6 | US-2.7 pulls in no later story (US-36.4, US-2.22, 2.119, 36.1, 26.3, 6.9, 17.9/17.10); US-12.2 untouched | Accepted | 2026-12-09 |
 | DEC-200.7 | Sample projects in private repo team1-sp/samples (builds on its Releases); no samples/ here, CI uses a test copy | Accepted | 2026-12-10 |
+| DEC-92.1 | US-19.2: gizmo reads a tool state US-17.1 sets; hidden/locked via a pickable check US-18.3 fills | Accepted | 2026-12-13 |
+| DEC-92.2 | US-19.2: gizmo, sprite, then box; one undo step per drag; descendants follow; world snap; no Play edits | Accepted | 2026-12-13 |
 
 ## Archived
 

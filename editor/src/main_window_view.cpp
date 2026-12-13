@@ -1566,6 +1566,9 @@ void MainWindowView::drawSceneViewPanel() {
     input.wheel = hovered ? io.MouseWheel : 0.0F;
     input.handTool = false; // the toolbar's tools come with US-17.1 (DEC-91.1)
     sceneView_.update(input);
+    // The gizmo's sizes follow the display and the UI scale, as the 13-pixel font does.
+    const float handleScale = fb.x * ImGui::GetFontSize() / 13.0F;
+    updateSceneEdit(input, handleScale);
 
     // srs.fr.19.1: grid under the sprites; collider outlines and camera bounds over them.
     sceneOrder_->scenes = {scenes_->sceneId()};
@@ -1583,6 +1586,7 @@ void MainWindowView::drawSceneViewPanel() {
     ImDrawList* draw = ImGui::GetWindowDrawList();
     draw->PushClipRect(origin, end, true);
     sceneRenderer_->drawImage(origin.x, origin.y, end.x, end.y);
+    drawSceneEditOverlay(engine::Vec2{origin.x, origin.y}, engine::Vec2{fb.x, fb.y}, handleScale);
 
     // srs.fr.19.4, 19.5: the zoom percentage in the top-right corner; a click resets it.
     const float pad = ImGui::GetStyle().ItemSpacing.x;
@@ -1608,6 +1612,119 @@ void MainWindowView::drawSceneViewPanel() {
         draw->AddText(at, IM_COL32(0xE0, 0xE0, 0xE0, 0xFF), text.c_str());
     }
     draw->PopClipRect();
+}
+
+void MainWindowView::updateSceneEdit(const SceneViewInput& input, float handleScale) {
+    if (scenes_ == nullptr || selection_ == nullptr || !scenes_->hasScene()) {
+        return;
+    }
+    engine::World& world = scenes_->world();
+    // DEC-92.2: Play mode neither selects nor drags in the Scene view, like Undo and Redo.
+    if (isPlaying()) {
+        sceneEdit_.cancel(world);
+        return;
+    }
+    SceneEditInput edit;
+    edit.canvasPixels = input.canvasPixels;
+    edit.mousePixels = input.mousePixels;
+    edit.hovered = input.hovered;
+    edit.leftDown = input.leftDown;
+    edit.panGesture = input.altDown || input.handTool || sceneView_.panning() ||
+                      transformTools_.tool == TransformTool::Hand;
+    edit.dragThresholdPixels =
+        ImGui::GetIO().MouseDragThreshold * ImGui::GetIO().DisplayFramebufferScale.x;
+    edit.handleScale = handleScale;
+    SceneEditContext context{world, *sceneOrder_, *selection_, transformTools_,
+                             [this](engine::AssetId sprite) -> std::optional<engine::Vec2> {
+                                 return sceneRenderer_ != nullptr
+                                            ? sceneRenderer_->imagePixels(sprite)
+                                            : std::nullopt;
+                             },
+                             // srs.fr.18.12, 18.13: the eye and lock icons come with US-18.3
+                             // (#359); until then every entity can be picked (DEC-92.1).
+                             [](engine::EntityId) { return true; },
+                             [this](const std::string& name, const std::function<void()>& change) {
+                                 if (history_ != nullptr) {
+                                     history_->perform(name, change);
+                                 } else {
+                                     change();
+                                 }
+                             }};
+    sceneEdit_.update(edit, sceneView_.view(), context);
+}
+
+void MainWindowView::drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb,
+                                          float handleScale) const {
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    // Canvas pixels to screen coordinates.
+    const auto screen = [origin, fb](engine::Vec2 p) {
+        return ImVec2(origin.x + p.x / fb.x, origin.y + p.y / fb.y);
+    };
+
+    // srs.fr.19.9: the selection box while it is dragged.
+    if (const std::optional<SceneEditController::PixelBox> box = sceneEdit_.selectionBox()) {
+        const ImVec2 a = screen(box->from);
+        const ImVec2 b = screen(box->to);
+        const ImVec2 lo(std::min(a.x, b.x), std::min(a.y, b.y));
+        const ImVec2 hi(std::max(a.x, b.x), std::max(a.y, b.y));
+        draw->AddRectFilled(lo, hi, IM_COL32(0x50, 0x90, 0xE0, 0x30));
+        draw->AddRect(lo, hi, IM_COL32(0x50, 0x90, 0xE0, 0xD0));
+    }
+
+    // srs.fr.19.7: the active tool's gizmo on the selection.
+    const std::optional<SceneEditController::GizmoView>& gizmo = sceneEdit_.gizmo();
+    if (!gizmo) {
+        return;
+    }
+    const float unit = handleScale / fb.x; // gizmo sizes in screen coordinates
+    const ImVec2 o = screen(gizmo->originPixels);
+    const float length = gizmoSize::axisLength * unit;
+    const ImVec2 xEnd(o.x + length, o.y);
+    const ImVec2 yEnd(o.x, o.y - length);
+    const float thickness = 2.0F * std::max(unit, 1.0F);
+    const auto colour = [&gizmo](GizmoHandle handle, ImU32 normal) {
+        const bool lit = gizmo->active == handle || (!gizmo->active && gizmo->hovered == handle);
+        return lit ? IM_COL32(0xFF, 0xE0, 0x40, 0xFF) : normal;
+    };
+    const ImU32 red = IM_COL32(0xE0, 0x50, 0x50, 0xFF);
+    const ImU32 green = IM_COL32(0x60, 0xC8, 0x60, 0xFF);
+    const ImU32 centre = IM_COL32(0xE0, 0xE0, 0xE0, 0xC0);
+    const auto square = [&](ImVec2 at, float half, ImU32 fill) {
+        draw->AddRectFilled(ImVec2(at.x - half, at.y - half), ImVec2(at.x + half, at.y + half),
+                            fill);
+    };
+
+    switch (gizmo->tool) {
+    case TransformTool::Move: { // srs.fr.17.2: X and Y arrows
+        const float head = 8.0F * unit;
+        const ImU32 x = colour(GizmoHandle::MoveX, red);
+        const ImU32 y = colour(GizmoHandle::MoveY, green);
+        draw->AddLine(o, ImVec2(xEnd.x - head, xEnd.y), x, thickness);
+        draw->AddTriangleFilled(xEnd, ImVec2(xEnd.x - head * 1.6F, xEnd.y - head * 0.6F),
+                                ImVec2(xEnd.x - head * 1.6F, xEnd.y + head * 0.6F), x);
+        draw->AddLine(o, ImVec2(yEnd.x, yEnd.y + head), y, thickness);
+        draw->AddTriangleFilled(yEnd, ImVec2(yEnd.x + head * 0.6F, yEnd.y + head * 1.6F),
+                                ImVec2(yEnd.x - head * 0.6F, yEnd.y + head * 1.6F), y);
+        square(o, gizmoSize::centreHalf * unit, colour(GizmoHandle::MoveFree, centre));
+        break;
+    }
+    case TransformTool::Rotate: // srs.fr.17.3: a ring
+        draw->AddCircle(o, gizmoSize::ringRadius * unit,
+                        colour(GizmoHandle::RotateRing, IM_COL32(0x50, 0x90, 0xE0, 0xFF)), 64,
+                        thickness);
+        break;
+    case TransformTool::Scale: { // srs.fr.17.4: square handles
+        draw->AddLine(o, xEnd, colour(GizmoHandle::ScaleX, red), thickness);
+        draw->AddLine(o, yEnd, colour(GizmoHandle::ScaleY, green), thickness);
+        square(xEnd, gizmoSize::endHalf * unit, colour(GizmoHandle::ScaleX, red));
+        square(yEnd, gizmoSize::endHalf * unit, colour(GizmoHandle::ScaleY, green));
+        square(o, gizmoSize::centreHalf * unit, colour(GizmoHandle::ScaleUniform, centre));
+        break;
+    }
+    case TransformTool::Hand:
+    case TransformTool::Rect:
+        break;
+    }
 }
 
 void MainWindowView::drawGameViewPanel() {

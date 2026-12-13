@@ -198,3 +198,20 @@
 - **Traps:** none.
 - **Records:** HND-213.1.
 - **Effort:** agent 0.4 h; total 0.4 h (thread messages 10:52–11:20 UTC on 2026-12-10); human 0 h; tokens ≈3M, estimated (the cloud container keeps no transcript for `session_effort.py`)
+
+---
+
+### HND-92.1 — US-19.2: selection and gizmos in the Scene view
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5/us-19.2
+- **Work:** #92 (US-19.2) on `feat/us-19.2-selection-and-gizmos`, on Elifnur Özçelik's computer
+- **Goal:** srs.fr.19.7 to 19.12.
+- **Result:** Done, awaiting review. `scene_picking` (sprite under a point in draw order, box selection), `transform_gizmo` (tool state, targets, Pivot/Center origin, move/rotate/scale with snapping, handle hit tests), `SceneEditController` (press → handle, sprite or box; one undo step per drag; cancel for Play mode); the Scene panel draws the box and the Move, Rotate and Scale gizmos; `SpriteRenderer::imagePixels` gives picking the drawn image size (DEC-92.1, DEC-92.2).
+- **Files changed:** `editor/` (`scene_picking.*`, `transform_gizmo.*`, `scene_edit_controller.*` new; `main_window_view.*`, CMake), `engine/rendering-raylib/` (`sprite_renderer.*`, `scene_view_renderer.hpp`), `tests/unit/editor/{scene_picking,transform_gizmo,scene_edit_controller}_test.cpp` (new), `tests/CMakeLists.txt`, decision log and index.
+- **Verified:** Windows, Visual Studio 2022 Debug (`cmake --build --preset windows-debug`): clean build, no warnings; `ctest --preset windows-debug` 877/877 pass (40 new: 10 `ScenePickingTest`, 15 `TransformGizmo*`, 15 `SceneEditControllerTest`; the 16 US-19.1 `SceneView*` tests unchanged and passing); clang-format 19.1.7; `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py`, `check_requirements.py` pass. By hand, by Elifnur Özçelik in the Editor built from this branch (Windows 11, 1920×1080, Windows scaling 125 %), all passed: a click selects one entity and shows the Move gizmo; a click on the empty area keeps the selection; X-axis, Y-axis and free moves; box selection and moving several entities; a parent and child moving together, and the child moving on its own after unparenting; Undo and Redo of a drag; US-19.1's pan and zoom; UI scale 90, 100, 125 and 150 %; fullscreen and window resizing.
+- **Not verified:** by hand: picking the sprite drawn last where sprites overlap (srs.fr.19.7) was not conclusive, though `ScenePickingTest.OverlappingSpritesPickTheOneDrawnLast` passes; Play mode turning selection and drags off (DEC-92.2) was not tried. By hand, until the stories that add their controls: Rotate and Scale gizmos, Center mode and grid snapping (US-17.1, #84); leaving out hidden and locked entities (US-18.3, #359); the Inspector's Position fields updating live (US-22.3, #100, adds the fields; the World is written live). GCC and Apple Clang (CI).
+- **Repo state:** builds and tests pass; not yet committed (the member approves each commit and push, DEC-058).
+- **Next:** 1. US-17.1 sets `MainWindowView::transformTools_` from the toolbar and keys and passes the Hand tool to `SceneViewInput::handTool` (DEC-91.1, DEC-92.1); it adds the Rect tool and Local axes. 2. US-18.3 replaces the "every entity" `PickableFilter` in `MainWindowView::updateSceneEdit`. 3. US-19.3 sets the grid step.
+- **Traps:** a press on the gizmo's centre square starts a move, so clicking the middle of a selected sprite drags it instead of selecting what lies under it. `UndoHistory::perform` snapshots the scene, so a drag must put its start values back before the step (done in `SceneEditController::finish`).
+- **Records:** DEC-92.1, DEC-92.2, HND-92.1.
+- **Effort:** agent 1.3 h; total 2.8 h; human 1.5 h (total − agent); tokens 10.72M (input 136, output 0.08M, cache write 0.19M, cache read 10.45M); measured (session_effort.py --story US-19.2 --window US-19.2=2026-12-12T21:50/2026-12-13T00:22 UTC: from the request for the implementation plan, made on `main` before the branch existed, to these records; choosing the story from the open issues, before it, is not counted)

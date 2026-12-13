@@ -27,6 +27,8 @@ add_library(editor_core STATIC
     src/play_mode.cpp
     src/process_launcher.cpp
     src/project_paths.cpp
+    src/scene_edit_controller.cpp
+    src/scene_picking.cpp
     src/scene_state.cpp
     src/scene_view.cpp
     src/scene_view_camera.cpp
@@ -34,6 +36,7 @@ add_library(editor_core STATIC
     src/script_host.cpp
     src/scripts_build.cpp
     src/status_bar.cpp
+    src/transform_gizmo.cpp
     src/undo_history.cpp
 )
 add_library(editor::core ALIAS editor_core)
