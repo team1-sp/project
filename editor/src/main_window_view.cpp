@@ -2227,7 +2227,7 @@ void MainWindowView::drawPreferences() {
     ImGui::PopFont();
     ImGui::Spacing();
 
-    // srs.fr.27.31: the four UI scale values, as one row of buttons.
+    // srs.fr.14.48: the four UI scale values, as one row of buttons.
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("UI scale (font size)");
     ImGui::SameLine(labelWidth);

@@ -235,3 +235,20 @@ These requirements refine ip.fr.3.1 to ip.fr.3.8. The physics library is Box2D v
 
 - **srs.fr.3.63** Synchronization-in and synchronization-out shall be done by two engine systems, PhysicsSyncIn in tick phase 3 and PhysicsSyncOut in tick phase 5 (srs.fr.1.12), which shall be the only code that calls the Physics Adapter during a tick; they shall declare the component types they read and write and the events they publish like any system (srs.fr.2.16), so that the Semantic Graph shows them; PhysicsSyncIn shall apply srs.fr.3.58, PhysicsSyncOut shall write positions and velocities back as stated in srs.fr.3.48 and publish CollisionEvents; the physics step phase shall only step the physics world by 1/60 s; destroyed and disabled entities shall be handled in the next PhysicsSyncIn (srs.fr.2.117).
   - Use cases: UC-06; Initial Plan: ip.fr.3.1
+
+## US-3.21 Physics in Play mode and built games
+
+**Story:** As a game developer, I want physics to run when I press Play and in my built game, so that bodies fall, collide and stop at colliders the same way everywhere.
+
+*Screens: B-02*
+
+- **srs.fr.3.64** When Play mode starts (srs.fr.17.9), the Editor shall create the physics world through the Physics Adapter with the project's Physics settings (srs.fr.27.6, srs.fr.27.8), or their defaults (srs.fr.27.43) when the project has none, and the first synchronization-in shall create the bodies and shapes of every loaded scene's entities (srs.fr.3.2, srs.fr.3.26).
+  - Use cases: UC-06; Initial Plan: ip.fr.3.1
+- **srs.fr.3.65** During Play mode, every simulation tick, including a tick run by Step (srs.fr.17.14), shall run physics synchronization-in, the physics step and physics synchronization-out in tick phases 3 to 5 (srs.fr.1.12); while Play mode is paused, no physics step shall run.
+  - Use cases: UC-06; Initial Plan: ip.fr.3.1
+- **srs.fr.3.66** When Play mode stops, the Editor shall destroy the physics world with every body and shape before it restores the Play mode snapshot (srs.fr.17.25), so that the next Play builds the physics world again from the restored scene and keeps no body, velocity or contact from the previous play.
+  - Use cases: UC-06; Initial Plan: ip.fr.3.1
+- **srs.fr.3.67** A built game (srs.fr.28.9, srs.fr.28.14) shall create the physics world at start as stated in srs.fr.3.64, run synchronization-in, the physics step and synchronization-out in every simulation tick as stated in srs.fr.3.65, and release it when the game closes (srs.fr.1.10).
+  - Use cases: UC-06; Initial Plan: ip.fr.3.1
+- **srs.fr.3.68** In Play mode and in a built game, a dynamic body with a Box Collider whose Velocity moves it towards an entity with a static Box Collider shall stop at that collider's surface without passing through it; when Play mode stops, the dynamic body shall be back at its Edit mode Position.
+  - Use cases: UC-06; Initial Plan: ip.fr.3.1, ip.fr.3.2

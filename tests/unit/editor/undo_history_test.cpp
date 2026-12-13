@@ -1,5 +1,5 @@
 // The Editor's undo history (US-16.1; srs.fr.16.1 to 16.5, with the Save As remap of
-// srs.fr.16.22).
+// srs.fr.16.21).
 #include <filesystem>
 #include <optional>
 #include <string>

@@ -1,4 +1,4 @@
-// UI style tests (US-14.7; srs.fr.27.31; DEC-201.3): changing the UI scale any number of times
+// UI style tests (US-14.7; srs.fr.14.48; DEC-201.3): changing the UI scale any number of times
 // gives the same style, font size and menu bar and toolbar layout as a fresh start at the last
 // scale. They use a Dear ImGui context without a window or renderer.
 #include <array>

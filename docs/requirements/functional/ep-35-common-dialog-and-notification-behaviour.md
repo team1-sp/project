@@ -74,7 +74,7 @@ This group covers rules that apply to every dialog (F-01 to F-19), the Delete Co
 
 - **srs.fr.35.17** When dialog rules conflict, the more specific rule shall apply, in this order: the consent dialog rule (srs.fr.35.15), the destructive-action rule (srs.fr.35.13), the multi-line text field rule (srs.fr.35.16), the progress dialog rule (srs.fr.35.14), and then the general rules srs.fr.35.1 and srs.fr.35.2.
   - Use cases: UC-02; Initial Plan: —
-- **srs.fr.35.18** The Project Settings window shall follow srs.fr.27.4 instead of srs.fr.35.2, and the Preferences window, which applies every change at once (srs.fr.27.29), shall close with Esc or ✕ without a prompt and without undoing applied changes.
+- **srs.fr.35.18** The Project Settings window shall follow srs.fr.27.4 instead of srs.fr.35.2, and the Preferences window, which applies every change at once (srs.fr.14.47), shall close with Esc or ✕ without a prompt and without undoing applied changes.
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.35.19** The general dialog rules shall apply to F-01, F-02, F-03, F-06 to F-11 and F-16 to F-19; F-04 and F-05 shall follow srs.fr.35.18; F-12 shall follow the progress dialog rule; F-14 and F-15 shall close with Enter, Esc or ✕; and toasts (F-13) shall follow srs.fr.35.9 to srs.fr.35.12.
   - Use cases: UC-02; Initial Plan: —

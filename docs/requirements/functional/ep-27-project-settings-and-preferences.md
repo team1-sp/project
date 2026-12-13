@@ -20,9 +20,9 @@ This group covers the Project Settings window (F-04 to F-04f, except the AI and 
   - Use cases: UC-04; Initial Plan: —
 - **srs.fr.27.2** When the user clicks a tab, the window shall show that tab's fields; unapplied edits on other tabs shall be kept until they are applied or reverted or the window closes.
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.3** When the user clicks Reset Tab to Defaults, the Editor shall set every field of the current tab to its factory default (srs.fr.27.45): as unapplied edits on the tabs that have Apply and Revert (srs.fr.27.11), and at once on the Debug Flags and AI and Privacy tabs, which apply each change at once (srs.fr.27.39); when this would replace a value that differs from its default and cannot be got back with Revert, the Editor shall first ask "Discard these changes?" with Discard and Cancel.
+- **srs.fr.27.3** When the user clicks Reset Tab to Defaults, the Editor shall set every field of the current tab to its factory default (srs.fr.27.43): as unapplied edits on the tabs that have Apply and Revert (srs.fr.27.11), and at once on the Debug Flags and AI and Privacy tabs, which apply each change at once (srs.fr.27.37); when this would replace a value that differs from its default and cannot be got back with Revert, the Editor shall first ask "Discard these changes?" with Discard and Cancel.
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.4** When the user clicks Close, presses Esc or clicks ✕ while there are unapplied edits, the Editor shall ask "Apply changes?" with Apply, Discard and Cancel: Apply shall apply the edits and close, Discard shall drop them and close, and Cancel shall keep the window open; during Play mode the prompt shall offer only Discard and Cancel (srs.fr.27.44); without unapplied edits the window shall close at once, and while a binding cell waits for a key Esc shall act only as stated in srs.fr.27.14.
+- **srs.fr.27.4** When the user clicks Close, presses Esc or clicks ✕ while there are unapplied edits, the Editor shall ask "Apply changes?" with Apply, Discard and Cancel: Apply shall apply the edits and close, Discard shall drop them and close, and Cancel shall keep the window open; during Play mode the prompt shall offer only Discard and Cancel (srs.fr.27.42); without unapplied edits the window shall close at once, and while a binding cell waits for a key Esc shall act only as stated in srs.fr.27.14.
   - Use cases: UC-04; Initial Plan: —
 - **srs.fr.27.5** The Editor shall save the project settings in the project folder so that they are shared by everyone who opens the project, except the settings of the AI and Privacy tab, which are stored for the current user in that project (srs.fr.33.57).
   - Use cases: UC-04; Initial Plan: —
@@ -114,64 +114,60 @@ This group covers the Project Settings window (F-04 to F-04f, except the AI and 
 
 *Screens: F-05*
 
-- **srs.fr.27.29** The Preferences window shall apply every change at once and save it for the current user on this computer, not in the project.
+- **srs.fr.27.29** The Theme field shall offer Dark and shall show Light as not available yet; it shall be the same per-user setting as the Hub's Theme setting (srs.fr.13.58).
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.30** The Theme field shall offer Dark and shall show Light as not available yet; it shall be the same per-user setting as the Hub's Theme setting (srs.fr.13.58).
+- **srs.fr.27.30** When the user sets the External code editor path with the field or Browse…, the Editor shall use that program to open scripts and source files.
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.31** When the user changes UI scale in Preferences to 90, 100, 125 or 150 %, the Editor shall rescale at once and store the value in the per-user setting that the Hub also uses (srs.fr.13.59).
+- **srs.fr.27.31** The Autosave field shall offer Off, Every 5 minutes, Every 30 minutes, Every hour and Custom…, with the default Every 5 minutes; Custom… shall ask for a whole number of minutes from 1 to 1 440, refuse any other value with the reason under the field and keep the previous choice; Off shall turn autosave off.
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.32** When the user sets the External code editor path with the field or Browse…, the Editor shall use that program to open scripts and source files.
+- **srs.fr.27.32** The Shortcuts list shall show every command with its shortcut; clicking a shortcut and pressing keys shall rebind it.
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.33** The Autosave field shall offer Off, Every 5 minutes, Every 30 minutes, Every hour and Custom…, with the default Every 5 minutes; Custom… shall ask for a whole number of minutes from 1 to 1 440, refuse any other value with the reason under the field and keep the previous choice; Off shall turn autosave off.
+- **srs.fr.27.33** When a new shortcut is already used by another command in the same context, Preferences shall name that command and ask whether to move the shortcut; if the user agrees, the other command shall lose the shortcut, and otherwise the change shall be cancelled, so that no two commands share a shortcut; when the other command is one that srs.nfr.7.1 requires to have a shortcut, Preferences shall instead refuse the move with "<command> needs a shortcut: give it another one first".
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.34** The Shortcuts list shall show every command with its shortcut; clicking a shortcut and pressing keys shall rebind it.
-  - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.35** When a new shortcut is already used by another command in the same context, Preferences shall name that command and ask whether to move the shortcut; if the user agrees, the other command shall lose the shortcut, and otherwise the change shall be cancelled, so that no two commands share a shortcut; when the other command is one that srs.nfr.7.1 requires to have a shortcut, Preferences shall instead refuse the move with "<command> needs a shortcut: give it another one first".
-  - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.36** When the user clicks Reset in the Shortcuts list, the Editor shall restore the default shortcuts.
+- **srs.fr.27.34** When the user clicks Reset in the Shortcuts list, the Editor shall restore the default shortcuts.
   - Use cases: UC-04; Initial Plan: —
 
 ## US-27.8 Applying settings
 
 **Story:** As a game developer, I want a clear rule for when settings take effect, so that I never lose or apply a change by accident.
 
-- **srs.fr.27.37** Edits on the Physics, Input, Rendering, Telemetry and Tags and Layers tabs shall stay unapplied until Apply, and each tab with unapplied edits shall show "*" after its name.
+- **srs.fr.27.35** Edits on the Physics, Input, Rendering, Telemetry and Tags and Layers tabs shall stay unapplied until Apply, and each tab with unapplied edits shall show "*" after its name.
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.38** When the Project Settings window is reopened, it shall show the applied values; unapplied edits shall not survive closing the window.
+- **srs.fr.27.36** When the Project Settings window is reopened, it shall show the applied values; unapplied edits shall not survive closing the window.
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.39** The Debug Flags and AI and Privacy tabs shall apply each change at once, with no Apply step; the Debug Flags tab shall be disabled while the game is playing or a headless run is going (srs.fr.31.2).
+- **srs.fr.27.37** The Debug Flags and AI and Privacy tabs shall apply each change at once, with no Apply step; the Debug Flags tab shall be disabled while the game is playing or a headless run is going (srs.fr.31.2).
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.40** Applied settings shall take effect from the next Play mode session or run, and a running session shall keep the settings it started with; the Scene view and Game view in Edit mode shall show applied Rendering settings at once.
+- **srs.fr.27.38** Applied settings shall take effect from the next Play mode session or run, and a running session shall keep the settings it started with; the Scene view and Game view in Edit mode shall show applied Rendering settings at once.
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.41** Preferences shall not allow the operating system's reserved shortcuts, Alt+F4 on Windows and Cmd+Q on macOS, to be assigned to another command.
+- **srs.fr.27.39** Preferences shall not allow the operating system's reserved shortcuts, Alt+F4 on Windows and Cmd+Q on macOS, to be assigned to another command.
   - Use cases: UC-04; Initial Plan: —
-- **srs.fr.27.42** The Rendering tab's Target FPS field shall accept 0 (no limit) or whole numbers from 30 to 240 and default to 60.
+- **srs.fr.27.40** The Rendering tab's Target FPS field shall accept 0 (no limit) or whole numbers from 30 to 240 and default to 60.
   - Use cases: UC-04; Initial Plan: —
 
 ## US-27.9 Settings during Play mode
 
 **Story:** As a game developer, I want to settings edits during Play mode to wait until Stop, so that a play session never changes project settings.
 
-- **srs.fr.27.43** Project Settings fields on the Physics, Input, Rendering, Telemetry and Tags and Layers tabs may be edited during Play mode, but the edits shall stay unapplied while the window stays open and may be applied after Play mode stops (srs.fr.17.26); the AI and Privacy tab shall apply at once in every mode, as the one explicit exception to srs.fr.17.25 (srs.fr.33.57); the Debug Flags tab shall stay disabled (srs.fr.27.39), and Preferences, which are Editor data, shall apply at once in every mode.
+- **srs.fr.27.41** Project Settings fields on the Physics, Input, Rendering, Telemetry and Tags and Layers tabs may be edited during Play mode, but the edits shall stay unapplied while the window stays open and may be applied after Play mode stops (srs.fr.17.26); the AI and Privacy tab shall apply at once in every mode, as the one explicit exception to srs.fr.17.25 (srs.fr.33.57); the Debug Flags tab shall stay disabled (srs.fr.27.37), and Preferences, which are Editor data, shall apply at once in every mode.
   - Use cases: UC-04; Initial Plan: —
 
 ## US-27.10 Project Settings close during Play mode
 
 **Story:** As a game developer, I want to closing Project Settings during Play mode never to apply changes, so that no path bypasses the Play mode rule.
 
-- **srs.fr.27.44** During Play mode, the close prompt of srs.fr.27.4 shall ask "Discard unapplied changes?" with Discard and Cancel and offer no Apply; unapplied edits kept in an open window shall survive Stop and may then be applied, and no other control shall apply Project Settings during Play mode.
+- **srs.fr.27.42** During Play mode, the close prompt of srs.fr.27.4 shall ask "Discard unapplied changes?" with Discard and Cancel and offer no Apply; unapplied edits kept in an open window shall survive Stop and may then be applied, and no other control shall apply Project Settings during Play mode.
   - Use cases: UC-04; Initial Plan: —
 
 ## US-27.11 Factory defaults of project settings and Preferences
 
 **Story:** As a game developer, I want to to know the value every project setting and preference starts with, so that a new project and Reset Tab to Defaults have a fixed, testable result.
 
-- **srs.fr.27.45** The factory defaults shall be: on the Physics tab, the defaults of srs.fr.27.6, srs.fr.27.8 and srs.fr.27.9 and a layer collision matrix in which every pair of named layers, including each layer with itself, collides; on the Input tab, the Input Map of srs.fr.5.28; on the Rendering tab, Clear colour #000000, VSync on, Target FPS 60, Texture filter Point, Window size 1280 × 720 and Fullscreen off; on the Telemetry tab, Record telemetry on, Sample every 1 tick, Output folder Telemetry inside the project folder and the sample fields ticked as stated in srs.fr.8.4; on the Debug Flags tab, every flag off; on the Tags and Layers tab, the tags and layers of srs.fr.2.81; and in Preferences, Theme Dark, UI scale 100 %, no external code editor (scripts open in the operating system's default application) and Autosave Every 5 minutes.
+- **srs.fr.27.43** The factory defaults shall be: on the Physics tab, the defaults of srs.fr.27.6, srs.fr.27.8 and srs.fr.27.9 and a layer collision matrix in which every pair of named layers, including each layer with itself, collides; on the Input tab, the Input Map of srs.fr.5.28; on the Rendering tab, Clear colour #000000, VSync on, Target FPS 60, Texture filter Point, Window size 1280 × 720 and Fullscreen off; on the Telemetry tab, Record telemetry on, Sample every 1 tick, Output folder Telemetry inside the project folder and the sample fields ticked as stated in srs.fr.8.4; on the Debug Flags tab, every flag off; on the Tags and Layers tab, the tags and layers of srs.fr.2.81; and in Preferences, Theme Dark, UI scale 100 %, Auto-scale with window on (srs.fr.14.49), no external code editor (scripts open in the operating system's default application) and Autosave Every 5 minutes.
   - Use cases: UC-04; Initial Plan: —
 
 ## US-27.12 Input action names
 
 **Story:** As a game developer, I want input action names to be unique, so that recordings and gameplay always find the right action.
 
-- **srs.fr.27.46** On the Input tab, a name shall be 1 to 64 characters after leading and trailing spaces are removed, and shall differ from every other name in the same list when compared without regard to case; when the user leaves a name field with a name that breaks this rule, the Editor shall keep the previous name, or remove a new row that never had a valid name, and show the reason under the field.
+- **srs.fr.27.44** On the Input tab, a name shall be 1 to 64 characters after leading and trailing spaces are removed, and shall differ from every other name in the same list when compared without regard to case; when the user leaves a name field with a name that breaks this rule, the Editor shall keep the previous name, or remove a new row that never had a valid name, and show the reason under the field.
   - Use cases: UC-04; Initial Plan: —

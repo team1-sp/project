@@ -1,4 +1,4 @@
-// Editor preferences tests (US-14.7; srs.fr.27.29, 27.31; DEC-201.3 to DEC-201.5): the UI scale,
+// Editor preferences tests (US-14.7; srs.fr.14.47, 27.31; DEC-201.3 to DEC-201.5): the UI scale,
 // the window-size scaling, the settings file and the main window's saved place, without a window.
 #include <filesystem>
 #include <fstream>
@@ -49,7 +49,7 @@ protected:
 
 } // namespace
 
-// srs.fr.27.45: UI scale 100 %; DEC-201.3: auto-scaling on; no saved window.
+// srs.fr.27.43: UI scale 100 %; DEC-201.3: auto-scaling on; no saved window.
 TEST(EditorPreferences, Defaults) {
     const EditorPreferences preferences;
 

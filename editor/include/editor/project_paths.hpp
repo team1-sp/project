@@ -77,7 +77,7 @@ struct ProjectMetadata {
     // The highest Editor entity ID the project has issued (srs.fr.2.63).
     engine::EntityId editorIdWatermark = engine::noEntity;
     // The project's Rendering settings (srs.fr.27.5, US-4.2), kept as the `rendering` member.
-    // A missing member or value gives the factory default (srs.fr.27.45); Project Settings >
+    // A missing member or value gives the factory default (srs.fr.27.43); Project Settings >
     // Rendering (EP-27) edits them later.
     engine::rendering::RenderingSettings rendering;
     // The project's tag list and layer names (srs.fr.2.54, 2.55), kept as the `tags` and `layers`

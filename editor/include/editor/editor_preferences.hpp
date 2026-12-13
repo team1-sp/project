@@ -12,13 +12,13 @@
 
 namespace editor {
 
-// The UI scale values Preferences offers, in percent (srs.fr.27.31); 100 is the default
-// (srs.fr.27.45). They scale the text and the sizes of the controls together.
+// The UI scale values Preferences offers, in percent (srs.fr.14.48); 100 is the default
+// (srs.fr.27.43). They scale the text and the sizes of the controls together.
 inline constexpr std::array<int, 4> uiScalePresetsPercent{90, 100, 125, 150};
 inline constexpr int defaultUiScalePercent = 100;
 
 // The Editor's own preferences for the current user on this computer, not for a project
-// (srs.fr.27.29, DEC-201.5). They live in one JSON file, editorSettingsFile().
+// (srs.fr.14.47, DEC-201.5). They live in one JSON file, editorSettingsFile().
 struct EditorPreferences {
     // One of uiScalePresetsPercent.
     int uiScalePercent = defaultUiScalePercent;
@@ -86,7 +86,7 @@ public:
     bool load();
     [[nodiscard]] const EditorPreferences& preferences() const { return preferences_; }
 
-    // Apply at once (srs.fr.27.29). The value snaps to the nearest preset.
+    // Apply at once (srs.fr.14.47). The value snaps to the nearest preset.
     void setUiScalePercent(int percent, double nowSeconds);
     void setAutoScaleWithWindow(bool on, double nowSeconds);
     // srs.fr.22.10: remembers whether a component type's foldout is collapsed.

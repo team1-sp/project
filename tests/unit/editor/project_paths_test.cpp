@@ -135,7 +135,7 @@ TEST_F(ProjectPathsTest, MakeProjectId_TwoCalls_GiveDifferentHexIds) {
 
 } // namespace
 
-// US-4.2: a project without Rendering settings uses the factory defaults of srs.fr.27.45.
+// US-4.2: a project without Rendering settings uses the factory defaults of srs.fr.27.43.
 TEST_F(ProjectPathsTest, ReadProjectMetadata_NoRenderingMember_GivesFactoryDefaults) {
     std::filesystem::create_directories(root_);
     const std::filesystem::path file = root_ / "aegis.project";
@@ -151,7 +151,7 @@ TEST_F(ProjectPathsTest, ReadProjectMetadata_NoRenderingMember_GivesFactoryDefau
 }
 
 // US-4.2: the Rendering settings are written and read back; an out-of-range Target FPS
-// (srs.fr.27.42) or an unknown filter keeps its default instead of refusing the project.
+// (srs.fr.27.40) or an unknown filter keeps its default instead of refusing the project.
 TEST_F(ProjectPathsTest, RenderingSettings_WrittenAndRead_RoundTripAndBadValuesKeepDefaults) {
     std::filesystem::create_directories(root_);
     const std::filesystem::path file = root_ / "aegis.project";

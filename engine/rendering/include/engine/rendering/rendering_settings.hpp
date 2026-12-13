@@ -19,19 +19,19 @@ enum class TextureFilter : std::uint8_t { Point, Bilinear };
 enum class AssetTextureFilter : std::uint8_t { ProjectDefault, Point, Bilinear };
 
 // The project's Rendering settings that a render frame uses (US-4.2), with the factory defaults
-// of srs.fr.27.45. Project Settings > Rendering (EP-27) edits them later; the window size and
+// of srs.fr.27.43. Project Settings > Rendering (EP-27) edits them later; the window size and
 // fullscreen state of srs.fr.27.23 stay in WindowConfig.
 struct RenderingSettings {
     std::uint32_t clearColor = 0x000000FFu; // RGBA, red in the highest byte: opaque #000000
     bool vsync = true;
-    // Render frames per second while VSync is off: 0 (no limit) or 30 to 240 (srs.fr.27.42).
+    // Render frames per second while VSync is off: 0 (no limit) or 30 to 240 (srs.fr.27.40).
     int targetFramesPerSecond = 60;
     TextureFilter textureFilter = TextureFilter::Point;
 
     friend bool operator==(const RenderingSettings&, const RenderingSettings&) = default;
 };
 
-// srs.fr.27.42: 0 or a whole number from 30 to 240.
+// srs.fr.27.40: 0 or a whole number from 30 to 240.
 [[nodiscard]] bool isValidTargetFramesPerSecond(int framesPerSecond);
 
 // srs.fr.4.11: the asset's own filter, or the project's when the asset's is Project default.

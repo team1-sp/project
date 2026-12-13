@@ -161,7 +161,7 @@ public:
 
 private:
     // Edit > Preferences... (F-05, DEC-201.5): UI scale, Auto-scale with window and Reset to
-    // Defaults; every change applies at once (srs.fr.27.29).
+    // Defaults; every change applies at once (srs.fr.14.47).
     void drawPreferences();
     // After the frame's last widget: follows the main window, saves the preferences when due and
     // sets the UI scale the next frame is drawn with (DEC-201.3).

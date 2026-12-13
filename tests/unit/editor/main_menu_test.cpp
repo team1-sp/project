@@ -208,7 +208,7 @@ TEST(MainMenuTest, ProjectAndAiSettingsUseTheSameAvailableAction) {
     EXPECT_EQ(actions.calls, (std::vector<std::string>{"open AI settings", "open AI settings"}));
 }
 
-// RC-84.1 (was srs.fr.16.18), DEC-201.5, DEC-84.8: Edit > Preferences... on Ctrl+Shift+E opens
+// srs.fr.14.46 (was srs.fr.14.46), DEC-201.5, DEC-84.8: Edit > Preferences... on Ctrl+Shift+E opens
 // Preferences once the Editor keeps them.
 TEST(MainMenuTest, Preferences_OnCtrlShiftEFollowsItsAction) {
     RecordingActions actions;
