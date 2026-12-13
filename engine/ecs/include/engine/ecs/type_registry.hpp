@@ -134,6 +134,10 @@ public:
     template <typename M>
     ComponentBuilder& field(std::string_view name, M T::* member, Unit unit,
                             std::string_view description);
+    // The field registered last holds an asset of `kind` (an AssetRef field), or an RGBA colour
+    // (a UInt32 field); the Inspector edits it with a picker (srs.fr.22.26, 22.30).
+    ComponentBuilder& assetKind(AssetKind kind);
+    ComponentBuilder& rgbaColor();
 
 private:
     friend class TypeRegistry;
@@ -434,6 +438,28 @@ template <ComponentType... Ts>
 ComponentBuilder<T>& ComponentBuilder<T>::needsOneOf() {
     registry_.checkOpen("ComponentBuilder::needsOneOf");
     info().requiredComponents.push_back({typeIdOf<Ts>()...});
+    return *this;
+}
+
+template <ComponentType T>
+ComponentBuilder<T>& ComponentBuilder<T>::assetKind(AssetKind kind) {
+    registry_.checkOpen("ComponentBuilder::assetKind");
+    if (info().fields.empty() || info().fields.back().type != FieldType::AssetRef) {
+        throw RunError("ComponentBuilder::assetKind: the last field of " + info().name +
+                       " is not an asset reference");
+    }
+    info().fields.back().assetKind = kind;
+    return *this;
+}
+
+template <ComponentType T>
+ComponentBuilder<T>& ComponentBuilder<T>::rgbaColor() {
+    registry_.checkOpen("ComponentBuilder::rgbaColor");
+    if (info().fields.empty() || info().fields.back().type != FieldType::UInt32) {
+        throw RunError("ComponentBuilder::rgbaColor: the last field of " + info().name +
+                       " is not a UInt32");
+    }
+    info().fields.back().rgbaColor = true;
     return *this;
 }
 

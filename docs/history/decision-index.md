@@ -41,7 +41,7 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 | DEC-032 | Only Işık Dönger and the advisor approve PRs; Işık's own PRs need no approval; `main` ruleset on | Accepted (advisor part superseded by DEC-151.1) | 2026-10-23 |
 | DEC-033 | Raylib version is 6.2 | Accepted | 2026-10-24 |
 | DEC-034 | The product name is Aegis | Accepted | 2026-10-24 |
-| DEC-036 | World units are meters with y up; 32 pixels per meter; conversion only in the renderer | Accepted | 2026-11-01 |
+| DEC-036 | Meters, y up, 32 px/m; converted only in the renderer | Accepted | 2026-11-01 |
 | DEC-037 | The PB-008 spike in `sandbox/` may link Box2D and raylib directly (R-3/R-4 exception, spike only) | Proposed | 2026-11-01 |
 | DEC-038 | ADR-002: the C++ to Python bridge is gRPC/protobuf behind AgentBridge | Accepted | 2026-11-04 |
 | DEC-039 | `ai-services` uses Python 3.12 with pinned Python project tooling | Accepted | 2026-11-04 |
@@ -94,7 +94,7 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 | DEC-48.1 | US-2.3: groups, order rules, enable/disable | Accepted | 2026-11-24 |
 | DEC-158.1 | Merge a PR that has PRs stacked on it with a merge commit; squash the rest | Accepted | 2026-11-24 |
 | DEC-160.1 | Requirements say windowed mode, not normal mode | Accepted | 2026-11-24 |
-| DEC-53.1 | Physics bodies start empty, one `addShape` per collider; ECS link in `physics-sync` | Accepted | 2026-11-26 |
+| DEC-53.1 | Bodies start empty; `addShape` per collider; ECS link in physics-sync | Accepted | 2026-11-26 |
 
 ### Still open, no entry yet (do not decide silently)
 
@@ -165,6 +165,12 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-55.1 | Collision events carry collider pairs as a bit set; raycasts through read-only `PhysicsQueries` | Accepted | 2026-12-13 |
 | DEC-56.1 | Gameplay pushes bodies through `PhysicsCommands`, applied by PhysicsSyncIn | Accepted | 2026-12-13 |
 | DEC-99.1 | Component order per entity, kept in scenes; needs lists; docs link to components.md | Accepted | 2026-12-13 |
+| DEC-200.6 | US-2.7 pulls in no later story (US-36.4, US-2.22, 2.119, 36.1, 26.3, 6.9, 17.9/17.10); US-12.2 untouched | Accepted | 2026-12-09 |
+| DEC-200.7 | Sample projects in private repo team1-sp/samples (builds on its Releases); no samples/ here, CI uses a test copy | Accepted | 2026-12-10 |
+| DEC-55.1 | Collision events carry collider pair bits; raycasts via `PhysicsQueries` | Accepted | 2026-12-13 |
+| DEC-56.1 | Gameplay pushes bodies via `PhysicsCommands`, applied in PhysicsSyncIn | Accepted | 2026-12-13 |
+| DEC-99.1 | Per-entity component order kept in scenes; needs lists; docs link | Accepted | 2026-12-13 |
+| DEC-100.1 | Asset kinds, colour fields, project sprites, Edit Collider | Accepted | 2026-12-13 |
 | DEC-92.1 | US-19.2: gizmo reads a tool state US-17.1 sets; hidden/locked via a pickable check US-18.3 fills | Accepted | 2026-12-13 |
 | DEC-92.2 | US-19.2: gizmo, sprite, then box; one undo step per drag; descendants follow; world snap; no Play edits | Accepted | 2026-12-13 |
 | DEC-84.1 | US-17.1: Rect resizes the last selected entity's sprite | Accepted | 2026-12-13 |

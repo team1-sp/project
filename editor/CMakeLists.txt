@@ -22,6 +22,8 @@ add_library(editor_core STATIC
     src/build_output.cpp
     src/game_build.cpp
     src/hierarchy_panel.cpp
+    src/collider_editing.cpp
+    src/field_editing.cpp
     src/inspector.cpp
     src/main_menu.cpp
     src/play_mode.cpp
