@@ -10,7 +10,8 @@ void registerGameplayComponents(TypeRegistry& types) {
         .describe("An item the player collects by touching it, such as a key.")
         .needs<PositionComponent>()
         .field("itemId", &CollectibleComponent::itemId, Unit::None,
-               "The item added to the player's inventory");
+               "The item added to the player's inventory")
+        .assetKind(AssetKind::Item);
     types.component<ObjectiveComponent>()
         .describe("A goal the player must reach.")
         .needs<PositionComponent>();

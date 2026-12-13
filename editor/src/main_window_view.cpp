@@ -21,6 +21,7 @@
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/rendering/scene_order.hpp"
+#include "engine/rendering/sprite_view.hpp"
 #include "engine/rendering_raylib/game_view_renderer.hpp"
 #include "engine/rendering_raylib/scene_view_renderer.hpp"
 #include "theme.hpp"
@@ -1666,6 +1667,8 @@ void MainWindowView::updateSceneEdit(const SceneViewInput& input, float handleSc
     // DEC-92.2: Play mode neither selects nor drags in the Scene view, like Undo and Redo.
     if (isPlaying()) {
         sceneEdit_.cancel(world);
+        colliderEdit_.cancel(world);
+        colliderHandlesShown_.clear();
         return;
     }
     SceneEditInput edit;
@@ -1694,6 +1697,25 @@ void MainWindowView::updateSceneEdit(const SceneViewInput& input, float handleSc
                                      change();
                                  }
                              }};
+    // srs.fr.22.32: while Edit Collider is on, the last selected entity's collider has handles,
+    // which take the mouse before the selection and the gizmo.
+    colliderHandlesShown_.clear();
+    const std::vector<engine::EntityId>& selected = selection_->selectedEntities();
+    if (editedCollider_ && !selected.empty()) {
+        const engine::EntityId target = selected.back();
+        const bool took = colliderEdit_.update(edit, sceneView_.view(), world, target,
+                                               *editedCollider_, context.commit);
+        for (const ColliderHandleView& handle : colliderHandles(world, target, *editedCollider_)) {
+            colliderHandlesShown_.push_back(engine::rendering::worldToScreen(
+                handle.world, edit.canvasPixels, sceneView_.view()));
+        }
+        if (took) {
+            sceneEdit_.cancel(world);
+            return;
+        }
+    } else {
+        colliderEdit_.cancel(world);
+    }
     sceneEdit_.update(edit, sceneView_.view(), context);
 }
 
@@ -1716,6 +1738,18 @@ void MainWindowView::drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb,
     }
 
     // srs.fr.19.7: the active tool's gizmo on the selection.
+    // srs.fr.22.32: Edit Collider's handles, the one under the mouse lit.
+    for (std::size_t i = 0; i < colliderHandlesShown_.size(); ++i) {
+        const ImVec2 at = screen(colliderHandlesShown_[i]);
+        const float half = colliderHandlePixels * 0.5F * handleScale / fb.x;
+        const bool lit = colliderEdit_.activeHandle() == i;
+        draw->AddRectFilled(ImVec2(at.x - half, at.y - half), ImVec2(at.x + half, at.y + half),
+                            lit ? IM_COL32(0xFF, 0xE0, 0x40, 0xFF)
+                                : IM_COL32(0x60, 0xE0, 0x80, 0xFF));
+        draw->AddRect(ImVec2(at.x - half, at.y - half), ImVec2(at.x + half, at.y + half),
+                      IM_COL32(0x10, 0x20, 0x10, 0xFF));
+    }
+
     const std::optional<SceneEditController::GizmoView>& gizmo = sceneEdit_.gizmo();
     if (!gizmo) {
         return;

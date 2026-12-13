@@ -3,16 +3,27 @@
 #include <algorithm>
 #include <array>
 #include <cfloat>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
 #include <optional>
 #include <string>
+#include <type_traits>
+#include <variant>
 #include <vector>
 
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "editor/field_editing.hpp"
 #include "editor/inspector.hpp"
+#include "engine/ecs/built_in_components.hpp"
+#include "engine/ecs/physics_components.hpp"
+#include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
 #include "main_window_view.hpp"
 #include "theme.hpp"
@@ -134,7 +145,594 @@ void MainWindowView::drawComponentFoldout(const EntityHeader& header,
         drawComponentMenu(header, component);
         ImGui::EndPopup();
     }
+    if (open) {
+        drawComponentFields(header, component);
+    }
     ImGui::PopID();
+}
+
+// --- Field editing (US-22.3) ---
+
+namespace {
+
+constexpr double flashSeconds = 0.8;
+
+bool isColliderType(engine::TypeId type) {
+    return type == engine::typeIdOf<engine::BoxColliderComponent>() ||
+           type == engine::typeIdOf<engine::CircleColliderComponent>() ||
+           type == engine::typeIdOf<engine::PolygonColliderComponent>();
+}
+
+// A number of a field as a FieldValue of the field's own type; nothing when it does not fit.
+std::optional<engine::FieldValue> numberValue(engine::FieldType type, double number) {
+    switch (type) {
+    case engine::FieldType::Float:
+        return engine::FieldValue{static_cast<float>(number)};
+    case engine::FieldType::Double:
+        return engine::FieldValue{number};
+    case engine::FieldType::Int32:
+        return engine::FieldValue{static_cast<std::int32_t>(std::llround(number))};
+    case engine::FieldType::Int64:
+        return engine::FieldValue{static_cast<std::int64_t>(std::llround(number))};
+    case engine::FieldType::UInt8:
+    case engine::FieldType::UInt32:
+        if (number < 0.0) {
+            return std::nullopt;
+        }
+        return engine::FieldValue{static_cast<std::uint32_t>(std::llround(number))};
+    default:
+        return std::nullopt;
+    }
+}
+
+std::optional<double> numberOfValue(const engine::FieldValue& value, int axis) {
+    if (const auto* v = std::get_if<engine::Vec2>(&value)) {
+        return axis == 1 ? v->y : v->x;
+    }
+    return std::visit(
+        [](const auto& held) -> std::optional<double> {
+            using H = std::decay_t<decltype(held)>;
+            if constexpr (std::is_arithmetic_v<H> && !std::is_same_v<H, bool>) {
+                return static_cast<double>(held);
+            } else {
+                return std::nullopt;
+            }
+        },
+        value);
+}
+
+std::string numberText(double number, bool integer) {
+    std::array<char, 64> text{};
+    if (integer) {
+        (void)std::snprintf(text.data(), text.size(), "%lld", std::llround(number));
+    } else {
+        (void)std::snprintf(text.data(), text.size(), "%.6g", number);
+    }
+    return text.data();
+}
+
+bool isIntegerField(engine::FieldType type) {
+    return type == engine::FieldType::Int32 || type == engine::FieldType::Int64 ||
+           type == engine::FieldType::UInt8 || type == engine::FieldType::UInt32;
+}
+
+// srs.fr.22.24: text that is a whole finite number, or nothing.
+std::optional<double> parseNumber(const char* text) {
+    char* end = nullptr;
+    const double number = std::strtod(text, &end);
+    if (end == text) {
+        return std::nullopt;
+    }
+    while (*end == ' ') {
+        ++end;
+    }
+    if (*end != '\0' || !std::isfinite(number)) {
+        return std::nullopt;
+    }
+    return number;
+}
+
+} // namespace
+
+void MainWindowView::flashField(const std::string& key, std::string problem) {
+    flashes_[key] = FieldFlash{ImGui::GetTime() + flashSeconds, std::move(problem)};
+}
+
+bool MainWindowView::flashing(const std::string& key) const {
+    const auto found = flashes_.find(key);
+    return found != flashes_.end() && found->second.until > ImGui::GetTime();
+}
+
+void MainWindowView::commitField(const EntityHeader& header, const engine::ComponentTypeInfo& type,
+                                 std::size_t field, const engine::FieldValue& value,
+                                 const std::string& key) {
+    engine::World& world = scenes_->world();
+    // Tried first, then put back, so a refusal flashes and a change is one undo step.
+    const FieldDrag before(world, header.ids, type.id);
+    const FieldEdit tried = setFieldValue(world, header.ids, type.id, field, value);
+    if (tried.problem) {
+        flashField(key, *tried.problem);
+        return;
+    }
+    if (!tried.changed) {
+        return;
+    }
+    before.restore(world);
+    const engine::TypeId typeId = type.id;
+    applyHeaderEdit("Change " + fieldLabel(type.fields[field].name) + " of", header.ids,
+                    [this, &header, typeId, field, &value] {
+                        (void)setFieldValue(scenes_->world(), header.ids, typeId, field, value);
+                    });
+}
+
+void MainWindowView::beginFieldDrag(const EntityHeader& header, engine::TypeId type,
+                                    const std::string& key) {
+    fieldDrag_.emplace(scenes_->world(), header.ids, type);
+    dragKey_ = key;
+}
+
+void MainWindowView::endFieldDrag(const engine::ComponentTypeInfo& type, std::size_t field) {
+    if (!fieldDrag_) {
+        return;
+    }
+    engine::World& world = scenes_->world();
+    const std::vector<engine::EntityId> ids = fieldDrag_->ids();
+    const std::optional<engine::FieldValue> final = sharedFieldValue(world, ids, type.id, field);
+    fieldDrag_->restore(world);
+    const std::optional<engine::FieldValue> start = sharedFieldValue(world, ids, type.id, field);
+    fieldDrag_.reset();
+    dragKey_.clear();
+    // srs.fr.22.33: the whole drag is one undo step, from its start to its end.
+    if (final && final != start) {
+        const engine::TypeId typeId = type.id;
+        const engine::FieldValue value = *final;
+        applyHeaderEdit("Change " + fieldLabel(type.fields[field].name) + " of", ids,
+                        [this, &ids, typeId, field, &value] {
+                            (void)setFieldValue(scenes_->world(), ids, typeId, field, value);
+                        });
+    }
+}
+
+void MainWindowView::drawComponentFields(const EntityHeader& header,
+                                         const SharedComponent& component) {
+    engine::World& world = scenes_->world();
+    const engine::ComponentTypeInfo& type = *world.types().find(component.type);
+    const std::optional<engine::Entity> first = world.find(header.ids.front());
+    const void* firstRaw = first ? world.component(*first, type.id) : nullptr;
+    if (firstRaw == nullptr) {
+        return;
+    }
+
+    // srs.fr.22.32: Edit Collider shows the collider's handles in the Scene view.
+    if (isColliderType(type.id)) {
+        const bool editing = editedCollider_ == type.id;
+        if (editing) {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+        }
+        if (ImGui::Button(ICON_FA_VECTOR_SQUARE " Edit Collider")) {
+            editedCollider_ = editing ? std::nullopt : std::optional<engine::TypeId>(type.id);
+        }
+        if (editing) {
+            ImGui::PopStyleColor();
+        }
+        ImGui::SetItemTooltip(editing ? "End collider editing"
+                                      : "Show handles for the size and offset in the Scene view");
+    }
+
+    if (!ImGui::BeginTable("##Fields", 2, ImGuiTableFlags_SizingStretchProp)) {
+        return;
+    }
+    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.42F);
+    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.58F);
+    for (const FieldRow& row : fieldRows(type)) {
+        const engine::FieldInfo& field = type.fields[row.field];
+        const FieldState state = fieldState(type, field, firstRaw);
+        if (state == FieldState::Hidden) {
+            continue; // srs.fr.22.29
+        }
+        ImGui::PushID(static_cast<int>(row.field));
+        ImGui::BeginDisabled(state == FieldState::Greyed || field.type == engine::FieldType::Tag);
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::AlignTextToFramePadding();
+        const std::string key = std::to_string(type.id.value) + "." + std::to_string(row.field);
+        const bool draggable = !row.second && field.type != engine::FieldType::Vec2 &&
+                               numberValue(field.type, 0.0).has_value() && !field.rgbaColor;
+        // srs.fr.22.23: dragging a number field's label changes the value.
+        if (draggable) {
+            ImGui::Selectable(row.label.c_str(), false, ImGuiSelectableFlags_None);
+            if (ImGui::IsItemHovered() || ImGui::IsItemActive()) {
+                ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+            }
+            if (ImGui::IsItemActivated()) {
+                beginFieldDrag(header, type.id, key);
+            }
+            if (ImGui::IsItemActive() && fieldDrag_ && dragKey_ == key) {
+                fieldDrag_->restore(world);
+                const std::optional<engine::FieldValue> start =
+                    sharedFieldValue(world, header.ids, type.id, row.field);
+                const double base = start ? numberOfValue(*start, -1).value_or(0.0) : 0.0;
+                const double delta = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F).x;
+                const double step = isIntegerField(field.type) ? 0.1 : 0.01;
+                const double speed = ImGui::GetIO().KeyShift ? 10.0 : 1.0;
+                if (const std::optional<engine::FieldValue> value =
+                        numberValue(field.type, base + delta * step * speed)) {
+                    (void)setFieldValue(world, header.ids, type.id, row.field, *value);
+                }
+            }
+            if (ImGui::IsItemDeactivated() && dragKey_ == key) {
+                endFieldDrag(type, row.field);
+            }
+        } else {
+            ImGui::TextUnformatted(row.label.c_str());
+        }
+        if (!field.description.empty()) {
+            ImGui::SetItemTooltip("%s%s%s", field.description.c_str(),
+                                  field.unit == engine::Unit::None ? "" : " (",
+                                  field.unit == engine::Unit::None
+                                      ? ""
+                                      : (std::string(engine::unitName(field.unit)) + ")").c_str());
+        }
+        ImGui::TableNextColumn();
+        drawFieldValue(header, type, row);
+        if (flashing(key)) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0F, 0.45F, 0.45F, 1.0F));
+            ImGui::TextWrapped("%s", flashes_[key].problem.c_str());
+            ImGui::PopStyleColor();
+        }
+        ImGui::EndDisabled();
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+}
+
+void MainWindowView::drawNumberBox(const EntityHeader& header,
+                                   const engine::ComponentTypeInfo& type, std::size_t field,
+                                   int axis, const std::string& key, const char* dragLabel) {
+    engine::World& world = scenes_->world();
+    const engine::FieldInfo& info = type.fields[field];
+    const std::string boxKey = key + (axis >= 0 ? (axis == 0 ? ".x" : ".y") : "");
+    const std::optional<engine::FieldValue> shared =
+        sharedFieldValue(world, header.ids, type.id, field);
+    const std::optional<double> number = shared ? numberOfValue(*shared, axis) : std::nullopt;
+    const bool integer = isIntegerField(info.type);
+
+    // The value made from a number typed or dragged into this box.
+    const auto valueOf = [&](double typed) -> std::optional<engine::FieldValue> {
+        if (axis < 0) {
+            return numberValue(info.type, typed);
+        }
+        engine::Vec2 vector =
+            shared ? std::get<engine::Vec2>(*shared)
+                   : std::get<engine::Vec2>(engine::readField(
+                         info, world.component(*world.find(header.ids.front()), type.id)));
+        (axis == 0 ? vector.x : vector.y) = static_cast<float>(typed);
+        return engine::FieldValue{vector};
+    };
+
+    // srs.fr.22.23: an axis label of a vector row drags that axis.
+    if (dragLabel != nullptr) {
+        ImGui::Selectable(dragLabel, false, ImGuiSelectableFlags_None,
+                          ImVec2(ImGui::CalcTextSize(dragLabel).x, 0.0F));
+        if (ImGui::IsItemHovered() || ImGui::IsItemActive()) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        }
+        if (ImGui::IsItemActivated()) {
+            beginFieldDrag(header, type.id, boxKey);
+        }
+        if (ImGui::IsItemActive() && fieldDrag_ && dragKey_ == boxKey) {
+            fieldDrag_->restore(world);
+            const std::optional<engine::FieldValue> start =
+                sharedFieldValue(world, header.ids, type.id, field);
+            const double base = start ? numberOfValue(*start, axis).value_or(0.0) : 0.0;
+            const double delta = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F).x;
+            const double speed = ImGui::GetIO().KeyShift ? 0.1 : 0.01;
+            if (const std::optional<engine::FieldValue> value = valueOf(base + delta * speed)) {
+                (void)setFieldValue(world, header.ids, type.id, field, *value);
+            }
+        }
+        if (ImGui::IsItemDeactivated() && dragKey_ == boxKey) {
+            endFieldDrag(type, field);
+        }
+        ImGui::SameLine(0.0F, 4.0F);
+    }
+
+    // srs.fr.22.22: the text is stored on Enter or when focus moves away.
+    const bool red = flashing(boxKey) || flashing(key);
+    if (red) {
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.55F, 0.12F, 0.12F, 1.0F));
+    }
+    const bool typing = typingKey_ == boxKey;
+    std::array<char, 128> shownText{};
+    if (!typing) {
+        const std::string shown = number ? numberText(*number, integer) : std::string("—");
+        std::snprintf(shownText.data(), shownText.size(), "%s", shown.c_str());
+    }
+    std::array<char, 128>& buffer = typing ? typingText_ : shownText;
+    ImGui::InputText(("##" + boxKey).c_str(), buffer.data(), buffer.size(),
+                     ImGuiInputTextFlags_AutoSelectAll);
+    if (ImGui::IsItemActivated() && !typing) {
+        typingKey_ = boxKey;
+        typingText_ = shownText;
+    }
+    if (typing) {
+        if (ImGui::IsItemDeactivated()) {
+            typingKey_.clear();
+            if (ImGui::IsItemDeactivatedAfterEdit()) {
+                // srs.fr.22.24: text that is not a number flashes red and reverts.
+                const std::optional<double> typed = parseNumber(typingText_.data());
+                const std::optional<engine::FieldValue> value =
+                    typed ? valueOf(*typed) : std::nullopt;
+                if (!value) {
+                    flashField(key, "Not a valid number");
+                } else {
+                    commitField(header, type, field, *value, key);
+                }
+            }
+        }
+    }
+    if (red) {
+        ImGui::PopStyleColor();
+    }
+}
+
+void MainWindowView::drawAssetField(const EntityHeader& header,
+                                    const engine::ComponentTypeInfo& type, std::size_t field,
+                                    const std::string& key) {
+    engine::World& world = scenes_->world();
+    const engine::FieldInfo& info = type.fields[field];
+    const std::optional<engine::FieldValue> shared =
+        sharedFieldValue(world, header.ids, type.id, field);
+    const std::string label =
+        shared ? assetLabel(assets_, std::get<engine::AssetId>(*shared)) : std::string("—");
+    const float clear = ImGui::GetFrameHeight();
+    const float width = ImGui::GetContentRegionAvail().x - clear - ImGui::GetStyle().ItemSpacing.x;
+
+    // srs.fr.22.26: a click opens the picker of the field's kind of asset.
+    if (ImGui::Button((label + "##Asset").c_str(), ImVec2(std::max(width, 40.0F), 0.0F))) {
+        if (assets_ != nullptr) {
+            assets_->refresh();
+        }
+        ImGui::OpenPopup("##AssetPicker");
+    }
+    ImGui::SetItemTooltip("Click to pick an asset, or drop one here");
+    // srs.fr.22.27: an asset dragged from the Project panel (EP-23) is assigned when it is of the
+    // field's kind; ImGui does not take a payload of another kind.
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload =
+                ImGui::AcceptDragDropPayload(assetPayload, ImGuiDragDropFlags_AcceptPeekOnly)) {
+            AssetDrop drop{};
+            std::memcpy(&drop, payload->Data,
+                        std::min(sizeof drop, static_cast<std::size_t>(payload->DataSize)));
+            if (acceptsAsset(info, drop.kind)) {
+                if (ImGui::AcceptDragDropPayload(assetPayload) != nullptr) {
+                    commitField(header, type, field, engine::FieldValue{drop.id}, key);
+                }
+            } else if (payload->IsDelivery()) {
+                flashField(key, "That asset is not a " + std::string(info.name) + " asset");
+            }
+        }
+        ImGui::EndDragDropTarget();
+    }
+    if (ImGui::BeginPopup("##AssetPicker")) {
+        if (ImGui::Selectable("None")) {
+            commitField(header, type, field, engine::FieldValue{engine::noAsset}, key);
+        }
+        const std::vector<AssetChoice> choices =
+            assets_ != nullptr ? assets_->assetsOf(info.assetKind) : std::vector<AssetChoice>{};
+        if (choices.empty()) {
+            ImGui::TextDisabled("No assets of this kind in the project yet");
+        }
+        for (const AssetChoice& choice : choices) {
+            if (ImGui::Selectable(choice.name.c_str())) {
+                commitField(header, type, field, engine::FieldValue{choice.id}, key);
+            }
+        }
+        ImGui::EndPopup();
+    }
+    // srs.fr.22.28: ✕ clears the field.
+    ImGui::SameLine();
+    if (ImGui::Button(ICON_FA_XMARK "##Clear", ImVec2(clear, 0.0F))) {
+        commitField(header, type, field, engine::FieldValue{engine::noAsset}, key);
+    }
+    ImGui::SetItemTooltip("Clear");
+}
+
+void MainWindowView::drawColorField(const EntityHeader& header,
+                                    const engine::ComponentTypeInfo& type, std::size_t field,
+                                    const std::string& key) {
+    engine::World& world = scenes_->world();
+    const std::optional<engine::FieldValue> shared =
+        sharedFieldValue(world, header.ids, type.id, field);
+    const std::uint32_t rgba = shared ? std::get<std::uint32_t>(*shared) : 0xFFFFFFFFU;
+    const auto channel = [rgba](unsigned shift) {
+        return static_cast<float>((rgba >> shift) & 0xFFU) / 255.0F;
+    };
+    std::array<float, 4> colour{channel(24), channel(16), channel(8), channel(0)};
+    const auto pack = [](const std::array<float, 4>& c) {
+        std::uint32_t value = 0;
+        for (const float part : c) {
+            value = (value << 8U) |
+                    static_cast<std::uint32_t>(std::lround(std::clamp(part, 0.0F, 1.0F) * 255.0F));
+        }
+        return value;
+    };
+    // srs.fr.22.30: a click opens a colour picker with a hex field.
+    if (ImGui::ColorButton("##Swatch", ImVec4(colour[0], colour[1], colour[2], colour[3]),
+                           ImGuiColorEditFlags_AlphaPreviewHalf,
+                           ImVec2(ImGui::GetContentRegionAvail().x, 0.0F))) {
+        ImGui::OpenPopup("##ColourPicker");
+    }
+    if (ImGui::BeginPopup("##ColourPicker")) {
+        if (ImGui::ColorPicker4("##Picker", colour.data(),
+                                ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_NoSidePreview |
+                                    ImGuiColorEditFlags_NoInputs)) {
+            if (!fieldDrag_ || dragKey_ != key) {
+                beginFieldDrag(header, type.id, key);
+            }
+            (void)setFieldValue(world, header.ids, type.id, field,
+                                engine::FieldValue{pack(colour)});
+        }
+        if (ImGui::IsItemDeactivated() && dragKey_ == key) {
+            endFieldDrag(type, field);
+        }
+        ImGui::TextUnformatted("Hex");
+        ImGui::SameLine();
+        static std::array<char, 16> hex{};
+        if (!ImGui::IsAnyItemActive() || typingKey_ != key + ".hex") {
+            std::snprintf(hex.data(), hex.size(), "%s", colorHex(rgba).c_str());
+        }
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.0F);
+        ImGui::InputText("##Hex", hex.data(), hex.size());
+        if (ImGui::IsItemActivated()) {
+            typingKey_ = key + ".hex";
+        }
+        if (ImGui::IsItemDeactivated()) {
+            typingKey_.clear();
+            if (ImGui::IsItemDeactivatedAfterEdit()) {
+                if (const std::optional<std::uint32_t> parsed = parseColorHex(hex.data())) {
+                    commitField(header, type, field, engine::FieldValue{*parsed}, key);
+                } else {
+                    flashField(key, "Use #RRGGBB or #RRGGBBAA");
+                }
+            }
+        }
+        ImGui::EndPopup();
+    }
+}
+
+void MainWindowView::drawFieldValue(const EntityHeader& header,
+                                    const engine::ComponentTypeInfo& type, const FieldRow& row) {
+    engine::World& world = scenes_->world();
+    const engine::FieldInfo& field = type.fields[row.field];
+    const std::string key = std::to_string(type.id.value) + "." + std::to_string(row.field);
+    const std::optional<engine::FieldValue> shared =
+        sharedFieldValue(world, header.ids, type.id, row.field);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+
+    // srs.fr.22.25: a vector, or an X and Y pair, shows one number box per axis.
+    if (row.second || field.type == engine::FieldType::Vec2) {
+        const float half =
+            (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2.0F;
+        const float labelWidth = ImGui::CalcTextSize("X").x + 4.0F;
+        ImGui::PushItemWidth(half - labelWidth);
+        if (row.second) {
+            drawNumberBox(header, type, row.field, -1, key, "X");
+            ImGui::SameLine();
+            drawNumberBox(header, type, *row.second, -1,
+                          std::to_string(type.id.value) + "." + std::to_string(*row.second), "Y");
+        } else {
+            drawNumberBox(header, type, row.field, 0, key, "X");
+            ImGui::SameLine();
+            drawNumberBox(header, type, row.field, 1, key, "Y");
+        }
+        ImGui::PopItemWidth();
+        return;
+    }
+    if (field.rgbaColor) {
+        drawColorField(header, type, row.field, key);
+        return;
+    }
+    switch (field.type) {
+    case engine::FieldType::Bool: {
+        bool on = shared && std::get<bool>(*shared);
+        ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, !shared.has_value());
+        if (ImGui::Checkbox("##Bool", &on)) {
+            commitField(header, type, row.field, engine::FieldValue{on}, key);
+        }
+        ImGui::PopItemFlag();
+        return;
+    }
+    case engine::FieldType::Enum: {
+        const engine::EnumInfo* info = world.types().findEnum(field.enumType);
+        const std::int64_t current = shared ? std::get<std::int64_t>(*shared) : -1;
+        std::string preview = "—";
+        if (info != nullptr) {
+            for (const engine::EnumValueInfo& value : info->values) {
+                if (shared && value.value == current) {
+                    preview = value.name;
+                }
+            }
+        }
+        // srs.fr.22.29: picking a body type changes which RigidBody fields are shown.
+        if (ImGui::BeginCombo("##Enum", preview.c_str()) && info != nullptr) {
+            for (const engine::EnumValueInfo& value : info->values) {
+                if (ImGui::Selectable(value.name.c_str(), shared && value.value == current)) {
+                    commitField(header, type, row.field, engine::FieldValue{value.value}, key);
+                }
+                if (!value.description.empty()) {
+                    ImGui::SetItemTooltip("%s", value.description.c_str());
+                }
+            }
+            ImGui::EndCombo();
+        }
+        return;
+    }
+    case engine::FieldType::AssetRef:
+        drawAssetField(header, type, row.field, key);
+        return;
+    case engine::FieldType::EntityRef: {
+        // The Hierarchy's entity drag assigns it; ✕ clears it.
+        std::string name = "—";
+        if (shared) {
+            const engine::EntityId id = std::get<engine::EntityId>(*shared);
+            name = "None";
+            if (const std::optional<engine::Entity> target = world.find(id)) {
+                name = std::string(world.get<engine::NameComponent>(*target).name.view());
+            } else if (id != engine::noEntity) {
+                name = "Missing entity";
+            }
+        }
+        const float clear = ImGui::GetFrameHeight();
+        ImGui::Button((name + "##Entity").c_str(), ImVec2(ImGui::GetContentRegionAvail().x - clear -
+                                                              ImGui::GetStyle().ItemSpacing.x,
+                                                          0.0F));
+        ImGui::SetItemTooltip("Drop an entity from the Hierarchy here");
+        if (ImGui::BeginDragDropTarget()) {
+            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(entityPayload)) {
+                engine::EntityId id = engine::noEntity;
+                std::memcpy(&id, payload->Data,
+                            std::min(sizeof id, static_cast<std::size_t>(payload->DataSize)));
+                commitField(header, type, row.field, engine::FieldValue{id}, key);
+            }
+            ImGui::EndDragDropTarget();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(ICON_FA_XMARK "##ClearEntity", ImVec2(clear, 0.0F))) {
+            commitField(header, type, row.field, engine::FieldValue{engine::noEntity}, key);
+        }
+        return;
+    }
+    case engine::FieldType::FixedString: {
+        std::array<char, 256> text{};
+        if (shared) {
+            std::snprintf(text.data(), text.size(), "%s", std::get<std::string>(*shared).c_str());
+        }
+        if (typingKey_ == key) {
+            ImGui::InputText("##Text", typingText_.data(), typingText_.size());
+        } else {
+            ImGui::InputText("##Text", text.data(), text.size());
+            if (ImGui::IsItemActivated()) {
+                typingKey_ = key;
+                std::snprintf(typingText_.data(), typingText_.size(), "%s", text.data());
+            }
+        }
+        if (ImGui::IsItemDeactivated() && typingKey_ == key) {
+            typingKey_.clear();
+            if (ImGui::IsItemDeactivatedAfterEdit()) {
+                commitField(header, type, row.field,
+                            engine::FieldValue{std::string(typingText_.data())}, key);
+            }
+        }
+        return;
+    }
+    case engine::FieldType::Tag:
+        ImGui::TextDisabled("Tag");
+        return;
+    default:
+        drawNumberBox(header, type, row.field, -1, key, nullptr);
+        return;
+    }
 }
 
 void MainWindowView::drawComponentInfo(engine::TypeId /*type*/) {

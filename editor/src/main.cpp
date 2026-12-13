@@ -37,6 +37,7 @@
 #include "editor/editor_session.hpp"
 #include "editor/entity_navigation.hpp"
 #include "editor/external_code_editor.hpp"
+#include "editor/field_editing.hpp"
 #include "editor/game_view.hpp"
 #include "editor/play_mode.hpp"
 #include "editor/process_launcher.hpp"
@@ -233,6 +234,39 @@ std::unique_ptr<engine::bridge::AgentBridge> makeAgentBridge(const std::string& 
 // What an open project adds to the Editor: its folders, this user's AI settings in the
 // project's per-user area (US-33.5), the Editor ID watermark kept in aegis.project
 // (srs.fr.2.63) and the recent scenes (srs.fr.15.4).
+// The project's image files as Sprite assets for the Inspector's pickers (srs.fr.22.26) and for
+// the Scene and Game views, until the asset database of EP-23 (DEC-100.1).
+class EditorAssets final : public editor::IAssetCatalog {
+public:
+    EditorAssets(std::filesystem::path root, engine::rendering::MapSpriteAssets& sprites)
+        : catalog_(std::move(root))
+        , sprites_(sprites) {
+        registerSprites();
+    }
+    [[nodiscard]] std::vector<editor::AssetChoice> assetsOf(engine::AssetKind kind) const override {
+        return catalog_.assetsOf(kind);
+    }
+    [[nodiscard]] std::optional<editor::AssetChoice> find(engine::AssetId id) const override {
+        return catalog_.find(id);
+    }
+    void refresh() override {
+        catalog_.refresh();
+        registerSprites();
+    }
+
+private:
+    void registerSprites() {
+        for (const editor::AssetChoice& sprite : catalog_.assetsOf(engine::AssetKind::Sprite)) {
+            if (!sprites_.imagePathOf(sprite.id)) {
+                (void)sprites_.add(sprite.name, catalog_.pathOf(sprite).string());
+            }
+        }
+    }
+
+    editor::ProjectAssetCatalog catalog_;
+    engine::rendering::MapSpriteAssets& sprites_;
+};
+
 struct OpenProject {
     OpenProject(editor::ProjectPaths projectPaths, editor::ProjectMetadata projectMetadata)
         : paths(std::move(projectPaths))
@@ -429,10 +463,15 @@ int main(int argc, char** argv) {
 
     // The Game view (US-20.1) draws the World with the project's Rendering settings, and the main
     // window's frame rate follows them (srs.fr.4.10, DEC-59.1), since the Game view is drawn in
-    // the main window's render frames. Images come with the asset database (EP-23); until then
-    // every sprite is drawn as its placeholder (DEC-58.1).
+    // the main window's render frames. Until the asset database (EP-23), the sprites are the
+    // image files of the project's Assets folder, which the Inspector's asset pickers list
+    // (DEC-100.1); an image added later is drawn once a picker has read the folder again.
     editor::GameViewModel gameView;
-    const engine::rendering::MapSpriteAssets spriteAssets;
+    engine::rendering::MapSpriteAssets spriteAssets;
+    std::optional<EditorAssets> assets;
+    if (project) {
+        assets.emplace(project->paths.root(), spriteAssets);
+    }
     engine::rendering::SceneOrder sceneOrder;
     std::optional<engine::rendering_raylib::GameViewRenderer> gameRenderer;
     std::optional<engine::rendering_raylib::SceneViewRenderer> sceneRenderer;
@@ -461,6 +500,7 @@ int main(int argc, char** argv) {
         [&runningApp] { (void)runningApp->toggleBorderlessFullscreen(); });
     mainWindow.setPreferences(&preferences, [&runningApp] { return runningApp->windowState(); });
     mainWindow.setLauncher(&processes);
+    mainWindow.setAssetCatalog(assets ? &*assets : nullptr);
     mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);
