@@ -223,10 +223,6 @@ std::string componentLabel(std::string_view typeName) {
 
 // --- Component foldouts (US-22.2) ---
 
-namespace {
-
-// Position and Velocity keep pending-write marks; an Inspector change in Play mode must reach the
-// body through them, like a gameplay write (srs.fr.3.22).
 void markWrittenIfTracked(engine::World& world, engine::Entity e, engine::TypeId type) {
     if (type == engine::typeIdOf<engine::PositionComponent>()) {
         world.markWritten<engine::PositionComponent>(e);
@@ -234,6 +230,8 @@ void markWrittenIfTracked(engine::World& world, engine::Entity e, engine::TypeId
         world.markWritten<engine::VelocityComponent>(e);
     }
 }
+
+namespace {
 
 // Replaces the component's bytes with `bytes` when they differ.
 bool overwrite(engine::World& world, engine::Entity e, const engine::ComponentTypeInfo& info,

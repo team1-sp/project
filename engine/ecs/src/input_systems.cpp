@@ -53,6 +53,7 @@ void registerInputComponents(TypeRegistry& types) {
         .needs<PositionComponent, VelocityComponent>()
         .field("inputMap", &PlayerInputComponent::inputMap, Unit::None,
                "Input Map asset of this player; none uses the project's Input Map")
+        .assetKind(AssetKind::InputMap)
         .field("speed", &PlayerInputComponent::speedMetersPerSecond, Unit::MetersPerSecond,
                "Speed of the player's moves");
 }

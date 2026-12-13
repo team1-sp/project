@@ -57,17 +57,23 @@ enum class Unit : std::uint8_t {
 using FieldValue = std::variant<bool, std::int32_t, std::int64_t, std::uint32_t, float, double,
                                 Vec2, EntityId, AssetId, TagId, std::string>;
 
+// What an AssetRef field holds, so the Inspector's picker lists only assets of that kind
+// (srs.fr.22.26, DEC-100.1).
+enum class AssetKind : std::uint8_t { Any, Sprite, InputMap, Item };
+
 // One field of a registered component type: its meaning (srs.fr.2.12) and its layout.
 struct FieldInfo {
     std::string name;
     FieldType type = FieldType::Int32;
     Unit unit = Unit::None;
     std::string description;
-    FieldValue defaultValue;  // read from T{} at registration, never typed twice
-    std::string enumType;     // Enum fields: the registered enumeration's name
-    std::uint32_t offset = 0; // byte offset inside the component
-    std::uint32_t size = 0;   // sizeof the member
-    std::uint32_t count = 1;  // N for FixedString<N>, otherwise 1
+    FieldValue defaultValue;              // read from T{} at registration, never typed twice
+    std::string enumType;                 // Enum fields: the registered enumeration's name
+    std::uint32_t offset = 0;             // byte offset inside the component
+    std::uint32_t size = 0;               // sizeof the member
+    std::uint32_t count = 1;              // N for FixedString<N>, otherwise 1
+    AssetKind assetKind = AssetKind::Any; // AssetRef fields: what the asset is
+    bool rgbaColor = false; // a UInt32 RGBA colour, red in the highest byte (srs.fr.22.30)
 };
 
 // Reads the field from a component of its type.

@@ -3,6 +3,7 @@
 #include <array>
 #include <chrono>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -14,11 +15,13 @@
 #include "editor/assistant_chat.hpp"
 #include "editor/assistant_entry_points.hpp"
 #include "editor/build_controller.hpp"
+#include "editor/collider_editing.hpp"
 #include "editor/command.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_preferences.hpp"
 #include "editor/editor_session.hpp"
 #include "editor/entity_navigation.hpp"
+#include "editor/field_editing.hpp"
 #include "editor/game_view.hpp"
 #include "editor/hierarchy_panel.hpp"
 #include "editor/inspector.hpp"
@@ -110,6 +113,11 @@ public:
     // Opens web pages, such as a component's documentation (srs.fr.22.21); null: Open
     // Documentation is disabled. Must outlive the view.
     void setLauncher(IProcessLauncher* launcher) { launcher_ = launcher; }
+    // The assets the asset fields' pickers list (srs.fr.22.26); null: the pickers are empty.
+    // Must outlive the view.
+    void setAssetCatalog(IAssetCatalog* assets) { assets_ = assets; }
+    // srs.fr.22.32: the collider type whose handles the Scene view shows, set by Edit Collider.
+    [[nodiscard]] std::optional<engine::TypeId> editedCollider() const { return editedCollider_; }
 
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
     void draw();
@@ -199,6 +207,26 @@ private:
     void drawComponentInfo(engine::TypeId type);
     void drawComponentMenu(const EntityHeader& header, const SharedComponent& component);
     void requestRemoveComponent(const EntityHeader& header, const SharedComponent& component);
+    // US-22.3: the fields of a component foldout, one row each (srs.fr.22.22 to 22.33).
+    void drawComponentFields(const EntityHeader& header, const SharedComponent& component);
+    void drawFieldValue(const EntityHeader& header, const engine::ComponentTypeInfo& type,
+                        const FieldRow& row);
+    // One number box: `key` names it, `shown` is its text ("" when the entities differ), `axis`
+    // is the X or Y of a Vec2 field (0 or 1) or -1. Typed text is stored on Enter or focus loss.
+    void drawNumberBox(const EntityHeader& header, const engine::ComponentTypeInfo& type,
+                       std::size_t field, int axis, const std::string& key, const char* dragLabel);
+    void drawAssetField(const EntityHeader& header, const engine::ComponentTypeInfo& type,
+                        std::size_t field, const std::string& key);
+    void drawColorField(const EntityHeader& header, const engine::ComponentTypeInfo& type,
+                        std::size_t field, const std::string& key);
+    // Stores `value` as one undo step (srs.fr.22.33), or flashes the field red with the reason.
+    void commitField(const EntityHeader& header, const engine::ComponentTypeInfo& type,
+                     std::size_t field, const engine::FieldValue& value, const std::string& key);
+    // srs.fr.22.23: a drag that started on a label or a picker; ends as one undo step.
+    void beginFieldDrag(const EntityHeader& header, engine::TypeId type, const std::string& key);
+    void endFieldDrag(const engine::ComponentTypeInfo& type, std::size_t field);
+    void flashField(const std::string& key, std::string problem);
+    [[nodiscard]] bool flashing(const std::string& key) const;
     void drawRemoveComponentDialog();
     void applyHeaderEdit(std::string_view action, const std::vector<engine::EntityId>& ids,
                          const std::function<void()>& change);
@@ -288,6 +316,9 @@ private:
     // The transform tool options (DEC-92.1), set by the toolbar and its keys (US-17.1).
     TransformToolState transformTools_;
     SceneEditController sceneEdit_;
+    // srs.fr.22.32: Edit Collider's handle drags and where its handles are on the canvas.
+    ColliderEditController colliderEdit_;
+    std::vector<engine::Vec2> colliderHandlesShown_;
     engine::rendering_raylib::SceneViewRenderer* sceneRenderer_ = nullptr;
     std::array<char, 256> hierarchySearch_{};
     // The name being edited in a Hierarchy row (srs.fr.21.1): 64 bytes and the terminator.
@@ -314,6 +345,19 @@ private:
     std::optional<PendingRemove> pendingRemove_;
     bool removeDialogPending_ = false;
     IProcessLauncher* launcher_ = nullptr;
+    // US-22.3: the text of the number box being typed in, the drag in progress, the fields that
+    // flash red with their reason, the asset catalog and the collider whose handles are shown.
+    std::string typingKey_;
+    std::array<char, 128> typingText_{};
+    std::optional<FieldDrag> fieldDrag_;
+    std::string dragKey_;
+    struct FieldFlash {
+        double until = 0.0;
+        std::string problem;
+    };
+    std::map<std::string, FieldFlash> flashes_;
+    IAssetCatalog* assets_ = nullptr;
+    std::optional<engine::TypeId> editedCollider_;
     std::array<char, 512> serviceAddress_{};
     bool projectSettingsOpen_ = false;
     GameViewModel* gameView_ = nullptr;

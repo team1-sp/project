@@ -393,7 +393,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `tools/start_task.py`, `guidelines/git-workflow.md`, `CONTRIBUTING.md`.
 - **Supersedes / Related:** replaces the scope rule in DEC-027's workflow; DEC-028.
 
-### DEC-036 — World units are meters with y up; 32 pixels per meter; conversion only in the renderer
+### DEC-036 — Meters, y up, 32 px/m; converted only in the renderer
 - **Date:** 2026-11-01
 - **Status:** Accepted
 - **Decided by:** Zeynep Ertürk (owner of ClickUp PB-008.3)  **Recorded by:** claude (PB-008 session)
@@ -2440,7 +2440,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-214.1, DEC-214.2.
 
-### DEC-55.1 — Collision events carry collider pairs as a bit set; raycasts through read-only `PhysicsQueries`
+### DEC-55.1 — Collision events carry collider pair bits; raycasts via `PhysicsQueries`
 - **Date:** 2026-12-13
 - **Status:** Accepted (decided in the conversation; carried by the US-3.3 PR, binding once a human merges it, DEC-052)
 - **Decided by:** Zeynep Ertürk (owner of US-3.3, #55)   **Recorded by:** claude (US-3.3 session)
@@ -2452,7 +2452,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/physics-adapter-design.md`, `design/ecs-event-bus-design.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** DEC-041, DEC-53.1, E-4 of `ecs-event-bus-design.md`.
 
-### DEC-56.1 — Gameplay pushes bodies through `PhysicsCommands`, applied by PhysicsSyncIn
+### DEC-56.1 — Gameplay pushes bodies via `PhysicsCommands`, applied in PhysicsSyncIn
 - **Date:** 2026-12-13
 - **Status:** Accepted (decided in the conversation; carried by the US-3.4 PR, binding once a human merges it, DEC-052)
 - **Decided by:** Zeynep Ertürk (owner of US-3.4, #56)   **Recorded by:** claude (US-3.4 session)
@@ -2592,7 +2592,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Course documents affected (for humans):** SRS srs.fr.16.18 and any screen or shortcut table that shows Ctrl+,; Işık edits the SRS.
 - **Supersedes / Related:** DEC-201.5, DEC-84.6, PRB-84.1, Q-84.1.
 
-### DEC-99.1 — Component order per entity, kept in scenes; needs lists; docs link to components.md
+### DEC-99.1 — Per-entity component order kept in scenes; needs lists; docs link
 - **Date:** 2026-12-13
 - **Status:** Accepted (decided in the conversation; carried by the US-22.2 PR, binding once a human merges it, DEC-052)
 - **Decided by:** Zeynep Ertürk (owner of US-22.2, #99)   **Recorded by:** claude (US-22.2 session)
@@ -2608,3 +2608,21 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** an entity's component order shows only in the Inspector and the file. When the project gets a documentation site, only `componentDocumentationUrl()` changes.
 - **Docs updated:** `design/scene-file-format.md`, `design/ecs-api-design.md` §5, `components.md` §2.
 - **Supersedes / Related:** DEC-89.1, DEC-98.1, DEC-201.5.
+
+### DEC-100.1 — Asset kinds, colour fields, project sprites, Edit Collider
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-22.3 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Zeynep Ertürk (owner of US-22.3, #100)   **Recorded by:** claude (US-22.3 session)
+- **Human's words:** chose "Picker + ✕ now, drag ready" for asset fields and "Leave lists for later" for list fields.
+- **Context:** US-22.3 (srs.fr.22.22 to 22.33) edits fields in the Inspector. An AssetRef field did not say what kind of asset it holds, the tint had no colour type, no asset database or Project panel exists (EP-23, #102), and the ECS has no list fields (Inventory does not exist).
+- **Decision:**
+  1. `FieldInfo` gets `assetKind` (`Any`, `Sprite`, `InputMap`, `Item`) and `rgbaColor`, set with `ComponentBuilder::assetKind()` and `rgbaColor()` after the field. The engine's sprite fields are `Sprite`, `inputMap` is `InputMap`, the item fields are `Item`, and Sprite's tint is a colour.
+  2. Until EP-23, `editor::ProjectAssetCatalog` lists the image files under the project's `Assets/` as Sprite assets, named by their path from the project root with forward slashes (the AssetId is that name's hash, like scenes). The Editor also registers them with the Scene and Game views' sprite map, so a picked sprite is drawn. Input Maps and Items have no assets yet.
+  3. An asset field accepts an ImGui drop of type `AEGIS_ASSET` carrying `editor::AssetDrop` {id, kind}; EP-23's Project panel sends it. A drop of another kind is refused with a message.
+  4. List fields and their + and − buttons (srs.fr.22.31) wait for the ECS's list fields and the Inventory story.
+  5. The allowed ranges of srs.fr.22.56 and the body-type rule of srs.fr.22.29 live in `editor/field_editing.cpp`; a refused value changes no entity. Each typed change, label drag, picker choice and collider handle drag is one undo step, named after the field ("Change Friction of Crate").
+  6. Edit Collider shows handles for a box's edges (the opposite edge stays), a circle's radius and every collider's centre (its offset). Polygon vertex handles come with srs.fr.22.57.
+- **Rationale:** items 2 to 4 are the owner's choices; the kinds and the colour mark are data the Inspector cannot work without, kept on the field so the scene format does not change.
+- **Consequences:** an image added while the Editor runs is listed and drawn once a picker reads the folder again. EP-23 replaces the catalog and sends the drop.
+- **Docs updated:** `components.md` §2, `design/ecs-api-design.md` §5.
+- **Supersedes / Related:** DEC-58.1, DEC-98.1, DEC-99.1.

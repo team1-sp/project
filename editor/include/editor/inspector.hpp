@@ -8,6 +8,7 @@
 
 #include "editor/project_paths.hpp"
 #include "engine/core/entity_id.hpp"
+#include "engine/ecs/entity.hpp"
 #include "engine/ecs/tag_id.hpp"
 #include "engine/ecs/type_id.hpp"
 
@@ -99,6 +100,10 @@ bool setEntitiesLayer(engine::World& world, const std::vector<engine::EntityId>&
 // --- Component foldouts (US-22.2, srs.fr.22.10 to 22.21) ---
 // Each edit applies to every entity of `ids` that exists and has the component (srs.fr.22.9), and
 // returns true when it changed at least one entity.
+
+// Position and Velocity keep pending-write marks; an Inspector change in Play mode reaches the
+// body through them, like a gameplay write (srs.fr.3.22).
+void markWrittenIfTracked(engine::World& world, engine::Entity e, engine::TypeId type);
 
 // srs.fr.22.11: the component enabled flag; queries, and so every system, skip a disabled
 // component. Refused for Position and Velocity, which have no flag.
