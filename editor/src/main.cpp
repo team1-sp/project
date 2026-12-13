@@ -55,6 +55,9 @@
 #include "engine/core/tick_phase.hpp"
 #include "engine/core/version.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/physics/physics_adapter.hpp"
+#include "engine/physics_box2d/box2d_physics_adapter.hpp"
+#include "engine/physics_sync/physics_runtime.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 #include "engine/rendering/scene_order.hpp"
 #include "engine/rendering/sprite_assets.hpp"
@@ -381,11 +384,23 @@ int main(int argc, char** argv) {
     }
     const engine::scripting::GameTypes& startTypes = scripts ? scripts->current() : *standardTypes;
 
+    // The physics of Play mode (US-3.21): each Play makes a Box2D world with the project's
+    // Physics settings. Until the Project Settings Physics tab (US-27.2) adds them to the project,
+    // every project uses their defaults (srs.fr.27.43, DEC-465.1). Declared before the World,
+    // which it observes.
+    engine::physics_sync::PhysicsRuntime physics(
+        [&console]() -> std::unique_ptr<engine::physics::IPhysicsAdapter> {
+            return std::make_unique<engine::physics_box2d::Box2DPhysicsAdapter>(
+                engine::physics_box2d::Box2DPhysicsConfig{}, &console);
+        },
+        &console);
+
     // The Editor's ECS World holds the loaded scene (US-15.1). Its systems run only in Play mode
-    // (US-17.2): the input systems and the project scripts' gameplay systems.
+    // (US-17.2): the input systems, the project scripts' gameplay systems and physics.
     engine::World world(startTypes.types());
     world.setLogSink(&console);
-    editor::addGameSystems(world, startTypes);
+    physics.observe(world);
+    editor::addGameSystems(world, startTypes, &physics);
     AppLoopControl loopControl(runningApp);
     EditorSimulation simulation;
 
@@ -408,7 +423,8 @@ int main(int argc, char** argv) {
                 selection.clear();
                 undoHistory->sceneReplaced(remap);
             });
-        playMode.emplace(world, *scenes, loopControl, status, console, toasts);
+        playMode.emplace(world, *scenes, loopControl, status, console, toasts,
+                         editor::PlayMode::HasCompileErrors{}, &physics);
         simulation.play = &*playMode;
         // Build Settings and Build (US-28.1).
         build.emplace(project->paths, project->metadata.name, project->metadata.rendering,
@@ -420,9 +436,10 @@ int main(int argc, char** argv) {
                        : std::filesystem::path();
         });
         // srs.fr.2.41: a reload keeps the open scene and never happens during Play mode.
-        scripts->setApplyTypes([&world, &scenes, &console](const engine::scripting::GameTypes& t) {
-            return editor::applyScriptTypes(world, *scenes, t, console);
-        });
+        scripts->setApplyTypes(
+            [&world, &scenes, &console, &physics](const engine::scripting::GameTypes& t) {
+                return editor::applyScriptTypes(world, *scenes, t, console, &physics);
+            });
         scripts->setIsPlaying([&playMode] { return playMode && playMode->isPlaying(); });
         scripts->requestBuild();
     }

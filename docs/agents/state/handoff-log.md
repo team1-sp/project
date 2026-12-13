@@ -161,3 +161,19 @@
 - **Traps:** a new DEC row in the decision index needs room: the boot files are at the 60 KB budget (DEC-55.1, 56.1 and 99.1 titles were shortened for it). `forEachComponent` now gives built-ins first and then the entity's order, not registration order.
 - **Records:** DEC-99.1, HND-99.1.
 - **Effort:** agent ? h; total 0.4 h; human ? h; tokens ?; measured (thread message times; usage not read)
+
+### HND-465.1 — US-3.21: physics in Play mode and built games
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5 (project thread "Build US-3.21 physics in Play mode"), for Işık Dönger
+- **Work:** #465 (US-3.21), branch `feat/us-3.21-physics-in-play-mode`, not stacked
+- **Goal:** srs.fr.3.64 to 3.68: Play and a built game create the physics world, every tick runs PhysicsSyncIn, the step and PhysicsSyncOut, Stop destroys the world before the snapshot is restored, and a Player stops at an Obstacle.
+- **Result:** Done, awaiting review. New `engine::physics_sync::PhysicsRuntime` (DEC-465.1): connected once to the World, makes a Box2D world at `start()` and destroys it at `stop()`; `PhysicsSync` gets `attach`/`detach` and does nothing without a world. `PlayMode` takes it (start after the snapshot and `beginRun`, stop before runtime entities are destroyed and the snapshot restored); `addGameSystems`/`applyScriptTypes` add the two systems again after a script reload; the Aegis player starts it after the start scene loads and stops it at close. Default Physics settings until US-27.2 (DEC-465.2). `stories.md` row US-3.21 now names #465.
+- **Files changed:** `engine/physics-sync/*` (`physics_runtime.hpp/.cpp`, attach/detach), `editor/include/editor/play_mode.hpp`, `editor/src/play_mode.cpp`, `editor/*/script_host.*`, `editor/src/main.cpp`, `player/src/main.cpp`, both CMakeLists, tests (`physics_runtime_test.cpp` 7, `play_mode_physics_test.cpp` 6), `design/physics-adapter-design.md` §7, decision log and index, `requirements/stories.md`.
+- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 938/938 (13 new). The editor and the Aegis player also build on Linux with raylib and warnings as errors, and the player ran a falling-box scene for 120 ticks under Xvfb and exited 0. clang-format 18 clean; check_includes, check_ids, check_boot, check_md_links, check_requirements pass.
+- **Not verified:** Windows and macOS builds (CI); the Windows hand test in the PR (Player stops at the Obstacle; Stop puts it back).
+- **Next:** US-27.2 passes the project's Physics settings into the two adapter factories (`editor/src/main.cpp`, `player/src/main.cpp`).
+- **Traps:** the agent boot files were 1 byte under the 60 KB budget on main; this PR shortened seven long decision-index rows to fit its two. `PhysicsQueries` binds one adapter, so a gameplay system that raycasts in Play mode would need one per run (project scripts have no physics API yet).
+- **Records:** DEC-465.1, DEC-465.2, HND-465.1.
+- **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T18:20 (request) to 18:38 UTC (PR opened).
+
+---

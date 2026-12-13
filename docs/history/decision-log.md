@@ -2608,3 +2608,27 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** an entity's component order shows only in the Inspector and the file. When the project gets a documentation site, only `componentDocumentationUrl()` changes.
 - **Docs updated:** `design/scene-file-format.md`, `design/ecs-api-design.md` §5, `components.md` §2.
 - **Supersedes / Related:** DEC-89.1, DEC-98.1, DEC-201.5.
+
+### DEC-465.1 — US-3.21: a `PhysicsRuntime` owns the physics world of each run; `PhysicsSync` attaches to it and detaches
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-3.21 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-3.21 session), for review by Işık Dönger (owner of US-3.21, #465)   **Recorded by:** claude (US-3.21 session)
+- **Human's words:** "Can you start on task US-3.21." (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.3.64 to 3.67 need a physics world created at Play and at game start, stepped every tick, and destroyed at Stop before the snapshot is restored. `connectPhysics` (US-3.2) binds one adapter to a `PhysicsSync` for the World's whole life, and a World's systems cannot be removed, so the Editor cannot add new sync systems for each Play.
+- **Decision:** `engine::physics_sync::PhysicsRuntime` is connected to the World once (observer, PhysicsSyncIn, PhysicsSyncOut, PhysicsStep) and holds an adapter factory. `start()` makes a new adapter and attaches the `PhysicsSync` to it; `stop()` detaches it (forgetting every body, destroyed entity, queued push and once-per-run Info mark) and destroys the adapter. Without an adapter the two systems, the step and the observer do nothing. `PlayMode` takes an optional `PhysicsRuntime*`; `addGameSystems` and `applyScriptTypes` take one too, so a script reload adds the two systems again. The Aegis player uses the same class.
+- **Rationale:** one wiring for the Editor and the built game; no ECS change (no system removal); `connectPhysics` and `PhysicsSync(adapter)` stay as they are for tests and headless code.
+- **Consequences:** `PhysicsQueries` still binds one adapter, so a gameplay system that casts rays in Play mode needs one made per run; project scripts get no physics API yet (`ScriptsSdk_OffersNoPhysicsToProjectScripts`), so nothing uses it today.
+- **Docs updated:** `design/physics-adapter-design.md` §7.
+- **Supersedes / Related:** DEC-041, DEC-85.1, DEC-200.4, DEC-212.1.
+
+### DEC-465.2 — US-3.21: Play mode and built games use the default Physics settings until the Physics tab (US-27.2) adds them to the project
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-3.21 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-3.21 session), for review by Işık Dönger   **Recorded by:** claude (US-3.21 session)
+- **Human's words:** the coordinator's brief for US-3.21: leave out work that belongs to a later story such as the US-27.2 Physics tab, and report the overlap.
+- **Context:** srs.fr.3.64 creates the physics world "with the project's Physics settings (srs.fr.27.6, 27.8), or their defaults (srs.fr.27.43) when the project has none". No project has Physics settings today: `aegis.project` and `game.json` have no physics section, and the tab that edits them is US-27.2 (Increment 2).
+- **Decision:** the Editor and the Aegis player make the Box2D adapter with the default `Box2DPhysicsConfig` (gravity (0, -10) m/s², 4 sub-steps, every layer pair collides). Reading and writing the Physics settings, and carrying them into `game.json`, stay in US-27.2. No requirement wording changes: srs.fr.3.64 already covers a project with no settings.
+- **Rationale:** the story is about running physics; the settings' file format and editing belong to the story that builds the tab.
+- **Consequences:** US-27.2 passes the project's settings into the two adapter factories (`editor/src/main.cpp`, `player/src/main.cpp`).
+- **Docs updated:** `design/physics-adapter-design.md` §7.
+- **Supersedes / Related:** DEC-56.1, DEC-465.1.

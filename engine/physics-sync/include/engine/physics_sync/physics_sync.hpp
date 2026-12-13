@@ -34,8 +34,20 @@ class PhysicsSync final : public IWorldObserver {
 public:
     // `log` (optional) gets the Info messages of dropped writes and commands (srs.fr.3.59).
     explicit PhysicsSync(physics::IPhysicsAdapter& adapter, ILogSink* log = nullptr)
-        : adapter_(adapter)
+        : adapter_(&adapter)
         , log_(log) {}
+    // A PhysicsSync with no physics world yet (US-3.21): its systems do nothing and it ignores
+    // destroyed entities until attach() gives it one.
+    explicit PhysicsSync(ILogSink* log = nullptr)
+        : log_(log) {}
+
+    // Gives it a new, empty physics world (srs.fr.3.64): the next synchronization-in creates
+    // the bodies and shapes of every entity again. Forgets everything about the previous one.
+    void attach(physics::IPhysicsAdapter& adapter);
+    // Forgets the physics world before it is destroyed (srs.fr.3.66): every body, every
+    // destroyed entity and every queued push. The systems do nothing until the next attach().
+    void detach();
+    [[nodiscard]] bool isAttached() const { return adapter_ != nullptr; }
 
     // srs.fr.2.117, 3.58: the body is destroyed in the next synchronization-in.
     void onEntityDestroyed(Entity e, EntityId id) override;
@@ -68,7 +80,9 @@ private:
     // srs.fr.3.59: one Info message per entity per run for a dropped write or command.
     void dropped(EntityId entity, const char* what);
 
-    physics::IPhysicsAdapter& adapter_;
+    void clear();
+
+    physics::IPhysicsAdapter* adapter_ = nullptr;
     ILogSink* log_ = nullptr;
     std::map<EntityId, Tracked> bodies_; // ascending EntityId (srs.fr.3.26)
     std::vector<EntityId> destroyed_;

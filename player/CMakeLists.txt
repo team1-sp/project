@@ -22,6 +22,8 @@ target_link_libraries(player PRIVATE
     engine::core
     engine::ecs
     engine::game
+    engine::physics_box2d
+    engine::physics_sync
     engine::rendering
     engine::rendering_raylib
     engine::scene

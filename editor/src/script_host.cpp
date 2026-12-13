@@ -8,6 +8,7 @@
 #include "editor/scene_workspace.hpp"
 #include "engine/ecs/input_systems.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/physics_sync/physics_runtime.hpp"
 
 namespace editor {
 
@@ -38,23 +39,29 @@ std::string joined(const std::vector<std::string>& names) {
 
 } // namespace
 
-void addGameSystems(engine::World& world, const engine::scripting::GameTypes& types) {
+void addGameSystems(engine::World& world, const engine::scripting::GameTypes& types,
+                    engine::physics_sync::PhysicsRuntime* physics) {
     engine::addInputSystems(world.systems());
     types.addSystems(world.systems());
+    if (physics != nullptr) {
+        physics->addSystems(world.systems());
+    }
 }
 
 bool applyScriptTypes(engine::World& world, SceneWorkspace& scenes,
-                      const engine::scripting::GameTypes& types, engine::ILogSink& log) {
+                      const engine::scripting::GameTypes& types, engine::ILogSink& log,
+                      engine::physics_sync::PhysicsRuntime* physics) {
     const auto write = [&log](engine::LogSeverity severity, std::string message) {
         engine::LogEntry entry;
         entry.severity = severity;
         entry.message = std::move(message);
         log.write(std::move(entry));
     };
-    const SceneWorkspace::TypesReload reload = scenes.reloadTypes(types.types(), [&world, &types] {
-        world.reset(types.types());
-        addGameSystems(world, types);
-    });
+    const SceneWorkspace::TypesReload reload =
+        scenes.reloadTypes(types.types(), [&world, &types, physics] {
+            world.reset(types.types());
+            addGameSystems(world, types, physics);
+        });
     for (const std::string& warning : reload.warnings) {
         write(engine::LogSeverity::Warning, "Scripts: " + warning);
     }

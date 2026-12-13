@@ -46,7 +46,8 @@ find_package(Threads REQUIRED)
 # An open project (DEC-80.1) keeps its aegis.project file as JSON; the loaded scene (US-15.1)
 # lives in an ECS World and is read and written with engine/scene.
 target_link_libraries(editor_core PUBLIC aegis::assistant engine::bridge engine::core engine::ecs
-                      engine::game engine::rendering engine::scene engine::scripting
+                      engine::game engine::physics_sync engine::rendering engine::scene
+                      engine::scripting
                       PRIVATE Threads::Threads nlohmann_json::nlohmann_json)
 # Open Folder after a build uses ShellExecuteW (US-28.2).
 if(WIN32)
@@ -78,6 +79,7 @@ if(ENGINE_WITH_RAYLIB)
         editor::core
         editor::ui_style
         engine::core
+        engine::physics_box2d
         engine::rendering_raylib
         imgui
         rlimgui_icons

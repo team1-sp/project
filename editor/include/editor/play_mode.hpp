@@ -16,6 +16,9 @@
 namespace engine {
 class World;
 }
+namespace engine::physics_sync {
+class PhysicsRuntime;
+}
 
 namespace editor {
 
@@ -45,9 +48,14 @@ public:
     // default has none.
     using HasCompileErrors = std::function<bool()>;
 
+    // `physics` (optional) is the World's physics (US-3.21): its PhysicsSync must already
+    // observe the World and its systems be added (addGameSystems). Play creates its physics
+    // world, every Play mode tick steps it, and Stop destroys it before the snapshot is
+    // restored. It must outlive the Play mode.
     PlayMode(engine::World& world, SceneWorkspace& scenes, IGameLoopControl& loop,
              EditorStatus& status, ConsoleModel& console, ToastQueue& toasts,
-             HasCompileErrors hasCompileErrors = {});
+             HasCompileErrors hasCompileErrors = {},
+             engine::physics_sync::PhysicsRuntime* physics = nullptr);
 
     void runPhase(engine::TickPhase phase, const engine::TickContext& context) override;
 
@@ -92,6 +100,7 @@ private:
     ConsoleModel& console_;
     ToastQueue& toasts_;
     HasCompileErrors hasCompileErrors_;
+    engine::physics_sync::PhysicsRuntime* physics_ = nullptr;
     engine::EcsSimulation simulation_;
 
     bool playing_ = false;

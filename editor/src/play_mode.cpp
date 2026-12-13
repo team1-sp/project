@@ -11,6 +11,7 @@
 #include "engine/core/tick.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/physics_sync/physics_runtime.hpp"
 
 namespace editor {
 
@@ -29,7 +30,7 @@ std::string grouped(engine::Tick value) {
 
 PlayMode::PlayMode(engine::World& world, SceneWorkspace& scenes, IGameLoopControl& loop,
                    EditorStatus& status, ConsoleModel& console, ToastQueue& toasts,
-                   HasCompileErrors hasCompileErrors)
+                   HasCompileErrors hasCompileErrors, engine::physics_sync::PhysicsRuntime* physics)
     : world_(world)
     , scenes_(scenes)
     , loop_(loop)
@@ -37,7 +38,12 @@ PlayMode::PlayMode(engine::World& world, SceneWorkspace& scenes, IGameLoopContro
     , console_(console)
     , toasts_(toasts)
     , hasCompileErrors_(std::move(hasCompileErrors))
+    , physics_(physics)
     , simulation_(world) {
+    if (physics_ != nullptr) {
+        // srs.fr.3.65: tick phase 4 steps the physics world of the current Play.
+        physics_->driveStep(simulation_);
+    }
 }
 
 void PlayMode::runPhase(engine::TickPhase phase, const engine::TickContext& context) {
@@ -85,6 +91,11 @@ void PlayMode::start() {
     snapshot_ = captureScene(world_, scenes_);
     destroyRuntimeEntities();
     world_.beginRun();
+    if (physics_ != nullptr) {
+        // srs.fr.3.64: a new physics world; the first tick's synchronization-in creates the
+        // bodies and shapes of the loaded scene's entities.
+        physics_->start();
+    }
     (void)loop_.resume();
     executed_ = 0;
     physicsMilliseconds_ = 0.0;
@@ -101,6 +112,11 @@ void PlayMode::stop() {
     playing_ = false;
     paused_ = false;
     (void)loop_.resume();
+    if (physics_ != nullptr) {
+        // srs.fr.3.66: the physics world goes, with every body and shape, before the snapshot
+        // is restored, so the next Play keeps no body, velocity or contact from this one.
+        physics_->stop();
+    }
     // srs.fr.17.11, 17.25: discard every change made during play.
     destroyRuntimeEntities();
     if (snapshot_) {

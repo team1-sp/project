@@ -113,6 +113,15 @@ connectPhysics(world, simulation, sync, physics);  // observer, both systems, Ph
 
 **Ownership and settings (US-3.4).** `Box2DPhysicsConfig` carries the sub-step count (1 to 8, srs.fr.27.8) and the layer collision matrix (`layerCollisions`, srs.fr.2.56; a pair collides only when both entries allow it); a shape's Box2D mask is its layer's row (srs.fr.3.24). They come from the project's Physics settings once those exist (EP-27); until then the defaults apply (4 sub-steps, every pair collides, srs.fr.27.43). PhysicsSyncIn compares each collider with the `ShapeDesc` it last gave the adapter: a size, offset or material change is an `updateShape`, an is-sensor or layer change a recreation (srs.fr.3.25). Gameplay pushes bodies through `PhysicsCommands` (`applyForce`, `applyImpulse`; DEC-56.1), which PhysicsSyncIn applies after the pending writes in the order issued; pushes on static or kinematic bodies and Velocity writes to static bodies are dropped with one Info message per entity (srs.fr.3.59). The adapter publishes against the last published state of each entity pair, so pairs it removes and re-adds itself, as in a recreation, publish nothing (srs.fr.3.32, 3.56).
 
+**Runs (US-3.21).** `PhysicsRuntime` (in `engine/physics-sync`) owns the physics world of one game run: Editor Play mode or a built game (DEC-465.1). It is connected to the World once (its `PhysicsSync` observes the World, PhysicsSyncIn and PhysicsSyncOut are added, the PhysicsStep phase steps the run's adapter) and makes a new adapter through its factory at `start()`; `stop()` detaches the `PhysicsSync`, which forgets every body, destroyed entity and queued push, and destroys the adapter with every body and shape (srs.fr.3.64 to 3.67). Outside a run the two systems and the step do nothing. `PlayMode` starts it after the Play snapshot and `beginRun()`, and stops it first thing on Stop, before runtime entities are destroyed and the snapshot is restored (srs.fr.3.66). The Aegis player starts it after the start scene is loaded and stops it when the game closes. A script reload adds the two systems again after `World::reset()` (`addGameSystems`). Both make a `Box2DPhysicsAdapter` with the default `Box2DPhysicsConfig` until the Physics tab (US-27.2) puts the project's Physics settings in `aegis.project` and `game.json` (srs.fr.27.43, DEC-465.2).
+
+```cpp
+PhysicsRuntime physics([] { return std::make_unique<Box2DPhysicsAdapter>(); }); // outlives the World
+physics.connect(world, simulation);   // once: observer, both systems, PhysicsStep
+physics.start();                      // Play / game start: a new physics world
+physics.stop();                       // Stop / game close: the world and its bodies go
+```
+
 Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled entities and components (srs.fr.3.29 to 3.31), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), world scale applied to shapes (srs.fr.3.40, 3.60).
 
 ## 8. Visualising physics (optional aid)
@@ -128,3 +137,4 @@ Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled entities and
 | 2026-11-26 | PhysicsSyncIn applies pending writes and follows parents; PhysicsSyncOut; `connectPhysics` wires the PhysicsStep (US-3.2) | Zeynep Ertürk + claude (US-3.2 session) |
 | 2026-12-13 | Collision events with collider pairs, sensor events, touching sets; raycast with layers, sensors, ties, inside start; `PhysicsQueries` (US-3.3, DEC-55.1) | Zeynep Ertürk + claude (US-3.3 session) |
 | 2026-12-13 | `updateShape`; sub-steps and layer collision matrix in `Box2DPhysicsConfig`; `PhysicsCommands`; runtime collider changes; published-state rule (US-3.4, DEC-56.1) | Zeynep Ertürk + claude (US-3.4 session) |
+| 2026-12-13 | `PhysicsRuntime`: physics world per run, created by Play and the Aegis player, destroyed by Stop and at close; `PhysicsSync` attach/detach (US-3.21, DEC-465.1, DEC-465.2) | Işık Dönger + claude (US-3.21 session) |

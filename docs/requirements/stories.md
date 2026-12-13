@@ -74,7 +74,7 @@ A later story (no issue) is a checklist line in its epic issue's "Later stories"
 | US-3.18 | 2 | Increment 2 | #257 | all |
 | US-3.19 | 1 | Increment 2 | #258 | all |
 | US-3.20 | 1 | Increment 2 | #259 | all |
-| US-3.21 | 3 | Increment 1 | new | all |
+| US-3.21 | 3 | Increment 1 | #465 | all |
 | US-4.1 | 3 | Increment 1 | #58 | all |
 | US-4.2 | 3 | Increment 1 | #59 | all |
 | US-4.3 | 3 | Increment 2 | #260 | all |

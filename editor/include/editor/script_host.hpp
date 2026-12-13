@@ -16,19 +16,24 @@
 namespace engine {
 class World;
 }
+namespace engine::physics_sync {
+class PhysicsRuntime;
+}
 
 namespace editor {
 
 class SceneWorkspace;
 
-// The systems of the Editor's World and a built game's: the engine's input systems, then the
-// project scripts' gameplay systems.
-void addGameSystems(engine::World& world, const engine::scripting::GameTypes& types);
+// The systems of the Editor's World and a built game's: the engine's input systems, the project
+// scripts' gameplay systems, then, when given, PhysicsSyncIn and PhysicsSyncOut (US-3.21).
+void addGameSystems(engine::World& world, const engine::scripting::GameTypes& types,
+                    engine::physics_sync::PhysicsRuntime* physics = nullptr);
 
 // The Editor's ScriptHost::ApplyTypes: gives `world` the types and systems of `types`, keeping
 // the loaded scene of `scenes` (srs.fr.2.41, 2.42), and logs the values that were lost.
 bool applyScriptTypes(engine::World& world, SceneWorkspace& scenes,
-                      const engine::scripting::GameTypes& types, engine::ILogSink& log);
+                      const engine::scripting::GameTypes& types, engine::ILogSink& log,
+                      engine::physics_sync::PhysicsRuntime* physics = nullptr);
 
 // The open project's scripts in the Editor (US-2.7, srs.fr.2.37 to 2.42; DEC-200.1, 200.2):
 // builds Scripts/ into the scripts library when the project opens and again whenever a script
