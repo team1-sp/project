@@ -92,6 +92,12 @@ public:
         float axesRadians = 0.0F;
         // srs.fr.17.5: the Rect tool's corners in canvas pixels, in rectCorners() order.
         std::array<engine::Vec2, 4> rectPixels{};
+        // srs.fr.17.3, DEC-84.7: where the Rotate handle sits on the ring, counter-clockwise:
+        // the entity's rotation (rotateHandleRadians), and during a drag that angle plus the turn.
+        float handleRadians = 0.0F;
+        // During a Rotate drag, the turn so far, counter-clockwise; the handle started at
+        // `handleRadians - *turnRadians`. The Scene view shades it and shows it in degrees.
+        std::optional<float> turnRadians{};
     };
     [[nodiscard]] const std::optional<GizmoView>& gizmo() const { return gizmo_; }
 
@@ -124,6 +130,8 @@ private:
         // The rotation so far, summed frame by frame so a drag past half a turn keeps going.
         float lastAngle = 0.0F;
         float radians = 0.0F;
+        // Where the Rotate handle sat when the drag started (rotateHandleRadians).
+        float startHandleRadians = 0.0F;
         std::vector<GizmoPose> poses;
     };
     using State = std::variant<Idle, Held, Pressed, Box, Drag>;

@@ -181,8 +181,9 @@ bool SceneEditController::pressGizmo(const SceneEditInput& input,
     }
     const Vec2 originPixels = engine::rendering::worldToScreen(*origin, input.canvasPixels, view);
     const float axes = gizmoAxesRadians(context.world, selected, tools.axes);
-    const std::optional<GizmoHandle> handle =
-        hitGizmo(tools.tool, originPixels, input.mousePixels, input.handleScale, axes);
+    const float handleRadians = rotateHandleRadians(context.world, selected);
+    const std::optional<GizmoHandle> handle = hitGizmo(tools.tool, originPixels, input.mousePixels,
+                                                       input.handleScale, axes, handleRadians);
     std::vector<GizmoTarget> targets = gizmoTargets(context.world, selected);
     if (!handle || targets.empty()) {
         return false;
@@ -198,6 +199,7 @@ bool SceneEditController::pressGizmo(const SceneEditInput& input,
     drag.axesRadians = axes;
     drag.targets = std::move(targets);
     drag.lastAngle = angleOf(originPixels, input.mousePixels);
+    drag.startHandleRadians = handleRadians;
     state_ = std::move(drag);
     return true;
 }
@@ -380,9 +382,15 @@ void SceneEditController::showGizmo(const SceneEditInput& input,
         if (drag->tool == TransformTool::Move) {
             origin = gizmoOriginOf(context.world, selected, drag->mode).value_or(origin);
         }
-        gizmo_ = GizmoView{drag->tool,
-                           engine::rendering::worldToScreen(origin, input.canvasPixels, view),
-                           drag->handle, drag->handle, drag->axesRadians};
+        GizmoView shown{drag->tool,
+                        engine::rendering::worldToScreen(origin, input.canvasPixels, view),
+                        drag->handle, drag->handle, drag->axesRadians};
+        if (drag->tool == TransformTool::Rotate) {
+            // DEC-84.7: the handle turns with the selection, from where it was at the press.
+            shown.handleRadians = drag->startHandleRadians + drag->radians;
+            shown.turnRadians = drag->radians;
+        }
+        gizmo_ = shown;
         return;
     }
     // srs.fr.19.7: the active tool's gizmo on the selection.
@@ -396,9 +404,10 @@ void SceneEditController::showGizmo(const SceneEditInput& input,
     GizmoView shown{tool, engine::rendering::worldToScreen(*origin, input.canvasPixels, view),
                     std::nullopt, std::nullopt,
                     gizmoAxesRadians(context.world, selected, context.tools.axes)};
+    shown.handleRadians = rotateHandleRadians(context.world, selected);
     if (input.hovered && idle) {
         shown.hovered = hitGizmo(shown.tool, shown.originPixels, input.mousePixels,
-                                 input.handleScale, shown.axesRadians);
+                                 input.handleScale, shown.axesRadians, shown.handleRadians);
     }
     gizmo_ = shown;
 }

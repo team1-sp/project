@@ -169,6 +169,8 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-84.3 | US-17.1: Local axes are the last selected entity's rotation | Accepted | 2026-12-13 |
 | DEC-84.4 | US-17.1: Local snap rounds the distance along the axis | Accepted | 2026-12-13 |
 | DEC-84.5 | US-17.1: tools need a scene; plain tool keys go to a capturing game | Accepted | 2026-12-13 |
+| DEC-84.6 | US-17.1: Grid snap is Ctrl+G | Accepted | 2026-12-13 |
+| DEC-84.7 | US-17.1: Rotate ring has a knob handle | Accepted | 2026-12-13 |
 
 ## Archived
 

@@ -2529,3 +2529,29 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** this entry, the index, the handoff; comments in `main_menu.hpp` and `main_window_view.cpp`.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-91.1, DEC-92.1, DEC-92.2.
+
+### DEC-84.6 — US-17.1: Grid snap is Ctrl+G, not Ctrl+\
+- **Date:** 2026-12-13
+- **Status:** Accepted (asked for by Işık Dönger in the stack #460 review; the key was chosen by the agent and is listed for review in the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (review of stack #460, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1-review
+- **Human's words:** "Second is shortcut for snapping. In srs its according to us layout but in turkish ctrl+\ is not possible it seems. So for this time I want a new shortcut."
+- **Context:** srs.fr.17.8 binds Grid snap to Ctrl+\, Unity's key, which a Turkish Q keyboard types only with AltGr (PRB-84.1). Shortcuts are matched on physical keys at their US places (GLFW scancodes), so a punctuation key is a different character, or missing, on other layouts. Letter keys sit in the same place on US and Turkish Q, which is why Q, W, E, R, T, Z and X work there.
+- **Options considered:** (A) Ctrl+G; (B) Ctrl+Shift+G; (C) plain G; (D) keep Ctrl+\ and document the physical key.
+- **Decision:** A. Ctrl+G ("G" for grid) is a letter key with Ctrl, so it is also kept while the Game view has the keyboard (DEC-84.5) and needs no AltGr. No Editor command and no requirement uses Ctrl+G (checked against every shortcut in `docs/requirements/` and the menus; a test now fails if two commands share a shortcut). C was rejected as plain keys go to a game that captures the keyboard; B is longer for no gain. `Key::Backslash` is removed as nothing else used it.
+- **Consequences:** the toolbar shows "Ctrl+G" (Cmd+G on macOS, srs.fr.14.6). On letter layouts that move G (Turkish F, AZERTY), Ctrl+G follows the physical key at the US G place like every other letter shortcut; that wider question stays Q-84.1 (US-14.6, #344). Ctrl+, (Preferences) keeps its PRB-84.1 workaround.
+- **Docs updated:** this entry, the index, PRB-84.1, Q-84.1, the handoff, `requirements/changes/84.md` (reword srs.fr.17.8); comments in `main_menu.*` and `transform_gizmo.hpp`.
+- **Course documents affected (for humans):** SRS srs.fr.17.8 (Ctrl+\ becomes Ctrl+G) and any screen or shortcut table that shows Ctrl+\; Işık edits the SRS.
+- **Supersedes / Related:** DEC-84.5, PRB-84.1, Q-84.1.
+
+### DEC-84.7 — US-17.1: the Rotate tool has a handle on its ring
+- **Date:** 2026-12-13
+- **Status:** Accepted (asked for by Işık Dönger in the stack #460 review; the design was chosen by the agent and is listed for review in the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (review of stack #460, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1-review
+- **Human's words:** "First is there is no handle in rotate tool. Rotating works but only a circle is not good design. A handle should help with rotating."
+- **Context:** srs.fr.17.3 asks only for "a ring"; US-19.2 drew a bare circle that rotates when dragged anywhere on it, with nothing to grab or to show the current angle.
+- **Options considered:** (A) a knob on the ring at the entity's rotation, joined to the centre by a spoke, with the turn shaded and shown in degrees while dragging; (B) a separate lever outside the ring; (C) keep the bare ring.
+- **Decision:** A. The knob sits on the ring at the world rotation of the last selected entity with a Position (`rotateHandleRadians`, the Pivot entity; independent of Global/Local), is hit before the ring (`GizmoHandle::RotateHandle`, radius 7 px times the handle scale, plus half the hit tolerance) and lights up when hovered or dragged. Dragging it, or the ring as before, turns the selection by the angle swept around the gizmo origin; during the drag the knob follows the pointer, the swept wedge is shaded from where the knob started, and the turn is written beside the knob ("+45.0°", counter-clockwise positive). The undo step stays "Rotate <name>". No rotation snapping is added.
+- **Consequences:** `hitGizmo` takes the handle angle as a new last argument with a default of 0; `SceneEditController::GizmoView` carries `handleRadians` and `turnRadians`.
+- **Docs updated:** this entry, the index, the handoff, `requirements/changes/84.md` (reword srs.fr.17.3).
+- **Course documents affected (for humans):** SRS srs.fr.17.3 (the ring gets a handle); Işık edits the SRS.
+- **Supersedes / Related:** DEC-92.2, DEC-84.3.

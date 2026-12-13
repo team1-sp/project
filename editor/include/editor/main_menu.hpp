@@ -123,9 +123,9 @@ struct Menu {
 [[nodiscard]] std::vector<MenuEntry> buildCreateEntityEntries(IEditorActions& actions);
 
 // The toolbar buttons of C-01, left to right: the five transform tools (Q, W, E, R, T), the
-// Pivot/Center (Z), Global/Local (X) and Snap (Ctrl+\) toggles, Play, Pause and Step, and AI
-// Assistant. The toggles' labels name the current option (srs.fr.17.6, 17.7). Play, Pause and Step
-// are the Run menu's commands (srs.fr.17.16).
+// Pivot/Center (Z), Global/Local (X) and Snap (Ctrl+G, DEC-84.6) toggles, Play, Pause and Step, and
+// AI Assistant. The toggles' labels name the current option (srs.fr.17.6, 17.7). Play, Pause and
+// Step are the Run menu's commands (srs.fr.17.16).
 [[nodiscard]] std::vector<Command> buildToolbar(IEditorActions& actions);
 
 } // namespace editor

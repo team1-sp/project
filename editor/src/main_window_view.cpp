@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cfloat>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -32,12 +34,12 @@ constexpr const char* dockSpaceName = "MainDockSpace";
 
 // Indexed by Key, in the order of its enumerators.
 constexpr std::array<ImGuiKey, 31> imguiKeys = {
-    ImGuiKey_A,         ImGuiKey_B,  ImGuiKey_C,  ImGuiKey_D,      ImGuiKey_E,      ImGuiKey_F,
-    ImGuiKey_H,         ImGuiKey_N,  ImGuiKey_O,  ImGuiKey_P,      ImGuiKey_Q,      ImGuiKey_R,
-    ImGuiKey_S,         ImGuiKey_T,  ImGuiKey_V,  ImGuiKey_W,      ImGuiKey_X,      ImGuiKey_Y,
-    ImGuiKey_Z,         ImGuiKey_1,  ImGuiKey_2,  ImGuiKey_3,      ImGuiKey_4,      ImGuiKey_5,
-    ImGuiKey_6,         ImGuiKey_F2, ImGuiKey_F4, ImGuiKey_Delete, ImGuiKey_Escape, ImGuiKey_Comma,
-    ImGuiKey_Backslash,
+    ImGuiKey_A,     ImGuiKey_B, ImGuiKey_C,  ImGuiKey_D,  ImGuiKey_E,      ImGuiKey_F,
+    ImGuiKey_G,     ImGuiKey_H, ImGuiKey_N,  ImGuiKey_O,  ImGuiKey_P,      ImGuiKey_Q,
+    ImGuiKey_R,     ImGuiKey_S, ImGuiKey_T,  ImGuiKey_V,  ImGuiKey_W,      ImGuiKey_X,
+    ImGuiKey_Y,     ImGuiKey_Z, ImGuiKey_1,  ImGuiKey_2,  ImGuiKey_3,      ImGuiKey_4,
+    ImGuiKey_5,     ImGuiKey_6, ImGuiKey_F2, ImGuiKey_F4, ImGuiKey_Delete, ImGuiKey_Escape,
+    ImGuiKey_Comma,
 };
 
 // Dear ImGui's Ctrl stands for Cmd on macOS (ConfigMacOSXBehaviors), as srs.fr.14.6 asks.
@@ -1757,11 +1759,53 @@ void MainWindowView::drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb,
         square(o, gizmoSize::centreHalf * unit, colour(GizmoHandle::MoveFree, centre));
         break;
     }
-    case TransformTool::Rotate: // srs.fr.17.3: a ring
-        draw->AddCircle(o, gizmoSize::ringRadius * unit,
-                        colour(GizmoHandle::RotateRing, IM_COL32(0x50, 0x90, 0xE0, 0xFF)), 64,
-                        thickness);
+    case TransformTool::Rotate: { // srs.fr.17.3: a ring with a handle on it (DEC-84.7)
+        const ImU32 blue = IM_COL32(0x50, 0x90, 0xE0, 0xFF);
+        const float radius = gizmoSize::ringRadius * unit;
+        // A point on the ring at a world angle (counter-clockwise); the screen has y down.
+        const auto onRing = [o](float r, float radians) {
+            return ImVec2(o.x + r * std::cos(radians), o.y - r * std::sin(radians));
+        };
+        if (gizmo->turnRadians) {
+            // The turn so far, shaded from where the handle started; a full turn or more shades
+            // the whole disc.
+            constexpr float fullTurn = 2.0F * std::numbers::pi_v<float>;
+            const float turn = std::clamp(*gizmo->turnRadians, -fullTurn, fullTurn);
+            const float start = gizmo->handleRadians - *gizmo->turnRadians;
+            const int steps = std::max(1, static_cast<int>(std::fabs(turn) / fullTurn * 64.0F));
+            const ImU32 shade = IM_COL32(0x50, 0x90, 0xE0, 0x40);
+            for (int i = 0; i < steps; ++i) {
+                const float a = start + turn * static_cast<float>(i) / static_cast<float>(steps);
+                const float b =
+                    start + turn * static_cast<float>(i + 1) / static_cast<float>(steps);
+                draw->AddTriangleFilled(o, onRing(radius, a), onRing(radius, b), shade);
+            }
+            draw->AddLine(o, onRing(radius, start), IM_COL32(0x50, 0x90, 0xE0, 0x90),
+                          thickness / 2.0F);
+        }
+        draw->AddCircle(o, radius, colour(GizmoHandle::RotateRing, blue), 64, thickness);
+        // The handle: a spoke from the centre to a knob on the ring, at the entity's rotation.
+        const ImU32 knob = colour(GizmoHandle::RotateHandle, blue);
+        const ImVec2 knobAt = onRing(radius, gizmo->handleRadians);
+        draw->AddLine(o, knobAt, knob, thickness);
+        draw->AddCircleFilled(o, 3.0F * unit, knob);
+        draw->AddCircleFilled(knobAt, gizmoSize::knobRadius * unit, knob);
+        draw->AddCircle(knobAt, gizmoSize::knobRadius * unit, IM_COL32(0xFF, 0xFF, 0xFF, 0xD0), 0,
+                        thickness / 2.0F);
+        if (gizmo->turnRadians) {
+            // The turn in degrees beside the handle, counter-clockwise positive.
+            char text[32];
+            std::snprintf(
+                text, sizeof(text), "%+.1f\xC2\xB0",
+                static_cast<double>(*gizmo->turnRadians * 180.0F / std::numbers::pi_v<float>));
+            const ImVec2 at =
+                onRing(radius + 2.0F * gizmoSize::knobRadius * unit, gizmo->handleRadians);
+            const ImVec2 size = ImGui::CalcTextSize(text);
+            draw->AddText(ImVec2(at.x - size.x / 2.0F, at.y - size.y / 2.0F),
+                          IM_COL32(0xFF, 0xFF, 0xFF, 0xFF), text);
+        }
         break;
+    }
     case TransformTool::Scale: { // srs.fr.17.4: square handles
         draw->AddLine(o, xEnd, colour(GizmoHandle::ScaleX, red), thickness);
         draw->AddLine(o, yEnd, colour(GizmoHandle::ScaleY, green), thickness);

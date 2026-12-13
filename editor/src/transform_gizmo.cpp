@@ -257,8 +257,13 @@ engine::PositionComponent localPositionFor(const GizmoTarget& target, const Gizm
                                   pose.localScale);
 }
 
+float rotateHandleRadians(const engine::World& world,
+                          const std::vector<engine::EntityId>& selection) {
+    return gizmoAxesRadians(world, selection, GizmoAxes::Local);
+}
+
 std::optional<GizmoHandle> hitGizmo(TransformTool tool, Vec2 originPixels, Vec2 mouse,
-                                    float handleScale, float axesRadians) {
+                                    float handleScale, float axesRadians, float handleRadians) {
     const float length = gizmoSize::axisLength * handleScale;
     const float tolerance = gizmoSize::hitTolerance * handleScale;
     // The mouse on the gizmo's own axes: x along its X arrow, y along its Y arrow (up on the
@@ -281,8 +286,15 @@ std::optional<GizmoHandle> hitGizmo(TransformTool tool, Vec2 originPixels, Vec2 
         }
         return std::nullopt;
     case TransformTool::Rotate: {
-        const float fromCentre = std::hypot(m.x, m.y);
-        if (std::fabs(fromCentre - gizmoSize::ringRadius * handleScale) <= tolerance) {
+        // The ring has no axes; the handle sits on it at `handleRadians` (DEC-84.7).
+        const float radius = gizmoSize::ringRadius * handleScale;
+        const Vec2 knob{radius * std::cos(handleRadians), radius * std::sin(handleRadians)};
+        if (std::hypot(offset.x - knob.x, offset.y - knob.y) <=
+            gizmoSize::knobRadius * handleScale + tolerance / 2.0F) {
+            return GizmoHandle::RotateHandle;
+        }
+        const float fromCentre = std::hypot(offset.x, offset.y);
+        if (std::fabs(fromCentre - radius) <= tolerance) {
             return GizmoHandle::RotateRing;
         }
         return std::nullopt;

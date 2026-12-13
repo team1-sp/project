@@ -58,6 +58,6 @@ Statuses: `Open` · `Answered` · `Obsolete`.
 - **To:** human:isik
 - **Asked by:** claude-code/opus-5.5/us-17.1 on 2026-12-13, for Elifnur Özçelik
 - **Status:** Open
-- **Context:** shortcuts match physical US key positions, so on Turkish Q Ctrl+\ and Ctrl+, need other keys (PRB-84.1). US-17.1 keeps the SRS binding.
-- **Options:** (A) keep physical keys, documented; (B) match typed characters; (C) change those shortcuts in the SRS. Probably US-14.6 (#344).
+- **Context:** shortcuts match physical US keys (PRB-84.1); Ctrl+, needs another key on Turkish Q.
+- **Options:** (A) keep physical keys, documented; (B) match typed characters; (C) change the keys in the SRS (done for Snap). US-14.6 (#344).
 - **Answer:** —

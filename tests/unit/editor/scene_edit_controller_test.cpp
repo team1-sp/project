@@ -287,6 +287,45 @@ TEST_F(SceneEditControllerTest, ARotateDragTurnsTheSelection) {
     EXPECT_NEAR(position(a).rotationRadians, std::numbers::pi_v<float> / 2.0F, 1e-3F);
 }
 
+// srs.fr.17.3, DEC-84.7: dragging the Rotate handle turns the selection, and the handle and the
+// shaded turn follow it.
+TEST_F(SceneEditControllerTest, DraggingTheRotateHandleTurnsTheSelection) {
+    const EntityId a = sprite("A", {0.0F, 0.0F});
+    world_.get<engine::PositionComponent>(*world_.find(a)).rotationRadians =
+        std::numbers::pi_v<float> / 2.0F;
+    watched_ = a;
+    selection_.selectEntities({a});
+    tools_.tool = TransformTool::Rotate;
+    const Vec2 o = pixelOf({0.0F, 0.0F});
+    const Vec2 knob{o.x, o.y - 70.0F}; // a quarter turn: above the centre
+
+    frame(knob, false);
+    ASSERT_TRUE(controller_.gizmo().has_value());
+    EXPECT_EQ(controller_.gizmo()->hovered, editor::GizmoHandle::RotateHandle);
+    EXPECT_NEAR(controller_.gizmo()->handleRadians, std::numbers::pi_v<float> / 2.0F, 1e-4F);
+    EXPECT_FALSE(controller_.gizmo()->turnRadians.has_value());
+
+    // Drag the knob an eighth of a turn counter-clockwise, to the upper left.
+    frame(knob, true);
+    const float eighth = std::numbers::pi_v<float> / 4.0F;
+    for (int i = 1; i <= 4; ++i) {
+        const float angle =
+            std::numbers::pi_v<float> / 2.0F + eighth * static_cast<float>(i) / 4.0F;
+        frame(Vec2{o.x + 70.0F * std::cos(angle), o.y - 70.0F * std::sin(angle)}, true);
+    }
+    ASSERT_TRUE(controller_.gizmo().has_value());
+    EXPECT_EQ(controller_.gizmo()->active, editor::GizmoHandle::RotateHandle);
+    ASSERT_TRUE(controller_.gizmo()->turnRadians.has_value());
+    EXPECT_NEAR(*controller_.gizmo()->turnRadians, eighth, 1e-3F);
+    EXPECT_NEAR(controller_.gizmo()->handleRadians, 3.0F * eighth, 1e-3F);
+
+    const float end = 3.0F * eighth;
+    frame(Vec2{o.x + 70.0F * std::cos(end), o.y - 70.0F * std::sin(end)}, false);
+    ASSERT_EQ(steps_.size(), 1U);
+    EXPECT_EQ(steps_[0].name, "Rotate A");
+    EXPECT_NEAR(position(a).rotationRadians, 3.0F * eighth, 1e-3F);
+}
+
 TEST_F(SceneEditControllerTest, AScaleDragChangesTheScale) {
     const EntityId a = sprite("A", {0.0F, 0.0F});
     selection_.selectEntities({a});

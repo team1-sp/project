@@ -1,5 +1,8 @@
 // Editor main window tests (US-14.1; srs.fr.14.2 to 14.6). They use the window-free menu model
 // and session, so they need neither raylib nor Dear ImGui.
+#include <functional>
+#include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -358,11 +361,42 @@ TEST(MainMenuTest, Toolbar_TogglesFlipTheOptionAndTheLabel) {
     EXPECT_EQ(actions.tools.axes, editor::GizmoAxes::Local);
     EXPECT_EQ(axes.shownLabel(), "Local");
 
-    EXPECT_EQ(editor::shortcutText(*snap.shortcut, Platform::Windows), "Ctrl+\\");
+    EXPECT_EQ(editor::shortcutText(*snap.shortcut, Platform::Windows), "Ctrl+G"); // DEC-84.6
     snap.run();
     EXPECT_TRUE(actions.tools.snap);
     snap.run();
     EXPECT_FALSE(actions.tools.snap);
+}
+
+// DEC-84.6: no two different commands share a shortcut, so Snap's Ctrl+G takes no other
+// command's keys. The Run menu and the toolbar share Play, Pause and Step, the same commands.
+TEST(MainMenuTest, Shortcuts_BelongToOneCommandEach) {
+    RecordingActions actions;
+    std::map<std::string, std::set<std::string>> labelsByShortcut;
+    std::function<void(const std::vector<MenuEntry>&)> collect = [&](const std::vector<MenuEntry>&
+                                                                         entries) {
+        for (const MenuEntry& entry : entries) {
+            if (entry.command.shortcut) {
+                labelsByShortcut[editor::shortcutText(*entry.command.shortcut, Platform::Windows)]
+                    .insert(entry.command.label);
+            }
+            collect(entry.submenu);
+        }
+    };
+    for (const Menu& menu : editor::buildMainMenu(actions)) {
+        collect(menu.entries);
+    }
+    for (const editor::Command& command : editor::buildToolbar(actions)) {
+        if (command.shortcut) {
+            labelsByShortcut[editor::shortcutText(*command.shortcut, Platform::Windows)].insert(
+                command.label);
+        }
+    }
+    ASSERT_EQ(labelsByShortcut.count("Ctrl+G"), 1U);
+    EXPECT_EQ(labelsByShortcut["Ctrl+G"], std::set<std::string>{"Snap"});
+    for (const auto& [shortcut, labels] : labelsByShortcut) {
+        EXPECT_EQ(labels.size(), 1U) << shortcut;
+    }
 }
 
 // srs.fr.14.6: Ctrl on Windows, Cmd in its place on macOS.

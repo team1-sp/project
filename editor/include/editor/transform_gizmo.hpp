@@ -31,7 +31,7 @@ enum class GizmoOrigin { Pivot, Center };
 enum class GizmoAxes { Global, Local };
 
 // The tool options the Scene view's gizmo follows (DEC-92.1). The toolbar and the Q, W, E, R, T,
-// Z, X and Ctrl+\ keys set them (US-17.1, srs.fr.17.1 to 17.8); the Editor starts with the Move
+// Z, X and Ctrl+G keys set them (US-17.1, srs.fr.17.1 to 17.8); the Editor starts with the Move
 // tool, Pivot, Global axes, grid snapping off and a grid step of 1 m, which US-19.3 makes
 // configurable (srs.fr.19.13).
 struct TransformToolState {
@@ -137,6 +137,7 @@ enum class GizmoHandle {
     MoveY,
     MoveFree,
     RotateRing,
+    RotateHandle,
     ScaleX,
     ScaleY,
     ScaleUniform,
@@ -153,16 +154,26 @@ inline constexpr float axisLength = 80.0F;     // arrows and scale handles from 
 inline constexpr float centreHalf = 7.0F;      // half the side of the centre square
 inline constexpr float endHalf = 6.0F;         // half the side of a scale handle
 inline constexpr float ringRadius = 70.0F;     // the Rotate ring
+inline constexpr float knobRadius = 7.0F;      // the Rotate handle's knob on the ring (DEC-84.7)
 inline constexpr float hitTolerance = 6.0F;    // how near a line or the ring counts as on it
 inline constexpr float minScaleFactor = 0.01F; // a drag never scales to 0 or mirrors
 } // namespace gizmoSize
 
+// srs.fr.17.3, DEC-84.7: the angle, counter-clockwise in radians, at which the Rotate tool's
+// handle sits on its ring when no drag is going: the world rotation of the last selected entity
+// that has a Position (the entity Pivot mode uses), whatever the Global/Local setting, so the
+// handle shows which way that entity faces. 0 when no selected entity has a Position.
+[[nodiscard]] float rotateHandleRadians(const engine::World& world,
+                                        const std::vector<engine::EntityId>& selection);
+
 // The handle of `tool`'s gizmo under `mouse`, both in canvas pixels (y down), with the gizmo at
 // `originPixels`, its axes turned by `axesRadians` (gizmoAxesRadians) and its sizes multiplied by
-// `handleScale`; centre squares and end handles come before the lines.
+// `handleScale`; centre squares and end handles come before the lines. The Rotate tool's handle
+// (a knob on the ring at `handleRadians`, rotateHandleRadians) comes before its ring.
 [[nodiscard]] std::optional<GizmoHandle> hitGizmo(TransformTool tool, engine::Vec2 originPixels,
                                                   engine::Vec2 mouse, float handleScale,
-                                                  float axesRadians = 0.0F);
+                                                  float axesRadians = 0.0F,
+                                                  float handleRadians = 0.0F);
 
 // srs.fr.17.5: the rectangle the Rect tool's corner handles sit on, in world meters: the displayed
 // sprite (scene_picking's spriteCorners) of one entity, centred on its position and turned with it.

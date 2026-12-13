@@ -209,9 +209,46 @@ TEST(TransformGizmo, RotateAndScaleHandles) {
               GizmoHandle::ScaleUniform);
 }
 
+// srs.fr.17.3, DEC-84.7: the Rotate handle is a knob on the ring at the entity's rotation; it
+// comes before the ring, and the rest of the ring still turns the selection.
+TEST(TransformGizmo, TheRotateHandleSitsOnTheRingAtTheGivenAngle) {
+    const Vec2 o{100.0F, 100.0F};
+    const float quarter = std::numbers::pi_v<float> / 2.0F;
+    // At 0 the knob is right of the centre.
+    EXPECT_EQ(editor::hitGizmo(TransformTool::Rotate, o, {170.0F, 100.0F}, 1.0F),
+              GizmoHandle::RotateHandle);
+    EXPECT_EQ(editor::hitGizmo(TransformTool::Rotate, o, {176.0F, 104.0F}, 1.0F),
+              GizmoHandle::RotateHandle);
+    // At a quarter turn counter-clockwise it is above (the canvas has y down).
+    EXPECT_EQ(editor::hitGizmo(TransformTool::Rotate, o, {100.0F, 30.0F}, 1.0F, 0.0F, quarter),
+              GizmoHandle::RotateHandle);
+    EXPECT_EQ(editor::hitGizmo(TransformTool::Rotate, o, {170.0F, 100.0F}, 1.0F, 0.0F, quarter),
+              GizmoHandle::RotateRing);
+    // The Local axes angle does not move it.
+    EXPECT_EQ(editor::hitGizmo(TransformTool::Rotate, o, {170.0F, 100.0F}, 1.0F, quarter, 0.0F),
+              GizmoHandle::RotateHandle);
+    // It grows with the handle scale.
+    EXPECT_EQ(editor::hitGizmo(TransformTool::Rotate, o, {240.0F, 113.0F}, 2.0F),
+              GizmoHandle::RotateHandle);
+    EXPECT_EQ(editor::hitGizmo(TransformTool::Rotate, o, {100.0F, 100.0F}, 1.0F), std::nullopt);
+}
+
+TEST_F(TransformGizmoTest, TheRotateHandleFollowsTheLastSelectedEntitysRotation) {
+    const EntityId p = at({0.0F, 0.0F});
+    world_.get<engine::PositionComponent>(*world_.find(p)).rotationRadians = 0.25F;
+    const EntityId child = at({1.0F, 0.0F});
+    world_.get<engine::PositionComponent>(*world_.find(child)).rotationRadians = 0.5F;
+    parent(child, p);
+    const EntityId other = at({3.0F, 0.0F});
+
+    EXPECT_NEAR(editor::rotateHandleRadians(world_, {other, child}), 0.75F, tolerance);
+    EXPECT_FLOAT_EQ(editor::rotateHandleRadians(world_, {child, other}), 0.0F);
+    EXPECT_FLOAT_EQ(editor::rotateHandleRadians(world_, {}), 0.0F);
+}
+
 TEST(TransformGizmo, HandlesGrowWithTheHandleScale) {
     const Vec2 o{100.0F, 100.0F};
-    EXPECT_EQ(editor::hitGizmo(TransformTool::Rotate, o, {240.0F, 100.0F}, 2.0F),
+    EXPECT_EQ(editor::hitGizmo(TransformTool::Rotate, o, {100.0F, 240.0F}, 2.0F),
               GizmoHandle::RotateRing);
     EXPECT_EQ(editor::hitGizmo(TransformTool::Rotate, o, {170.0F, 100.0F}, 2.0F), std::nullopt);
 }

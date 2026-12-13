@@ -414,8 +414,9 @@ std::vector<Command> buildToolbar(IEditorActions& actions) {
         toolCommand(actions, "Rect", plain(Key::T), TransformTool::Rect),     // srs.fr.17.5
         optionCommand(actions, "Pivot", plain(Key::Z), [&actions] { actions.toggleGizmoOrigin(); }),
         optionCommand(actions, "Global", plain(Key::X), [&actions] { actions.toggleGizmoAxes(); }),
-        optionCommand(actions, "Snap", ctrl(Key::Backslash),
-                      [&actions] { actions.toggleGridSnap(); }),
+        // srs.fr.17.8, reworded in changes/84.md (DEC-84.6): Ctrl+G, a letter key that sits in the
+        // same place on US and Turkish Q keyboards, unlike Ctrl+\ (PRB-84.1).
+        optionCommand(actions, "Snap", ctrl(Key::G), [&actions] { actions.toggleGridSnap(); }),
         playCommand(actions),
         pauseCommand(actions),
         stepCommand(actions),
