@@ -2439,3 +2439,28 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `docs/requirements/stories.md`, `docs/requirements/dependencies.md`, this entry, the index.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-214.1, DEC-214.2.
+
+### DEC-92.1 — US-19.2: the gizmo reads a tool state that US-17.1 sets; hidden and locked are a pickable check that US-18.3 fills
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-19.2 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-19.2 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-19.2
+- **Human's words:** approved the implementation plan for #92 "and all four recommended technical decisions"; "Do not implement functionality belonging to #84 or #359."
+- **Context:** srs.fr.19.7 shows "the gizmo of the active tool" and srs.fr.19.10 to 19.12 need Pivot/Center and grid snapping, but choosing the tool, Pivot/Center, Local/Global and the snap toggle are srs.fr.17.1 to 17.8 (US-17.1, #84, which waits for this story). srs.fr.19.7 and 19.9 leave out entities hidden with the eye toggle or locked with the lock icon, which come with US-18.3 (#359, open).
+- **Options considered:** (A) build the toolbar tools and the row icons here; (B) the Scene view reads a `TransformToolState` and a pickable check that nothing changes until those stories do.
+- **Decision:** B, like DEC-91.1. `editor::TransformToolState` holds tool, origin, axes, snap and grid step with the defaults Move, Pivot, Global, off and 1 m; `MainWindowView` owns one, and US-17.1 changes it from the toolbar and keys. This story draws and drags the Move, Rotate and Scale gizmos on the world axes, with Pivot and Center and snapping; the Rect tool (srs.fr.17.5) and Local axes (srs.fr.17.7) are US-17.1's. `editor::PickableFilter` leaves out hidden and locked entities in picking and the box; the Editor passes "every entity" until US-18.3 gives it the icons' state.
+- **Consequences:** by hand, only the Move gizmo with Pivot and snapping off can be tried until US-17.1; Rotate, Scale, Center and snapping are covered by `TransformGizmo*` and `SceneEditControllerTest*` tests. srs.fr.19.7 to 19.9's hidden/locked part is covered by tests with a filter and cannot be tried by hand until US-18.3. US-17.1 also passes the Hand tool to `SceneViewInput::handTool` (DEC-91.1).
+- **Docs updated:** this entry, the index, the handoff; comments in `editor/transform_gizmo.hpp`, `editor/scene_picking.hpp` and `main_window_view.cpp`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-91.1, DEC-92.2.
+
+### DEC-92.2 — US-19.2: how picking, the selection box and gizmo drags work
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-19.2 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-19.2 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-19.2
+- **Human's words:** approved the implementation plan for #92 and its recommended decisions: snapping in world positions, and no selection or gizmo drags in Play mode.
+- **Context:** srs.fr.19.7 to 19.12 leave open what a press on a gizmo over a sprite does, when a press becomes a box, how one drag becomes one undo step with UndoHistory's before/after snapshots (DEC-82.1), what happens when a parent and its child are both selected, which positions snapping rounds, and whether the Scene view edits during Play mode.
+- **Decision:** 1. A left press tries the active gizmo's handles first, then the sprite drawn last under the mouse (the sprite draw list's order, so exactly what the renderer draws last), then the empty area; Alt, the Hand tool and a running pan leave it to US-19.1's pan. 2. A press on a sprite selects its entity alone; a press on the empty area becomes a selection box once the mouse moves past ImGui's drag threshold, otherwise it is a click that keeps the selection; on release the box replaces the selection with what it covers (possibly nothing), in Hierarchy order. A sprite's displayed rectangle is its image size at 32 px per meter times the absolute world scale, rotated (the renderer's loaded image size, `SpriteRenderer::imagePixels`; the 1 m placeholder while unknown). Disabled entities are not shown and are not boxed. 3. A drag writes Position live (so the Inspector shows it); on release the start values are put back and the end values applied inside one `UndoHistory::perform`, named like the Inspector's steps ("Move Player", "Rotate 3 Entities"); a drag that ends where it started records nothing. 4. A selected entity whose ancestor is also selected is not changed itself; it follows its ancestor. 5. Snapping rounds the moved axes of world positions to the grid step. 6. Scale handles multiply the entity's own scale and never go below ×0.01. 7. In Play mode the Scene view neither selects nor drags, like Undo and Redo; a drag running when Play starts is put back.
+- **Consequences:** `editor::scene_picking`, `editor::transform_gizmo` and `editor::SceneEditController` are window-free and tested headless; `MainWindowView` only passes input and draws the box and the gizmo with ImDrawList. `UndoHistory` is unchanged.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-82.1, DEC-91.2, DEC-92.1.

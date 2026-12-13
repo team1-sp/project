@@ -1,9 +1,11 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include "engine/core/frame_renderer.hpp"
 #include "engine/core/vec2.hpp"
+#include "engine/ecs/asset_id.hpp"
 #include "engine/rendering/camera_view.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 
@@ -60,6 +62,11 @@ public:
     // and without looking for the active camera: a view with its own camera, such as the Editor's
     // Scene view (US-19.1), clears and adds its helpers itself. Returns the sprites drawn.
     int drawSprites(Vec2 targetPixels, const rendering::ViewTransform& view);
+
+    // The size in pixels of `sprite`'s image once it has been loaded for drawing; nothing before
+    // that, or when it cannot be loaded and is drawn as the 1 m placeholder. Picking in the
+    // Editor's Scene view uses it (US-19.2).
+    [[nodiscard]] std::optional<Vec2> imagePixels(AssetId sprite) const;
 
 private:
     struct Textures; // raylib types stay in the .cpp file
