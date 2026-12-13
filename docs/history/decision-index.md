@@ -164,6 +164,16 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-200.7 | Sample projects in private repo team1-sp/samples (builds on its Releases); no samples/ here, CI uses a test copy | Accepted | 2026-12-10 |
 | DEC-55.1 | Collision events carry collider pairs as a bit set; gameplay raycasts through read-only `PhysicsQueries` | Accepted | 2026-12-13 |
 | DEC-56.1 | Gameplay pushes bodies through `PhysicsCommands` (applyForce, applyImpulse), applied by PhysicsSyncIn | Accepted | 2026-12-13 |
+| DEC-92.1 | US-19.2: gizmo reads a tool state US-17.1 sets; hidden/locked via a pickable check US-18.3 fills | Accepted | 2026-12-13 |
+| DEC-92.2 | US-19.2: gizmo, sprite, then box; one undo step per drag; descendants follow; world snap; no Play edits | Accepted | 2026-12-13 |
+| DEC-84.1 | US-17.1: Rect resizes the last selected entity's sprite | Accepted | 2026-12-13 |
+| DEC-84.2 | US-17.1: Rect keeps the opposite corner, never mirrors, no snap | Accepted | 2026-12-13 |
+| DEC-84.3 | US-17.1: Local axes are the last selected entity's rotation | Accepted | 2026-12-13 |
+| DEC-84.4 | US-17.1: Local snap rounds the distance along the axis | Accepted | 2026-12-13 |
+| DEC-84.5 | US-17.1: tools need a scene; plain tool keys go to a capturing game | Accepted | 2026-12-13 |
+| DEC-84.6 | US-17.1: Grid snap is Ctrl+G | Accepted | 2026-12-13 |
+| DEC-84.7 | US-17.1: Rotate ring has a knob handle | Accepted | 2026-12-13 |
+| DEC-84.8 | US-17.1: Preferences is Ctrl+Shift+E | Accepted | 2026-12-13 |
 
 ## Archived
 

@@ -37,6 +37,11 @@ public:
     // the screen rectangle from (x0, y0) to (x1, y1). Nothing is drawn before the first render().
     void drawImage(float x0, float y0, float x1, float y1) const;
 
+    // The size in pixels of `sprite`'s image as drawn, for picking (SpriteRenderer::imagePixels).
+    [[nodiscard]] std::optional<Vec2> imagePixels(AssetId sprite) const {
+        return sprites_.imagePixels(sprite);
+    }
+
     void releaseGraphics();
 
 private:

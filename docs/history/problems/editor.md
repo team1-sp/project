@@ -24,3 +24,20 @@
 - **Occurrences:** US-33.2 tests
 
 ---
+
+### PRB-84.1 — Ctrl+\ (Grid snap) does nothing on a Turkish Q keyboard
+- **Date:** 2026-12-13
+- **Reported by:** Elifnur Özçelik (manual test of US-17.1), recorded by claude-code/opus-5.5/us-17.1
+- **Area:** Input
+- **Status:** Solved (DEC-84.6)
+- **Symptom:** in the Editor on Windows with a Turkish Q layout, typing the snap shortcut as the layout writes it, Ctrl with AltGr + `*` (the key right of 0, which types `\`), does not toggle the toolbar's Snap (srs.fr.17.8). The Snap button and the other tool keys (Q, W, E, R, T, Z, X) work.
+- **Context:** branch `feat/us-17.1-transform-tools`, Windows 11, Turkish Q layout, Editor built with the `windows-debug` preset.
+- **Root cause:** shortcuts are matched on physical keys, not on the characters a layout types. `MainWindowView` asks Dear ImGui for `ImGuiMod_Ctrl | ImGuiKey_Backslash`; rlImGui maps raylib's `KEY_BACKSLASH` to `ImGuiKey_Backslash`; GLFW on Windows names keys by scancode (`win32_init.c`: scancode `0x2B` is `GLFW_KEY_BACKSLASH`), the key that types `\` on a US layout. On Turkish Q that key types `,` and `;`, and `\` is AltGr + `*`; Windows sends AltGr as Ctrl+Alt, so the Editor sees Ctrl+Alt+Minus. Letters such as Q, W and E sit at the same place on both layouts, so they work. Ctrl+, (Preferences, srs.fr.16.18) is matched the same way: on Turkish Q it is Ctrl + the `ö` key.
+- **Solution:** at first none in the code (workaround: on Turkish Q press Ctrl + the key left of Enter, labelled `,` `;`, the physical US backslash key, or click Snap). In the stack #460 review Işık Dönger asked for a new shortcut: Grid snap is now Ctrl+G, a letter key at the same place on US and Turkish Q (DEC-84.6, `requirements/changes/84.md` rewords srs.fr.17.8). Ctrl+, (Preferences) had the same problem (Ctrl + the `ö` key on Turkish Q) and is now Ctrl+Shift+E (DEC-84.8, srs.fr.16.18 reworded).
+- **How verified:** by hand on 2026-12-13: Ctrl + the key left of Enter toggles Snap on and off on Turkish Q. Ctrl+G: `MainMenuTest.Toolbar_TogglesFlipTheOptionAndTheLabel` and `MainMenuTest.Shortcuts_BelongToOneCommandEach` (no other command takes Ctrl+G); by hand on Turkish Q still to do.
+- **Prevention:** Q-84.1 asks how shortcuts should treat non-US layouts, for all character-key shortcuts at once (keyboard shortcuts are US-14.6, #344).
+- **Keywords:** Ctrl+\, Ctrl+Backslash, ImGuiKey_Backslash, KEY_BACKSLASH, GLFW_KEY_BACKSLASH, keyboard layout, Turkish Q, AltGr, scancode, Grid snap, Ctrl+,
+- **Related:** #84, #344, srs.fr.17.8, srs.fr.16.18, srs.fr.14.6, DEC-84.5, Q-84.1
+- **Occurrences:**
+
+---

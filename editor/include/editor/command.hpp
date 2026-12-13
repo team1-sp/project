@@ -19,9 +19,9 @@ enum class Platform {
 // The keys that Editor shortcuts use with or without modifiers.
 enum class Key {
     // clang-format off
-    A, B, C, D, E, F, H, N, O, P, Q, R, S, T, V, W, X, Y, Z,
+    A, B, C, D, E, F, G, H, N, O, P, Q, R, S, T, V, W, X, Y, Z,
     Digit1, Digit2, Digit3, Digit4, Digit5, Digit6,
-    F2, F4, Delete, Escape, Comma, Backslash,
+    F2, F4, Delete, Escape,
     // clang-format on
 };
 
