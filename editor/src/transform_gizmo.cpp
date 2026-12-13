@@ -6,6 +6,8 @@
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/rendering/scene_order.hpp"
+#include "engine/rendering/sprite_draw_list.hpp"
+#include "engine/rendering/sprite_view.hpp"
 
 namespace editor {
 
@@ -62,7 +64,52 @@ bool inSquare(Vec2 p, Vec2 centre, float half) {
     return std::fabs(p.x - centre.x) <= half && std::fabs(p.y - centre.y) <= half;
 }
 
+// The Rect handles in rectCorners() order.
+constexpr std::array<GizmoHandle, 4> rectHandles{
+    GizmoHandle::RectLowerLeft, GizmoHandle::RectLowerRight, GizmoHandle::RectUpperRight,
+    GizmoHandle::RectUpperLeft};
+
+// The signs of a Rect corner on the sprite's own axes.
+Vec2 cornerSigns(GizmoHandle corner) {
+    switch (corner) {
+    case GizmoHandle::RectLowerRight:
+        return Vec2{1.0F, -1.0F};
+    case GizmoHandle::RectUpperRight:
+        return Vec2{1.0F, 1.0F};
+    case GizmoHandle::RectUpperLeft:
+        return Vec2{-1.0F, 1.0F};
+    default:
+        return Vec2{-1.0F, -1.0F};
+    }
+}
+
+// The new length of one side of a Rect: `reach` along the side's outward sign, at least
+// minScaleFactor of the start length.
+float rectSide(float reach, float startLength) {
+    return std::max(reach, startLength * gizmoSize::minScaleFactor);
+}
+
+float sizeRatio(float now, float start) {
+    return start > 0.0F ? now / start : 1.0F;
+}
+
 } // namespace
+
+GizmoOrigin toggled(GizmoOrigin origin) {
+    return origin == GizmoOrigin::Pivot ? GizmoOrigin::Center : GizmoOrigin::Pivot;
+}
+
+GizmoAxes toggled(GizmoAxes axes) {
+    return axes == GizmoAxes::Global ? GizmoAxes::Local : GizmoAxes::Global;
+}
+
+const char* labelOf(GizmoOrigin origin) {
+    return origin == GizmoOrigin::Pivot ? "Pivot" : "Center";
+}
+
+const char* labelOf(GizmoAxes axes) {
+    return axes == GizmoAxes::Global ? "Global" : "Local";
+}
 
 bool hasGizmo(TransformTool tool) {
     return tool == TransformTool::Move || tool == TransformTool::Rotate ||
@@ -112,6 +159,20 @@ std::optional<Vec2> gizmoOriginOf(const engine::World& world,
     return Vec2{(lo.x + hi.x) / 2.0F, (lo.y + hi.y) / 2.0F};
 }
 
+float gizmoAxesRadians(const engine::World& world, const std::vector<engine::EntityId>& selection,
+                       GizmoAxes axes) {
+    if (axes == GizmoAxes::Global) {
+        return 0.0F;
+    }
+    for (auto it = selection.rbegin(); it != selection.rend(); ++it) {
+        const std::optional<engine::Entity> e = world.find(*it);
+        if (e && world.has<engine::PositionComponent>(*e)) {
+            return engine::rendering::worldTransformOf(world, *e).rotationRadians;
+        }
+    }
+    return 0.0F;
+}
+
 std::vector<GizmoPose> moveTargets(const std::vector<GizmoTarget>& targets, Vec2 offset,
                                    MoveAxes axes, bool snap, float gridStep) {
     std::vector<GizmoPose> result;
@@ -135,6 +196,20 @@ std::vector<GizmoPose> moveTargets(const std::vector<GizmoTarget>& targets, Vec2
     return result;
 }
 
+std::vector<GizmoPose> moveAlongAxis(const std::vector<GizmoTarget>& targets, Vec2 axis,
+                                     float distance, bool snap, float gridStep) {
+    const float along = snap ? snapped(distance, gridStep) : distance;
+    std::vector<GizmoPose> result;
+    result.reserve(targets.size());
+    for (const GizmoTarget& target : targets) {
+        GizmoPose moved = startPose(target);
+        moved.worldPosition.x += axis.x * along;
+        moved.worldPosition.y += axis.y * along;
+        result.push_back(moved);
+    }
+    return result;
+}
+
 std::vector<GizmoPose> rotateTargets(const std::vector<GizmoTarget>& targets, Vec2 origin,
                                      float radians, GizmoOrigin mode) {
     std::vector<GizmoPose> result;
@@ -153,7 +228,7 @@ std::vector<GizmoPose> rotateTargets(const std::vector<GizmoTarget>& targets, Ve
 }
 
 std::vector<GizmoPose> scaleTargets(const std::vector<GizmoTarget>& targets, Vec2 origin,
-                                    Vec2 factor, GizmoOrigin mode) {
+                                    Vec2 factor, GizmoOrigin mode, float axesRadians) {
     std::vector<GizmoPose> result;
     result.reserve(targets.size());
     for (const GizmoTarget& target : targets) {
@@ -161,8 +236,11 @@ std::vector<GizmoPose> scaleTargets(const std::vector<GizmoTarget>& targets, Vec
         // The entity's own scale (srs.fr.19.10).
         scaled.localScale = Vec2{target.local.scaleX * factor.x, target.local.scaleY * factor.y};
         if (mode == GizmoOrigin::Center) {
-            scaled.worldPosition = Vec2{origin.x + (target.world.position.x - origin.x) * factor.x,
-                                        origin.y + (target.world.position.y - origin.y) * factor.y};
+            // The arm from the origin, scaled along the gizmo's axes.
+            const Vec2 arm = engine::rotate(-axesRadians, Vec2{target.world.position.x - origin.x,
+                                                               target.world.position.y - origin.y});
+            const Vec2 out = engine::rotate(axesRadians, Vec2{arm.x * factor.x, arm.y * factor.y});
+            scaled.worldPosition = Vec2{origin.x + out.x, origin.y + out.y};
         }
         result.push_back(scaled);
     }
@@ -180,46 +258,117 @@ engine::PositionComponent localPositionFor(const GizmoTarget& target, const Gizm
 }
 
 std::optional<GizmoHandle> hitGizmo(TransformTool tool, Vec2 originPixels, Vec2 mouse,
-                                    float handleScale) {
+                                    float handleScale, float axesRadians) {
     const float length = gizmoSize::axisLength * handleScale;
     const float tolerance = gizmoSize::hitTolerance * handleScale;
-    const Vec2 xEnd{originPixels.x + length, originPixels.y};
-    const Vec2 yEnd{originPixels.x, originPixels.y - length}; // y down on the canvas
+    // The mouse on the gizmo's own axes: x along its X arrow, y along its Y arrow (up on the
+    // screen), from the origin. The canvas has y down.
+    const Vec2 offset{mouse.x - originPixels.x, -(mouse.y - originPixels.y)};
+    const Vec2 m = engine::rotate(-axesRadians, offset);
+    const Vec2 o{0.0F, 0.0F};
+    const Vec2 xEnd{length, 0.0F};
+    const Vec2 yEnd{0.0F, length};
     switch (tool) {
     case TransformTool::Move:
-        if (inSquare(mouse, originPixels, gizmoSize::centreHalf * handleScale)) {
+        if (inSquare(m, o, gizmoSize::centreHalf * handleScale)) {
             return GizmoHandle::MoveFree;
         }
-        if (distanceToSegment(mouse, originPixels, xEnd) <= tolerance) {
+        if (distanceToSegment(m, o, xEnd) <= tolerance) {
             return GizmoHandle::MoveX;
         }
-        if (distanceToSegment(mouse, originPixels, yEnd) <= tolerance) {
+        if (distanceToSegment(m, o, yEnd) <= tolerance) {
             return GizmoHandle::MoveY;
         }
         return std::nullopt;
     case TransformTool::Rotate: {
-        const float fromCentre = std::hypot(mouse.x - originPixels.x, mouse.y - originPixels.y);
+        const float fromCentre = std::hypot(m.x, m.y);
         if (std::fabs(fromCentre - gizmoSize::ringRadius * handleScale) <= tolerance) {
             return GizmoHandle::RotateRing;
         }
         return std::nullopt;
     }
     case TransformTool::Scale:
-        if (inSquare(mouse, originPixels, gizmoSize::centreHalf * handleScale)) {
+        if (inSquare(m, o, gizmoSize::centreHalf * handleScale)) {
             return GizmoHandle::ScaleUniform;
         }
-        if (inSquare(mouse, xEnd, gizmoSize::endHalf * handleScale + tolerance / 2.0F) ||
-            distanceToSegment(mouse, originPixels, xEnd) <= tolerance) {
+        if (inSquare(m, xEnd, gizmoSize::endHalf * handleScale + tolerance / 2.0F) ||
+            distanceToSegment(m, o, xEnd) <= tolerance) {
             return GizmoHandle::ScaleX;
         }
-        if (inSquare(mouse, yEnd, gizmoSize::endHalf * handleScale + tolerance / 2.0F) ||
-            distanceToSegment(mouse, originPixels, yEnd) <= tolerance) {
+        if (inSquare(m, yEnd, gizmoSize::endHalf * handleScale + tolerance / 2.0F) ||
+            distanceToSegment(m, o, yEnd) <= tolerance) {
             return GizmoHandle::ScaleY;
         }
         return std::nullopt;
     case TransformTool::Hand:
     case TransformTool::Rect:
         return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+std::optional<RectFrame> rectFrameOf(const engine::World& world,
+                                     const engine::rendering::SceneOrder& sceneOrder,
+                                     const std::vector<engine::EntityId>& selection,
+                                     const ImageSizeLookup& imageSize) {
+    if (selection.empty()) {
+        return std::nullopt;
+    }
+    const engine::EntityId last = selection.back();
+    for (const engine::rendering::SpriteDraw& draw :
+         engine::rendering::buildSpriteDrawList(world, sceneOrder)) {
+        if (draw.entity != last) {
+            continue;
+        }
+        // Half of spriteCorners()' sides, without its rotation.
+        const Vec2 pixels = displayedImagePixels(draw, imageSize);
+        const float perMeter = 2.0F * engine::rendering::pixelsPerMeter;
+        return RectFrame{last, draw.transform.position, draw.transform.rotationRadians,
+                         Vec2{pixels.x * std::fabs(draw.transform.scale.x) / perMeter,
+                              pixels.y * std::fabs(draw.transform.scale.y) / perMeter}};
+    }
+    return std::nullopt;
+}
+
+std::array<Vec2, 4> rectCorners(const RectFrame& frame) {
+    std::array<Vec2, 4> corners{};
+    for (std::size_t i = 0; i < rectHandles.size(); ++i) {
+        const Vec2 sign = cornerSigns(rectHandles[i]);
+        const Vec2 arm = engine::rotate(frame.rotationRadians,
+                                        Vec2{sign.x * frame.halfSize.x, sign.y * frame.halfSize.y});
+        corners[i] = Vec2{frame.centre.x + arm.x, frame.centre.y + arm.y};
+    }
+    return corners;
+}
+
+GizmoPose rectResize(const GizmoTarget& target, const RectFrame& frame, GizmoHandle corner,
+                     Vec2 pointer) {
+    const Vec2 sign = cornerSigns(corner);
+    const Vec2 size{2.0F * frame.halfSize.x, 2.0F * frame.halfSize.y};
+    // The opposite corner stays put; the pointer is measured from it on the sprite's own axes.
+    const Vec2 toOpposite = engine::rotate(
+        frame.rotationRadians, Vec2{-sign.x * frame.halfSize.x, -sign.y * frame.halfSize.y});
+    const Vec2 opposite{frame.centre.x + toOpposite.x, frame.centre.y + toOpposite.y};
+    const Vec2 reach = engine::rotate(-frame.rotationRadians,
+                                      Vec2{pointer.x - opposite.x, pointer.y - opposite.y});
+    const Vec2 newSize{rectSide(reach.x * sign.x, size.x), rectSide(reach.y * sign.y, size.y)};
+    const Vec2 toCentre = engine::rotate(
+        frame.rotationRadians, Vec2{sign.x * newSize.x / 2.0F, sign.y * newSize.y / 2.0F});
+
+    GizmoPose pose = startPose(target);
+    pose.worldPosition = Vec2{opposite.x + toCentre.x, opposite.y + toCentre.y};
+    pose.localScale = Vec2{target.local.scaleX * sizeRatio(newSize.x, size.x),
+                           target.local.scaleY * sizeRatio(newSize.y, size.y)};
+    return pose;
+}
+
+std::optional<GizmoHandle> hitRectCorner(const std::array<Vec2, 4>& cornersPixels, Vec2 mouse,
+                                         float handleScale) {
+    const float half = (gizmoSize::endHalf + gizmoSize::hitTolerance / 2.0F) * handleScale;
+    for (std::size_t i = 0; i < rectHandles.size(); ++i) {
+        if (inSquare(mouse, cornersPixels[i], half)) {
+            return rectHandles[i];
+        }
     }
     return std::nullopt;
 }

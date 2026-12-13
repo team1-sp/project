@@ -348,6 +348,21 @@ Command toolbarCommand(const char* label, std::optional<Shortcut> shortcut = std
     return command;
 }
 
+// A toolbar option of US-17.1: enabled with a loaded scene (DEC-84.5).
+Command optionCommand(IEditorActions& actions, const char* label, Shortcut shortcut,
+                      std::function<void()> run) {
+    Command command = toolbarCommand(label, shortcut);
+    command.enabled = [&actions] { return actions.canUseTransformTools(); };
+    command.run = std::move(run);
+    return command;
+}
+
+Command toolCommand(IEditorActions& actions, const char* label, Shortcut shortcut,
+                    TransformTool tool) {
+    return optionCommand(actions, label, shortcut,
+                         [&actions, tool] { actions.chooseTransformTool(tool); });
+}
+
 } // namespace
 
 const char* panelName(Panel panel) {
@@ -392,18 +407,26 @@ std::vector<Menu> buildMainMenu(IEditorActions& actions) {
 
 std::vector<Command> buildToolbar(IEditorActions& actions) {
     std::vector<Command> commands = {
-        toolbarCommand("Hand", plain(Key::Q)),
-        toolbarCommand("Move", plain(Key::W)),
-        toolbarCommand("Rotate", plain(Key::E)),
-        toolbarCommand("Scale", plain(Key::R)),
-        toolbarCommand("Rect", plain(Key::T)),
-        toolbarCommand("Pivot", plain(Key::Z)),
-        toolbarCommand("Global", plain(Key::X)),
-        toolbarCommand("Snap", ctrl(Key::Backslash)),
+        toolCommand(actions, "Hand", plain(Key::Q), TransformTool::Hand),     // srs.fr.17.1
+        toolCommand(actions, "Move", plain(Key::W), TransformTool::Move),     // srs.fr.17.2
+        toolCommand(actions, "Rotate", plain(Key::E), TransformTool::Rotate), // srs.fr.17.3
+        toolCommand(actions, "Scale", plain(Key::R), TransformTool::Scale),   // srs.fr.17.4
+        toolCommand(actions, "Rect", plain(Key::T), TransformTool::Rect),     // srs.fr.17.5
+        optionCommand(actions, "Pivot", plain(Key::Z), [&actions] { actions.toggleGizmoOrigin(); }),
+        optionCommand(actions, "Global", plain(Key::X), [&actions] { actions.toggleGizmoAxes(); }),
+        optionCommand(actions, "Snap", ctrl(Key::Backslash),
+                      [&actions] { actions.toggleGridSnap(); }),
         playCommand(actions),
         pauseCommand(actions),
         stepCommand(actions),
         toolbarCommand("AI Assistant", ctrlShift(Key::A)),
+    };
+    // srs.fr.17.6, 17.7: the toggles name the current option.
+    commands[5].labelSource = [&actions] {
+        return std::string(labelOf(actions.transformTools().origin));
+    };
+    commands[6].labelSource = [&actions] {
+        return std::string(labelOf(actions.transformTools().axes));
     };
     commands.back().enabled = always;
     commands.back().run = [&actions] { actions.toggleAssistant(); };

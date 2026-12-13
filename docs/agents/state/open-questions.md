@@ -1,6 +1,6 @@
 ---
-last_updated: 2026-11-24
-updated_by: claude-code/opus-5.5/6r0a
+last_updated: 2026-12-13
+updated_by: claude-code/opus-5.5/us-17.1
 ---
 
 # Open Questions
@@ -53,3 +53,11 @@ Statuses: `Open` · `Answered` · `Obsolete`.
 - **Context:** R-3/R-4 keep Box2D in `engine/physics-box2d/` and raylib in `engine/rendering-raylib/`. The PB-008 spike in `sandbox/` links both directly, kept in separate files (DEC-037, `Proposed`).
 - **Options:** (A) accept the exception for this spike only; (B) move the spike's Box2D code into `engine/physics-box2d/` and its drawing into `engine/rendering-raylib/`.
 - **Answer:**
+
+### Q-84.1 — How should Editor shortcuts behave on non-US keyboard layouts?
+- **To:** human:isik
+- **Asked by:** claude-code/opus-5.5/us-17.1 on 2026-12-13, for Elifnur Özçelik
+- **Status:** Open
+- **Context:** shortcuts match physical US key positions, so on Turkish Q Ctrl+\ and Ctrl+, need other keys (PRB-84.1). US-17.1 keeps the SRS binding.
+- **Options:** (A) keep physical keys, documented; (B) match typed characters; (C) change those shortcuts in the SRS. Probably US-14.6 (#344).
+- **Answer:** —

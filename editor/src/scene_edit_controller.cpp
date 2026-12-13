@@ -42,9 +42,10 @@ std::string_view actionOf(TransformTool tool) {
         return "Rotate";
     case TransformTool::Scale:
         return "Scale";
+    case TransformTool::Rect:
+        return "Resize"; // DEC-84.2
     case TransformTool::Hand:
     case TransformTool::Move:
-    case TransformTool::Rect:
         break;
     }
     return "Move";
@@ -63,6 +64,25 @@ void writePoses(engine::World& world, const std::vector<GizmoTarget>& targets,
 bool samePosition(const engine::PositionComponent& a, const engine::PositionComponent& b) {
     return a.xMeters == b.xMeters && a.yMeters == b.yMeters &&
            a.rotationRadians == b.rotationRadians && a.scaleX == b.scaleX && a.scaleY == b.scaleY;
+}
+
+// The Rect frame's corners on the canvas, in rectCorners() order.
+std::array<Vec2, 4> cornerPixels(const RectFrame& frame, Vec2 canvasPixels,
+                                 const engine::rendering::ViewTransform& view) {
+    std::array<Vec2, 4> pixels = rectCorners(frame);
+    for (Vec2& corner : pixels) {
+        corner = engine::rendering::worldToScreen(corner, canvasPixels, view);
+    }
+    return pixels;
+}
+
+// A canvas direction (y down) for a gizmo axis at `radians` counter-clockwise from world x.
+Vec2 screenAxis(float radians) {
+    return Vec2{std::cos(radians), -std::sin(radians)};
+}
+
+float dot(Vec2 a, Vec2 b) {
+    return a.x * b.x + a.y * b.y;
 }
 
 void restoreStarts(engine::World& world, const std::vector<GizmoTarget>& targets) {
@@ -114,7 +134,8 @@ void SceneEditController::update(const SceneEditInput& input,
             state_ = Idle{};
         }
     } else if (pressed && input.hovered) {
-        if (input.panGesture) {
+        // srs.fr.17.1: with the Hand tool a left drag pans, so it neither selects nor drags.
+        if (input.panGesture || context.tools.tool == TransformTool::Hand) {
             state_ = Held{};
         } else {
             this->press(input, view, context);
@@ -127,32 +148,9 @@ void SceneEditController::update(const SceneEditInput& input,
 void SceneEditController::press(const SceneEditInput& input,
                                 const engine::rendering::ViewTransform& view,
                                 SceneEditContext& context) {
-    const TransformToolState& tools = context.tools;
-    const std::vector<engine::EntityId>& selected = context.selection.selectedEntities();
-
     // The gizmo lies over the sprites, so its handles come first.
-    if (hasGizmo(tools.tool)) {
-        if (const std::optional<Vec2> origin =
-                gizmoOriginOf(context.world, selected, tools.origin)) {
-            const Vec2 originPixels =
-                engine::rendering::worldToScreen(*origin, input.canvasPixels, view);
-            const std::optional<GizmoHandle> handle =
-                hitGizmo(tools.tool, originPixels, input.mousePixels, input.handleScale);
-            std::vector<GizmoTarget> targets = gizmoTargets(context.world, selected);
-            if (handle && !targets.empty()) {
-                Drag drag;
-                drag.handle = *handle;
-                drag.tool = tools.tool;
-                drag.mode = tools.origin;
-                drag.startMouse = input.mousePixels;
-                drag.originWorld = *origin;
-                drag.originPixels = originPixels;
-                drag.targets = std::move(targets);
-                drag.lastAngle = angleOf(originPixels, input.mousePixels);
-                state_ = std::move(drag);
-                return;
-            }
-        }
+    if (pressGizmo(input, view, context) || pressRect(input, view, context)) {
+        return;
     }
 
     // srs.fr.19.7, 19.8: the sprite drawn last under the mouse, leaving out hidden and locked.
@@ -167,6 +165,71 @@ void SceneEditController::press(const SceneEditInput& input,
         return;
     }
     state_ = Pressed{input.mousePixels};
+}
+
+bool SceneEditController::pressGizmo(const SceneEditInput& input,
+                                     const engine::rendering::ViewTransform& view,
+                                     SceneEditContext& context) {
+    const TransformToolState& tools = context.tools;
+    if (!hasGizmo(tools.tool)) {
+        return false;
+    }
+    const std::vector<engine::EntityId>& selected = context.selection.selectedEntities();
+    const std::optional<Vec2> origin = gizmoOriginOf(context.world, selected, tools.origin);
+    if (!origin) {
+        return false;
+    }
+    const Vec2 originPixels = engine::rendering::worldToScreen(*origin, input.canvasPixels, view);
+    const float axes = gizmoAxesRadians(context.world, selected, tools.axes);
+    const std::optional<GizmoHandle> handle =
+        hitGizmo(tools.tool, originPixels, input.mousePixels, input.handleScale, axes);
+    std::vector<GizmoTarget> targets = gizmoTargets(context.world, selected);
+    if (!handle || targets.empty()) {
+        return false;
+    }
+    Drag drag;
+    drag.handle = *handle;
+    drag.tool = tools.tool;
+    drag.mode = tools.origin;
+    drag.startMouse = input.mousePixels;
+    drag.originWorld = *origin;
+    drag.originPixels = originPixels;
+    drag.axes = tools.axes;
+    drag.axesRadians = axes;
+    drag.targets = std::move(targets);
+    drag.lastAngle = angleOf(originPixels, input.mousePixels);
+    state_ = std::move(drag);
+    return true;
+}
+
+bool SceneEditController::pressRect(const SceneEditInput& input,
+                                    const engine::rendering::ViewTransform& view,
+                                    SceneEditContext& context) {
+    if (context.tools.tool != TransformTool::Rect) {
+        return false;
+    }
+    // srs.fr.17.5: the corner handles of the last selected entity's sprite (DEC-84.1).
+    const std::optional<RectFrame> frame = rectFrameOf(
+        context.world, context.sceneOrder, context.selection.selectedEntities(), context.imageSize);
+    if (!frame) {
+        return false;
+    }
+    const std::optional<GizmoHandle> corner = hitRectCorner(
+        cornerPixels(*frame, input.canvasPixels, view), input.mousePixels, input.handleScale);
+    std::vector<GizmoTarget> targets = gizmoTargets(context.world, {frame->id});
+    if (!corner || targets.empty()) {
+        return false;
+    }
+    Drag drag;
+    drag.handle = *corner;
+    drag.tool = TransformTool::Rect;
+    drag.startMouse = input.mousePixels;
+    drag.originWorld = frame->centre;
+    drag.originPixels = engine::rendering::worldToScreen(frame->centre, input.canvasPixels, view);
+    drag.rect = *frame;
+    drag.targets = std::move(targets);
+    state_ = std::move(drag);
+    return true;
 }
 
 void SceneEditController::follow(Drag& drag, const SceneEditInput& input,
@@ -184,25 +247,49 @@ void SceneEditController::follow(Drag& drag, const SceneEditInput& input,
         break;
     }
     case TransformTool::Scale: {
+        // The mouse's travel along the gizmo's X and Y handles (srs.fr.17.7); on Global axes
+        // these are right and up on the canvas.
+        const float a = drag.axesRadians;
+        const float alongX = dot(moved, screenAxis(a));
+        const float alongY = dot(moved, Vec2{-std::sin(a), -std::cos(a)}); // up grows
         Vec2 factor{1.0F, 1.0F};
         if (drag.handle == GizmoHandle::ScaleX) {
-            factor.x = 1.0F + moved.x / length;
+            factor.x = 1.0F + alongX / length;
         } else if (drag.handle == GizmoHandle::ScaleY) {
-            factor.y = 1.0F - moved.y / length; // up on the canvas grows
+            factor.y = 1.0F + alongY / length;
         } else {
-            factor.x = 1.0F + (moved.x - moved.y) / (2.0F * length);
+            factor.x = 1.0F + (alongX + alongY) / (2.0F * length);
             factor.y = factor.x;
         }
         factor = Vec2{std::max(factor.x, gizmoSize::minScaleFactor),
                       std::max(factor.y, gizmoSize::minScaleFactor)};
-        drag.poses = scaleTargets(drag.targets, drag.originWorld, factor, drag.mode);
+        drag.poses =
+            scaleTargets(drag.targets, drag.originWorld, factor, drag.mode, drag.axesRadians);
+        break;
+    }
+    case TransformTool::Rect: {
+        // srs.fr.17.5: the dragged corner follows the pointer; Rect moves are not snapped
+        // (DEC-84.2).
+        const Vec2 pointer =
+            engine::rendering::screenToWorld(input.mousePixels, input.canvasPixels, view);
+        drag.poses = {rectResize(drag.targets.front(), drag.rect, drag.handle, pointer)};
         break;
     }
     case TransformTool::Hand:
-    case TransformTool::Move:
-    case TransformTool::Rect: {
+    case TransformTool::Move: {
         const float perMeter = engine::rendering::pixelsPerMeter * view.zoom;
         const Vec2 offset{moved.x / perMeter, -moved.y / perMeter};
+        const bool onOneAxis =
+            drag.handle == GizmoHandle::MoveX || drag.handle == GizmoHandle::MoveY;
+        if (drag.axes == GizmoAxes::Local && onOneAxis) {
+            // srs.fr.17.7: along the entity's own axis; snapping rounds the distance (DEC-84.4).
+            const float a = drag.axesRadians;
+            const Vec2 axis = drag.handle == GizmoHandle::MoveX ? Vec2{std::cos(a), std::sin(a)}
+                                                                : Vec2{-std::sin(a), std::cos(a)};
+            drag.poses = moveAlongAxis(drag.targets, axis, dot(offset, axis), context.tools.snap,
+                                       context.tools.gridStepMeters);
+            break;
+        }
         const MoveAxes axes{drag.handle != GizmoHandle::MoveY, drag.handle != GizmoHandle::MoveX};
         drag.poses = moveTargets(drag.targets, offset, axes, context.tools.snap,
                                  context.tools.gridStepMeters);
@@ -259,33 +346,59 @@ void SceneEditController::showGizmo(const SceneEditInput& input,
                                     const engine::rendering::ViewTransform& view,
                                     SceneEditContext& context) {
     gizmo_.reset();
-    if (const auto* drag = std::get_if<Drag>(&state_)) {
+    const std::vector<engine::EntityId>& selected = context.selection.selectedEntities();
+    const bool idle = std::holds_alternative<Idle>(state_);
+    const auto* drag = std::get_if<Drag>(&state_);
+    const TransformTool tool = drag != nullptr ? drag->tool : context.tools.tool;
+
+    // srs.fr.17.5: the Rect tool's corners, on the sprite as it is now.
+    if (tool == TransformTool::Rect) {
+        const std::optional<RectFrame> frame =
+            rectFrameOf(context.world, context.sceneOrder, selected, context.imageSize);
+        if (!frame) {
+            return;
+        }
+        GizmoView shown;
+        shown.tool = TransformTool::Rect;
+        shown.originPixels =
+            engine::rendering::worldToScreen(frame->centre, input.canvasPixels, view);
+        shown.rectPixels = cornerPixels(*frame, input.canvasPixels, view);
+        shown.axesRadians = frame->rotationRadians;
+        if (drag != nullptr) {
+            shown.active = drag->handle;
+            shown.hovered = drag->handle;
+        } else if (input.hovered && idle) {
+            shown.hovered = hitRectCorner(shown.rectPixels, input.mousePixels, input.handleScale);
+        }
+        gizmo_ = shown;
+        return;
+    }
+
+    if (drag != nullptr) {
         // A move carries the gizmo with the selection; a rotation or scale keeps its origin.
         Vec2 origin = drag->originWorld;
         if (drag->tool == TransformTool::Move) {
-            origin = gizmoOriginOf(context.world, context.selection.selectedEntities(), drag->mode)
-                         .value_or(origin);
+            origin = gizmoOriginOf(context.world, selected, drag->mode).value_or(origin);
         }
         gizmo_ = GizmoView{drag->tool,
                            engine::rendering::worldToScreen(origin, input.canvasPixels, view),
-                           drag->handle, drag->handle};
+                           drag->handle, drag->handle, drag->axesRadians};
         return;
     }
     // srs.fr.19.7: the active tool's gizmo on the selection.
-    if (!hasGizmo(context.tools.tool)) {
+    if (!hasGizmo(tool)) {
         return;
     }
-    const std::optional<Vec2> origin =
-        gizmoOriginOf(context.world, context.selection.selectedEntities(), context.tools.origin);
+    const std::optional<Vec2> origin = gizmoOriginOf(context.world, selected, context.tools.origin);
     if (!origin) {
         return;
     }
-    GizmoView shown{context.tools.tool,
-                    engine::rendering::worldToScreen(*origin, input.canvasPixels, view),
-                    std::nullopt, std::nullopt};
-    if (input.hovered && std::holds_alternative<Idle>(state_)) {
-        shown.hovered =
-            hitGizmo(shown.tool, shown.originPixels, input.mousePixels, input.handleScale);
+    GizmoView shown{tool, engine::rendering::worldToScreen(*origin, input.canvasPixels, view),
+                    std::nullopt, std::nullopt,
+                    gizmoAxesRadians(context.world, selected, context.tools.axes)};
+    if (input.hovered && idle) {
+        shown.hovered = hitGizmo(shown.tool, shown.originPixels, input.mousePixels,
+                                 input.handleScale, shown.axesRadians);
     }
     gizmo_ = shown;
 }

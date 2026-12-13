@@ -2464,3 +2464,68 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** this entry, the index, the handoff.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-82.1, DEC-91.2, DEC-92.1.
+
+### DEC-84.1 — US-17.1: the Rect tool resizes the last selected entity's displayed sprite
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-17.1 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1
+- **Human's words:** "I approve the implementation plan and all seven recommended decisions (D1–D7, option A)." (D2: Rect scope.)
+- **Context:** srs.fr.17.5 shows "corner handles around the selected entity" but does not say which entity when several are selected, what rectangle the corners sit on, or what happens for an entity without a sprite. Gizmos for several entities are US-17.6 (#358, srs.fr.17.29).
+- **Options considered:** (A) the last selected entity only, on its displayed sprite; (B) the bounds of all selected entities.
+- **Decision:** A. The corners are those of the last selected entity's displayed sprite (`spriteCorners` of DEC-92.2: the image at 32 px per meter times the absolute world scale), on the sprite's own rotated axes, so Local/Global and Pivot/Center do not apply to it. When the last selected entity has no Position or no displayed sprite, the Rect tool shows no handles. The other selected entities are not changed.
+- **Consequences:** `editor::rectFrameOf`, `rectCorners`, `rectResize` and `hitRectCorner`; `SceneEditController` starts a Rect drag on a corner handle. Several entities under the Rect tool are left to US-17.6.
+- **Docs updated:** this entry, the index, the handoff; comments in `editor/transform_gizmo.hpp` and `editor/scene_edit_controller.hpp`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-92.1, DEC-92.2, DEC-84.2.
+
+### DEC-84.2 — US-17.1: a Rect drag keeps the opposite corner, never mirrors, is not snapped and is one "Resize" step
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-17.1 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1
+- **Human's words:** approved D3 (option A): clamp at the existing minimum, no snapping, the undo step "Resize <name>".
+- **Context:** srs.fr.17.5 asks that the dragged corner follow the pointer while the opposite corner stays, by changing Position and scale only, but leaves open what happens when the pointer crosses the opposite corner, whether grid snapping (srs.fr.17.8, "snapping of moves") applies, and the undo step's name.
+- **Options considered:** (A) clamp each side at the Scale gizmo's minimum, so the sprite never mirrors; (B) mirror the sprite when a corner crosses the opposite one.
+- **Decision:** A. The pointer is measured from the opposite corner on the sprite's own axes; each side becomes that reach, at least `gizmoSize::minScaleFactor` (1 %) of its start length; the Position moves to the new centre, and the own scale is multiplied by each side's size ratio, keeping its sign, so a mirrored sprite stays mirrored. Sprites are centred on their position, so no pivot offset is needed. Rect drags are not snapped. The drag is one undo step, written live like DEC-92.2's drags and named "Resize <name>" ("Resize Player").
+- **Consequences:** sprites and colliders resize together through the scale alone (srs.fr.3.60); collider fields are not touched. Under a parent with non-uniform scale and a different rotation, the size ratio still applies to the own scale, as the Scale gizmo does.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-92.2, DEC-84.1.
+
+### DEC-84.3 — US-17.1: Local axes are the last selected entity's world rotation
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-17.1 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1
+- **Human's words:** approved D7 (option A): use the last selected entity's world rotation, noted as overlapping #358.
+- **Context:** srs.fr.17.7 switches the gizmo to "the entity's own axes" but a selection can hold several entities; srs.fr.17.29 (US-17.6, #358) later states that in Local mode the axes follow the last selected entity.
+- **Options considered:** (A) the world rotation of the last selected entity with a Position, the entity Pivot mode uses; (B) Global axes whenever several entities are selected, until US-17.6.
+- **Decision:** A. `gizmoAxesRadians` returns that world rotation (parents included) on Local axes and 0 on Global. The Move arrows and the Scale handles are drawn, hit and dragged along those axes; in Center mode the Scale gizmo spreads positions along them. The Rotate ring has no axes. Global axes behave exactly as in US-19.2.
+- **Consequences:** this matches srs.fr.17.29's rule for several entities; US-17.6 keeps its own tests and guarantees for multi-selection.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-92.1, DEC-84.4.
+
+### DEC-84.4 — US-17.1: snapping on a Local axis rounds the distance moved along it
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-17.1 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1
+- **Human's words:** approved D4 (option A): an axis-constrained Local move snaps the distance along that axis; free moves and Global mode keep DEC-92.2's rounding.
+- **Context:** DEC-92.2 rounds the moved axes of world positions to the grid step (srs.fr.19.12). On a turned Local axis that would push the entity off the axis it is dragged along.
+- **Options considered:** (A) round the distance along the Local axis to whole grid steps; (B) always round world positions.
+- **Decision:** A, only for the X and Y arrows on Local axes (`moveAlongAxis`). The centre square and every Global move keep DEC-92.2's world-position rounding.
+- **Consequences:** a Local axis move of an entity off the grid stays off the grid, by whole steps along the axis.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-92.2 (refined for Local axes), DEC-84.3.
+
+### DEC-84.5 — US-17.1: the transform tools work with a loaded scene; their plain keys are the game's while it has the keyboard
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-17.1 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1
+- **Human's words:** approved D5 and D6 (option A): the controls are enabled while a scene is loaded, in Edit and Play mode; the tool and toggle keys do not act while the Game view has captured the keyboard.
+- **Context:** srs.fr.17.1 to 17.8 do not say when the controls are enabled (srs.fr.14.5). The keys Q, W, E, R, T, Z and X are common game keys; srs.fr.14.41 (US-14.6, #344, open) gives keys without Ctrl, Alt or Cmd to the game while it has captured the keyboard (srs.fr.20.8).
+- **Options considered:** enabled (A) with a loaded scene in Edit and Play mode, or (B) in Edit mode only; keys (A) skipped while captured, or (B) left to US-14.6.
+- **Decision:** A and A. The eight toolbar controls are enabled while a scene is loaded; in Play mode choosing a tool only changes the setting, as the Scene view neither selects nor drags then (DEC-92.2). The toolbar's shortcuts without Ctrl or Alt are skipped while the Game view has captured the keyboard; Ctrl+\ still works. Plain keys also do not act while a text field is active (ImGui's routing). The choice is not saved between sessions.
+- **Consequences:** only US-17.1's own keys are guarded; the rest of srs.fr.14.41 stays with US-14.6.
+- **Docs updated:** this entry, the index, the handoff; comments in `main_menu.hpp` and `main_window_view.cpp`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-91.1, DEC-92.1, DEC-92.2.

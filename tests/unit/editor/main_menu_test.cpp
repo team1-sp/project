@@ -1,6 +1,7 @@
 // Editor main window tests (US-14.1; srs.fr.14.2 to 14.6). They use the window-free menu model
 // and session, so they need neither raylib nor Dear ImGui.
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -53,8 +54,15 @@ public:
     void openAiPrivacySettings() override { calls.push_back("open AI settings"); }
     [[nodiscard]] bool canOpenPreferences() const override { return preferencesAvailable; }
     void openPreferences() override { calls.push_back("open preferences"); }
+    [[nodiscard]] bool canUseTransformTools() const override { return sceneLoaded; }
+    [[nodiscard]] editor::TransformToolState transformTools() const override { return tools; }
+    void chooseTransformTool(editor::TransformTool tool) override { tools.tool = tool; }
+    void toggleGizmoOrigin() override { tools.origin = editor::toggled(tools.origin); }
+    void toggleGizmoAxes() override { tools.axes = editor::toggled(tools.axes); }
+    void toggleGridSnap() override { tools.snap = !tools.snap; }
 
     std::vector<std::string> calls;
+    editor::TransformToolState tools;
     std::vector<std::string> recent;
     std::string undoName;
     bool projectOpen = false;
@@ -302,6 +310,59 @@ TEST(MainMenuTest, Toolbar_OnlyAssistantIsEnabled) {
     }
     EXPECT_TRUE(toolbar.back().isEnabled());
     EXPECT_EQ(editor::shortcutText(*toolbar.back().shortcut, Platform::Windows), "Ctrl+Shift+A");
+}
+
+// srs.fr.17.1 to 17.5: each tool button, and its key, chooses its tool once a scene is loaded
+// (DEC-84.5).
+TEST(MainMenuTest, Toolbar_ToolButtonsChooseTheirToolWithASceneLoaded) {
+    RecordingActions actions;
+    const std::vector<editor::Command> toolbar = editor::buildToolbar(actions);
+    ASSERT_EQ(toolbar.size(), 12U);
+    actions.sceneLoaded = true;
+
+    const std::vector<std::pair<editor::TransformTool, const char*>> tools = {
+        {editor::TransformTool::Hand, "Q"},   {editor::TransformTool::Move, "W"},
+        {editor::TransformTool::Rotate, "E"}, {editor::TransformTool::Scale, "R"},
+        {editor::TransformTool::Rect, "T"},
+    };
+    for (std::size_t i = 0; i < tools.size(); ++i) {
+        EXPECT_TRUE(toolbar[i].isEnabled()) << toolbar[i].label;
+        EXPECT_EQ(editor::shortcutText(*toolbar[i].shortcut, Platform::Windows), tools[i].second);
+        toolbar[i].run();
+        EXPECT_EQ(actions.tools.tool, tools[i].first) << toolbar[i].label;
+    }
+}
+
+// srs.fr.17.6 to 17.8: the toggles flip their option, and Pivot/Center and Global/Local flip
+// their label.
+TEST(MainMenuTest, Toolbar_TogglesFlipTheOptionAndTheLabel) {
+    RecordingActions actions;
+    const std::vector<editor::Command> toolbar = editor::buildToolbar(actions);
+    actions.sceneLoaded = true;
+    const editor::Command& origin = toolbar[5];
+    const editor::Command& axes = toolbar[6];
+    const editor::Command& snap = toolbar[7];
+
+    EXPECT_EQ(origin.shownLabel(), "Pivot");
+    EXPECT_EQ(editor::shortcutText(*origin.shortcut, Platform::Windows), "Z");
+    origin.run();
+    EXPECT_EQ(actions.tools.origin, editor::GizmoOrigin::Center);
+    EXPECT_EQ(origin.shownLabel(), "Center");
+    EXPECT_EQ(origin.label, "Pivot"); // the stable name stays
+    origin.run();
+    EXPECT_EQ(origin.shownLabel(), "Pivot");
+
+    EXPECT_EQ(axes.shownLabel(), "Global");
+    EXPECT_EQ(editor::shortcutText(*axes.shortcut, Platform::Windows), "X");
+    axes.run();
+    EXPECT_EQ(actions.tools.axes, editor::GizmoAxes::Local);
+    EXPECT_EQ(axes.shownLabel(), "Local");
+
+    EXPECT_EQ(editor::shortcutText(*snap.shortcut, Platform::Windows), "Ctrl+\\");
+    snap.run();
+    EXPECT_TRUE(actions.tools.snap);
+    snap.run();
+    EXPECT_FALSE(actions.tools.snap);
 }
 
 // srs.fr.14.6: Ctrl on Windows, Cmd in its place on macOS.

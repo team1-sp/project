@@ -180,6 +180,12 @@ void MainWindowView::draw() {
             continue;
         }
         const std::optional<Shortcut> shortcut = command.shortcutOn(platform_);
+        // DEC-84.5: while the game has the keyboard (srs.fr.20.8), the transform tools' plain
+        // keys (Q, W, E, R, T, Z, X) are the game's, as srs.fr.14.41 asks.
+        if (shortcut && !shortcut->ctrl && !shortcut->alt && gameView_ != nullptr &&
+            gameView_->keyboardCaptured()) {
+            continue;
+        }
         if (shortcut && command.isEnabled() &&
             ImGui::Shortcut(keyChord(*shortcut), ImGuiInputFlags_RouteGlobal)) {
             command.run();
@@ -354,6 +360,36 @@ bool MainWindowView::canStep() const {
 void MainWindowView::step() {
     if (play_ != nullptr) {
         play_->step();
+    }
+}
+
+bool MainWindowView::canUseTransformTools() const {
+    // DEC-84.5: with a loaded scene, in Edit and Play mode; Play mode only keeps the choice, as
+    // the Scene view neither selects nor drags then (DEC-92.2).
+    return scenes_ != nullptr && scenes_->hasScene();
+}
+
+void MainWindowView::chooseTransformTool(TransformTool tool) {
+    if (canUseTransformTools()) {
+        transformTools_.tool = tool;
+    }
+}
+
+void MainWindowView::toggleGizmoOrigin() {
+    if (canUseTransformTools()) {
+        transformTools_.origin = toggled(transformTools_.origin);
+    }
+}
+
+void MainWindowView::toggleGizmoAxes() {
+    if (canUseTransformTools()) {
+        transformTools_.axes = toggled(transformTools_.axes);
+    }
+}
+
+void MainWindowView::toggleGridSnap() {
+    if (canUseTransformTools()) {
+        transformTools_.snap = !transformTools_.snap;
     }
 }
 
@@ -925,13 +961,19 @@ void MainWindowView::drawToolbar() {
             const bool named =
                 (index >= firstToggle && index < firstRunButton) || index == aiButton;
             const std::string label = std::string(icons.at(index)) +
-                                      (named ? " " + command.label : std::string()) + "##" +
+                                      (named ? " " + command.shownLabel() : std::string()) + "##" +
                                       command.label;
             ImGui::BeginDisabled(!command.isEnabled());
-            // srs.fr.17.9: Play is blue during Play mode; Pause is blue while paused.
+            // srs.fr.17.9: Play is blue during Play mode; Pause is blue while paused. US-17.1:
+            // the chosen transform tool and Snap while it is on are blue too.
+            // TransformTool lists the tools in the toolbar's order.
+            const bool toolOn =
+                index < firstToggle && static_cast<std::size_t>(transformTools_.tool) == index;
+            const bool snapOn = index == firstRunButton - 1 && transformTools_.snap;
             const bool highlighted = index == aiButton ||
                                      (index == firstRunButton && isPlaying()) ||
-                                     (index == firstRunButton + 1 && isPaused());
+                                     (index == firstRunButton + 1 && isPaused()) ||
+                                     (command.isEnabled() && (toolOn || snapOn));
             if (highlighted) {
                 ImGui::PushStyleColor(ImGuiCol_Button, index == aiButton ? themeColor::aiButton
                                                                          : themeColor::accent);
@@ -1564,7 +1606,8 @@ void MainWindowView::drawSceneViewPanel() {
     input.middleDown = io.MouseDown[ImGuiMouseButton_Middle];
     input.altDown = io.KeyAlt;
     input.wheel = hovered ? io.MouseWheel : 0.0F;
-    input.handTool = false; // the toolbar's tools come with US-17.1 (DEC-91.1)
+    // srs.fr.17.1: a left drag pans with the Hand tool (DEC-91.1).
+    input.handTool = transformTools_.tool == TransformTool::Hand;
     sceneView_.update(input);
     // The gizmo's sizes follow the display and the UI scale, as the 13-pixel font does.
     const float handleScale = fb.x * ImGui::GetFontSize() / 13.0F;
@@ -1679,8 +1722,14 @@ void MainWindowView::drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb,
     const float unit = handleScale / fb.x; // gizmo sizes in screen coordinates
     const ImVec2 o = screen(gizmo->originPixels);
     const float length = gizmoSize::axisLength * unit;
-    const ImVec2 xEnd(o.x + length, o.y);
-    const ImVec2 yEnd(o.x, o.y - length);
+    // srs.fr.17.7: the gizmo's X axis and Y axis (up) on the screen, turned on Local axes.
+    const ImVec2 ax(std::cos(gizmo->axesRadians), -std::sin(gizmo->axesRadians));
+    const ImVec2 ay(-std::sin(gizmo->axesRadians), -std::cos(gizmo->axesRadians));
+    const auto along = [o](ImVec2 x, float a, ImVec2 y, float b) {
+        return ImVec2(o.x + x.x * a + y.x * b, o.y + x.y * a + y.y * b);
+    };
+    const ImVec2 xEnd = along(ax, length, ay, 0.0F);
+    const ImVec2 yEnd = along(ax, 0.0F, ay, length);
     const float thickness = 2.0F * std::max(unit, 1.0F);
     const auto colour = [&gizmo](GizmoHandle handle, ImU32 normal) {
         const bool lit = gizmo->active == handle || (!gizmo->active && gizmo->hovered == handle);
@@ -1699,12 +1748,12 @@ void MainWindowView::drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb,
         const float head = 8.0F * unit;
         const ImU32 x = colour(GizmoHandle::MoveX, red);
         const ImU32 y = colour(GizmoHandle::MoveY, green);
-        draw->AddLine(o, ImVec2(xEnd.x - head, xEnd.y), x, thickness);
-        draw->AddTriangleFilled(xEnd, ImVec2(xEnd.x - head * 1.6F, xEnd.y - head * 0.6F),
-                                ImVec2(xEnd.x - head * 1.6F, xEnd.y + head * 0.6F), x);
-        draw->AddLine(o, ImVec2(yEnd.x, yEnd.y + head), y, thickness);
-        draw->AddTriangleFilled(yEnd, ImVec2(yEnd.x + head * 0.6F, yEnd.y + head * 1.6F),
-                                ImVec2(yEnd.x - head * 0.6F, yEnd.y + head * 1.6F), y);
+        draw->AddLine(o, along(ax, length - head, ay, 0.0F), x, thickness);
+        draw->AddTriangleFilled(xEnd, along(ax, length - head * 1.6F, ay, head * 0.6F),
+                                along(ax, length - head * 1.6F, ay, -head * 0.6F), x);
+        draw->AddLine(o, along(ax, 0.0F, ay, length - head), y, thickness);
+        draw->AddTriangleFilled(yEnd, along(ax, -head * 0.6F, ay, length - head * 1.6F),
+                                along(ax, head * 0.6F, ay, length - head * 1.6F), y);
         square(o, gizmoSize::centreHalf * unit, colour(GizmoHandle::MoveFree, centre));
         break;
     }
@@ -1721,8 +1770,23 @@ void MainWindowView::drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb,
         square(o, gizmoSize::centreHalf * unit, colour(GizmoHandle::ScaleUniform, centre));
         break;
     }
+    case TransformTool::Rect: { // srs.fr.17.5: corner handles around the sprite
+        constexpr std::array<GizmoHandle, 4> corners{
+            GizmoHandle::RectLowerLeft, GizmoHandle::RectLowerRight, GizmoHandle::RectUpperRight,
+            GizmoHandle::RectUpperLeft};
+        const ImU32 outline = IM_COL32(0x50, 0x90, 0xE0, 0xFF);
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            draw->AddLine(screen(gizmo->rectPixels.at(i)),
+                          screen(gizmo->rectPixels.at((i + 1) % corners.size())), outline,
+                          thickness / 2.0F);
+        }
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            square(screen(gizmo->rectPixels.at(i)), gizmoSize::endHalf * unit,
+                   colour(corners.at(i), outline));
+        }
+        break;
+    }
     case TransformTool::Hand:
-    case TransformTool::Rect:
         break;
     }
 }

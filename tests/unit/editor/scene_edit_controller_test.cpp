@@ -1,5 +1,8 @@
 // Selecting and transforming entities with the mouse in the Scene view (US-19.2; srs.fr.19.7 to
-// 19.12). The canvas is 800 x 600 pixels with the world origin at its centre, 32 pixels a meter.
+// 19.12), with the Hand and Rect tools and Local axes (US-17.1; srs.fr.17.1, 17.5, 17.7, 17.8).
+// The canvas is 800 x 600 pixels with the world origin at its centre, 32 pixels a meter.
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <numbers>
@@ -11,11 +14,13 @@
 
 #include "editor/entity_navigation.hpp"
 #include "editor/scene_edit_controller.hpp"
+#include "editor/scene_view.hpp"
 #include "editor/transform_gizmo.hpp"
 #include "engine/core/entity_id.hpp"
 #include "engine/ecs/asset_id.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
+#include "engine/ecs/physics_components.hpp"
 #include "engine/ecs/render_components.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
@@ -38,6 +43,7 @@ const engine::TypeRegistry& types() {
     static const engine::TypeRegistry registry = [] {
         engine::TypeRegistry r;
         engine::registerCoreComponents(r);
+        engine::registerPhysicsComponents(r);
         engine::registerRenderComponents(r);
         r.finalize();
         return r;
@@ -255,7 +261,7 @@ TEST_F(SceneEditControllerTest, MovingSeveralEntitiesAddsTheSameOffsetToEach) {
 TEST_F(SceneEditControllerTest, SnappingRoundsTheMovedPositionToTheGridStep) {
     const EntityId a = sprite("A", {0.0F, 0.0F});
     selection_.selectEntities({a});
-    tools_.snap = true; // srs.fr.19.12; US-17.1 adds the toggle
+    tools_.snap = true; // srs.fr.19.12; the toolbar's Snap toggle sets it (srs.fr.17.8)
     const Vec2 centre = pixelOf({0.0F, 0.0F});
     drag(centre, Vec2{centre.x + 1.3F * perMeter, centre.y - 0.4F * perMeter});
     EXPECT_FLOAT_EQ(position(a).xMeters, 1.0F);
@@ -316,6 +322,171 @@ TEST_F(SceneEditControllerTest, AChildMovesInWorldSpaceUnderAScaledParent) {
     const Vec2 centre = pixelOf({12.0F, 0.0F});
     drag(centre, Vec2{centre.x + 2.0F * perMeter, centre.y});
     EXPECT_NEAR(position(child).xMeters, 2.0F, 1e-4F); // world x 14 under a 2x parent
+}
+
+// --- US-17.1 ---
+
+void expectNear(Vec2 actual, Vec2 expected) {
+    EXPECT_NEAR(actual.x, expected.x, 1e-3F);
+    EXPECT_NEAR(actual.y, expected.y, 1e-3F);
+}
+
+constexpr float quarterTurn = std::numbers::pi_v<float> / 2.0F;
+
+TEST_F(SceneEditControllerTest, TheHandToolNeitherSelectsNorDrags) {
+    // srs.fr.17.1: a left drag pans (SceneViewModel), so it does not select or move.
+    const EntityId a = sprite("A", {0.0F, 0.0F});
+    tools_.tool = TransformTool::Hand;
+    click(pixelOf({0.2F, 0.2F}));
+    EXPECT_TRUE(selection_.selectedEntities().empty());
+    selection_.selectEntities({a});
+    drag(pixelOf({0.0F, 0.0F}), pixelOf({2.0F, 2.0F}), false);
+    EXPECT_FALSE(controller_.selectionBox().has_value());
+    EXPECT_FALSE(controller_.dragging());
+    EXPECT_FLOAT_EQ(position(a).xMeters, 0.0F);
+}
+
+TEST_F(SceneEditControllerTest, ARectDragResizesTheLastSelectedSpriteAsOneUndoStep) {
+    // srs.fr.17.5, DEC-84.1, DEC-84.2: the 1 m sprite of B, the last selected.
+    const EntityId a = sprite("A", {0.0F, 0.0F});
+    const EntityId b = sprite("B", {5.0F, 0.0F});
+    watched_ = b;
+    selection_.selectEntities({a, b});
+    tools_.tool = TransformTool::Rect;
+    frame(pixelOf({8.0F, 8.0F}), false);
+    ASSERT_TRUE(controller_.gizmo().has_value());
+    EXPECT_EQ(controller_.gizmo()->tool, TransformTool::Rect);
+    expectNear(controller_.gizmo()->rectPixels[2], pixelOf({5.5F, 0.5F}));
+
+    drag(pixelOf({5.5F, 0.5F}), pixelOf({6.5F, 1.5F}), false);
+    EXPECT_NEAR(position(b).scaleX, 2.0F, 1e-3F); // live, srs.fr.19.10
+    EXPECT_TRUE(steps_.empty());
+    frame(pixelOf({6.5F, 1.5F}), false);
+
+    ASSERT_EQ(steps_.size(), 1U);
+    EXPECT_EQ(steps_[0].name, "Resize B");
+    EXPECT_FLOAT_EQ(steps_[0].before.scaleX, 1.0F);
+    expectNear({position(b).xMeters, position(b).yMeters}, {5.5F, 0.5F});
+    expectNear({position(b).scaleX, position(b).scaleY}, {2.0F, 2.0F});
+    EXPECT_FLOAT_EQ(position(a).xMeters, 0.0F); // the others stay as they are
+    EXPECT_FLOAT_EQ(position(a).scaleX, 1.0F);
+    // The opposite corner stayed.
+    expectNear(controller_.gizmo()->rectPixels[0], pixelOf({4.5F, -0.5F}));
+}
+
+TEST_F(SceneEditControllerTest, TheRectToolResizesTheColliderThroughTheScaleOnly) {
+    // srs.fr.17.5: the collider follows the entity's scale (srs.fr.3.60); its fields stay.
+    const EntityId b = sprite("B", {0.0F, 0.0F});
+    engine::BoxColliderComponent box;
+    box.offsetXMeters = 0.25F;
+    world_.add<engine::BoxColliderComponent>(*world_.find(b), box);
+    selection_.selectEntities({b});
+    tools_.tool = TransformTool::Rect;
+    drag(pixelOf({0.5F, 0.5F}), pixelOf({2.5F, 1.5F}));
+
+    const auto& after = world_.get<engine::BoxColliderComponent>(*world_.find(b));
+    EXPECT_FLOAT_EQ(after.widthMeters, 1.0F);
+    EXPECT_FLOAT_EQ(after.heightMeters, 1.0F);
+    EXPECT_FLOAT_EQ(after.offsetXMeters, 0.25F);
+    // The outline is now 3 m x 2 m, like the sprite, its offset scaled with it.
+    float lo = 1e9F;
+    float hi = -1e9F;
+    float bottom = 1e9F;
+    float top = -1e9F;
+    for (const engine::rendering::WorldLine& line : editor::colliderOutlines(world_, order_)) {
+        for (const Vec2 p : {line.fromMeters, line.toMeters}) {
+            lo = std::min(lo, p.x);
+            hi = std::max(hi, p.x);
+            bottom = std::min(bottom, p.y);
+            top = std::max(top, p.y);
+        }
+    }
+    EXPECT_NEAR(hi - lo, 3.0F, 1e-3F);
+    EXPECT_NEAR(top - bottom, 2.0F, 1e-3F);
+    EXPECT_NEAR(lo, -0.5F + 0.75F, 1e-3F); // centre 1, offset 0.25 x 3
+}
+
+TEST_F(SceneEditControllerTest, ARectDragUnderATurnedScaledParentKeepsTheOppositeCorner) {
+    const engine::Entity p = world_.createEntity();
+    world_.add<engine::PositionComponent>(
+        p, engine::PositionComponent{10.0F, 0.0F, quarterTurn, 2.0F, 2.0F});
+    const EntityId child = sprite("C", {1.0F, 0.0F}); // world (10, 2), turned, 2 m square
+    world_.setParent(*world_.find(child), p);
+    selection_.selectEntities({child});
+    tools_.tool = TransformTool::Rect;
+    const auto lookup = [](engine::AssetId) { return std::optional<Vec2>(Vec2{32.0F, 32.0F}); };
+    const std::array<Vec2, 4> before =
+        editor::rectCorners(*editor::rectFrameOf(world_, order_, {child}, lookup));
+    const Vec2 centre{10.0F, 2.0F};
+    const Vec2 pointer{before[2].x + (before[2].x - centre.x) * 0.5F,
+                       before[2].y + (before[2].y - centre.y) * 0.5F};
+
+    drag(pixelOf(before[2]), pixelOf(pointer));
+    const std::array<Vec2, 4> after =
+        editor::rectCorners(*editor::rectFrameOf(world_, order_, {child}, lookup));
+    expectNear(after[0], before[0]);
+    expectNear(after[2], pointer);
+    EXPECT_NEAR(position(child).rotationRadians, 0.0F, 1e-4F);
+    // The diagonal grew from 2 to 2.5 half-diagonals: the own scale by 1.25.
+    EXPECT_NEAR(position(child).scaleX, 1.25F, 1e-3F);
+    EXPECT_NEAR(position(child).scaleY, 1.25F, 1e-3F);
+}
+
+TEST_F(SceneEditControllerTest, AnEntityWithoutASpriteHasNoRectHandles) {
+    const engine::Entity e = world_.createEntity();
+    world_.add<engine::PositionComponent>(e, engine::PositionComponent{0.0F, 0.0F});
+    selection_.selectEntities({world_.idOf(e)});
+    tools_.tool = TransformTool::Rect;
+    frame(pixelOf({0.5F, 0.5F}), false);
+    EXPECT_FALSE(controller_.gizmo().has_value());
+    drag(pixelOf({0.5F, 0.5F}), pixelOf({2.0F, 2.0F}), false);
+    EXPECT_FALSE(controller_.dragging());
+}
+
+TEST_F(SceneEditControllerTest, OnLocalAxesTheMoveArrowsFollowTheEntitysRotation) {
+    // srs.fr.17.7: a quarter turn puts the X arrow up on the canvas.
+    const EntityId a = sprite("A", {0.0F, 0.0F});
+    world_.get<engine::PositionComponent>(*world_.find(a)).rotationRadians = quarterTurn;
+    selection_.selectEntities({a});
+    tools_.axes = editor::GizmoAxes::Local;
+    frame(pixelOf({8.0F, 8.0F}), false);
+    ASSERT_TRUE(controller_.gizmo().has_value());
+    EXPECT_NEAR(controller_.gizmo()->axesRadians, quarterTurn, 1e-5F);
+
+    const Vec2 onXArrow{pixelOf({0.0F, 0.0F}).x, pixelOf({0.0F, 0.0F}).y - 40.0F};
+    drag(onXArrow, Vec2{onXArrow.x + 20.0F, onXArrow.y - 2.0F * perMeter});
+    ASSERT_EQ(steps_.size(), 1U);
+    EXPECT_EQ(steps_[0].name, "Move A");
+    expectNear({position(a).xMeters, position(a).yMeters}, {0.0F, 2.0F}); // on its own x only
+
+    tools_.axes = editor::GizmoAxes::Global; // the same arrow position is no handle now
+    frame(pixelOf({8.0F, 8.0F}), false);
+    EXPECT_FLOAT_EQ(controller_.gizmo()->axesRadians, 0.0F);
+}
+
+TEST_F(SceneEditControllerTest, LocalSnappingKeepsTheMoveOnItsAxis) {
+    // DEC-84.4: whole grid steps along the entity's own axis.
+    const EntityId a = sprite("A", {0.3F, 0.2F});
+    world_.get<engine::PositionComponent>(*world_.find(a)).rotationRadians = quarterTurn;
+    selection_.selectEntities({a});
+    tools_.axes = editor::GizmoAxes::Local;
+    tools_.snap = true;
+    const Vec2 onXArrow{pixelOf({0.3F, 0.2F}).x, pixelOf({0.3F, 0.2F}).y - 40.0F};
+    drag(onXArrow, Vec2{onXArrow.x, onXArrow.y - 1.3F * perMeter});
+    expectNear({position(a).xMeters, position(a).yMeters}, {0.3F, 1.2F});
+}
+
+TEST_F(SceneEditControllerTest, OnLocalAxesTheScaleHandlesFollowTheEntitysRotation) {
+    const EntityId a = sprite("A", {0.0F, 0.0F});
+    world_.get<engine::PositionComponent>(*world_.find(a)).rotationRadians = quarterTurn;
+    selection_.selectEntities({a});
+    tools_.tool = TransformTool::Scale;
+    tools_.axes = editor::GizmoAxes::Local;
+    const Vec2 xEnd{pixelOf({0.0F, 0.0F}).x, pixelOf({0.0F, 0.0F}).y - 80.0F};
+    drag(xEnd, Vec2{xEnd.x, xEnd.y - 80.0F});
+    ASSERT_EQ(steps_.size(), 1U);
+    EXPECT_NEAR(position(a).scaleX, 2.0F, 1e-3F);
+    EXPECT_NEAR(position(a).scaleY, 1.0F, 1e-3F);
 }
 
 } // namespace

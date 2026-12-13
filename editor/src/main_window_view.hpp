@@ -136,6 +136,12 @@ public:
     void pause() override;
     [[nodiscard]] bool canStep() const override;
     void step() override;
+    [[nodiscard]] bool canUseTransformTools() const override;
+    [[nodiscard]] TransformToolState transformTools() const override { return transformTools_; }
+    void chooseTransformTool(TransformTool tool) override;
+    void toggleGizmoOrigin() override;
+    void toggleGizmoAxes() override;
+    void toggleGridSnap() override;
     [[nodiscard]] bool canCreateEntity() const override;
     void createEntity(NewEntityKind kind) override;
     void showPanel(Panel panel) override;
@@ -268,7 +274,7 @@ private:
     EntityNavigation* selection_ = nullptr;
     SceneViewCamera sceneCamera_;
     SceneViewModel sceneView_{sceneCamera_};
-    // The transform tool options (DEC-92.1): their defaults until US-17.1 adds the toolbar.
+    // The transform tool options (DEC-92.1), set by the toolbar and its keys (US-17.1).
     TransformToolState transformTools_;
     SceneEditController sceneEdit_;
     engine::rendering_raylib::SceneViewRenderer* sceneRenderer_ = nullptr;
