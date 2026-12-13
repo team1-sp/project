@@ -221,3 +221,18 @@
 - **Traps:** a collider turned into a sensor while touching publishes a sensor Begin for the same pair; a handler that means solid contacts checks `!event.sensor`.
 - **Records:** HND-65.1.
 - **Effort:** agent ? h; total 0.2 h; human ? h; tokens ?; measured (thread message times; usage not read)
+
+### HND-464.1 — Apply pending requirement changes (#84, #201, #212): US-3.21 gets its story row
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5/us-3.21-issue
+- **Work:** no issue; PR #464 on `docs/464-apply-requirement-changes`
+- **Goal:** create the US-3.21 issue (asked by Işık Dönger, 2026-12-13). US-3.21 lived only in `changes/212.md`; the batch apply (DEC-153.1) adds its story and `stories.md` row (`new`), and the Story sync creates the issue after the merge.
+- **Result:** Done. `tools/apply_requirement_changes.py` applied all pending change files (#84, #201, #212) and renumbered: RC-212.1..5 → srs.fr.3.64..68, US-3.new2121 → US-3.21, RC-84.1 → srs.fr.14.46, srs.fr.27.29/27.31 → srs.fr.14.47/14.48, RC-201.1 → srs.fr.14.49, srs.fr.16.18 removed (its references point to srs.fr.14.46), and the srs.fr.16.x and 27.x after them shift down (table in `renumbering.md`, 2026-12-13). Added the `dependencies.md` row US-3.21 ← US-3.2, US-3.4 (HND-214.1's trap).
+- **Files changed:** `docs/requirements/{stories,dependencies,renumbering}.md`, ten epic and non-functional files, `changes/{84,201,212}.md` (deleted), and id rewrites in comments only under `editor/`, `engine/`, `tests/`, `docs/design/physics-adapter-design.md`.
+- **Verified:** `check_requirements.py .`, `apply_requirement_changes.py --check .` (0 pending), `renumber_requirements.py --check .`, `check_ids.py`, `check_md_links.py` pass; every changed code line is a comment (grep of the diff), so no build was run.
+- **Not verified:** the Story sync run after the merge (it creates the US-3.21 issue with the Increment 1 milestone under EP-03 and its blocked-by links).
+- **Repo state:** docs and comments only; pushed.
+- **Next:** 1) After the merge, check that the Story sync created the US-3.21 issue, then assign it to isikdonger (`gh api -X POST repos/team1-sp/project/issues/<n>/assignees -f "assignees[]=isikdonger"`) and write its number in the `stories.md` row (a follow-up PR, like #455). 2) Open PR #463 (US-22.2) cites RC-84.1, srs.fr.16.18 and srs.fr.27.29: after this merges, those become srs.fr.14.46, srs.fr.14.46 and srs.fr.14.47.
+- **Traps:** `apply_requirement_changes.py --help` is not a help flag: it runs the apply. Run it only on the PR branch.
+- **Records:** HND-464.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0 h (total − agent); tokens not readable from inside this cloud thread; measured from the thread's timestamps (request 17:43 UTC, PR opened 17:48 UTC, 2026-12-13)

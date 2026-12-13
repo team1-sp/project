@@ -172,9 +172,9 @@ The Project Hub is the launcher window that opens before a project is loaded (fr
   - Use cases: UC-01; Initial Plan: —
 - **srs.fr.13.57** The Language setting shall list English as the only available language.
   - Use cases: UC-01; Initial Plan: —
-- **srs.fr.13.58** The Theme setting shall offer Dark and shall show Light greyed out with the note "not available yet"; it shall be the same per-user setting as the Theme field in Preferences (srs.fr.27.30).
+- **srs.fr.13.58** The Theme setting shall offer Dark and shall show Light greyed out with the note "not available yet"; it shall be the same per-user setting as the Theme field in Preferences (srs.fr.27.29).
   - Use cases: UC-01; Initial Plan: —
-- **srs.fr.13.59** When the user changes UI scale to 90, 100, 125 or 150 %, the Hub shall rescale at once and store the value in the same per-user setting as the UI scale field in Preferences (srs.fr.27.31), which the Editor uses when a project opens.
+- **srs.fr.13.59** When the user changes UI scale to 90, 100, 125 or 150 %, the Hub shall rescale at once and store the value in the same per-user setting as the UI scale field in Preferences (srs.fr.14.48), which the Editor uses when a project opens.
   - Use cases: UC-01; Initial Plan: —
 - **srs.fr.13.60** When the user clicks Open next to Install folder, the Hub shall open the install folder in the operating system's file browser.
   - Use cases: UC-01; Initial Plan: —

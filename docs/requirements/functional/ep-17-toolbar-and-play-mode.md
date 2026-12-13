@@ -20,7 +20,7 @@ This group covers the toolbar (C-01), Play mode (B-02), Paused (B-03) and the pl
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.17.2** When the user clicks the Move tool or presses W, the Editor shall show X and Y arrows on the selection, and dragging them shall change the Position.
   - Use cases: UC-02; Initial Plan: —
-- **srs.fr.17.3** When the user clicks the Rotate tool or presses E, the Editor shall show a ring on the selection, and dragging it shall change the rotation.
+- **srs.fr.17.3** When the user clicks the Rotate tool or presses E, the Editor shall show a ring on the selection with a handle on the ring at the entity's rotation, and dragging the handle or the ring shall change the rotation.
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.17.4** When the user clicks the Scale tool or presses R, the Editor shall show square handles on the selection, and dragging them shall change the scale.
   - Use cases: UC-02; Initial Plan: —
@@ -30,7 +30,7 @@ This group covers the toolbar (C-01), Play mode (B-02), Paused (B-03) and the pl
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.17.7** When the user clicks the Local/Global toggle or presses X, the Editor shall switch the gizmo axes between the entity's own axes and the world axes and flip the label.
   - Use cases: UC-02; Initial Plan: —
-- **srs.fr.17.8** When the user clicks the Grid snap toggle or presses Ctrl+\, the Editor shall turn snapping of moves to the grid step on or off.
+- **srs.fr.17.8** When the user clicks the Grid snap toggle or presses Ctrl+G, the Editor shall turn snapping of moves to the grid step on or off.
   - Use cases: UC-02; Initial Plan: —
 
 ## US-17.2 Play, pause and step

@@ -13,7 +13,7 @@ using engine::rendering::TextureFilter;
 
 } // namespace
 
-// srs.fr.27.45: Clear colour #000000, VSync on, Target FPS 60, Texture filter Point.
+// srs.fr.27.43: Clear colour #000000, VSync on, Target FPS 60, Texture filter Point.
 TEST(RenderingSettings, Defaults_AreTheFactoryDefaults) {
     const RenderingSettings settings;
     EXPECT_EQ(settings.clearColor, 0x000000FFu);
@@ -43,7 +43,7 @@ TEST(RenderingSettings, ApplyFrameRate_VsyncOnOrOff_SetsTheWindowsFrameRate) {
     EXPECT_EQ(window.targetFramesPerSecond, 0);
 }
 
-// srs.fr.27.42: 0 or 30 to 240.
+// srs.fr.27.40: 0 or 30 to 240.
 TEST(RenderingSettings, IsValidTargetFramesPerSecond_AcceptsZeroAnd30To240) {
     EXPECT_TRUE(engine::rendering::isValidTargetFramesPerSecond(0));
     EXPECT_TRUE(engine::rendering::isValidTargetFramesPerSecond(30));

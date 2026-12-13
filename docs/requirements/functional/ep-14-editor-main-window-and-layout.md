@@ -144,5 +144,13 @@ This group covers the main window (B-01), the empty-project state (B-06), the st
   - Use cases: UC-02; Initial Plan: —
 - **srs.fr.14.44** F11 shall switch fullscreen in Edit mode and in Play mode, also while the Game view captures keyboard input (srs.fr.14.41), and shall not reach the game.
   - Use cases: UC-02; Initial Plan: —
-- **srs.fr.14.45** When the Editor starts, the main window shall open windowed, not fullscreen, whatever its state was when it was last closed.
+- **srs.fr.14.45** When the Editor starts, the main window shall open with the size, position and maximized state it had when it was last closed, moved onto a connected monitor when its title bar would not be reachable there, and shall open windowed, not fullscreen, whatever its state was when it was last closed.
   - Use cases: UC-02; Initial Plan: —
+- **srs.fr.14.46** When the user chooses Edit ▸ Preferences… or presses Ctrl+Shift+E, the Editor shall open the Preferences window (F-05).
+  - Use cases: UC-02, UC-03; Initial Plan: —
+- **srs.fr.14.47** The Preferences window shall apply every change at once and save it for the current user on this computer, not in the project.
+  - Use cases: UC-04; Initial Plan: —
+- **srs.fr.14.48** When the user changes UI scale in Preferences to 90, 100, 125 or 150 %, the Editor shall rescale at once and store the value in the per-user setting that the Hub also uses (srs.fr.13.59).
+  - Use cases: UC-04; Initial Plan: —
+- **srs.fr.14.49** While Auto-scale with window is on in Preferences, the Editor shall draw text and controls larger as its main window gets taller, at the UI scale times a factor that is 1 up to a window height of 720 pixels at 100 % display scaling and grows to at most 1.3; while it is off, the Editor shall draw them at the UI scale alone.
+  - Use cases: UC-04; Initial Plan: —

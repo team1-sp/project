@@ -19,7 +19,7 @@ struct Box2DPhysicsConfig {
     Vec2 gravityMetersPerSecondSquared{0.0f, -10.0f};
     int subStepCount = 4; // 1 to 8 (srs.fr.27.8)
     // srs.fr.2.56, 3.24: bit b of entry a says whether layers a and b collide; a pair collides
-    // only when both entries allow it. Every pair collides by default (srs.fr.27.45).
+    // only when both entries allow it. Every pair collides by default (srs.fr.27.43).
     std::array<physics::LayerMask, 32> layerCollisions = [] {
         std::array<physics::LayerMask, 32> all{};
         all.fill(physics::allLayers);

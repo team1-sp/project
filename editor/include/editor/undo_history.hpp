@@ -40,7 +40,7 @@ public:
     void redo();
 
     // srs.fr.16.5: New Scene, Open Scene and Open Recent clear the history; Save As remaps it to
-    // the new entity IDs (srs.fr.16.22). Connect it to SceneWorkspace::onSceneReplaced().
+    // the new entity IDs (srs.fr.16.21). Connect it to SceneWorkspace::onSceneReplaced().
     void sceneReplaced(const std::vector<engine::EntityIdChange>& remap);
     void clear();
 

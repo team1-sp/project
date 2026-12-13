@@ -72,7 +72,7 @@ void UndoHistory::sceneReplaced(const std::vector<engine::EntityIdChange>& remap
         clear();
         return;
     }
-    // srs.fr.16.22: every step follows the entities to their new IDs.
+    // srs.fr.16.21: every step follows the entities to their new IDs.
     std::map<engine::EntityId, engine::EntityId> map;
     for (const engine::EntityIdChange& change : remap) {
         map[change.from] = change.to;

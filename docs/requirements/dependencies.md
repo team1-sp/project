@@ -68,6 +68,7 @@ A row lists the stories that must be done before the story can be built or teste
 | US-3.18 | US-3.12, US-3.17, US-2.10 | scale and layer edits reach bodies in sync-in |
 | US-3.19 | US-3.13 | touching sets of entity-pair events |
 | US-3.20 | US-3.17 | sync-in and sync-out as visible systems |
+| US-3.21 | US-3.2, US-3.4 | runs the physics sync systems and step, with the body ownership rules, in Play mode and built games |
 | US-4.1 | US-2.3 | existing GitHub link (Increment 1 plan) |
 | US-4.2 | US-4.1 | existing GitHub link (Increment 1 plan) |
 | US-4.3 | US-4.2 | selects among cameras |

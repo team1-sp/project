@@ -174,3 +174,41 @@ Applied change files: #89, #94, #160.
 | US-14.new1971 | US-14.7 |
 
 Applied change files: #197.
+
+## 2026-12-13
+
+| Old | New |
+| --- | --- |
+| srs.fr.3.rc212x1 | srs.fr.3.64 |
+| srs.fr.3.rc212x2 | srs.fr.3.65 |
+| srs.fr.3.rc212x3 | srs.fr.3.66 |
+| srs.fr.3.rc212x4 | srs.fr.3.67 |
+| srs.fr.3.rc212x5 | srs.fr.3.68 |
+| srs.fr.14.rc84x1 | srs.fr.14.46 |
+| srs.fr.27.29 | srs.fr.14.47 |
+| srs.fr.27.31 | srs.fr.14.48 |
+| srs.fr.14.rc201x1 | srs.fr.14.49 |
+| srs.fr.16.19 | srs.fr.16.18 |
+| srs.fr.16.20 | srs.fr.16.19 |
+| srs.fr.16.21 | srs.fr.16.20 |
+| srs.fr.16.22 | srs.fr.16.21 |
+| srs.fr.16.23 | srs.fr.16.22 |
+| srs.fr.27.30 | srs.fr.27.29 |
+| srs.fr.27.32 | srs.fr.27.30 |
+| srs.fr.27.33 | srs.fr.27.31 |
+| srs.fr.27.34 | srs.fr.27.32 |
+| srs.fr.27.35 | srs.fr.27.33 |
+| srs.fr.27.36 | srs.fr.27.34 |
+| srs.fr.27.37 | srs.fr.27.35 |
+| srs.fr.27.38 | srs.fr.27.36 |
+| srs.fr.27.39 | srs.fr.27.37 |
+| srs.fr.27.40 | srs.fr.27.38 |
+| srs.fr.27.41 | srs.fr.27.39 |
+| srs.fr.27.42 | srs.fr.27.40 |
+| srs.fr.27.43 | srs.fr.27.41 |
+| srs.fr.27.44 | srs.fr.27.42 |
+| srs.fr.27.45 | srs.fr.27.43 |
+| srs.fr.27.46 | srs.fr.27.44 |
+| US-3.new2121 | US-3.21 |
+
+Applied change files: #84, #201, #212.
