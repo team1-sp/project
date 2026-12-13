@@ -152,7 +152,7 @@
 - **Next:** review #458 then #459. Merge #458 with **Create a merge commit** (DEC-158.1).
 - **Traps:** none new.
 - **Records:** HND-56.2.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T10:41 (request) to 10:47 UTC (these records).
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T10:41 (request) to 10:55 UTC (these records and the CI re-check after the base change).
 
 ---
 
