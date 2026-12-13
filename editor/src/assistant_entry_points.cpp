@@ -83,6 +83,13 @@ void AssistantEntryPoints::askAboutSelection() {
     draft_ = "Why\xE2\x80\xA6";
 }
 
+void AssistantEntryPoints::askAboutEntity(engine::EntityId entity, std::string question) {
+    openAssistant();
+    draft_ = std::move(question);
+    contexts_ = {SelectionContext{EntitySelection{entity}}};
+    questions_.sendNewQuestion(AssistantQuestion{draft_, contexts_});
+}
+
 bool AssistantEntryPoints::canDiagnoseLastRun() const {
     return latestRun_.latestRun().has_value();
 }

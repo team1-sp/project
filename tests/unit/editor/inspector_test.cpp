@@ -302,3 +302,168 @@ TEST_F(ProjectTagsTest, ReadProjectMetadata_MissingOrDamagedLists) {
 }
 
 } // namespace
+
+// --- US-22.2: component foldouts (srs.fr.22.10 to 22.21) ---
+
+namespace {
+
+using engine::BoxColliderComponent;
+using engine::CircleColliderComponent;
+using engine::PositionComponent;
+using engine::RigidBodyComponent;
+using engine::TypeId;
+using engine::typeIdOf;
+using engine::VelocityComponent;
+
+class ComponentFoldoutTest : public InspectorTest {
+protected:
+    // A crate: Position, Velocity, a box and a dynamic body.
+    Entity crate(std::uint64_t id) {
+        const Entity e = entity(id, "Crate");
+        world_.add(e, PositionComponent{});
+        world_.add(e, VelocityComponent{});
+        world_.add(e, BoxColliderComponent{});
+        world_.add(e, RigidBodyComponent{});
+        return e;
+    }
+    std::vector<EntityId> one{EntityId{1}};
+    std::vector<EntityId> both{EntityId{1}, EntityId{2}};
+};
+
+std::vector<std::string> labelsOf(const engine::World& world, const std::vector<TypeId>& types) {
+    std::vector<std::string> labels;
+    for (const TypeId type : types) {
+        labels.push_back(world.types().find(type)->name);
+    }
+    return labels;
+}
+
+} // namespace
+
+TEST_F(ComponentFoldoutTest, Header_GivesCheckboxesOnlyToComponentsWithAnEnabledFlag) {
+    crate(1);
+    const EntityHeader header = *editor::buildEntityHeader(world_, one);
+    ASSERT_EQ(namesOf(header.components),
+              (std::vector<std::string>{"Position", "Velocity", "RigidBody", "BoxCollider"}));
+    EXPECT_FALSE(header.components[0].hasCheckbox); // Position
+    EXPECT_FALSE(header.components[1].hasCheckbox); // Velocity
+    EXPECT_TRUE(header.components[3].hasCheckbox);
+    EXPECT_EQ(header.components[3].enabled, true);
+}
+
+TEST_F(ComponentFoldoutTest, Checkbox_DisablesTheComponentAndShowsADashWhenEntitiesDiffer) {
+    crate(1);
+    crate(2);
+    const TypeId box = typeIdOf<BoxColliderComponent>();
+    EXPECT_TRUE(editor::setComponentsEnabled(world_, one, box, false));
+    EXPECT_FALSE(world_.isComponentEnabled<BoxColliderComponent>(*world_.find(EntityId{1})));
+    EXPECT_EQ(editor::buildEntityHeader(world_, both)->components[3].enabled, std::nullopt);
+
+    EXPECT_TRUE(editor::setComponentsEnabled(world_, both, box, true));
+    EXPECT_EQ(editor::buildEntityHeader(world_, both)->components[3].enabled, true);
+    EXPECT_FALSE(editor::setComponentsEnabled(world_, both, typeIdOf<PositionComponent>(), false));
+}
+
+TEST_F(ComponentFoldoutTest, Reset_PutsEveryFieldBackToItsDefault) {
+    const Entity e = crate(1);
+    world_.get<BoxColliderComponent>(e) =
+        BoxColliderComponent{3.0f, 4.0f, 1.0f, 1.0f, 0.1f, 0.9f, true};
+    EXPECT_TRUE(editor::resetComponents(world_, one, typeIdOf<BoxColliderComponent>()));
+    const BoxColliderComponent& box = world_.get<BoxColliderComponent>(e);
+    EXPECT_EQ(box.widthMeters, 1.0f);
+    EXPECT_EQ(box.friction, 0.6f);
+    EXPECT_FALSE(box.isSensor);
+    EXPECT_FALSE(editor::resetComponents(world_, one, typeIdOf<BoxColliderComponent>()));
+}
+
+TEST_F(ComponentFoldoutTest, RemovePosition_NamesEverythingThatNeedsIt) {
+    crate(1);
+    const std::vector<TypeId> needing =
+        editor::componentsNeeding(world_, one, typeIdOf<PositionComponent>());
+    EXPECT_EQ(labelsOf(world_, needing), (std::vector<std::string>{"RigidBody", "BoxCollider"}));
+
+    std::vector<TypeId> removed{typeIdOf<PositionComponent>()};
+    removed.insert(removed.end(), needing.begin(), needing.end());
+    EXPECT_TRUE(editor::removeComponents(world_, one, removed));
+    EXPECT_EQ(namesOf(editor::buildEntityHeader(world_, one)->components),
+              (std::vector<std::string>{"Velocity"}));
+}
+
+TEST_F(ComponentFoldoutTest, RemoveOneOfTwoColliders_LeavesTheBodyItsOtherCollider) {
+    const Entity e = crate(1);
+    world_.add(e, CircleColliderComponent{});
+    EXPECT_TRUE(editor::componentsNeeding(world_, one, typeIdOf<BoxColliderComponent>()).empty());
+    world_.remove<CircleColliderComponent>(e);
+    EXPECT_EQ(
+        labelsOf(world_, editor::componentsNeeding(world_, one, typeIdOf<BoxColliderComponent>())),
+        (std::vector<std::string>{"RigidBody"}));
+}
+
+TEST_F(ComponentFoldoutTest, MoveUpAndDown_ChangeTheOrderTheHeaderShows) {
+    crate(1);
+    const TypeId box = typeIdOf<BoxColliderComponent>();
+    EntityHeader header = *editor::buildEntityHeader(world_, one);
+    EXPECT_FALSE(editor::canMoveComponent(header, box, +1)); // already last
+    ASSERT_TRUE(editor::canMoveComponent(header, box, -1));
+
+    EXPECT_TRUE(editor::moveComponent(world_, one, box, -1));
+    header = *editor::buildEntityHeader(world_, one);
+    EXPECT_EQ(namesOf(header.components),
+              (std::vector<std::string>{"Position", "Velocity", "BoxCollider", "RigidBody"}));
+    EXPECT_FALSE(editor::moveComponent(world_, one, typeIdOf<PositionComponent>(), -1));
+}
+
+TEST_F(ComponentFoldoutTest, CopyAndPasteValues_OnlyIntoTheSameType) {
+    const Entity source = crate(1);
+    const Entity target = crate(2);
+    world_.get<BoxColliderComponent>(source).widthMeters = 7.0f;
+    const std::string copied =
+        editor::copyComponentText(world_, EntityId{1}, typeIdOf<BoxColliderComponent>());
+    EXPECT_NE(copied.find("\"BoxCollider\""), std::string::npos);
+
+    EXPECT_FALSE(editor::canPasteComponentValues(world_, typeIdOf<RigidBodyComponent>(), copied));
+    EXPECT_FALSE(editor::canPasteComponentValues(world_, typeIdOf<BoxColliderComponent>(),
+                                                 "some other text"));
+    ASSERT_TRUE(editor::canPasteComponentValues(world_, typeIdOf<BoxColliderComponent>(), copied));
+    EXPECT_TRUE(editor::pasteComponentValues(world_, {EntityId{2}},
+                                             typeIdOf<BoxColliderComponent>(), copied));
+    EXPECT_EQ(world_.get<BoxColliderComponent>(target).widthMeters, 7.0f);
+}
+
+TEST_F(ComponentFoldoutTest, PasteAsNew_AddsTheCopyOnlyWhereTheTypeIsMissing) {
+    const Entity source = crate(1);
+    world_.get<BoxColliderComponent>(source).heightMeters = 2.5f;
+    const Entity other = entity(2, "Wall");
+    world_.add(other, PositionComponent{});
+    const std::string copied =
+        editor::copyComponentText(world_, EntityId{1}, typeIdOf<BoxColliderComponent>());
+
+    EXPECT_FALSE(editor::canPasteAsNewComponent(world_, one, copied));
+    EXPECT_FALSE(editor::canPasteAsNewComponent(world_, both, copied));
+    ASSERT_TRUE(editor::canPasteAsNewComponent(world_, {EntityId{2}}, copied));
+    EXPECT_TRUE(editor::pasteAsNewComponent(world_, {EntityId{2}}, copied));
+    EXPECT_EQ(world_.get<BoxColliderComponent>(other).heightMeters, 2.5f);
+}
+
+TEST_F(ComponentFoldoutTest, Info_GivesMeaningUnitsAndNeeds) {
+    crate(1);
+    const editor::ComponentInfo info =
+        editor::componentInfo(world_, typeIdOf<RigidBodyComponent>());
+    EXPECT_EQ(info.label, "Rigid Body");
+    EXPECT_FALSE(info.description.empty());
+    ASSERT_FALSE(info.fields.empty());
+    EXPECT_EQ(info.fields[1].name, "mass");
+    EXPECT_EQ(info.fields[1].unit, "kg");
+    EXPECT_EQ(info.needs, (std::vector<std::string>{"Position", "Velocity",
+                                                    "Box Collider or Circle Collider or Polygon "
+                                                    "Collider"}));
+}
+
+TEST(ComponentFoldoutText, QuestionAndDocumentationLink) {
+    EXPECT_EQ(editor::componentQuestion("BoxCollider"),
+              "Explain what the Box Collider component does in this entity.");
+    EXPECT_EQ(editor::componentDocumentationUrl("BoxCollider"),
+              "https://github.com/team1-sp/project/blob/main/docs/components.md#box-collider");
+    EXPECT_EQ(editor::componentDocumentationUrl("EdgePatrol"),
+              "https://github.com/team1-sp/project/blob/main/docs/components.md#custom-components");
+}

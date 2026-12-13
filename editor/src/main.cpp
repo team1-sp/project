@@ -460,6 +460,7 @@ int main(int argc, char** argv) {
     mainWindow.setToggleFullscreen(
         [&runningApp] { (void)runningApp->toggleBorderlessFullscreen(); });
     mainWindow.setPreferences(&preferences, [&runningApp] { return runningApp->windowState(); });
+    mainWindow.setLauncher(&processes);
     mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);

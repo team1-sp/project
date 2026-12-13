@@ -83,6 +83,7 @@ std::string preferencesToJson(const EditorPreferences& preferences) {
             {"maximized", preferences.window->maximized},
         };
     }
+    json["collapsedComponents"] = preferences.collapsedComponents;
     return json.dump(2) + "\n";
 }
 
@@ -99,6 +100,18 @@ EditorPreferences preferencesFromJson(std::string_view text) {
         preferences.autoScaleWithWindow = *autoScale;
     }
     preferences.window = readWindow(json);
+    if (const auto found = json.find("collapsedComponents");
+        found != json.end() && found->is_array()) {
+        for (const nlohmann::json& name : *found) {
+            if (name.is_string()) {
+                preferences.collapsedComponents.push_back(name.get<std::string>());
+            }
+        }
+        std::sort(preferences.collapsedComponents.begin(), preferences.collapsedComponents.end());
+        preferences.collapsedComponents.erase(std::unique(preferences.collapsedComponents.begin(),
+                                                          preferences.collapsedComponents.end()),
+                                              preferences.collapsedComponents.end());
+    }
     return preferences;
 }
 
@@ -224,6 +237,25 @@ void EditorPreferencesStore::setUiScalePercent(int percent, double nowSeconds) {
 void EditorPreferencesStore::setAutoScaleWithWindow(bool on, double nowSeconds) {
     if (on != preferences_.autoScaleWithWindow) {
         preferences_.autoScaleWithWindow = on;
+        changed(nowSeconds);
+    }
+}
+
+bool EditorPreferencesStore::isComponentCollapsed(std::string_view typeName) const {
+    return std::binary_search(preferences_.collapsedComponents.begin(),
+                              preferences_.collapsedComponents.end(), typeName);
+}
+
+void EditorPreferencesStore::setComponentCollapsed(std::string_view typeName, bool collapsed,
+                                                   double nowSeconds) {
+    std::vector<std::string>& names = preferences_.collapsedComponents;
+    const auto at = std::lower_bound(names.begin(), names.end(), typeName);
+    const bool found = at != names.end() && *at == typeName;
+    if (collapsed && !found) {
+        names.insert(at, std::string(typeName));
+        changed(nowSeconds);
+    } else if (!collapsed && found) {
+        names.erase(at);
         changed(nowSeconds);
     }
 }

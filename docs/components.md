@@ -25,7 +25,53 @@ yPixels       = screenHeightPixels - yMeters * 32
 screenDegrees = -angleRadians * 180 / pi
 ```
 
-## 2. Related
+## 2. Component reference
+
+The engine's own components, one section each. The Inspector's Open Documentation opens a component's section here (srs.fr.22.21, DEC-99.1), and its (i) button shows the same description, the unit of each field and the systems that read and write the component (srs.fr.22.12). "Needs" is the list of srs.fr.3.34: Remove Component names the components that need the one removed and removes them too only if the user confirms (srs.fr.22.15).
+
+### Position
+Where the entity is in the world: position, rotation and scale (meters, radians, y up). No enabled checkbox.
+
+### Velocity
+How fast the entity moves (m/s); the physics body owns it for dynamic bodies. No enabled checkbox.
+
+### Rigid Body
+How the entity's physics body moves: Static, Kinematic or Dynamic, mass (kg), gravity scale, linear damping, fixed rotation. Needs Position, Velocity and at least one collider.
+
+### Box Collider
+A box shape on the entity's physics body: width and height (m), offset (m), friction, restitution, is-sensor. Needs Position.
+
+### Circle Collider
+A circle shape on the entity's physics body: radius (m) and the shared collider fields. Needs Position.
+
+### Polygon Collider
+A convex polygon shape of 3 to 8 vertices (m) and the shared collider fields. Needs Position.
+
+### Sprite
+How the entity is drawn: sprite asset, tint, order in layer, flips, and the state sprites of an Unlockable entity.
+
+### Camera
+What part of the scene is shown: zoom, an entity to follow and optional bounds (m).
+
+### Player Input
+Makes the entity a player that the input actions move: an optional Input Map and the speed (m/s). Needs Position and Velocity (srs.fr.3.34 also names Inventory, which comes with its own story).
+
+### Input State
+The input actions of the running tick and the movement vector; one runtime entity has it.
+
+### Collectible
+An item the player collects by touching it, such as a key. Needs Position.
+
+### Unlockable
+An entity the player unlocks with an item, such as a door: required item, interaction range (m), state and sprites. Needs Position.
+
+### Objective
+A goal the player must reach. Needs Position.
+
+### Custom components
+Components a project's scripts register (design/project-scripts.md) are described by their own `describe()` and field texts, which the (i) button shows; they have no section here.
+
+## 3. Related
 
 - Why and how this was chosen, with the Box2D findings: [research/box2d.md](research/box2d.md).
 - The components, who writes and reads them: [design/ecs-design.md](design/ecs-design.md) section 2.
@@ -37,3 +83,4 @@ screenDegrees = -angleRadians * 180 / pi
 | Date | Change | By |
 | --- | --- | --- |
 | 2026-11-01 | Created with the units and axes decision (DEC-036, PB-008.3) | Zeynep Ertürk + claude (PB-008 session) |
+| 2026-12-13 | §2 Component reference, which the Inspector's Open Documentation opens (US-22.2, DEC-99.1) | Zeynep Ertürk + claude (US-22.2 session) |

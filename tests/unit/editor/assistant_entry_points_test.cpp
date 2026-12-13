@@ -201,3 +201,19 @@ TEST_F(EntryPointTest, AiSettings_OpensProjectSettingsOnAiAndPrivacyTab) {
     EXPECT_EQ(settings.openedTabs,
               (std::vector<editor::ProjectSettingsTab>{editor::ProjectSettingsTab::AiAndPrivacy}));
 }
+
+// srs.fr.22.20: Ask AI about Component opens the Assistant and asks about the entity.
+TEST_F(EntryPointTest, AskAboutEntity_SendsTheQuestionWithTheEntityAsContext) {
+    editor::AssistantEntryPoints entryPoints = makeEntryPoints();
+    entryPoints.askAboutEntity(engine::EntityId{7}, "Explain it.");
+
+    ASSERT_EQ(questions.questions.size(), 1u);
+    EXPECT_EQ(questions.questions.front().text, "Explain it.");
+    ASSERT_EQ(questions.questions.front().contexts.size(), 1u);
+    const auto* context =
+        std::get_if<editor::SelectionContext>(&questions.questions.front().contexts[0]);
+    ASSERT_NE(context, nullptr);
+    EXPECT_EQ(context->selection,
+              editor::EditorSelection{editor::EntitySelection{engine::EntityId{7}}});
+    EXPECT_TRUE(entryPoints.isAssistantOpen());
+}

@@ -193,8 +193,9 @@ public:
     }
     // The same, by type ID; null for a type that is not registered.
     [[nodiscard]] const IComponentPool* pool(TypeId type) const;
-    // Calls `fn` for each component of `e`, in registration order of the types, with the type's
-    // description and the component's raw memory (the Inspector, scene saving).
+    // Calls `fn` for each component of `e` with the type's description and the component's raw
+    // memory: the built-in components in registration order, then the others in the entity's
+    // component order (the Inspector, scene saving).
     void
     forEachComponent(Entity e,
                      const std::function<void(const ComponentTypeInfo&, const void*)>& fn) const;
@@ -204,10 +205,21 @@ public:
     // returns its raw memory, for readField() and writeField(); component() is null when the
     // entity has none. The Hierarchy component cannot be changed this way.
     void* addComponent(Entity e, TypeId type);
+    // Removes a component like remove<T>(); refused for a built-in or missing component.
+    void removeComponent(Entity e, TypeId type);
     [[nodiscard]] const void* component(Entity e, TypeId type) const;
     [[nodiscard]] void* component(Entity e, TypeId type);
     void setComponentEnabled(Entity e, TypeId type, bool enabled);
     [[nodiscard]] bool isComponentEnabled(Entity e, TypeId type) const;
+
+    // The order of an entity's components that are not built in, as the Inspector shows them and
+    // scene files keep them (srs.fr.22.16, DEC-99.1): registration order of the types until
+    // setComponentOrder() gives another; a component added later comes last. Queries and systems
+    // ignore it.
+    [[nodiscard]] std::vector<TypeId> componentOrder(Entity e) const;
+    // Sets that order. Types the entity does not have are ignored, and components left out keep
+    // their place after the ones named.
+    void setComponentOrder(Entity e, std::span<const TypeId> order);
 
     // Components of types that are not registered, kept as their serialized data (srs.fr.2.22,
     // 2.101): no system or query sees them, saving writes them back unchanged, and they go
@@ -364,6 +376,9 @@ private:
     EventBus events_;
     std::unique_ptr<SystemScheduler> systems_;
     std::map<EntityId, std::vector<MissingComponent>> missing_;
+    // Component orders set with setComponentOrder(); an entity without one uses registration
+    // order, and a component added since comes last.
+    std::map<EntityId, std::vector<TypeId>> componentOrders_;
 };
 
 // --- templates ---

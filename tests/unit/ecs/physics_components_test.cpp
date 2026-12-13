@@ -1,5 +1,7 @@
+#include <cstring>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -67,4 +69,29 @@ TEST(PhysicsComponents, PolygonCollider_IsAOneMeterSquareByDefault) {
     EXPECT_EQ(polygon.vertex0, (engine::Vec2{-0.5f, -0.5f}));
     EXPECT_EQ(polygon.vertex2, (engine::Vec2{0.5f, 0.5f}));
     EXPECT_EQ(physicsTypes().find("PolygonCollider")->fields.size(), 14u);
+}
+
+// srs.fr.3.34: colliders need Position; RigidBody needs Position, Velocity and one collider.
+TEST(PhysicsComponents, Descriptions_ListTheComponentsTheyNeed) {
+    using engine::typeIdOf;
+    using V = std::vector<std::vector<engine::TypeId>>;
+    const ComponentTypeInfo& box = *physicsTypes().find<engine::BoxColliderComponent>();
+    EXPECT_EQ(box.requiredComponents, (V{{typeIdOf<engine::PositionComponent>()}}));
+    const ComponentTypeInfo& body = *physicsTypes().find<engine::RigidBodyComponent>();
+    EXPECT_EQ(body.requiredComponents, (V{{typeIdOf<engine::PositionComponent>()},
+                                          {typeIdOf<engine::VelocityComponent>()},
+                                          {typeIdOf<engine::BoxColliderComponent>(),
+                                           typeIdOf<engine::CircleColliderComponent>(),
+                                           typeIdOf<engine::PolygonColliderComponent>()}}));
+}
+
+// srs.fr.22.14: the registry keeps each type's default value for Reset.
+TEST(PhysicsComponents, DefaultValue_IsTheBytesOfADefaultComponent) {
+    const ComponentTypeInfo& box = *physicsTypes().find<engine::BoxColliderComponent>();
+    ASSERT_EQ(box.defaultValue.size(), sizeof(engine::BoxColliderComponent));
+    engine::BoxColliderComponent value{};
+    value.widthMeters = 9.0f;
+    std::memcpy(&value, box.defaultValue.data(), sizeof value);
+    EXPECT_EQ(value.widthMeters, 1.0f);
+    EXPECT_EQ(value.friction, 0.6f);
 }

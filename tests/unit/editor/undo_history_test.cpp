@@ -10,6 +10,7 @@
 
 #include "editor/editor_session.hpp"
 #include "editor/editor_types.hpp"
+#include "editor/inspector.hpp"
 #include "editor/project_paths.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/undo_history.hpp"
@@ -224,4 +225,19 @@ TEST_F(UndoHistoryTest, UndoRedo_KeepTheRootOrder) {
     EXPECT_EQ(rootIds(), (std::vector<engine::EntityId>{cameraId, *a, *b}));
     history_->redo();
     EXPECT_EQ(rootIds(), moved);
+}
+
+// srs.fr.22.16: Move Up is one undo step, and undo brings the old component order back.
+TEST_F(UndoHistoryTest, Undo_MovedComponent_RestoresTheComponentOrder) {
+    const std::vector<engine::TypeId> before = world_.componentOrder(camera());
+    ASSERT_GE(before.size(), 2u);
+    history_->perform("Move Up", [&] {
+        (void)editor::moveComponent(world_, {world_.idOf(camera())}, before.back(), -1);
+    });
+    EXPECT_NE(world_.componentOrder(camera()), before);
+
+    history_->undo();
+    EXPECT_EQ(world_.componentOrder(camera()), before);
+    history_->redo();
+    EXPECT_EQ(world_.componentOrder(camera()).at(before.size() - 2), before.back());
 }

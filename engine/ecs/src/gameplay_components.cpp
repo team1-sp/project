@@ -1,5 +1,6 @@
 #include "engine/ecs/gameplay_components.hpp"
 
+#include "engine/ecs/core_components.hpp"
 #include "engine/ecs/type_registry.hpp"
 
 namespace engine {
@@ -7,9 +8,12 @@ namespace engine {
 void registerGameplayComponents(TypeRegistry& types) {
     types.component<CollectibleComponent>()
         .describe("An item the player collects by touching it, such as a key.")
+        .needs<PositionComponent>()
         .field("itemId", &CollectibleComponent::itemId, Unit::None,
                "The item added to the player's inventory");
-    types.component<ObjectiveComponent>().describe("A goal the player must reach.");
+    types.component<ObjectiveComponent>()
+        .describe("A goal the player must reach.")
+        .needs<PositionComponent>();
 }
 
 } // namespace engine

@@ -53,21 +53,18 @@ bool SystemProcessLauncher::start(const std::filesystem::path& executable) {
 #endif
 }
 
-bool SystemProcessLauncher::openFolder(const std::filesystem::path& folder) {
-#ifdef _WIN32
-    const HINSTANCE result =
-        ShellExecuteW(nullptr, L"open", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    // ShellExecuteW returns a value above 32 on success.
-    return reinterpret_cast<INT_PTR>(result) > 32;
-#else
+namespace {
+
+#ifndef _WIN32
+// Hands `target`, a folder or a URL, to the desktop's opener without waiting for it.
+bool openWithDesktop(std::string target) {
 #ifdef __APPLE__
     std::string command = "open";
 #else
     std::string command = "xdg-open";
 #endif
-    std::string path = folder.string();
     pid_t process = 0;
-    char* arguments[] = {command.data(), path.data(), nullptr};
+    char* arguments[] = {command.data(), target.data(), nullptr};
     if (posix_spawnp(&process, command.c_str(), nullptr, nullptr, arguments, environ) != 0) {
         return false;
     }
@@ -76,6 +73,29 @@ bool SystemProcessLauncher::openFolder(const std::filesystem::path& folder) {
         (void)waitpid(process, &status, 0);
     }).detach();
     return true;
+}
+#endif
+
+} // namespace
+
+bool SystemProcessLauncher::openFolder(const std::filesystem::path& folder) {
+#ifdef _WIN32
+    const HINSTANCE result =
+        ShellExecuteW(nullptr, L"open", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    // ShellExecuteW returns a value above 32 on success.
+    return reinterpret_cast<INT_PTR>(result) > 32;
+#else
+    return openWithDesktop(folder.string());
+#endif
+}
+
+bool SystemProcessLauncher::openUrl(const std::string& url) {
+#ifdef _WIN32
+    const HINSTANCE result =
+        ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    return reinterpret_cast<INT_PTR>(result) > 32;
+#else
+    return openWithDesktop(url);
 #endif
 }
 

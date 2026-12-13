@@ -15,6 +15,7 @@ namespace engine {
 
 class TypeRegistry;
 class World;
+struct ComponentTypeInfo;
 
 // The version of the .scene format this build writes and reads
 // (docs/design/scene-file-format.md).
@@ -113,5 +114,17 @@ struct SceneMigration {
                                             EntityId highestUsed = noEntity);
 SceneLoadResult loadSceneFile(World& world, const std::filesystem::path& path, AssetId scene,
                               SceneLoadOptions options = {});
+
+// One component's field values as text, written like a component of a scene file with a format
+// name of its own: {"format": "aegis-component", "type": "BoxCollider", "fields": {...}}. The
+// Inspector's Copy Component puts it on the clipboard (srs.fr.22.17).
+[[nodiscard]] std::string componentText(const TypeRegistry& types, const ComponentTypeInfo& type,
+                                        const void* component);
+// The type name of such a text, or nothing when the text is not one.
+[[nodiscard]] std::optional<std::string> componentTextType(std::string_view text);
+// Writes the field values of such a text, which must be of type `type`, into `component`. A field
+// the text lacks or cannot give keeps its value. False, changing nothing, for another text.
+bool readComponentText(const TypeRegistry& types, const ComponentTypeInfo& type,
+                       std::string_view text, void* component);
 
 } // namespace engine
