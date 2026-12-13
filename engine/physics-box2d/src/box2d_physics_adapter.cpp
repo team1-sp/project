@@ -77,6 +77,7 @@ struct Box2DPhysicsAdapter::World {
 
     b2WorldId id{};
     int subStepCount = 4;
+    std::array<LayerMask, 32> layerCollisions{}; // srs.fr.3.24, made symmetric
     ILogSink* log = nullptr;
     std::map<EntityId, BodyId> bodyOfEntity;
     std::map<BodyId, Body> bodies;
@@ -89,6 +90,8 @@ struct Box2DPhysicsAdapter::World {
     struct Collider {
         EntityId entity;
         std::uint8_t kind;
+        ShapeType type;
+        bool sensor;
     };
     std::map<ShapeId, Collider> colliders;
     std::vector<ShapeId> destroyedShapes;
@@ -98,6 +101,9 @@ struct Box2DPhysicsAdapter::World {
     using PairKey = std::tuple<EntityId, EntityId, bool>; // lower, higher, sensor
     using ColliderPair = std::pair<std::uint8_t, std::uint8_t>;
     std::map<PairKey, std::set<ColliderPair>> touching;
+    // The entity pairs whose last published event was a Begin (srs.fr.3.53). A set the adapter
+    // emptied itself leaves its pair here, so re-added pairs publish nothing (srs.fr.3.32, 3.56).
+    std::set<PairKey> published;
 
     // srs.fr.3.56: a shape the adapter removes takes its pairs with it, with no End event.
     void forgetShape(ShapeId shape) {
@@ -167,9 +173,19 @@ Box2DPhysicsAdapter::Box2DPhysicsAdapter(Box2DPhysicsConfig config, ILogSink* lo
     : world_(std::make_unique<World>()) {
     world_->log = log;
     world_->subStepCount = config.subStepCount;
-    if (config.subStepCount < 1) {
-        world_->error("the sub-step count must be at least 1; using 4");
+    if (config.subStepCount < 1 || config.subStepCount > 8) {
+        world_->error("the sub-step count must be 1 to 8; using 4"); // srs.fr.27.8
         world_->subStepCount = 4;
+    }
+    // srs.fr.2.56, 3.24: two layers collide only when the matrix allows the pair both ways.
+    for (std::size_t a = 0; a < 32; ++a) {
+        for (std::size_t b = 0; b < 32; ++b) {
+            const bool both = (config.layerCollisions[a] >> b & 1u) != 0 &&
+                              (config.layerCollisions[b] >> a & 1u) != 0;
+            if (both) {
+                world_->layerCollisions[a] |= LayerMask{1} << b;
+            }
+        }
     }
     b2WorldDef def = b2DefaultWorldDef();
     def.gravity = toB2(config.gravityMetersPerSecondSquared);
@@ -245,8 +261,77 @@ void Box2DPhysicsAdapter::setBodyType(BodyId body, BodyType type) {
     world_->applyMass(body);
 }
 
+namespace {
+
+// A shape's geometry in Box2D's terms: a polygon (boxes too) or a circle.
+struct Geometry {
+    bool circle = false;
+    b2Polygon polygon{};
+    b2Circle round{};
+};
+
+// Builds the geometry of a ShapeDesc, or explains why it is invalid.
+std::optional<Geometry> geometryOf(const ShapeDesc& desc, std::string& problem) {
+    Geometry geometry;
+    switch (desc.type) {
+    case ShapeType::Box: {
+        const Vec2 size = desc.boxSizeMeters;
+        if (!(size.x > 0.0f && size.y > 0.0f)) {
+            problem = "a box needs a width and height above 0";
+            return std::nullopt;
+        }
+        geometry.polygon =
+            b2MakeOffsetBox(size.x / 2.0f, size.y / 2.0f, toB2(desc.offsetMeters), b2MakeRot(0.0f));
+        return geometry;
+    }
+    case ShapeType::Circle:
+        if (!(desc.circleRadiusMeters > 0.0f)) {
+            problem = "a circle needs a radius above 0";
+            return std::nullopt;
+        }
+        geometry.circle = true;
+        geometry.round = b2Circle{toB2(desc.offsetMeters), desc.circleRadiusMeters};
+        return geometry;
+    case ShapeType::Polygon: {
+        const int count = desc.polygonVertexCount;
+        if (count < 3 || count > physics::maxPolygonVertices) {
+            problem = "a polygon needs 3 to 8 vertices";
+            return std::nullopt;
+        }
+        std::array<b2Vec2, physics::maxPolygonVertices> points{};
+        for (int i = 0; i < count; ++i) {
+            const Vec2 vertex = desc.polygonVerticesMeters[static_cast<std::size_t>(i)];
+            points[static_cast<std::size_t>(i)] =
+                toB2(Vec2{vertex.x + desc.offsetMeters.x, vertex.y + desc.offsetMeters.y});
+        }
+        // The hull keeps every vertex only for a convex polygon without repeated points.
+        const b2Hull hull = b2ComputeHull(points.data(), count);
+        if (hull.count != count) {
+            problem = "the polygon is not convex or has repeated vertices";
+            return std::nullopt;
+        }
+        geometry.polygon = b2MakePolygon(&hull, 0.0f);
+        return geometry;
+    }
+    }
+    problem = "unknown shape type";
+    return std::nullopt;
+}
+
+} // namespace
+
 ShapeId Box2DPhysicsAdapter::addShape(BodyId body, const ShapeDesc& desc) {
     if (world_->find(body, "addShape") == nullptr) {
+        return physics::noShape;
+    }
+    if (desc.colliderKind >= physics::maxColliderKinds || desc.layer > 31) {
+        world_->error("addShape: the collider kind must be below 5 and the layer 0 to 31");
+        return physics::noShape;
+    }
+    std::string problem;
+    const std::optional<Geometry> geometry = geometryOf(desc, problem);
+    if (!geometry) {
+        world_->error("addShape: " + problem);
         return physics::noShape;
     }
 
@@ -259,65 +344,50 @@ ShapeId Box2DPhysicsAdapter::addShape(BodyId body, const ShapeDesc& desc) {
     def.enableContactEvents = true;
     def.enableSensorEvents = true;
     def.updateBodyMass = false; // applyMass runs once below
-    if (desc.colliderKind >= physics::maxColliderKinds || desc.layer > 31) {
-        world_->error("addShape: the collider kind must be below 5 and the layer 0 to 31");
-        return physics::noShape;
-    }
-    def.filter.categoryBits = std::uint64_t{1} << desc.layer; // srs.fr.3.17 raycast layers
+    // The category bit is the layer (raycasts filter on it, srs.fr.3.17); the mask is the layers
+    // it may touch (srs.fr.3.24).
+    def.filter.categoryBits = std::uint64_t{1} << desc.layer;
+    def.filter.maskBits = world_->layerCollisions[desc.layer];
 
     const b2BodyId b2Body = toB2(body);
-    b2ShapeId shape{};
-    switch (desc.type) {
-    case ShapeType::Box: {
-        const Vec2 size = desc.boxSizeMeters;
-        if (!(size.x > 0.0f && size.y > 0.0f)) {
-            world_->error("addShape: a box needs a width and height above 0");
-            return physics::noShape;
-        }
-        const b2Polygon box =
-            b2MakeOffsetBox(size.x / 2.0f, size.y / 2.0f, toB2(desc.offsetMeters), b2MakeRot(0.0f));
-        shape = b2CreatePolygonShape(b2Body, &def, &box);
-        break;
-    }
-    case ShapeType::Circle: {
-        if (!(desc.circleRadiusMeters > 0.0f)) {
-            world_->error("addShape: a circle needs a radius above 0");
-            return physics::noShape;
-        }
-        const b2Circle circle{toB2(desc.offsetMeters), desc.circleRadiusMeters};
-        shape = b2CreateCircleShape(b2Body, &def, &circle);
-        break;
-    }
-    case ShapeType::Polygon: {
-        const int count = desc.polygonVertexCount;
-        if (count < 3 || count > physics::maxPolygonVertices) {
-            world_->error("addShape: a polygon needs 3 to 8 vertices");
-            return physics::noShape;
-        }
-        std::array<b2Vec2, physics::maxPolygonVertices> points{};
-        for (int i = 0; i < count; ++i) {
-            const Vec2 vertex = desc.polygonVerticesMeters[static_cast<std::size_t>(i)];
-            points[static_cast<std::size_t>(i)] =
-                toB2(Vec2{vertex.x + desc.offsetMeters.x, vertex.y + desc.offsetMeters.y});
-        }
-        // The hull keeps every vertex only for a convex polygon without repeated points.
-        const b2Hull hull = b2ComputeHull(points.data(), count);
-        if (hull.count != count) {
-            world_->error("addShape: the polygon is not convex or has repeated vertices");
-            return physics::noShape;
-        }
-        const b2Polygon polygon = b2MakePolygon(&hull, 0.0f);
-        shape = b2CreatePolygonShape(b2Body, &def, &polygon);
-        break;
-    }
-    }
-
+    const b2ShapeId shape = geometry->circle
+                                ? b2CreateCircleShape(b2Body, &def, &geometry->round)
+                                : b2CreatePolygonShape(b2Body, &def, &geometry->polygon);
     const ShapeId id = toShapeId(shape);
     world_->shapes.emplace(id, body);
-    world_->colliders.insert_or_assign(
-        id, World::Collider{world_->bodies.at(body).entity, desc.colliderKind});
+    world_->colliders.insert_or_assign(id, World::Collider{world_->bodies.at(body).entity,
+                                                           desc.colliderKind, desc.type,
+                                                           desc.isSensor});
     world_->applyMass(body); // srs.fr.3.33
     return id;
+}
+
+void Box2DPhysicsAdapter::updateShape(ShapeId shape, const ShapeDesc& desc) {
+    const auto it = world_->colliders.find(shape);
+    if (it == world_->colliders.end() || !world_->shapes.contains(shape)) {
+        world_->error("updateShape was given a shape that does not exist");
+        return;
+    }
+    if (it->second.type != desc.type || it->second.sensor != desc.isSensor) {
+        world_->error("updateShape cannot change the shape type or is-sensor value; remove the "
+                      "shape and add a new one");
+        return;
+    }
+    std::string problem;
+    const std::optional<Geometry> geometry = geometryOf(desc, problem);
+    if (!geometry) {
+        world_->error("updateShape: " + problem);
+        return;
+    }
+    const b2ShapeId b2Shape = toB2(shape);
+    if (geometry->circle) {
+        b2Shape_SetCircle(b2Shape, &geometry->round);
+    } else {
+        b2Shape_SetPolygon(b2Shape, &geometry->polygon);
+    }
+    b2Shape_SetFriction(b2Shape, desc.friction);
+    b2Shape_SetRestitution(b2Shape, desc.restitution);
+    world_->applyMass(world_->shapes.at(shape)); // srs.fr.3.33
 }
 
 void Box2DPhysicsAdapter::removeShape(ShapeId shape) {
@@ -438,21 +508,31 @@ void Box2DPhysicsAdapter::step(float dtSeconds) {
         }
         return bits;
     };
+    // An event goes out when the pair's touching state differs from what was last published.
+    // Only Box2D's own end notifications can end a pair publicly: a pair the adapter emptied by
+    // removing or recreating shapes (srs.fr.3.56) is dropped from `published` silently.
     for (const auto& [key, was] : before) { // in (lower, higher, sensor) order
         const auto& [low, high, sensor] = key;
         const auto it = world_->touching.find(key);
         const bool isTouching = it != world_->touching.end() && !it->second.empty();
-        if (was.empty() && isTouching) {
+        const bool wasPublished = world_->published.contains(key);
+        if (isTouching && !wasPublished) {
             world_->events.push_back(
                 CollisionEvent{low, high, ContactPhase::Begin, sensor, mask(it->second)});
-        } else if (!was.empty() && !isTouching) {
-            world_->events.push_back(
-                CollisionEvent{low, high, ContactPhase::End, sensor, mask(was)});
+            world_->published.insert(key);
+        } else if (!isTouching && wasPublished) {
+            if (!was.empty()) { // Box2D ended the last pairs in this step
+                world_->events.push_back(
+                    CollisionEvent{low, high, ContactPhase::End, sensor, mask(was)});
+            }
+            world_->published.erase(key);
         }
         if (it != world_->touching.end() && it->second.empty()) {
             world_->touching.erase(it);
         }
     }
+    std::erase_if(world_->published,
+                  [this](const World::PairKey& key) { return !world_->touching.contains(key); });
 
     for (const ShapeId shape : world_->destroyedShapes) {
         world_->colliders.erase(shape);

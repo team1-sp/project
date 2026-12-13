@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <span>
@@ -16,7 +17,14 @@ namespace engine::physics_box2d {
 // Box2D recommendation.
 struct Box2DPhysicsConfig {
     Vec2 gravityMetersPerSecondSquared{0.0f, -10.0f};
-    int subStepCount = 4;
+    int subStepCount = 4; // 1 to 8 (srs.fr.27.8)
+    // srs.fr.2.56, 3.24: bit b of entry a says whether layers a and b collide; a pair collides
+    // only when both entries allow it. Every pair collides by default (srs.fr.27.45).
+    std::array<physics::LayerMask, 32> layerCollisions = [] {
+        std::array<physics::LayerMask, 32> all{};
+        all.fill(physics::allLayers);
+        return all;
+    }();
 };
 
 // The Physics Adapter implemented with the Box2D v3.1.1 C API (srs.fr.3.1, DEC-014, DEC-020).
@@ -36,6 +44,7 @@ public:
 
     physics::ShapeId addShape(physics::BodyId body, const physics::ShapeDesc& desc) override;
     void removeShape(physics::ShapeId shape) override;
+    void updateShape(physics::ShapeId shape, const physics::ShapeDesc& desc) override;
 
     void setTransform(physics::BodyId body, Vec2 positionMeters, float angleRadians) override;
     void setLinearVelocity(physics::BodyId body, Vec2 velocityMetersPerSecond) override;

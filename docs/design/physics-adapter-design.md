@@ -32,6 +32,7 @@ Written in PB-025. The interface is `engine::physics::IPhysicsAdapter` in the `e
 | `setBodyType(BodyId, BodyType)` | Change static / kinematic / dynamic | Mass is set again for a dynamic body (srs.fr.3.8, 3.46) |
 | `addShape(BodyId, const ShapeDesc&) → ShapeId` | Add one collider shape (box, circle or convex polygon of 3 to 8 vertices) | One per collider component; a dynamic body keeps its RigidBody mass (srs.fr.3.33, 3.46) |
 | `removeShape(ShapeId)` | Remove one shape | Mass is set again, as for `addShape` |
+| `updateShape(ShapeId, const ShapeDesc&)` | New size, offset, friction or restitution for a shape of the same type and is-sensor value (srs.fr.3.25) | A type, is-sensor or layer change is a `removeShape` plus `addShape`, done by PhysicsSyncIn |
 | `setTransform(BodyId, Vec2, angle)` | Teleport | Sync direction ECS→physics |
 | `setLinearVelocity(BodyId, Vec2)` | Set velocity | |
 | `applyForce(BodyId, Vec2)` | Continuous push for this step | Newtons |
@@ -110,7 +111,9 @@ connectPhysics(world, simulation, sync, physics);  // observer, both systems, Ph
 
 **Raycasts (US-3.3).** `PhysicsQueries` (in `engine/physics-sync`) gives gameplay systems the adapter's `raycast` and nothing else (DEC-55.1). The adapter first looks for colliders that contain the start point (distance 0), then casts the ray, keeps every hit and returns the nearest, ties to the lower `EntityId`; sensors only when asked.
 
-Not yet: forces and impulses as commands, runtime property changes (srs.fr.3.57), disabled entities and components (srs.fr.3.29 to 3.31), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), world scale applied to shapes (srs.fr.3.40, 3.60).
+**Ownership and settings (US-3.4).** `Box2DPhysicsConfig` carries the sub-step count (1 to 8, srs.fr.27.8) and the layer collision matrix (`layerCollisions`, srs.fr.2.56; a pair collides only when both entries allow it); a shape's Box2D mask is its layer's row (srs.fr.3.24). They come from the project's Physics settings once those exist (EP-27); until then the defaults apply (4 sub-steps, every pair collides, srs.fr.27.45). PhysicsSyncIn compares each collider with the `ShapeDesc` it last gave the adapter: a size, offset or material change is an `updateShape`, an is-sensor or layer change a recreation (srs.fr.3.25). Gameplay pushes bodies through `PhysicsCommands` (`applyForce`, `applyImpulse`; DEC-56.1), which PhysicsSyncIn applies after the pending writes in the order issued; pushes on static or kinematic bodies and Velocity writes to static bodies are dropped with one Info message per entity (srs.fr.3.59). The adapter publishes against the last published state of each entity pair, so pairs it removes and re-adds itself, as in a recreation, publish nothing (srs.fr.3.32, 3.56).
+
+Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled entities and components (srs.fr.3.29 to 3.31), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), world scale applied to shapes (srs.fr.3.40, 3.60).
 
 ## 8. Visualising physics (optional aid)
 
@@ -124,3 +127,4 @@ Not yet: forces and impulses as commands, runtime property changes (srs.fr.3.57)
 | 2026-11-26 | Bodies and shapes are created separately (DEC-53.1): `ShapeDesc`, `addShape`, `removeShape`, polygon shapes, `setBodyType`; `Box2DPhysicsAdapter`; PhysicsSyncIn in `engine/physics-sync` (US-3.1) | Zeynep Ertürk + claude (US-3.1 session) |
 | 2026-11-26 | PhysicsSyncIn applies pending writes and follows parents; PhysicsSyncOut; `connectPhysics` wires the PhysicsStep (US-3.2) | Zeynep Ertürk + claude (US-3.2 session) |
 | 2026-12-13 | Collision events with collider pairs, sensor events, touching sets; raycast with layers, sensors, ties, inside start; `PhysicsQueries` (US-3.3, DEC-55.1) | Zeynep Ertürk + claude (US-3.3 session) |
+| 2026-12-13 | `updateShape`; sub-steps and layer collision matrix in `Box2DPhysicsConfig`; `PhysicsCommands`; runtime collider changes; published-state rule (US-3.4, DEC-56.1) | Zeynep Ertürk + claude (US-3.4 session) |

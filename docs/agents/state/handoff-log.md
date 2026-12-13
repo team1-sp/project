@@ -125,6 +125,37 @@
 
 ---
 
+### HND-56.1 — US-3.4: one owner for position and velocity, Box2D settings
+- **Date:** 2026-12-13
+- **Agent:** claude (US-3.4 session), working with Zeynep Ertürk
+- **Work:** #56 (US-3.4), stacked on the US-3.3 PR (#458)
+- **Goal:** srs.fr.3.18 to 3.26: the ownership rules (most came with US-3.2), forces and impulses as commands, sub-steps, the layer collision matrix and runtime collider changes.
+- **Result:** Done. `PhysicsCommands` queues forces and impulses for PhysicsSyncIn (DEC-56.1); pushes on non-dynamic bodies and Velocity writes to static bodies are dropped with one Info per entity (srs.fr.3.59). `Box2DPhysicsConfig` gets the sub-step count (1 to 8) and `layerCollisions`; shape masks follow the matrix. New `updateShape`; PhysicsSyncIn updates a changed collider in place or recreates it for an is-sensor or layer change. Collision events are compared with the last published state, so the adapter's own removals and re-adds publish nothing.
+- **Files changed:** `engine/physics/*` (`updateShape`, `ShapeDesc` equality), `engine/physics-box2d/*`, `engine/physics-sync/*` (`PhysicsCommands`, shape tracking, optional log sink), tests, `design/physics-adapter-design.md`, decision log and index, current-status.
+- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 837/837 (8 new); clang-format 19.1.7 clean; check_includes, check_ids, check_boot, check_md_links pass.
+- **Not verified:** Windows, macOS and windowed builds (CI). Sub-steps and the matrix from the project's Physics settings: those settings do not exist yet (EP-27).
+- **Next:** US-6.3 (#65) after US-3.3 merges. EP-27 passes its settings into `Box2DPhysicsConfig`.
+- **Traps:** merge #458 with **Create a merge commit** (this PR is stacked on it, DEC-158.1). A layer change recreates the shape (srs.fr.3.61's own rules are not built). Commands are not in system declarations, so the Semantic Graph does not show them.
+- **Records:** DEC-56.1, HND-56.1.
+- **Effort:** agent ? h; total 0.1 h; human ? h; tokens 24.83M (input 100, output 0.03M, cache write 0.05M, cache read 24.74M); measured (thread usage since the US-3.3 measurement)
+
+---
+
+### HND-56.2 — US-3.3/3.4: merge main, fix the docs job, stack the two PRs
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5 (project thread "Fix US-3.3 and 3.4 PRs, stack them"), for Işık Dönger
+- **Work:** #55 (US-3.3, PR #458) and #56 (US-3.4, PR #459)
+- **Goal:** clear the merge conflicts with main, fix the failing `docs` job on #459 and make #458 → #459 a GitHub native stack.
+- **Result:** Done. Merged main into the US-3.3 branch and that into the US-3.4 branch (merge commits, no rebase); only the union logs overlapped, and the entries were kept with their `---` separators. The `docs` job failed because #459 targeted main, so its diff held US-3.3's DEC-55.1/HND-55.1, which must use #56; with #459's base set to the US-3.3 branch only DEC-56.1/HND-56.x are new. No code or requirement changed.
+- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** both branches build with no warnings; `ctest` 894/894 on US-3.3 and 902/902 on US-3.4; check_ids passes on both.
+- **Not verified:** Windows, macOS and windowed builds (CI).
+- **Next:** review #458 then #459. Merge #458 with **Create a merge commit** (DEC-158.1).
+- **Traps:** none new.
+- **Records:** HND-56.2.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T10:41 (request) to 10:55 UTC (these records and the CI re-check after the base change).
+
+---
+
 ### HND-92.1 — US-19.2: selection and gizmos in the Scene view
 - **Date:** 2026-12-13
 - **Agent:** claude-code/opus-5.5/us-19.2

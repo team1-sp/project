@@ -52,7 +52,9 @@ struct ShapeDesc {
     bool isSensor = false;    // detects overlaps but pushes nothing
 
     std::uint8_t colliderKind = 0; // which collider component it is, below maxColliderKinds (3.54)
-    std::uint8_t layer = 0;        // the entity's layer, 0 to 31, for raycasts (srs.fr.3.17)
+    std::uint8_t layer = 0;        // the entity's layer, 0 to 31 (srs.fr.3.17, 3.24)
+
+    friend bool operator==(const ShapeDesc&, const ShapeDesc&) = default;
 };
 
 } // namespace engine::physics

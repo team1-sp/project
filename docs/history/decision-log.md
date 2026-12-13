@@ -2451,6 +2451,18 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** when the ECS gets list fields, the bit set can become a list of pairs (a later decision). Raycasts are not declared in a system's description, so the Semantic Graph does not show them yet.
 - **Docs updated:** `design/physics-adapter-design.md`, `design/ecs-event-bus-design.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** DEC-041, DEC-53.1, E-4 of `ecs-event-bus-design.md`.
+
+### DEC-56.1 — Gameplay pushes bodies through `PhysicsCommands` (applyForce, applyImpulse), applied by PhysicsSyncIn
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-3.4 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Zeynep Ertürk (owner of US-3.4, #56)   **Recorded by:** claude (US-3.4 session)
+- **Human's words:** chose "PhysicsCommands object" over "Force/impulse components".
+- **Context:** srs.fr.3.21 lets gameplay change motion through ApplyForce and ApplyImpulse commands that the adapter queues; DEC-041 keeps the adapter calls in PhysicsSyncIn and PhysicsSyncOut. How a system issues a command was not designed.
+- **Decision:** `engine::physics_sync::PhysicsCommands` (beside `PhysicsQueries`, DEC-55.1) offers `applyForce(EntityId, Vec2)` and `applyImpulse(EntityId, Vec2)`. A gameplay system takes one in its constructor. The commands are queued in `PhysicsSync`; PhysicsSyncIn applies them after the pending writes, in the order issued, so forces and impulses on one body add up. A command for an entity without a dynamic body is dropped with one Info message per entity per run (srs.fr.3.59).
+- **Rationale:** the same shape as `PhysicsQueries`; no new component types and no ECS change.
+- **Consequences:** commands are not declared in a system's description, so the Semantic Graph does not show them yet. The sub-step count and the layer collision matrix also come through `Box2DPhysicsConfig` until the project's Physics settings exist (EP-27), like gravity in US-3.2.
+- **Docs updated:** `design/physics-adapter-design.md`, `agents/state/current-status.md`.
+- **Supersedes / Related:** DEC-040, DEC-041, DEC-55.1.
 ### DEC-92.1 — US-19.2: the gizmo reads a tool state that US-17.1 sets; hidden and locked are a pickable check that US-18.3 fills
 - **Date:** 2026-12-13
 - **Status:** Accepted (decided in the conversation; carried by the US-19.2 PR, binding once a human merges it, DEC-052)

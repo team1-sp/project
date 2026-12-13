@@ -3,9 +3,12 @@
 #include <array>
 #include <map>
 #include <optional>
+#include <set>
 #include <vector>
 
 #include "engine/core/entity_id.hpp"
+#include "engine/core/logging.hpp"
+#include "engine/core/vec2.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/physics_components.hpp"
 #include "engine/ecs/system.hpp"
@@ -29,8 +32,10 @@ using engine::colliderKindCount;
 // itself; only the two systems do (DEC-041, srs.fr.3.63).
 class PhysicsSync final : public IWorldObserver {
 public:
-    explicit PhysicsSync(physics::IPhysicsAdapter& adapter)
-        : adapter_(adapter) {}
+    // `log` (optional) gets the Info messages of dropped writes and commands (srs.fr.3.59).
+    explicit PhysicsSync(physics::IPhysicsAdapter& adapter, ILogSink* log = nullptr)
+        : adapter_(adapter)
+        , log_(log) {}
 
     // srs.fr.2.117, 3.58: the body is destroyed in the next synchronization-in.
     void onEntityDestroyed(Entity e, EntityId id) override;
@@ -41,17 +46,34 @@ public:
 private:
     friend class PhysicsSyncInSystem;
     friend class PhysicsSyncOutSystem;
+    friend class PhysicsCommands;
+
+    // A force or impulse a gameplay system issued, applied in the next synchronization-in in the
+    // order issued (srs.fr.3.21).
+    struct Command {
+        EntityId entity;
+        bool impulse;
+        Vec2 value;
+    };
 
     struct Tracked {
         physics::BodyId body;
         physics::BodyType type;
         std::array<std::optional<physics::ShapeId>, colliderKindCount> shapes;
+        std::array<physics::ShapeDesc, colliderKindCount>
+            shapeDescs; // as last given to the adapter
         bool hasRigidBody;
     };
 
+    // srs.fr.3.59: one Info message per entity per run for a dropped write or command.
+    void dropped(EntityId entity, const char* what);
+
     physics::IPhysicsAdapter& adapter_;
+    ILogSink* log_ = nullptr;
     std::map<EntityId, Tracked> bodies_; // ascending EntityId (srs.fr.3.26)
     std::vector<EntityId> destroyed_;
+    std::vector<Command> commands_;
+    std::set<EntityId> droppedOnce_;
 };
 
 // The PhysicsSyncIn system (TickPhase::PhysicsSyncIn, srs.fr.3.63), in the order of srs.fr.3.58:
@@ -118,6 +140,29 @@ public:
 
 private:
     const physics::IPhysicsAdapter& adapter_;
+};
+
+// Forces and impulses for gameplay systems (srs.fr.3.21, DEC-56.1): a system that pushes bodies
+// takes one in its constructor, like PhysicsQueries. The pushes are queued and PhysicsSyncIn
+// applies them after the pending writes, in the order issued; forces and impulses on the same
+// body add up. Only dynamic bodies respond: a push on a static or kinematic body, or on an
+// entity without a body, is dropped with one Info message per entity per run (srs.fr.3.59).
+class PhysicsCommands {
+public:
+    explicit PhysicsCommands(PhysicsSync& sync)
+        : sync_(sync) {}
+
+    // A push for the next step, in newtons, through the body's centre of mass.
+    void applyForce(EntityId entity, Vec2 forceNewtons) {
+        sync_.commands_.push_back(PhysicsSync::Command{entity, false, forceNewtons});
+    }
+    // An instant change of momentum, in newton-seconds (a jump), through the centre of mass.
+    void applyImpulse(EntityId entity, Vec2 impulseNewtonSeconds) {
+        sync_.commands_.push_back(PhysicsSync::Command{entity, true, impulseNewtonSeconds});
+    }
+
+private:
+    PhysicsSync& sync_;
 };
 
 // Connects one World to its Physics Adapter: registers `sync` as the World's observer, adds

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <memory>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "engine/core/tick.hpp"
@@ -145,6 +146,17 @@ constexpr std::array<ColliderKind, colliderKindCount> colliderKinds{
 
 } // namespace
 
+void PhysicsSync::dropped(EntityId entity, const char* what) {
+    if (log_ != nullptr && droppedOnce_.insert(entity).second) {
+        log_->write(LogEntry{LogSeverity::Info,
+                             std::string("Physics: dropped ") + what + " (shown once per entity)",
+                             {},
+                             {},
+                             {},
+                             entity});
+    }
+}
+
 void PhysicsSync::onEntityDestroyed(Entity /*e*/, EntityId id) {
     destroyed_.push_back(id);
 }
@@ -204,10 +216,12 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             adapter.setLinearVelocity(body,
                                       Vec2{velocity->xMetersPerSecond, velocity->yMetersPerSecond});
         }
-        PhysicsSync::Tracked tracked{body, desc.type, {}, ctx.has<const RigidBodyComponent>(e)};
+        PhysicsSync::Tracked tracked{body, desc.type, {}, {}, ctx.has<const RigidBodyComponent>(e)};
         for (const ColliderKind kind : colliderKinds) {
             if (const std::optional<ShapeDesc> shape = colliderShape(ctx, e, kind)) {
-                tracked.shapes[static_cast<std::size_t>(kind)] = adapter.addShape(body, *shape);
+                const auto slot = static_cast<std::size_t>(kind);
+                tracked.shapes[slot] = adapter.addShape(body, *shape);
+                tracked.shapeDescs[slot] = *shape;
             }
         }
         bodies.emplace(id, tracked);
@@ -225,14 +239,27 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
         }
         bool anyCollider = false;
         for (const ColliderKind kind : colliderKinds) {
-            auto& shapeId = tracked.shapes[static_cast<std::size_t>(kind)];
+            const auto slot = static_cast<std::size_t>(kind);
+            auto& shapeId = tracked.shapes[slot];
+            ShapeDesc& applied = tracked.shapeDescs[slot];
             const std::optional<ShapeDesc> shape = colliderShape(ctx, *e, kind);
             anyCollider = anyCollider || shape.has_value();
             if (shape && !shapeId) {
                 shapeId = adapter.addShape(tracked.body, *shape);
+                applied = *shape;
             } else if (!shape && shapeId) {
                 adapter.removeShape(*shapeId);
                 shapeId.reset();
+            } else if (shape && shapeId && *shape != applied) {
+                // srs.fr.3.25: same kind and is-sensor value: update in place; otherwise
+                // recreate (the adapter drops the old pairs silently, srs.fr.3.56).
+                if (shape->isSensor == applied.isSensor && shape->layer == applied.layer) {
+                    adapter.updateShape(*shapeId, *shape);
+                } else {
+                    adapter.removeShape(*shapeId);
+                    shapeId = adapter.addShape(tracked.body, *shape);
+                }
+                applied = *shape;
             }
         }
         if (!anyCollider) {
@@ -267,14 +294,31 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             ctx.clearPendingWrite<PositionComponent>(e);
         }
         if (ctx.hasPendingWrite<VelocityComponent>(e)) {
-            if (tracked.type != BodyType::Static) { // srs.fr.3.18: ignored for a static body
+            if (tracked.type != BodyType::Static) {
                 const VelocityComponent& velocity = ctx.get<const VelocityComponent>(e);
                 adapter.setLinearVelocity(
                     tracked.body, Vec2{velocity.xMetersPerSecond, velocity.yMetersPerSecond});
+            } else { // srs.fr.3.18, 3.59: a static body ignores Velocity
+                sync_.dropped(id, "a Velocity write to a static body");
             }
             ctx.clearPendingWrite<VelocityComponent>(e);
         }
     }
+
+    // Forces and impulses, in the order gameplay issued them; they add up (srs.fr.3.21).
+    for (const PhysicsSync::Command& command : sync_.commands_) {
+        const auto it = bodies.find(command.entity);
+        if (it == bodies.end()) {
+            sync_.dropped(command.entity, "a force or impulse on an entity without a body");
+        } else if (it->second.type != BodyType::Dynamic) {
+            sync_.dropped(command.entity, "a force or impulse on a static or kinematic body");
+        } else if (command.impulse) {
+            adapter.applyImpulse(it->second.body, command.value);
+        } else {
+            adapter.applyForce(it->second.body, command.value);
+        }
+    }
+    sync_.commands_.clear();
 }
 
 void PhysicsSyncOutSystem::describe(SystemDescription& d) const {
