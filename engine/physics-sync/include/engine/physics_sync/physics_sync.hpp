@@ -7,6 +7,7 @@
 
 #include "engine/core/entity_id.hpp"
 #include "engine/ecs/entity.hpp"
+#include "engine/ecs/physics_components.hpp"
 #include "engine/ecs/system.hpp"
 #include "engine/ecs/world_observer.hpp"
 #include "engine/physics/physics_adapter.hpp"
@@ -18,9 +19,9 @@ class World;
 
 namespace engine::physics_sync {
 
-// The kinds of collider component, in a fixed order (the order shapes are added).
-enum class ColliderKind { Box, Circle, Polygon };
-inline constexpr std::size_t colliderKindCount = 3;
+// The collider kinds (engine::ColliderKind) are added in that order, one shape per kind.
+using engine::ColliderKind;
+using engine::colliderKindCount;
 
 // What one World's physics bodies are, as PhysicsSyncIn last built them, and the entities
 // destroyed since. One per World, next to its adapter (physics-adapter-design.md section 7).
@@ -81,7 +82,9 @@ private:
 // and rotation of each kinematic and dynamic body to its entity's Position, converted to the
 // entity's local transform (srs.fr.3.12, 3.37), and each dynamic body's linear velocity to its
 // Velocity (srs.fr.3.13), without pending-write marks; it skips a component that has a pending
-// write (srs.fr.3.48). Collision events join with US-3.3.
+// write (srs.fr.3.48). Then it publishes one Collision event per entity pair that started or
+// stopped touching in the step (srs.fr.3.15, 3.16, 3.53), in the adapter's sorted order, except
+// for entities destroyed since (srs.fr.2.115).
 class PhysicsSyncOutSystem final : public ISystem {
 public:
     explicit PhysicsSyncOutSystem(PhysicsSync& sync)
@@ -92,6 +95,29 @@ public:
 
 private:
     PhysicsSync& sync_;
+};
+
+// Read-only physics queries for gameplay systems (DEC-55.1): a system that casts rays takes one
+// in its constructor, the way PhysicsSyncIn takes its PhysicsSync. It cannot change the physics
+// world, so only PhysicsSyncIn and PhysicsSyncOut still change it (DEC-041).
+class PhysicsQueries {
+public:
+    explicit PhysicsQueries(const physics::IPhysicsAdapter& adapter)
+        : adapter_(adapter) {}
+
+    // srs.fr.3.17: the nearest collider hit from `startMeters` along `direction`, up to
+    // `maxDistanceMeters`, on the given layers (bit n = layer n; all when omitted), counting
+    // sensors only when asked. Equal distances go to the lower EntityId; a start inside a
+    // collider is a hit at distance 0. A zero direction or a maximum distance that is not a
+    // finite number above 0 logs an error and returns nothing.
+    [[nodiscard]] std::optional<physics::RaycastHit>
+    raycast(Vec2 startMeters, Vec2 direction, float maxDistanceMeters,
+            physics::LayerMask layers = physics::allLayers, bool includeSensors = false) const {
+        return adapter_.raycast(startMeters, direction, maxDistanceMeters, layers, includeSensors);
+    }
+
+private:
+    const physics::IPhysicsAdapter& adapter_;
 };
 
 // Connects one World to its Physics Adapter: registers `sync` as the World's observer, adds

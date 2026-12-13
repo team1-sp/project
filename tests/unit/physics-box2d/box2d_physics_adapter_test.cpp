@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -253,4 +254,138 @@ TEST(Box2DPhysicsAdapter, TwoRuns_GiveIdenticalTrajectories) {
                   second.physics.bodyState(second.body).positionMeters)
             << "step " << i;
     }
+}
+
+// --- US-3.3: collision events with collider pairs (srs.fr.3.15, 3.16, 3.53, 3.56, 3.62) ---
+
+namespace {
+
+ShapeDesc kind(ShapeDesc desc, std::uint8_t colliderKind) {
+    desc.colliderKind = colliderKind;
+    return desc;
+}
+
+std::vector<CollisionEvent> eventsDuring(Box2DPhysicsAdapter& physics, int steps) {
+    std::vector<CollisionEvent> all;
+    for (int i = 0; i < steps; ++i) {
+        physics.step(dt);
+        all.insert(all.end(), physics.collisionEvents().begin(), physics.collisionEvents().end());
+    }
+    return all;
+}
+
+} // namespace
+
+TEST(Box2DPhysicsAdapter, TwoCollidersLanding_OneBeginEventNamingBothPairs) {
+    // The crate has a box (kind 0) and a polygon (kind 2) with the same bottom edge.
+    FloorAndCrate scene(1.0f);
+    scene.physics.addShape(scene.body,
+                           kind(polygon({{-0.5f, -0.5f}, {0.5f, -0.5f}, {0.0f, 0.5f}}), 2));
+    const std::vector<CollisionEvent> events = eventsDuring(scene.physics, 90);
+
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(events[0].phase, ContactPhase::Begin);
+    EXPECT_FALSE(events[0].sensor);
+    EXPECT_EQ(events[0].colliderPairs, colliderPairBit(0, 0) | colliderPairBit(0, 2));
+}
+
+TEST(Box2DPhysicsAdapter, RemovingTouchingColliders_PublishesNoEndEvent) {
+    FloorAndCrate scene(1.0f);
+    const ShapeId second = scene.physics.addShape(scene.body, kind(box(1.0f, 1.0f), 1));
+    eventsDuring(scene.physics, 90); // landed, touching through both colliders
+
+    scene.physics.removeShape(second); // still touching through the other one
+    EXPECT_TRUE(eventsDuring(scene.physics, 5).empty());
+    scene.physics.destroyBody(scene.body); // the adapter removes the last pairs itself
+    EXPECT_TRUE(eventsDuring(scene.physics, 5).empty());
+}
+
+TEST(Box2DPhysicsAdapter, CrateFallingThroughSensor_BeginsAndEndsASensorOverlap) {
+    Box2DPhysicsAdapter physics;
+    BodyDesc zoneDesc;
+    ShapeDesc zone = box(20.0f, 1.0f);
+    zone.isSensor = true;
+    physics.addShape(physics.createBody(ground, zoneDesc), zone);
+    const BodyId body = physics.createBody(crate, dynamicAt({0.0f, 2.0f}));
+    physics.addShape(body, box(1.0f, 1.0f));
+    const std::vector<CollisionEvent> events = eventsDuring(physics, 120);
+
+    ASSERT_EQ(events.size(), 2u);
+    EXPECT_TRUE(events[0].sensor);
+    EXPECT_EQ(events[0].phase, ContactPhase::Begin);
+    EXPECT_EQ(events[0].entityA, ground);
+    EXPECT_EQ(events[1].phase, ContactPhase::End);
+    EXPECT_LT(physics.bodyState(body).positionMeters.y, -2.0f); // the sensor pushed nothing
+}
+
+// --- US-3.3: raycasts (srs.fr.3.17) ---
+
+namespace {
+
+// A static 1 m box of `entity` at `x` on the x axis, on `layer`.
+void wallAt(Box2DPhysicsAdapter& physics, EntityId entity, float x, std::uint8_t layer = 0,
+            bool sensor = false) {
+    BodyDesc desc;
+    desc.positionMeters = Vec2{x, 0.0f};
+    ShapeDesc shape = box(1.0f, 1.0f);
+    shape.layer = layer;
+    shape.isSensor = sensor;
+    physics.addShape(physics.createBody(entity, desc), shape);
+}
+
+} // namespace
+
+TEST(Box2DPhysicsAdapter, Raycast_ReturnsTheNearestHitWithItsDistance) {
+    Box2DPhysicsAdapter physics;
+    wallAt(physics, EntityId{7}, 10.0f);
+    wallAt(physics, EntityId{8}, 5.0f);
+    const auto hit = physics.raycast({0.0f, 0.0f}, {2.0f, 0.0f}, 20.0f);
+
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(hit->entity, EntityId{8});
+    EXPECT_NEAR(hit->distanceMeters, 4.5f, 1e-4f);
+    EXPECT_EQ(physics.raycast({0.0f, 0.0f}, {1.0f, 0.0f}, 4.0f), std::nullopt); // too short
+}
+
+TEST(Box2DPhysicsAdapter, Raycast_EqualDistancesGoToTheLowerEntity) {
+    Box2DPhysicsAdapter physics;
+    wallAt(physics, EntityId{9}, 5.0f);
+    wallAt(physics, EntityId{4}, 5.0f); // the same place
+    const auto hit = physics.raycast({0.0f, 0.0f}, {1.0f, 0.0f}, 20.0f);
+
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(hit->entity, EntityId{4});
+}
+
+TEST(Box2DPhysicsAdapter, Raycast_StartInsideAColliderIsAHitAtDistanceZero) {
+    Box2DPhysicsAdapter physics;
+    wallAt(physics, EntityId{3}, 5.0f);
+    const auto hit = physics.raycast({5.2f, 0.1f}, {1.0f, 0.0f}, 20.0f);
+
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(hit->entity, EntityId{3});
+    EXPECT_EQ(hit->distanceMeters, 0.0f);
+    EXPECT_EQ(hit->pointMeters, (Vec2{5.2f, 0.1f}));
+}
+
+TEST(Box2DPhysicsAdapter, Raycast_OnlyTheGivenLayersAndNoSensorsUnlessAsked) {
+    Box2DPhysicsAdapter physics;
+    wallAt(physics, EntityId{2}, 3.0f, 0, true); // a sensor, nearest
+    wallAt(physics, EntityId{3}, 6.0f, 4);       // layer 4
+    wallAt(physics, EntityId{4}, 9.0f, 1);       // layer 1
+
+    EXPECT_EQ(physics.raycast({0, 0}, {1, 0}, 20.0f)->entity, EntityId{3});
+    EXPECT_EQ(physics.raycast({0, 0}, {1, 0}, 20.0f, allLayers, true)->entity, EntityId{2});
+    EXPECT_EQ(physics.raycast({0, 0}, {1, 0}, 20.0f, LayerMask{1} << 1)->entity, EntityId{4});
+}
+
+TEST(Box2DPhysicsAdapter, Raycast_ZeroDirectionOrBadDistance_LogsAnErrorAndHitsNothing) {
+    LogCollector log;
+    Box2DPhysicsAdapter physics({}, &log);
+    wallAt(physics, EntityId{3}, 5.0f);
+
+    EXPECT_EQ(physics.raycast({0, 0}, {0, 0}, 10.0f), std::nullopt);
+    EXPECT_EQ(physics.raycast({0, 0}, {1, 0}, std::nanf("")), std::nullopt);
+    EXPECT_EQ(physics.raycast({0, 0}, {1, 0}, 0.0f), std::nullopt);
+    EXPECT_EQ(log.entries.size(), 3u);
 }

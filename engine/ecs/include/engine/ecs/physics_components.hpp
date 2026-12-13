@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
+#include "engine/core/entity_id.hpp"
 #include "engine/core/vec2.hpp"
 
 namespace engine {
@@ -75,7 +77,38 @@ struct PolygonColliderComponent {
     bool isSensor = false;
 };
 
-// Registers RigidBodyType and the four components above with their descriptions.
+// The collider component types, as the number that identifies a collider of an entity in
+// collision events (srs.fr.3.54). PhysicsSyncIn gives each shape its kind.
+enum class ColliderKind : std::uint8_t { Box, Circle, Polygon };
+inline constexpr std::size_t colliderKindCount = 3;
+
+// Begin: an entity pair started touching in a step; End: it stopped (srs.fr.3.53).
+enum class CollisionPhase : std::uint8_t { Begin, End };
+
+// Published by PhysicsSyncOut for each entity pair whose touching colliders went from none to
+// some (Begin) or back (End) in the step, contacts and sensor overlaps separately (srs.fr.3.15,
+// 3.16, 3.53). The tick is the event's own (EventInfo::publishedTick).
+struct CollisionEvent {
+    static constexpr std::string_view typeName = "Collision";
+    EntityId a = noEntity; // the lower EntityId of the two
+    EntityId b = noEntity;
+    CollisionPhase phase = CollisionPhase::Begin;
+    bool sensor = false; // a sensor overlap, not a contact
+    // The collider pairs added (Begin) or removed (End) in the step, one bit per pair; read it
+    // with hasColliderPair(). A list field comes when the ECS has one (DEC-55.1).
+    std::uint32_t colliderPairs = 0;
+};
+
+// Whether the event's collider pairs include a's `onA` collider touching b's `onB` collider. Bit
+// 5 × onA + onB, the same numbering as engine::physics::colliderPairBit.
+[[nodiscard]] constexpr bool hasColliderPair(const CollisionEvent& event, ColliderKind onA,
+                                             ColliderKind onB) {
+    const auto bit = static_cast<std::uint32_t>(onA) * 5u + static_cast<std::uint32_t>(onB);
+    return (event.colliderPairs >> bit & 1u) != 0;
+}
+
+// Registers RigidBodyType, ColliderKind, CollisionPhase, the four components above and the
+// Collision event with their descriptions.
 void registerPhysicsComponents(TypeRegistry& types);
 
 } // namespace engine

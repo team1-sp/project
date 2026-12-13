@@ -48,12 +48,18 @@ public:
 
     // Results of the last step
     virtual BodyState bodyState(BodyId body) const = 0;
-    // Sorted by (entityA, entityB) so the order is the same every run. Valid until the next step.
+    // Sorted by (entityA, entityB, sensor, phase) so the order is the same every run. Valid until
+    // the next step.
     virtual std::span<const CollisionEvent> collisionEvents() const = 0;
 
     // Queries
+    // srs.fr.3.17: the hit nearest to the start among the colliders on `layers` (sensors only
+    // when `includeSensors`); equal distances go to the lower EntityId; a start inside a collider
+    // is a hit at distance 0. A zero direction or a maximum distance that is not a finite number
+    // above 0 logs an error and returns nothing.
     virtual std::optional<RaycastHit> raycast(Vec2 originMeters, Vec2 direction,
-                                              float maxDistanceMeters) const = 0;
+                                              float maxDistanceMeters, LayerMask layers = allLayers,
+                                              bool includeSensors = false) const = 0;
 
 protected:
     IPhysicsAdapter() = default;

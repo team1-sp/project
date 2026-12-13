@@ -2439,3 +2439,15 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `docs/requirements/stories.md`, `docs/requirements/dependencies.md`, this entry, the index.
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-214.1, DEC-214.2.
+
+### DEC-55.1 — Collision events carry collider pairs as a bit set; gameplay raycasts through read-only `PhysicsQueries`
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-3.3 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Zeynep Ertürk (owner of US-3.3, #55)   **Recorded by:** claude (US-3.3 session)
+- **Human's words:** chose "Small code number" over "Add list support to the ECS" for the collider pairs, and "Read-only physics queries" over "Through SystemContext" for raycasts.
+- **Context:** srs.fr.3.15 and 3.16 put the collider pairs added or removed in a step into each CollisionEvent, but ECS event fields cannot hold lists yet (`field.hpp`: List and FixedArray come later). srs.fr.3.17 asks for a raycast operation for gameplay, while only PhysicsSyncIn and PhysicsSyncOut call the Physics Adapter (DEC-041).
+- **Decision:** (1) `CollisionEvent::colliderPairs` is a `UInt32` bit set: bit `5 × kind on a + kind on b`, with kinds Box 0, Circle 1, Polygon 2 (`ColliderKind`, at most 5 kinds); `hasColliderPair()` reads it. The adapter numbers pairs the same way (`physics::colliderPairBit`). (2) `engine::physics_sync::PhysicsQueries` wraps a `const IPhysicsAdapter&` and offers only `raycast`; a gameplay system that casts rays takes one in its constructor. `SystemContext` is unchanged.
+- **Rationale:** both fit the ECS and the adapter rule as they are, without changing the ECS reflection or `SystemContext`.
+- **Consequences:** when the ECS gets list fields, the bit set can become a list of pairs (a later decision). Raycasts are not declared in a system's description, so the Semantic Graph does not show them yet.
+- **Docs updated:** `design/physics-adapter-design.md`, `design/ecs-event-bus-design.md`, `agents/state/current-status.md`.
+- **Supersedes / Related:** DEC-041, DEC-53.1, E-4 of `ecs-event-bus-design.md`.

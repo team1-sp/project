@@ -24,6 +24,20 @@ void registerPhysicsComponents(TypeRegistry& types) {
         .value(RigidBodyType::Kinematic, "Kinematic", "Moves only at its Velocity")
         .value(RigidBodyType::Dynamic, "Dynamic", "Moved by gravity, forces and collisions");
 
+    types
+        .enumeration<CollisionPhase>("CollisionPhase",
+                                     "Whether two entities started or stopped touching")
+        .value(CollisionPhase::Begin, "Begin", "They started touching in the step")
+        .value(CollisionPhase::End, "End", "They stopped touching in the step");
+    types.event<CollisionEvent>()
+        .describe("Two entities started or stopped touching or overlapping in a physics step.")
+        .field("a", &CollisionEvent::a, Unit::None, "The entity with the lower ID")
+        .field("b", &CollisionEvent::b, Unit::None, "The other entity")
+        .field("phase", &CollisionEvent::phase, Unit::None, "Begin or End")
+        .field("sensor", &CollisionEvent::sensor, Unit::None, "A sensor overlap, not a contact")
+        .field("colliderPairs", &CollisionEvent::colliderPairs, Unit::None,
+               "Collider pairs added (Begin) or removed (End): bit 5 x kind on a + kind on b");
+
     types.component<RigidBodyComponent>()
         .describe("How the entity's physics body moves; without it a collider's body is static.")
         .field("bodyType", &RigidBodyComponent::bodyType, Unit::None,

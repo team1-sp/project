@@ -38,10 +38,12 @@ E-1…E-5 were not asked separately; they follow from the SRS and from D-2, D-11
 ```cpp
 struct CollisionEvent {                       // published by the PhysicsSyncOut system (DEC-041)
     static constexpr std::string_view typeName = "Collision";
-    EntityId a = noEntity;
+    EntityId a = noEntity;                    // the lower EntityId
     EntityId b = noEntity;
-    CollisionKind kind = CollisionKind::Begin;   // registered enum: Begin, End
-};
+    CollisionPhase phase = CollisionPhase::Begin; // registered enum: Begin, End
+    bool sensor = false;                      // a sensor overlap, not a contact
+    std::uint32_t colliderPairs = 0;          // bit set of collider pairs (DEC-55.1)
+};                                            // as built in US-3.3: engine/ecs/physics_components.hpp
 
 struct ItemCollectedEvent {
     static constexpr std::string_view typeName = "ItemCollected";
