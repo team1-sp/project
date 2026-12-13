@@ -87,7 +87,7 @@ private:
 // entity's new world transform and a Velocity write sets the velocity of a kinematic or dynamic
 // body; both marks are cleared. Static and kinematic bodies of child entities follow their
 // parent's world transform (srs.fr.3.39). Physics never moves a static body (srs.fr.3.18).
-// Runtime property changes, disabled components and forces join with US-3.4 and US-3.6.
+// Disabled entities and components join with US-3.6.
 class PhysicsSyncInSystem final : public ISystem {
 public:
     explicit PhysicsSyncInSystem(PhysicsSync& sync)

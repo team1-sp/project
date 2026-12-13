@@ -79,6 +79,7 @@ Guidelines:
 - A system declares everything it touches in `describe()`; an undeclared access stops the run (API §10).
 - Systems hold no static mutable state; each World creates its own instances (D-23).
 - **Gameplay systems** (srs.fr.6.1 to 6.4, US-6.1, DEC-63.1) are the only place gameplay logic runs. The game's project scripts register them with `SystemScheduler::addGameplay()`, which accepts only a system of a group in the GameplayInput or GameplayRules phase and refuses untracked writes; engine code registers its own systems, such as `PhysicsSyncIn` and `PhysicsSyncOut`, with `add()`. Gameplay decisions, such as unlocking or reaching an objective, are made only there, never by the Physics Adapter, the renderer or the Editor (srs.fr.6.2). Gameplay state lives in components or data assets (srs.fr.6.3), and randomness comes only from `ctx.random()` (srs.fr.6.4). The schema marks each system `gameplay`.
+- **Reacting to physics** (srs.fr.6.7, 6.8, US-6.3): a gameplay system learns about contacts only from `Collision` events (published by PhysicsSyncOut) and raycasts (`PhysicsQueries`), and changes physics only by writing components, such as Velocity or a collider's is-sensor field; the write is applied in the next PhysicsSyncIn. Project scripts compile against the scripts SDK, which holds only the core and the ECS, so the Physics Adapter is out of their reach; `PhysicsQueries` and `PhysicsCommands` are not in the SDK yet either. Disabling an entity does not yet disable its body: that is US-3.6 (#245). Tests: `tests/unit/physics-sync/gameplay_physics_test.cpp`, `SampleScriptsTest.ScriptsSdk_OffersNoPhysicsToProjectScripts`.
 
 ## 4. Events (DEC-042)
 
@@ -130,3 +131,4 @@ Phase 1 items of [ecs-api-design.md](ecs-api-design.md) §15 and [ecs-event-bus-
 | 2026-11-30 | Scenes load from and save to `.scene` files (US-2.4, DEC-49.1) | claude-code (US-2.4) |
 | 2026-12-01 | Camera component added (US-4.2, DEC-59.1) | claude-code (US-4.2) |
 | 2026-11-26 | Polygon collider added; physics components live in `physics_components.hpp` (US-3.1) | Zeynep Ertürk + claude (US-3.1 session) |
+| 2026-12-13 | Reacting to physics: Collision events in, component writes out (US-6.3) | Zeynep Ertürk + claude (US-6.3 session) |
