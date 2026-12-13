@@ -141,6 +141,21 @@
 
 ---
 
+### HND-56.2 — US-3.3/3.4: merge main, fix the docs job, stack the two PRs
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5 (project thread "Fix US-3.3 and 3.4 PRs, stack them"), for Işık Dönger
+- **Work:** #55 (US-3.3, PR #458) and #56 (US-3.4, PR #459)
+- **Goal:** clear the merge conflicts with main, fix the failing `docs` job on #459 and make #458 → #459 a GitHub native stack.
+- **Result:** Done. Merged main into the US-3.3 branch and that into the US-3.4 branch (merge commits, no rebase); only the union logs overlapped, and the entries were kept with their `---` separators. The `docs` job failed because #459 targeted main, so its diff held US-3.3's DEC-55.1/HND-55.1, which must use #56; with #459's base set to the US-3.3 branch only DEC-56.1/HND-56.x are new. No code or requirement changed.
+- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** both branches build with no warnings; `ctest` 894/894 on US-3.3 and 902/902 on US-3.4; check_ids passes on both.
+- **Not verified:** Windows, macOS and windowed builds (CI).
+- **Next:** review #458 then #459. Merge #458 with **Create a merge commit** (DEC-158.1).
+- **Traps:** none new.
+- **Records:** HND-56.2.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T10:41 (request) to 10:47 UTC (these records).
+
+---
+
 ### HND-92.1 — US-19.2: selection and gizmos in the Scene view
 - **Date:** 2026-12-13
 - **Agent:** claude-code/opus-5.5/us-19.2
