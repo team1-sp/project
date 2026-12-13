@@ -192,3 +192,17 @@
 - **Traps:** the boot files are at the 60 KB budget again: DEC-036, 53.1, 55.1, 56.1 and 99.1 index titles were shortened to fit DEC-100.1. Number boxes keep the typed text only while focused, so a value that changes during typing is overwritten on Enter.
 - **Records:** DEC-100.1, HND-100.1.
 - **Effort:** agent ? h; total 0.4 h; human ? h; tokens ?; measured (thread message times; usage not read)
+
+### HND-101.1 — US-22.5: adding components (Add Component picker and Component menu)
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5 (project thread "Build US-22.5 on stack 468"), for Işık Dönger
+- **Work:** #101 (US-22.5), branch `feat/us-22.5-adding-components`, stacked on #466 (US-3.21) in stack 468 (#467 US-22.3 → #466 → this PR)
+- **Goal:** srs.fr.22.47 to 22.55: the Inspector's Add Component button opens the picker (F-03) with search, categories, a description pane and disabled rows; the Component menu (D-05) adds to every selected entity and opens the picker.
+- **Result:** Done, awaiting review. Window-free `editor/component_picker.{hpp,cpp}`: the menu layout, the picker catalog (with a Custom category for project-script types), `ComponentPickerModel` (search, category, Back, highlight, choose), `addComponentToEntities` (adds last in the component order, reports skipped entities) and the Console warning text. `component_picker_panel.cpp` draws the button and the popup (search focused, arrow keys and Enter, hover highlights, right pane); the Component menu is enabled only with a selection (`Menu::enabled`), and its items call the same add path. DEC-101.1.
+- **Files changed:** `editor/include/editor/component_picker.hpp`, `editor/src/component_picker.cpp`, `editor/src/component_picker_panel.cpp`, `editor/include/editor/main_menu.hpp`, `editor/src/main_menu.cpp`, `editor/src/main_window_view.{hpp,cpp}`, `editor/src/inspector_panel.cpp`, `editor/CMakeLists.txt`, `tests/CMakeLists.txt`, `tests/unit/editor/component_picker_test.cpp` (12), `tests/unit/editor/main_menu_test.cpp` (1), decision log and index.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 985/985 before formatting, the 32 picker and menu tests after. Hand test under Xvfb: Component menu greyed without a selection; picker opens under the button with the search focused, "coll" lists the three colliders and Collectible, Down + Enter adds Circle Collider at the bottom, open; Component ▸ Physics ▸ Circle Collider again logs "Entity already has a Circle Collider; it was not added again."; Search… opens the picker in the middle, Physics lists the colliders with Circle Collider greyed and explained. clang-format 19.1.7; check_ids, check_boot, check_includes, check_md_links, check_requirements pass.
+- **Not verified:** Windows and macOS builds (CI); several selected entities by hand; Play mode by hand.
+- **Next:** the Audio Source and Inventory stories only register their types; the menu and the picker then enable them.
+- **Traps:** the boot files were over the 60 KB budget with this PR's index row; four long index titles (DEC-048, 049, 055, 059) were shortened. Under Xvfb with no window manager, keys only reach raylib after a click in the window, and a key press must last over one frame.
+- **Records:** DEC-101.1, HND-101.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T19:38 (request) to 19:48 UTC (PR ready to open).

@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <utility>
 
+#include "editor/component_picker.hpp"
+
 namespace editor {
 
 namespace {
@@ -116,7 +118,8 @@ Menu fileMenu(IEditorActions& actions) {
                     std::move(buildSettings),
                     std::move(buildAndRun),
                     std::move(exit),
-                }};
+                },
+                {}};
 }
 
 // D-02.
@@ -158,7 +161,8 @@ Menu editMenu(IEditorActions& actions) {
                     notBuilt("Find", ctrl(Key::F)),
                     std::move(projectSettings),
                     std::move(preferences),
-                }};
+                },
+                {}};
 }
 
 // D-03.
@@ -171,7 +175,8 @@ Menu assetsMenu() {
                     notBuilt("Show in Explorer", std::nullopt, true),
                     notBuilt("Refresh", ctrl(Key::R)),
                     notBuilt("Reimport"),
-                }};
+                },
+                {}};
 }
 
 MenuEntry createEntry(IEditorActions& actions, NewEntityKind kind,
@@ -198,23 +203,32 @@ Menu entityMenu(IEditorActions& actions) {
     entries.push_back(notBuilt("Set as Camera Target"));
     entries.push_back(notBuilt("Move to Front", std::nullopt, true));
     entries.push_back(notBuilt("Move to Back"));
-    return Menu{"Entity", std::move(entries)};
+    return Menu{"Entity", std::move(entries), {}};
 }
 
-// D-05.
-Menu componentMenu() {
-    return Menu{"Component",
-                {
-                    submenu("Core", notBuiltList({"Position", "Velocity", "Tag"})),
-                    submenu("Rendering", notBuiltList({"Sprite", "Camera"})),
-                    submenu("Audio", notBuiltList({"Audio Source"})),
-                    submenu("Physics", notBuiltList({"RigidBody", "Box Collider", "Circle Collider",
-                                                     "Polygon Collider"})),
-                    submenu("Input", notBuiltList({"Player Input"})),
-                    submenu("Gameplay",
-                            notBuiltList({"Inventory", "Collectible", "Unlockable", "Objective"})),
-                    notBuilt("Search...", std::nullopt, true),
-                }};
+// D-05 (US-22.5, srs.fr.22.53 to 22.55).
+Menu componentMenu(IEditorActions& actions) {
+    std::vector<MenuEntry> entries;
+    for (const ComponentMenuCategory& category : componentMenuLayout()) {
+        std::vector<MenuEntry> items;
+        for (const ComponentMenuItem& item : category.items) {
+            MenuEntry entry = notBuilt(std::string(item.label));
+            const std::string typeName(item.typeName);
+            entry.command.enabled = [&actions, typeName] {
+                return actions.canAddComponent(typeName);
+            };
+            entry.command.run = [&actions, typeName] { actions.addComponent(typeName); };
+            items.push_back(std::move(entry));
+        }
+        entries.push_back(submenu(std::string(category.name), std::move(items)));
+    }
+    MenuEntry search = notBuilt("Search...", std::nullopt, true);
+    search.command.enabled = [&actions] { return actions.canUseComponentMenu(); };
+    search.command.run = [&actions] { actions.openComponentPicker(); };
+    entries.push_back(std::move(search));
+    Menu menu{"Component", std::move(entries), {}};
+    menu.enabled = [&actions] { return actions.canUseComponentMenu(); };
+    return menu;
 }
 
 // Play, Pause and Step, shared by the Run menu and the toolbar (srs.fr.17.16).
@@ -267,7 +281,8 @@ Menu runMenu(IEditorActions& actions) {
                             notBuiltList({"No Collider", "Unlock Without Item",
                                           "Unreachable Objective", "Out of Bounds"}),
                             true),
-                }};
+                },
+                {}};
 }
 
 // D-07.
@@ -302,7 +317,8 @@ Menu aiMenu(IEditorActions& actions) {
                     notBuilt("Rebuild Graph"),
                     notBuilt("Export Graph..."),
                     std::move(aiSettings),
-                }};
+                },
+                {}};
 }
 
 // D-08.
@@ -329,7 +345,8 @@ Menu windowMenu(IEditorActions& actions) {
             submenu("AI", notBuiltList({"Assistant", "Semantic Graph"})),
             submenu("Layouts", notBuiltList({"Default", "AI", "Debug", "Save Layout...", "Reset"}),
                     true),
-        }};
+        },
+        {}};
 }
 
 // D-09.
@@ -340,7 +357,8 @@ Menu helpMenu() {
                     notBuilt("Keyboard Shortcuts"),
                     notBuilt("Report a Bug", std::nullopt, true),
                     notBuilt("About Aegis", std::nullopt, true),
-                }};
+                },
+                {}};
 }
 
 Command toolbarCommand(const char* label, std::optional<Shortcut> shortcut = std::nullopt) {
@@ -399,7 +417,7 @@ std::vector<Menu> buildMainMenu(IEditorActions& actions) {
     menus.push_back(editMenu(actions));
     menus.push_back(assetsMenu());
     menus.push_back(entityMenu(actions));
-    menus.push_back(componentMenu());
+    menus.push_back(componentMenu(actions));
     menus.push_back(runMenu(actions));
     menus.push_back(aiMenu(actions));
     menus.push_back(windowMenu(actions));

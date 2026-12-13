@@ -2649,3 +2649,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** an image added while the Editor runs is listed and drawn once a picker reads the folder again. EP-23 replaces the catalog and sends the drop.
 - **Docs updated:** `components.md` §2, `design/ecs-api-design.md` §5.
 - **Supersedes / Related:** DEC-58.1, DEC-98.1, DEC-99.1.
+
+### DEC-101.1 — US-22.5: Add Component picker and Component menu share one catalog; Custom category; several entities
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-22.5 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-22.5 session), for review by Işık Dönger (owner of US-22.5, #101)   **Recorded by:** claude (US-22.5 session)
+- **Human's words:** "Can you start working on US-22.5 on top of stack #468." (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.22.47 to 22.55 name the picker's behaviour and the menu's categories, but not what happens to components the engine does not have yet (Audio Source, Inventory), to project-script component types (US-2.7), to the runtime-only InputState type, or to several selected entities in the picker.
+- **Decision:**
+  1. `editor/component_picker.{hpp,cpp}` holds one window-free layout of srs.fr.22.53; the Component menu (D-05) and the picker (F-03) both use it. The menu's old "Tag" item is gone (tag is an entity property).
+  2. Audio Source and Inventory are listed in both, disabled, until their stories register the types (srs.fr.14.5); the picker's right pane says they come later.
+  3. The picker adds a last category, Custom, with every other registered, non-built-in type (project-script components), when there is one. InputState, which the engine keeps on its own runtime entity, is never listed.
+  4. For several entities a picker row is disabled only when every entity already has the component. Choosing it, from the picker or the menu, adds it to each entity that lacks it as one undo step ("Add Box Collider to 3 Entities") and writes one Console warning per entity that had it (srs.fr.22.54). Like other Inspector edits it applies at once in Play mode (srs.fr.17.18).
+  5. The added component goes last in the entity's component order, so its foldout is at the bottom (srs.fr.22.51); the foldout is opened and scrolled into view.
+- **Rationale:** one list keeps the menu and the picker in step; listing not-yet-built components shows the planned set without letting a user add a type that does not exist.
+- **Consequences:** the Audio and Inventory stories only need to register their types; the menu and the picker pick them up.
+- **Docs updated:** none (editor behaviour; no requirement wording changes).
+- **Supersedes / Related:** DEC-99.1, DEC-100.1, DEC-197.2.

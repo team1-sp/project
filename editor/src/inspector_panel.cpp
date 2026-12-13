@@ -81,6 +81,7 @@ void MainWindowView::drawInspectorPanel() {
         for (const SharedComponent& component : header->components) {
             drawComponentFoldout(*header, component);
         }
+        drawAddComponentButton(*header);
     }
     drawAddTagDialog();
     drawRemoveComponentDialog();
@@ -147,6 +148,11 @@ void MainWindowView::drawComponentFoldout(const EntityHeader& header,
     }
     if (open) {
         drawComponentFields(header, component);
+    }
+    // srs.fr.22.51: a component just added is scrolled into view.
+    if (scrollToComponent_ == component.type) {
+        ImGui::SetScrollHereY(1.0F);
+        scrollToComponent_.reset();
     }
     ImGui::PopID();
 }
