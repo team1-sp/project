@@ -57,6 +57,15 @@ int SpriteRenderer::drawWorld(Vec2 screen, rendering::CameraFollow follow) {
     return drawSprites(screen, active.view);
 }
 
+std::optional<Vec2> SpriteRenderer::imagePixels(AssetId sprite) const {
+    const auto found = textures_->byAsset.find(sprite);
+    if (found == textures_->byAsset.end() || !found->second) {
+        return std::nullopt;
+    }
+    return Vec2{static_cast<float>(found->second->width),
+                static_cast<float>(found->second->height)};
+}
+
 int SpriteRenderer::drawSprites(Vec2 screen, const rendering::ViewTransform& view) {
     int drawn = 0;
     for (const rendering::SpriteDraw& draw : rendering::buildSpriteDrawList(world_, sceneOrder_)) {

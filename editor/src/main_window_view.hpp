@@ -24,6 +24,7 @@
 #include "editor/inspector.hpp"
 #include "editor/main_menu.hpp"
 #include "editor/play_mode.hpp"
+#include "editor/scene_edit_controller.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/scene_view_camera.hpp"
 #include "editor/scene_workspace.hpp"
@@ -135,6 +136,12 @@ public:
     void pause() override;
     [[nodiscard]] bool canStep() const override;
     void step() override;
+    [[nodiscard]] bool canUseTransformTools() const override;
+    [[nodiscard]] TransformToolState transformTools() const override { return transformTools_; }
+    void chooseTransformTool(TransformTool tool) override;
+    void toggleGizmoOrigin() override;
+    void toggleGizmoAxes() override;
+    void toggleGridSnap() override;
     [[nodiscard]] bool canCreateEntity() const override;
     void createEntity(NewEntityKind kind) override;
     void showPanel(Panel panel) override;
@@ -187,6 +194,11 @@ private:
     // The Scene view (C-03, US-19.1): the canvas with its grid, sprites, collider outlines and
     // camera bounds, pan and zoom, the zoom percentage and the cursor's world coordinates.
     void drawSceneViewPanel();
+    // US-19.2: selection and gizmo drags on the canvas (in Edit mode only, DEC-92.2), then the
+    // selection box and the gizmo drawn over it; `origin` is the canvas's top-left corner on the
+    // screen and `fb` the framebuffer scale, from screen to canvas pixels.
+    void updateSceneEdit(const SceneViewInput& input, float handleScale);
+    void drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb, float handleScale) const;
     // The Game view (C-04, US-20.1): Resolution ▾, Scale, Maximize on Play, Mute and Stats above
     // the game image, the Custom… dialog and the Stats overlay.
     void drawGameViewPanel();
@@ -262,6 +274,9 @@ private:
     EntityNavigation* selection_ = nullptr;
     SceneViewCamera sceneCamera_;
     SceneViewModel sceneView_{sceneCamera_};
+    // The transform tool options (DEC-92.1), set by the toolbar and its keys (US-17.1).
+    TransformToolState transformTools_;
+    SceneEditController sceneEdit_;
     engine::rendering_raylib::SceneViewRenderer* sceneRenderer_ = nullptr;
     std::array<char, 256> hierarchySearch_{};
     // The name being edited in a Hierarchy row (srs.fr.21.1): 64 bytes and the terminator.

@@ -63,7 +63,10 @@ add_executable(engine_tests
     unit/editor/inspector_test.cpp
     unit/editor/main_menu_test.cpp
     unit/editor/project_paths_test.cpp
+    unit/editor/scene_edit_controller_test.cpp
+    unit/editor/scene_picking_test.cpp
     unit/editor/scene_view_test.cpp
+    unit/editor/transform_gizmo_test.cpp
     unit/editor/scene_workspace_test.cpp
     unit/editor/script_host_test.cpp
     unit/editor/scripts_build_test.cpp

@@ -4,98 +4,6 @@
 
 ---
 
-### HND-196.1 — Faster CI builds for stacked PRs
-- **Date:** 2026-12-02
-- **Agent:** claude-code/opus-5.5/196
-- **Work:** PR #196 (no issue)
-- **Goal:** cut the time the human waits for checks while merging a stack one PR at a time (DEC-196.1).
-- **Result:** Done, awaiting review. The `build` and `bridge-benchmark` jobs compile one file per core; Windows builds through ccache (DEC-196.3). A PR stacked on another PR builds only `headless`, and `check_blockers.py` only warns for it, until it targets `main` (DEC-196.2, the human's choice).
-- **Files changed:** `.github/workflows/ci.yml`, `tools/check_blockers.py`, `docs/guidelines/git-workflow.md`, `docs/history/{decision-log,decision-index}.md`, this log.
-- **Verified:** the workflow parses as YAML; the matrix step gives 3 platforms for base `main` and 1 for another base; `check_ids.py`, `check_boot.py`, `check_md_links.py` pass. Diagnosis from the logs of runs 46957179058, 46957843929 and 46518025593 (a 15 to 35 minute gap after dozens of compiles started at once).
-- **Not verified:** the new job times until this PR's own CI runs (it changes `ci.yml`, so every build job runs).
-- **Next:** watch the first stack after merge: an upper PR's Windows/macOS result appears only after GitHub retargets it to `main`.
-- **Traps:** a bare `--parallel` means "unlimited" for make; always pass a number. Git Bash rewrites `/X` switches into paths unless `MSYS_NO_PATHCONV=1`.
-- **Records:** DEC-196.1, DEC-196.2, DEC-196.3, HND-196.1.
-- **Effort:** agent 0.2 h; total 0.6 h; human 0.4 h (total − agent); tokens 25.06M (input 1745, output 0.07M, cache write 0.22M, cache read 24.78M); backfilled (thread usage)
-
----
-
-### HND-204.1 — Hours and tokens per story in every handoff entry
-- **Date:** 2026-12-03
-- **Agent:** claude-code/opus-5.5/effort-thread
-- **Work:** PR #204 (no issue)
-- **Goal:** record real effort per story for the SRS A Section 10 rework (DEC-204.1).
-- **Result:** Done, awaiting review. Handoff template, protocol step 26, review rule, the `record-effort` playbook with the one-time backfill, `tools/session_effort.py` (+ 6 tests) and the `check_ids.py` Effort check.
-- **Files changed:** `tools/session_effort.py`, `tools/tests/test_session_effort.py`, `tools/check_ids.py`, `docs/agents/{AGENT-PROTOCOL.md,README.md,templates/handoff.md,playbooks/record-effort.md,state/handoff-log.md}`, `docs/process/code-review.md`, `docs/guidelines/git-workflow.md`, decision log and index.
-- **Verified:** `python3 -m unittest discover -s tools/tests` pass; `check_ids.py`, `check_boot.py` (54.9 of 60 KB), `check_md_links.py` pass; `session_effort.py` on this cloud session's own transcript printed its time and tokens.
-- **Not verified:** a transcript from Windows Claude Code (folder naming under `~/.claude/projects/` assumed the same rule); Codex transcripts are not read.
-- **Repo state:** no build change; pushed.
-- **Next:** before merge, each member's agent runs the backfill in `playbooks/record-effort.md` and pushes one commit `<github-login>: Handoff log backfill` to this branch; after merge, the SRS Section 10 rework reads the Effort lines and the `Review:` lines of approving reviews.
-- **Traps:** a session started outside the repository folder records branch `HEAD`; use `--window`. Streamed replies repeat a message id with the same usage; count each id once.
-- **Records:** DEC-204.1, DEC-204.2, DEC-204.3, HND-204.1.
-- **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent); tokens 20.84M (input 168, output 0.04M, cache write 0.13M, cache read 20.67M); measured (session_effort.py --since 13:58 --until 14:20 UTC; the cloud session ran outside the repo folder, so no branch split)
-
----
-
-### HND-205.1 — SonarQube Cloud quality reports and the engine layer include rule
-- **Date:** 2026-12-03
-- **Agent:** claude-code/opus-5.5/205
-- **Work:** PR #205 (no issue) on `ci/205-sonarcloud`
-- **Goal:** a non-blocking code quality report (DEC-205.1) and a blocking engine → editor/assistant include rule (DEC-205.2).
-- **Result:** Done, awaiting review. `.sonarcloud.properties`; `check_includes.py` layer rules with tests; `testing/code-quality.md`; README badge.
-- **Files changed:** `.sonarcloud.properties`, `tools/check_includes.py`, `tools/tests/test_check_includes.py`, `.github/workflows/ci.yml` (filters, step names), `README.md`, `docs/README.md`, `docs/testing/code-quality.md`, `docs/guidelines/repository-structure.md`, decision log and index.
-- **Verified:** `check_includes.py` reports 0 on the repository and 1 when `#include "editor/selection.hpp"` is added to `engine/core/.../application.hpp`; `python3 -m unittest discover -s tools/tests` passes (7 new tests).
-- **Not verified:** the Sonar analysis itself, which starts only after a human imports the repository on sonarcloud.io; until then the README badge shows "project not found".
-- **Next:** the human imports the organization and repository on sonarcloud.io (`testing/code-quality.md` §1).
-- **Traps:** a CI-based Sonar scan and automatic analysis cannot both be on; turn automatic analysis off first if a CI scan is ever added.
-- **Records:** DEC-205.1, DEC-205.2, HND-205.1.
-- **Effort:** agent 0.6 h; total 1.3 h; human 0.7 h (total − agent); tokens 10.10M (input 139, output 0.03M, cache write 0.25M, cache read 9.82M); measured (session_effort.py from PR #204 with --window 15:09/16:30 UTC; the cloud session ran outside the repo folder, so no branch split; includes reading the first Sonar report)
-
----
-
-### HND-91.1 — US-19.1: Scene view pan, zoom and helpers
-- **Date:** 2026-12-09
-- **Agent:** claude-code/opus-5.5/us-19.1
-- **Work:** #91 (US-19.1) on `feat/us-19.1-scene-view-navigation`, on Elifnur Özçelik's computer
-- **Goal:** srs.fr.19.1 to 19.6.
-- **Result:** Done, awaiting review. `SceneViewModel` (pan, zoom about the cursor, reset, cursor coordinates), `gridLines`, `colliderOutlines`, `cameraBoundsOutlines`; `SceneViewRenderer` and `SpriteRenderer::drawSprites`; the Scene panel draws them with the zoom button and the coordinates (DEC-91.1, DEC-91.2).
-- **Files changed:** `editor/` (`scene_view.*` new, `scene_view_camera.hpp`, `main_window_view.*`, `main.cpp`, CMake), `engine/rendering/world_line.hpp` (new), `engine/rendering-raylib/` (`scene_view_renderer.*` new, `sprite_renderer.*`, CMake), `tests/unit/editor/scene_view_test.cpp` (new), decision log and index, `current-status.md`.
-- **Verified:** Windows, Visual Studio 2022 Debug (`cmake --build --preset windows-debug`): clean build; `ctest --preset windows-debug` 746/746 pass (14 new `SceneView*` tests); clang-format 19.1.7; `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py` pass.
-- **Not verified:** the Scene view by hand in the Editor (pan, wheel zoom, reset button, coordinates, high-DPI scaling); GCC and Apple Clang (CI).
-- **Repo state:** builds and tests pass; not yet committed (the member approves each commit and push, DEC-058).
-- **Next:** 1. Hand test in the Editor with a scene that has sprites, colliders and a bounded camera. 2. US-17.1 passes the active tool as `SceneViewInput::handTool` (DEC-91.1). 3. US-19.3 makes the grid step and the helpers configurable.
-- **Traps:** the `cmake` and `ctest` on this computer are Visual Studio 2022's, not on the Git Bash PATH. `session_effort.py` needs `PYTHONIOENCODING=utf-8` in a Turkish-locale Windows console. Işık's draft PR #207 also changes `main_window_view.*`.
-- **Records:** DEC-91.1, DEC-91.2, HND-91.1.
-- **Effort:** agent 0.3 h; total 0.4 h; human 0.1 h (total − agent); tokens 9.32M (input 90, output 0.05M, cache write 0.08M, cache read 9.19M); measured (session_effort.py --story US-19.1; the planning before the branch was created, on `main`, is not counted)
-### HND-201.1 — US-14.7 Fullscreen main window: resizable window and F11 borderless fullscreen
-- **Date:** 2026-12-08
-- **Agent:** claude-code/opus-5.5/us-14.7
-- **Work:** #201 (US-14.7), draft PR on `feat/us-14.7-fullscreen-main-window`
-- **Goal:** srs.fr.14.42 to 14.45: Maximize, title-bar double-click and edge resizing work and the layout fills the size; F11 switches borderless fullscreen and back; F11 never reaches the game; the Editor always opens windowed.
-- **Result:** Done, awaiting review and a hand test on Windows 11.
-- **Files changed:** `engine/core` (`window.hpp`, `application.{hpp,cpp}`, new `fullscreen_switch.{hpp,cpp}`), `engine/rendering-raylib/.../raylib_window.{hpp,cpp}`, `editor/src/{main.cpp,main_window_view.{hpp,cpp}}`, `tests/unit/core/{fullscreen_switch_test.cpp,application_test.cpp}`, `tests/CMakeLists.txt`, `docs/architecture/engine-layer.md`, decision log and index.
-- **Verified:** Linux (GCC 13, raylib on, warnings as errors): `engine_tests` 733 pass (7 new); `headless` preset build and `ctest`. Under Xvfb with xdotool: the editor opened at 1280 × 720, F11 made it 1920 × 1080 at 0,0, F11 again returned it to 1280 × 720 at 320,180; after resizing to 1400 × 900 a screenshot showed the menu bar, toolbar, dock space and status bar filling the new size. clang-format 19, `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py` pass.
-- **Not verified:** anything on Windows 11 (Maximize button, title-bar double-click, edge drag, the 960 × 540 minimum, maximized → F11 → maximized, multiple monitors). Xvfb has no window manager, so the minimum size was not enforced there.
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** a member runs the hand test in the PR on Windows 11.
-- **Traps:** while an edge is dragged on Windows no frame is drawn (the system's resize loop), so the last frame stretches until release. raylib's `MaximizeWindow`/`RestoreWindow` do nothing on a non-resizable window.
-- **Records:** DEC-201.1, DEC-201.2, HND-201.1.
-- **Effort:** agent 0.2 h; total 0.5 h; human 0.3 h (total − agent); tokens ? (counted in HND-201.2, which carries the whole thread's tokens for US-14.7); measured (thread message times, filled in later by DEC-211.1: agent = 09:35–09:49 UTC on 2026-12-08 from the request to the CI report, total = to the hand-test reply at 10:08)
-
-### HND-201.2 — US-14.7 follow-up: UI scale with the window, Edit ▸ Preferences and a saved main window
-- **Date:** 2026-12-08
-- **Agent:** claude-code/opus-5.5/us-14.7
-- **Work:** #201 (US-14.7), draft PR #207 on `feat/us-14.7-fullscreen-main-window`
-- **Goal:** the hand test of PR #207 on Windows 11 asked that text grows a little with the window, that Edit ▸ Preferences changes the font size, and that the window size and font size survive a restart.
-- **Result:** Done, awaiting review and a second hand test on Windows 11. Text and sizes follow UI scale × window factor (DEC-201.3); Preferences window with UI scale 90/100/125/150 %, Auto-scale with window and Reset to Defaults (DEC-201.5); per-user `editor-settings.json` with the window's normal rectangle and maximized state, restored onto a visible monitor (DEC-201.4). The toolbar's tick counter ends in "…" when space runs out.
-- **Files changed:** `engine/core` (`window.hpp`, new `window_placement.{hpp,cpp}`, `application.{hpp,cpp}`, `fullscreen_switch.hpp`), `engine/rendering-raylib/.../raylib_window.{hpp,cpp}`, `editor/` (new `editor_preferences.{hpp,cpp}`, `main_menu.{hpp,cpp}`, `main.cpp`, `main_window_view.{hpp,cpp}`, `theme.{hpp,cpp}`, `CMakeLists.txt`), tests (new `window_placement_test.cpp`, `editor_preferences_test.cpp`; `main_menu_test.cpp`, `fullscreen_switch_test.cpp`, `application_test.cpp`), `docs/requirements/changes/201.md`, `architecture/engine-layer.md`, decision log and index.
-- **Verified:** Linux (GCC 13, raylib on): `ctest` 763 pass, `headless` preset 750 pass (24 new tests). Under Xvfb with xdotool: Ctrl+, opened Preferences; at 1900 × 1060 the UI drew at 120 % with sharp text; the settings file held the moved window; a saved position at x = −5000 reopened centred at 360,190; 150 % applied at start. clang-format 19 and the repo's check scripts pass.
-- **Not verified:** Windows 11 (maximized restore, Restore button size after a maximized start, multiple monitors, %APPDATA% file, display scaling above 100 %), macOS.
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** a member repeats the hand test steps in the PR on Windows 11; the team decides whether srs.fr.27.31 moves into US-14.7 and whether finer font sizes than the SRS's four values are wanted.
-- **Traps:** UI scale changes take effect from the next frame (set after the last widget). At 150 % near the 960 px minimum width the toolbar groups can touch. Dear ImGui writes no `imgui.ini`; the dock layout is still the Default layout on every start.
-- **Records:** DEC-201.3, DEC-201.4, DEC-201.5, HND-201.2.
-- **Effort:** agent 0.8 h; total 2.1 h; human 1.3 h (total − agent); tokens 41.40M for the whole US-14.7 thread with HND-201.1 (input 707, output 0.19M, cache write 1.10M, cache read 40.31M); measured (thread usage and message times, filled in later by DEC-211.1: agent = the thread's working spans from 10:08 UTC on 2026-12-08, including the scale-drift fix, the DEC-201.7 moves and the merge of main on 2026-12-09; total = message times with gaps capped at 30 minutes; tokens = the thread's cumulative usage)
 ### HND-98.1 — Inspector entity header (US-22.1)
 - **Date:** 2026-12-09
 - **Agent:** claude-code/opus-5.5/us-22.1
@@ -214,3 +122,55 @@
 - **Traps:** raycasts are not declared in system descriptions, so the Semantic Graph does not show them. A collider kind must stay below 5 for the bit set. Shape categories are layer bits, but every shape still collides with every layer until srs.fr.3.24 is built.
 - **Records:** DEC-55.1, HND-55.1.
 - **Effort:** agent ? h; total 0.2 h; human ? h; tokens 26.45M (input 104, output 0.05M, cache write 0.54M, cache read 25.86M); measured (thread usage since the 2026-12-05 backfill total)
+
+---
+
+### HND-92.1 — US-19.2: selection and gizmos in the Scene view
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5/us-19.2
+- **Work:** #92 (US-19.2) on `feat/us-19.2-selection-and-gizmos`, on Elifnur Özçelik's computer
+- **Goal:** srs.fr.19.7 to 19.12.
+- **Result:** Done, awaiting review. `scene_picking` (sprite under a point in draw order, box selection), `transform_gizmo` (tool state, targets, Pivot/Center origin, move/rotate/scale with snapping, handle hit tests), `SceneEditController` (press → handle, sprite or box; one undo step per drag; cancel for Play mode); the Scene panel draws the box and the Move, Rotate and Scale gizmos; `SpriteRenderer::imagePixels` gives picking the drawn image size (DEC-92.1, DEC-92.2).
+- **Files changed:** `editor/` (`scene_picking.*`, `transform_gizmo.*`, `scene_edit_controller.*` new; `main_window_view.*`, CMake), `engine/rendering-raylib/` (`sprite_renderer.*`, `scene_view_renderer.hpp`), `tests/unit/editor/{scene_picking,transform_gizmo,scene_edit_controller}_test.cpp` (new), `tests/CMakeLists.txt`, decision log and index.
+- **Verified:** Windows, Visual Studio 2022 Debug (`cmake --build --preset windows-debug`): clean build, no warnings; `ctest --preset windows-debug` 877/877 pass (40 new: 10 `ScenePickingTest`, 15 `TransformGizmo*`, 15 `SceneEditControllerTest`; the 16 US-19.1 `SceneView*` tests unchanged and passing); clang-format 19.1.7; `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py`, `check_requirements.py` pass. By hand, by Elifnur Özçelik in the Editor built from this branch (Windows 11, 1920×1080, Windows scaling 125 %), all passed: a click selects one entity and shows the Move gizmo; a click on the empty area keeps the selection; X-axis, Y-axis and free moves; box selection and moving several entities; a parent and child moving together, and the child moving on its own after unparenting; Undo and Redo of a drag; US-19.1's pan and zoom; UI scale 90, 100, 125 and 150 %; fullscreen and window resizing.
+- **Not verified:** by hand: picking the sprite drawn last where sprites overlap (srs.fr.19.7) was not conclusive, though `ScenePickingTest.OverlappingSpritesPickTheOneDrawnLast` passes; Play mode turning selection and drags off (DEC-92.2) was not tried. By hand, until the stories that add their controls: Rotate and Scale gizmos, Center mode and grid snapping (US-17.1, #84); leaving out hidden and locked entities (US-18.3, #359); the Inspector's Position fields updating live (US-22.3, #100, adds the fields; the World is written live). GCC and Apple Clang (CI).
+- **Repo state:** builds and tests pass; not yet committed (the member approves each commit and push, DEC-058).
+- **Next:** 1. US-17.1 sets `MainWindowView::transformTools_` from the toolbar and keys and passes the Hand tool to `SceneViewInput::handTool` (DEC-91.1, DEC-92.1); it adds the Rect tool and Local axes. 2. US-18.3 replaces the "every entity" `PickableFilter` in `MainWindowView::updateSceneEdit`. 3. US-19.3 sets the grid step.
+- **Traps:** a press on the gizmo's centre square starts a move, so clicking the middle of a selected sprite drags it instead of selecting what lies under it. `UndoHistory::perform` snapshots the scene, so a drag must put its start values back before the step (done in `SceneEditController::finish`).
+- **Records:** DEC-92.1, DEC-92.2, HND-92.1.
+- **Effort:** agent 1.3 h; total 2.8 h; human 1.5 h (total − agent); tokens 10.72M (input 136, output 0.08M, cache write 0.19M, cache read 10.45M); measured (session_effort.py --story US-19.2 --window US-19.2=2026-12-12T21:50/2026-12-13T00:22 UTC: from the request for the implementation plan, made on `main` before the branch existed, to these records; choosing the story from the open issues, before it, is not counted)
+
+---
+
+### HND-84.1 — US-17.1: transform tools on the toolbar, the Rect tool and Local axes
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5/us-17.1
+- **Work:** #84 (US-17.1) on `feat/us-17.1-transform-tools`, stacked on `feat/us-19.2-selection-and-gizmos` (PR #456, `6383ef3`), on Elifnur Özçelik's computer
+- **Goal:** srs.fr.17.1 to 17.8.
+- **Result:** Done, awaiting review. The toolbar's five tools (Q, W, E, R, T) and the Pivot/Center (Z), Global/Local (X) and Snap (Ctrl+\) toggles set `MainWindowView::transformTools_`; the toggles flip their labels; the chosen tool and Snap are highlighted; they need a loaded scene, in Edit and Play mode, and their plain keys go to the game while it has the keyboard (DEC-84.5). The Hand tool pans and neither selects nor drags. The Rect tool's corner handles resize the last selected entity's sprite with the opposite corner fixed, at least 1 % per side and never mirrored, as one "Resize" undo step (DEC-84.1, DEC-84.2). Local axes turn the Move and Scale handles to the last selected entity's world rotation; snapping on a Local arrow rounds the distance along it (DEC-84.3, DEC-84.4). Global axes behave as in US-19.2.
+- **Files changed:** `editor/` (`transform_gizmo.*`, `scene_edit_controller.*`, `main_menu.*`, `main_window_view.*`), `tests/unit/editor/{transform_gizmo,scene_edit_controller,main_menu}_test.cpp`, decision log and index, `history/problems/editor.md` and its index, `state/open-questions.md`.
+- **Verified (automated):** Windows, Visual Studio 2022 Debug: clean build, no warnings; `ctest --preset windows-debug` 898/898 pass (21 new: 11 `TransformGizmo*`, 8 `SceneEditControllerTest`, 2 `MainMenuTest`; the 877 earlier tests, US-19.1's and US-19.2's included, pass unchanged); clang-format 19.1.7; `git diff --check`; `check_includes.py`, `check_ids.py`, `check_boot.py` (59.5 of 60 KB), `check_md_links.py`, `check_requirements.py` pass. Tests cover what was not tried by hand: Rect resizing of a mirrored sprite and of a child under a turned, scaled parent; the collider's fields staying unchanged while its outline follows the scale; the toolbar's shortcut texts.
+- **Verified (by hand):** by Elifnur Özçelik in the Editor built from this branch (Windows 11, Turkish Q keyboard, temporary project), all passed: the tool buttons and Q, W, E, R, T; the Hand tool pans and keeps the selection; Rotate and Scale with one-step Undo; Rect on all four corners, the opposite corner fixed, the minimum size without flipping, a rotated sprite, the collider outline following, Undo; Pivot/Center with its label and rotating two boxes and a camera about their centre; Local/Global with its label, Local Move and Local Scale; Global and Local snapping through the Snap button; typing in a text field does not switch tools; Play mode does not edit and the Game view's keyboard capture keeps the tool keys; UI scale 90, 100, 125 and 150 %, fullscreen and windowed. Ctrl+\ typed as the Turkish Q layout writes it (Ctrl with AltGr + `*`) does not toggle Snap; Ctrl + the key left of Enter, the physical US backslash key, does (PRB-84.1).
+- **Not verified:** by hand: Rect resizing of a mirrored sprite and of a parented sprite (automated only); Ctrl+\ on a US layout. GCC and Apple Clang (CI; while stacked, CI builds only `headless`, DEC-196.2).
+- **Repo state:** builds and tests pass; not yet committed (the member approves each commit and push, DEC-058).
+- **Next:** 1. Merge PR #456 with **Create a merge commit** (DEC-158.1); GitHub then retargets this PR to `main`. 2. Q-84.1 for Işık: shortcuts on non-US layouts, probably with US-14.6 (#344). 3. US-17.6 (#358) owns multi-selection gizmos and Rect with several entities. 4. US-18.3 (#359) hidden and locked; US-22.3 (#100) the Inspector's live Position fields; US-19.3 the grid step.
+- **Traps:** shortcuts match physical keys (US positions), not typed characters (PRB-84.1). `TransformTool` lists the tools in the toolbar's order; `drawToolbar` relies on it for the highlight. `hitGizmo` and `scaleTargets` take the axes angle last with a default of 0, so US-19.2's Global behaviour is the same code path.
+- **Records:** DEC-84.1 to DEC-84.5, PRB-84.1, Q-84.1, HND-84.1.
+- **Effort:** agent 1.1 h; total 1.6 h; human 0.5 h (total − agent); tokens 19.90M (input 216, output 0.11M, cache write 0.25M, cache read 19.53M); measured (session_effort.py --story US-17.1 --window US-17.1=2026-12-13T01:57/2026-12-13T03:40 UTC: from the request to plan US-17.1, made on the US-19.2 branch before this branch existed, to these records)
+
+---
+
+### HND-84.2 — US-17.1 review fixes: Rotate handle and Ctrl+G for Grid snap
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5/us-17.1-review
+- **Work:** #84 (US-17.1) on `feat/us-17.1-transform-tools` (PR #457, top of stack #460), in a cloud copy
+- **Goal:** the two misses Işık Dönger found reviewing stack #460: the Rotate tool had no handle, and Ctrl+\ (Grid snap) cannot be typed on a Turkish keyboard.
+- **Result:** Done, awaiting review. The Rotate ring has a knob on it at the last selected entity's rotation, joined to the centre by a spoke; dragging the knob (or the ring as before) turns the selection; while dragging, the swept wedge is shaded and the turn is shown in degrees (DEC-84.7). Grid snap is Ctrl+G (DEC-84.6) and, at Işık's follow-up, Preferences is Ctrl+Shift+E instead of Ctrl+, (DEC-84.8); `Key::Backslash` and `Key::Comma` removed. `requirements/changes/84.md` rewords srs.fr.17.3 and 17.8 and replaces srs.fr.16.18 with RC-84.1 at the end of US-14.7 (the Move line in `changes/201.md` is dropped, as one id may be changed by only one file); PRB-84.1 is Solved; Q-84.1 answered and archived.
+- **Files changed:** `editor/` (`transform_gizmo.*`, `scene_edit_controller.*`, `main_menu.*`, `main_window_view.cpp`, `command.*`), `tests/unit/editor/{transform_gizmo,scene_edit_controller,main_menu}_test.cpp`, decision log and index, `history/problems/` (editor.md, README), `state/open-questions.md`, `history/questions-archive.md`, `requirements/changes/84.md`.
+- **Verified (automated):** Linux (Ubuntu 24.04, GCC 13, raylib ON, Debug, Ninja): build with no warnings; `ctest` 902/902 pass (4 new: `TransformGizmo.TheRotateHandleSitsOnTheRingAtTheGivenAngle`, `TransformGizmoTest.TheRotateHandleFollowsTheLastSelectedEntitysRotation`, `SceneEditControllerTest.DraggingTheRotateHandleTurnsTheSelection`, `MainMenuTest.Shortcuts_BelongToOneCommandEach`); `check_ids.py`, `check_requirements.py`, `check_md_links.py`, `check_includes.py` pass; clang-format 18.1 on the changed files.
+- **Not verified:** by hand: the handle's look and drag in the Editor, and Ctrl+G on a Turkish Q keyboard (Windows hand test for Işık or Elifnur). MSVC and Apple Clang (CI).
+- **Repo state:** committed and pushed to `feat/us-17.1-transform-tools`.
+- **Next:** 1. Hand test on Windows: E, hover and drag the knob, Undo; Ctrl+G toggles Snap; Ctrl+Shift+E opens Preferences. 2. Işık edits SRS srs.fr.17.3, 17.8 and 16.18 (and any shortcut table with Ctrl+\ or Ctrl+,). 3. Merge #456 then #457 as in HND-84.1.
+- **Traps:** a requirement id may appear in only one pending change file (`apply_requirement_changes.py --check`, CI docs job). `hitGizmo` puts the Rotate handle before the ring, so a press at the ring's 0° point on an unrotated entity is a handle drag (same result). The degree sign is UTF-8 in a `snprintf` format.
+- **Records:** DEC-84.6 to DEC-84.8, PRB-84.1 (updated), Q-84.1 (answered), HND-84.2.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent; the review that found the misses came before the request and is not counted; the user's one-line follow-up at 10:25 is inside the window); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T10:15 (request) to 10:27 UTC (these records, follow-up included).

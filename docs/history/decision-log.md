@@ -2451,3 +2451,131 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** when the ECS gets list fields, the bit set can become a list of pairs (a later decision). Raycasts are not declared in a system's description, so the Semantic Graph does not show them yet.
 - **Docs updated:** `design/physics-adapter-design.md`, `design/ecs-event-bus-design.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** DEC-041, DEC-53.1, E-4 of `ecs-event-bus-design.md`.
+### DEC-92.1 — US-19.2: the gizmo reads a tool state that US-17.1 sets; hidden and locked are a pickable check that US-18.3 fills
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-19.2 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-19.2 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-19.2
+- **Human's words:** approved the implementation plan for #92 "and all four recommended technical decisions"; "Do not implement functionality belonging to #84 or #359."
+- **Context:** srs.fr.19.7 shows "the gizmo of the active tool" and srs.fr.19.10 to 19.12 need Pivot/Center and grid snapping, but choosing the tool, Pivot/Center, Local/Global and the snap toggle are srs.fr.17.1 to 17.8 (US-17.1, #84, which waits for this story). srs.fr.19.7 and 19.9 leave out entities hidden with the eye toggle or locked with the lock icon, which come with US-18.3 (#359, open).
+- **Options considered:** (A) build the toolbar tools and the row icons here; (B) the Scene view reads a `TransformToolState` and a pickable check that nothing changes until those stories do.
+- **Decision:** B, like DEC-91.1. `editor::TransformToolState` holds tool, origin, axes, snap and grid step with the defaults Move, Pivot, Global, off and 1 m; `MainWindowView` owns one, and US-17.1 changes it from the toolbar and keys. This story draws and drags the Move, Rotate and Scale gizmos on the world axes, with Pivot and Center and snapping; the Rect tool (srs.fr.17.5) and Local axes (srs.fr.17.7) are US-17.1's. `editor::PickableFilter` leaves out hidden and locked entities in picking and the box; the Editor passes "every entity" until US-18.3 gives it the icons' state.
+- **Consequences:** by hand, only the Move gizmo with Pivot and snapping off can be tried until US-17.1; Rotate, Scale, Center and snapping are covered by `TransformGizmo*` and `SceneEditControllerTest*` tests. srs.fr.19.7 to 19.9's hidden/locked part is covered by tests with a filter and cannot be tried by hand until US-18.3. US-17.1 also passes the Hand tool to `SceneViewInput::handTool` (DEC-91.1).
+- **Docs updated:** this entry, the index, the handoff; comments in `editor/transform_gizmo.hpp`, `editor/scene_picking.hpp` and `main_window_view.cpp`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-91.1, DEC-92.2.
+
+### DEC-92.2 — US-19.2: how picking, the selection box and gizmo drags work
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-19.2 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-19.2 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-19.2
+- **Human's words:** approved the implementation plan for #92 and its recommended decisions: snapping in world positions, and no selection or gizmo drags in Play mode.
+- **Context:** srs.fr.19.7 to 19.12 leave open what a press on a gizmo over a sprite does, when a press becomes a box, how one drag becomes one undo step with UndoHistory's before/after snapshots (DEC-82.1), what happens when a parent and its child are both selected, which positions snapping rounds, and whether the Scene view edits during Play mode.
+- **Decision:** 1. A left press tries the active gizmo's handles first, then the sprite drawn last under the mouse (the sprite draw list's order, so exactly what the renderer draws last), then the empty area; Alt, the Hand tool and a running pan leave it to US-19.1's pan. 2. A press on a sprite selects its entity alone; a press on the empty area becomes a selection box once the mouse moves past ImGui's drag threshold, otherwise it is a click that keeps the selection; on release the box replaces the selection with what it covers (possibly nothing), in Hierarchy order. A sprite's displayed rectangle is its image size at 32 px per meter times the absolute world scale, rotated (the renderer's loaded image size, `SpriteRenderer::imagePixels`; the 1 m placeholder while unknown). Disabled entities are not shown and are not boxed. 3. A drag writes Position live (so the Inspector shows it); on release the start values are put back and the end values applied inside one `UndoHistory::perform`, named like the Inspector's steps ("Move Player", "Rotate 3 Entities"); a drag that ends where it started records nothing. 4. A selected entity whose ancestor is also selected is not changed itself; it follows its ancestor. 5. Snapping rounds the moved axes of world positions to the grid step. 6. Scale handles multiply the entity's own scale and never go below ×0.01. 7. In Play mode the Scene view neither selects nor drags, like Undo and Redo; a drag running when Play starts is put back.
+- **Consequences:** `editor::scene_picking`, `editor::transform_gizmo` and `editor::SceneEditController` are window-free and tested headless; `MainWindowView` only passes input and draws the box and the gizmo with ImDrawList. `UndoHistory` is unchanged.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-82.1, DEC-91.2, DEC-92.1.
+
+### DEC-84.1 — US-17.1: the Rect tool resizes the last selected entity's displayed sprite
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-17.1 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1
+- **Human's words:** "I approve the implementation plan and all seven recommended decisions (D1–D7, option A)." (D2: Rect scope.)
+- **Context:** srs.fr.17.5 shows "corner handles around the selected entity" but does not say which entity when several are selected, what rectangle the corners sit on, or what happens for an entity without a sprite. Gizmos for several entities are US-17.6 (#358, srs.fr.17.29).
+- **Options considered:** (A) the last selected entity only, on its displayed sprite; (B) the bounds of all selected entities.
+- **Decision:** A. The corners are those of the last selected entity's displayed sprite (`spriteCorners` of DEC-92.2: the image at 32 px per meter times the absolute world scale), on the sprite's own rotated axes, so Local/Global and Pivot/Center do not apply to it. When the last selected entity has no Position or no displayed sprite, the Rect tool shows no handles. The other selected entities are not changed.
+- **Consequences:** `editor::rectFrameOf`, `rectCorners`, `rectResize` and `hitRectCorner`; `SceneEditController` starts a Rect drag on a corner handle. Several entities under the Rect tool are left to US-17.6.
+- **Docs updated:** this entry, the index, the handoff; comments in `editor/transform_gizmo.hpp` and `editor/scene_edit_controller.hpp`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-92.1, DEC-92.2, DEC-84.2.
+
+### DEC-84.2 — US-17.1: a Rect drag keeps the opposite corner, never mirrors, is not snapped and is one "Resize" step
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-17.1 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1
+- **Human's words:** approved D3 (option A): clamp at the existing minimum, no snapping, the undo step "Resize <name>".
+- **Context:** srs.fr.17.5 asks that the dragged corner follow the pointer while the opposite corner stays, by changing Position and scale only, but leaves open what happens when the pointer crosses the opposite corner, whether grid snapping (srs.fr.17.8, "snapping of moves") applies, and the undo step's name.
+- **Options considered:** (A) clamp each side at the Scale gizmo's minimum, so the sprite never mirrors; (B) mirror the sprite when a corner crosses the opposite one.
+- **Decision:** A. The pointer is measured from the opposite corner on the sprite's own axes; each side becomes that reach, at least `gizmoSize::minScaleFactor` (1 %) of its start length; the Position moves to the new centre, and the own scale is multiplied by each side's size ratio, keeping its sign, so a mirrored sprite stays mirrored. Sprites are centred on their position, so no pivot offset is needed. Rect drags are not snapped. The drag is one undo step, written live like DEC-92.2's drags and named "Resize <name>" ("Resize Player").
+- **Consequences:** sprites and colliders resize together through the scale alone (srs.fr.3.60); collider fields are not touched. Under a parent with non-uniform scale and a different rotation, the size ratio still applies to the own scale, as the Scale gizmo does.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-92.2, DEC-84.1.
+
+### DEC-84.3 — US-17.1: Local axes are the last selected entity's world rotation
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-17.1 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1
+- **Human's words:** approved D7 (option A): use the last selected entity's world rotation, noted as overlapping #358.
+- **Context:** srs.fr.17.7 switches the gizmo to "the entity's own axes" but a selection can hold several entities; srs.fr.17.29 (US-17.6, #358) later states that in Local mode the axes follow the last selected entity.
+- **Options considered:** (A) the world rotation of the last selected entity with a Position, the entity Pivot mode uses; (B) Global axes whenever several entities are selected, until US-17.6.
+- **Decision:** A. `gizmoAxesRadians` returns that world rotation (parents included) on Local axes and 0 on Global. The Move arrows and the Scale handles are drawn, hit and dragged along those axes; in Center mode the Scale gizmo spreads positions along them. The Rotate ring has no axes. Global axes behave exactly as in US-19.2.
+- **Consequences:** this matches srs.fr.17.29's rule for several entities; US-17.6 keeps its own tests and guarantees for multi-selection.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-92.1, DEC-84.4.
+
+### DEC-84.4 — US-17.1: snapping on a Local axis rounds the distance moved along it
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-17.1 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1
+- **Human's words:** approved D4 (option A): an axis-constrained Local move snaps the distance along that axis; free moves and Global mode keep DEC-92.2's rounding.
+- **Context:** DEC-92.2 rounds the moved axes of world positions to the grid step (srs.fr.19.12). On a turned Local axis that would push the entity off the axis it is dragged along.
+- **Options considered:** (A) round the distance along the Local axis to whole grid steps; (B) always round world positions.
+- **Decision:** A, only for the X and Y arrows on Local axes (`moveAlongAxis`). The centre square and every Global move keep DEC-92.2's world-position rounding.
+- **Consequences:** a Local axis move of an entity off the grid stays off the grid, by whole steps along the axis.
+- **Docs updated:** this entry, the index, the handoff.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-92.2 (refined for Local axes), DEC-84.3.
+
+### DEC-84.5 — US-17.1: the transform tools work with a loaded scene; their plain keys are the game's while it has the keyboard
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Elifnur Özçelik (US-17.1 thread, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1
+- **Human's words:** approved D5 and D6 (option A): the controls are enabled while a scene is loaded, in Edit and Play mode; the tool and toggle keys do not act while the Game view has captured the keyboard.
+- **Context:** srs.fr.17.1 to 17.8 do not say when the controls are enabled (srs.fr.14.5). The keys Q, W, E, R, T, Z and X are common game keys; srs.fr.14.41 (US-14.6, #344, open) gives keys without Ctrl, Alt or Cmd to the game while it has captured the keyboard (srs.fr.20.8).
+- **Options considered:** enabled (A) with a loaded scene in Edit and Play mode, or (B) in Edit mode only; keys (A) skipped while captured, or (B) left to US-14.6.
+- **Decision:** A and A. The eight toolbar controls are enabled while a scene is loaded; in Play mode choosing a tool only changes the setting, as the Scene view neither selects nor drags then (DEC-92.2). The toolbar's shortcuts without Ctrl or Alt are skipped while the Game view has captured the keyboard; Ctrl+\ still works. Plain keys also do not act while a text field is active (ImGui's routing). The choice is not saved between sessions.
+- **Consequences:** only US-17.1's own keys are guarded; the rest of srs.fr.14.41 stays with US-14.6.
+- **Docs updated:** this entry, the index, the handoff; comments in `main_menu.hpp` and `main_window_view.cpp`.
+- **Course documents affected (for humans):** none.
+- **Supersedes / Related:** DEC-91.1, DEC-92.1, DEC-92.2.
+
+### DEC-84.6 — US-17.1: Grid snap is Ctrl+G, not Ctrl+\
+- **Date:** 2026-12-13
+- **Status:** Accepted (asked for by Işık Dönger in the stack #460 review; the key was chosen by the agent and is listed for review in the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (review of stack #460, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1-review
+- **Human's words:** "Second is shortcut for snapping. In srs its according to us layout but in turkish ctrl+\ is not possible it seems. So for this time I want a new shortcut."
+- **Context:** srs.fr.17.8 binds Grid snap to Ctrl+\, Unity's key, which a Turkish Q keyboard types only with AltGr (PRB-84.1). Shortcuts are matched on physical keys at their US places (GLFW scancodes), so a punctuation key is a different character, or missing, on other layouts. Letter keys sit in the same place on US and Turkish Q, which is why Q, W, E, R, T, Z and X work there.
+- **Options considered:** (A) Ctrl+G; (B) Ctrl+Shift+G; (C) plain G; (D) keep Ctrl+\ and document the physical key.
+- **Decision:** A. Ctrl+G ("G" for grid) is a letter key with Ctrl, so it is also kept while the Game view has the keyboard (DEC-84.5) and needs no AltGr. No Editor command and no requirement uses Ctrl+G (checked against every shortcut in `docs/requirements/` and the menus; a test now fails if two commands share a shortcut). C was rejected as plain keys go to a game that captures the keyboard; B is longer for no gain. `Key::Backslash` is removed as nothing else used it.
+- **Consequences:** the toolbar shows "Ctrl+G" (Cmd+G on macOS, srs.fr.14.6). On letter layouts that move G (Turkish F, AZERTY), Ctrl+G follows the physical key at the US G place like every other letter shortcut; that wider question stays Q-84.1 (US-14.6, #344). Ctrl+, (Preferences) keeps its PRB-84.1 workaround.
+- **Docs updated:** this entry, the index, PRB-84.1, Q-84.1, the handoff, `requirements/changes/84.md` (reword srs.fr.17.8); comments in `main_menu.*` and `transform_gizmo.hpp`.
+- **Course documents affected (for humans):** SRS srs.fr.17.8 (Ctrl+\ becomes Ctrl+G) and any screen or shortcut table that shows Ctrl+\; Işık edits the SRS.
+- **Supersedes / Related:** DEC-84.5, PRB-84.1, Q-84.1.
+
+### DEC-84.7 — US-17.1: the Rotate tool has a handle on its ring
+- **Date:** 2026-12-13
+- **Status:** Accepted (asked for by Işık Dönger in the stack #460 review; the design was chosen by the agent and is listed for review in the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (review of stack #460, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1-review
+- **Human's words:** "First is there is no handle in rotate tool. Rotating works but only a circle is not good design. A handle should help with rotating."
+- **Context:** srs.fr.17.3 asks only for "a ring"; US-19.2 drew a bare circle that rotates when dragged anywhere on it, with nothing to grab or to show the current angle.
+- **Options considered:** (A) a knob on the ring at the entity's rotation, joined to the centre by a spoke, with the turn shaded and shown in degrees while dragging; (B) a separate lever outside the ring; (C) keep the bare ring.
+- **Decision:** A. The knob sits on the ring at the world rotation of the last selected entity with a Position (`rotateHandleRadians`, the Pivot entity; independent of Global/Local), is hit before the ring (`GizmoHandle::RotateHandle`, radius 7 px times the handle scale, plus half the hit tolerance) and lights up when hovered or dragged. Dragging it, or the ring as before, turns the selection by the angle swept around the gizmo origin; during the drag the knob follows the pointer, the swept wedge is shaded from where the knob started, and the turn is written beside the knob ("+45.0°", counter-clockwise positive). The undo step stays "Rotate <name>". No rotation snapping is added.
+- **Consequences:** `hitGizmo` takes the handle angle as a new last argument with a default of 0; `SceneEditController::GizmoView` carries `handleRadians` and `turnRadians`.
+- **Docs updated:** this entry, the index, the handoff, `requirements/changes/84.md` (reword srs.fr.17.3).
+- **Course documents affected (for humans):** SRS srs.fr.17.3 (the ring gets a handle); Işık edits the SRS.
+- **Supersedes / Related:** DEC-92.2, DEC-84.3.
+
+### DEC-84.8 — US-17.1: Preferences is Ctrl+Shift+E, not Ctrl+,
+- **Date:** 2026-12-13
+- **Status:** Accepted (asked for by Işık Dönger in the stack #460 review; the key was chosen by the agent and is listed for review in the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (review of stack #460, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1-review
+- **Human's words:** "Yes preferences shortcut can also be changed" (after being told Ctrl+, has the same problem on Turkish Q).
+- **Context:** srs.fr.16.18 binds Edit ▸ Preferences… to Ctrl+,. Shortcuts match physical US keys, and on Turkish Q that key types `ö`, so Ctrl+, cannot be typed as written (PRB-84.1). Every free Ctrl+letter was weighed against the menus and `docs/requirements/`: Ctrl+P, Ctrl+Shift+P and Ctrl+Alt+P are taken, and Ctrl+Alt combinations clash with AltGr.
+- **Options considered:** (A) Ctrl+Shift+E ("Editor preferences"); (B) Ctrl+Shift+O; (C) keep Ctrl+,.
+- **Decision:** A. Ctrl+Shift+E is used by no command or requirement; B was left free as it reads as an Open command next to Ctrl+O. Windows and macOS (Cmd+Shift+E) use the same key. `Key::Comma` is removed as nothing else used it. With DEC-84.6 this answers Q-84.1 with option C (change the SRS keys) for the two punctuation shortcuts the Editor had.
+- **Consequences:** every Editor shortcut is now a letter, digit, F-key, Delete or Esc, at the same place on US and Turkish Q. Letter layouts that move letters (Turkish F, AZERTY) still follow US places; not asked for.
+- **Docs updated:** this entry, the index, PRB-84.1, Q-84.1 (answered, archived), the handoff, `requirements/changes/84.md` (removes srs.fr.16.18 and adds RC-84.1 with the new key at the end of US-14.7; the pending `changes/201.md` already moved srs.fr.16.18 there, and an id may be changed by only one change file, so that Move line is dropped from 201.md: the result is the same requirement in US-14.7 with the new key).
+- **Course documents affected (for humans):** SRS srs.fr.16.18 and any screen or shortcut table that shows Ctrl+,; Işık edits the SRS.
+- **Supersedes / Related:** DEC-201.5, DEC-84.6, PRB-84.1, Q-84.1.
