@@ -236,3 +236,16 @@
 - **Traps:** `apply_requirement_changes.py --help` is not a help flag: it runs the apply. Run it only on the PR branch.
 - **Records:** HND-464.1.
 - **Effort:** agent 0.2 h; total 0.2 h; human 0 h (total − agent); tokens not readable from inside this cloud thread; measured from the thread's timestamps (request 17:43 UTC, PR opened 17:48 UTC, 2026-12-13)
+### HND-99.1 — US-22.2: component foldouts in the Inspector
+- **Date:** 2026-12-13
+- **Agent:** claude (US-22.2 session), working with Zeynep Ertürk
+- **Work:** #99 (US-22.2), branch from `main` after US-3.4 (#459)
+- **Goal:** srs.fr.22.10 to 22.21: each component's foldout with its arrow, checkbox, (i) popover and ⋮ menu (E-04): Reset, Remove Component with F-02, Move Up and Down, Copy, Paste Values, Paste as New, Ask AI, Open Documentation.
+- **Result:** Done, with the physics part of the checkbox left to US-3.6 (DEC-99.1). Engine: per-entity component order kept by scene files, undo and copies; `removeComponent` by type; needs lists (srs.fr.3.34) and default values in the registry; component text for the clipboard. Editor: window-free functions in `inspector.hpp`, foldout states in Editor preferences, `askAboutEntity`, `IProcessLauncher::openUrl`, the panel in `inspector_panel.cpp`. `docs/components.md` §2 is the page Open Documentation opens.
+- **Files changed:** `engine/ecs` (world, type registry, component registrations), `engine/scene` (scene file, entity copy), `editor` (inspector, preferences, assistant entry points, process launcher, scene state, panel, main), tests, docs below.
+- **Verified (Linux, GCC):** `headless` preset with `ENGINE_WARNINGS_AS_ERRORS=ON` builds with no warnings and `ctest` 922/922 (20 new); the windowed Editor also builds with no warnings on Linux (raylib on, warnings as errors). Hand test of the Editor under Xvfb with a Crate scene: checkboxes only on Rigid Body and Box Collider, (i) popover, ⋮ menu with Move Up and the Paste items disabled when they should be, F-02 naming Rigid Body and Box Collider when removing Position, Enter cancels it, Move Up, a cleared checkbox and a collapsed foldout saved to the scene and the preferences. clang-format 19.1.7, check_ids, check_boot, check_md_links, check_includes, check_requirements pass.
+- **Not verified:** Windows and macOS (CI); Paste, Ask AI and Open Documentation by hand (unit tests only; the Assistant has no service yet). Several selected entities by hand.
+- **Next:** US-22.3 (#100) fills the foldouts with fields. US-3.6 (#245) makes a disabled collider or RigidBody leave physics and adds Inventory to Player Input's needs. "Read by / Written by" in the (i) popover lists the World's systems, so physics systems appear once physics runs in Play mode.
+- **Traps:** a new DEC row in the decision index needs room: the boot files are at the 60 KB budget (DEC-55.1, 56.1 and 99.1 titles were shortened for it). `forEachComponent` now gives built-ins first and then the entity's order, not registration order.
+- **Records:** DEC-99.1, HND-99.1.
+- **Effort:** agent ? h; total 0.4 h; human ? h; tokens ?; measured (thread message times; usage not read)

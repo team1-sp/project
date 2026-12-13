@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "engine/core/window.hpp"
 
@@ -26,6 +27,9 @@ struct EditorPreferences {
     // Where the main window was when the Editor last closed; nullopt until it has been saved once,
     // and the window then opens at its default size (DEC-201.4).
     std::optional<engine::WindowPlacement> window;
+    // The component types whose Inspector foldout the user collapsed, by type name, sorted
+    // (srs.fr.22.10). Every other foldout opens expanded.
+    std::vector<std::string> collapsedComponents;
 
     friend bool operator==(const EditorPreferences&, const EditorPreferences&) = default;
 };
@@ -85,6 +89,9 @@ public:
     // Apply at once (srs.fr.14.47). The value snaps to the nearest preset.
     void setUiScalePercent(int percent, double nowSeconds);
     void setAutoScaleWithWindow(bool on, double nowSeconds);
+    // srs.fr.22.10: remembers whether a component type's foldout is collapsed.
+    [[nodiscard]] bool isComponentCollapsed(std::string_view typeName) const;
+    void setComponentCollapsed(std::string_view typeName, bool collapsed, double nowSeconds);
     // Preferences' Reset to Defaults: the UI scale and auto-scaling go back to their defaults;
     // where the window is stays.
     void resetToDefaults(double nowSeconds);

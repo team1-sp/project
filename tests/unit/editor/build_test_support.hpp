@@ -62,6 +62,11 @@ public:
         opened.push_back(folder);
         return succeeds;
     }
+    bool openUrl(const std::string& url) override {
+        urls.push_back(url);
+        return succeeds;
+    }
+    std::vector<std::string> urls;
 };
 
 inline std::string readText(const std::filesystem::path& file) {

@@ -453,3 +453,22 @@ TEST(SceneFile, RootOrder_IsSavedAndLoaded) {
     EXPECT_EQ(roots, (std::vector<EntityId>{editorId(30), editorId(20), editorId(10)}));
     EXPECT_EQ(engine::saveScene(loaded, levelOne).text, saved.text);
 }
+
+// srs.fr.22.16, DEC-99.1: a scene file keeps each entity's component order.
+TEST(SceneFile, ComponentOrder_IsWrittenAndLoadedBack) {
+    World original{ecs_test::types()};
+    const Entity door = make(original, 10, "Door");
+    original.add(door, PositionComponent{});
+    original.add(door, HealthComponent{40});
+    const std::vector<engine::TypeId> order{engine::typeIdOf<HealthComponent>(),
+                                            engine::typeIdOf<PositionComponent>()};
+    original.setComponentOrder(door, order);
+    const std::string text = engine::saveScene(original, levelOne).text;
+    const nlohmann::json file = nlohmann::json::parse(text);
+    EXPECT_EQ(file["entities"][0]["components"][0]["type"], "Health");
+
+    World loaded{ecs_test::types()};
+    ASSERT_FALSE(engine::loadScene(loaded, text, levelOne).problem.has_value());
+    EXPECT_EQ(loaded.componentOrder(*loaded.find(editorId(10))), order);
+    EXPECT_EQ(engine::saveScene(loaded, levelOne).text, text);
+}

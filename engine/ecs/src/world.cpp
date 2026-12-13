@@ -41,6 +41,7 @@ void World::reset(const TypeRegistry& types) {
     // Systems first: their instances may come from a project-script library whose types go now.
     systems_.reset();
     missing_.clear();
+    componentOrders_.clear();
     hierarchies_ = nullptr;
     pools_.clear();
     types_ = &types;
@@ -177,10 +178,62 @@ void World::forEachComponent(
     Entity e, const std::function<void(const ComponentTypeInfo&, const void*)>& fn) const {
     checkAlive(e, "World::forEachComponent");
     for (const ComponentTypeInfo& info : types_->components()) {
+        if (!info.builtIn) {
+            continue;
+        }
         if (const void* component = pools_[info.index]->rawOf(e)) {
             fn(info, component);
         }
     }
+    for (const TypeId type : componentOrder(e)) {
+        const ComponentTypeInfo& info = *types_->find(type);
+        fn(info, pools_[info.index]->rawOf(e));
+    }
+}
+
+std::vector<TypeId> World::componentOrder(Entity e) const {
+    checkAlive(e, "World::componentOrder");
+    std::vector<TypeId> order;
+    const auto has = [this, e](TypeId type) {
+        const ComponentTypeInfo* info = types_->find(type);
+        return info != nullptr && !info->builtIn && pools_[info->index]->contains(e);
+    };
+    if (const auto set = componentOrders_.find(entities_.idOf(e)); set != componentOrders_.end()) {
+        for (const TypeId type : set->second) {
+            if (has(type)) {
+                order.push_back(type);
+            }
+        }
+    }
+    // Components the set order does not name, such as ones added since, follow in registration
+    // order. Without a set order that is every component.
+    for (const ComponentTypeInfo& info : types_->components()) {
+        if (has(info.id) && std::find(order.begin(), order.end(), info.id) == order.end()) {
+            order.push_back(info.id);
+        }
+    }
+    return order;
+}
+
+void World::setComponentOrder(Entity e, std::span<const TypeId> order) {
+    checkAlive(e, "World::setComponentOrder");
+    componentOrders_[entities_.idOf(e)].assign(order.begin(), order.end());
+}
+
+void World::removeComponent(Entity e, TypeId type) {
+    checkNotQuerying("World::removeComponent");
+    checkAlive(e, "World::removeComponent");
+    const ComponentTypeInfo& info = typeInfo(type, "World::removeComponent");
+    if (info.builtIn) {
+        throw RunError("World::removeComponent: " + info.name + " is a built-in component");
+    }
+    IComponentPool& components = *pools_[info.index];
+    if (!components.removeIfPresent(e)) {
+        throw RunError("World::removeComponent: " + text(e) + " has no " + info.name +
+                       " component");
+    }
+    components.sortIfDirty();
+    notifyRemoved(e, info.id);
 }
 
 void* World::addComponent(Entity e, TypeId type) {
@@ -368,6 +421,7 @@ void World::destroyTree(Entity root) {
             components->removeIfPresent(e);
         }
         missing_.erase(entities_.idOf(e));
+        componentOrders_.erase(entities_.idOf(e));
         entities_.destroy(e);
     }
 }

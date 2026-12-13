@@ -1,5 +1,6 @@
 #include "engine/ecs/render_components.hpp"
 
+#include "engine/ecs/core_components.hpp"
 #include "engine/ecs/type_registry.hpp"
 
 namespace engine {
@@ -21,6 +22,7 @@ void registerRenderComponents(TypeRegistry& types) {
 
     types.component<UnlockableComponent>()
         .describe("An entity the player unlocks with an item, such as a door.")
+        .needs<PositionComponent>()
         .field("requiredItem", &UnlockableComponent::requiredItem, Unit::None,
                "The item that unlocks it")
         .field("interactionRange", &UnlockableComponent::interactionRangeMeters, Unit::Meters,

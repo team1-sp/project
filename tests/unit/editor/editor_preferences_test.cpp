@@ -205,3 +205,17 @@ TEST(EditorPreferencesStore, ResetToDefaults_KeepsTheWindow) {
     EXPECT_TRUE(store.preferences().autoScaleWithWindow);
     EXPECT_TRUE(store.preferences().window.has_value());
 }
+
+// srs.fr.22.10: a collapsed foldout stays collapsed for its component type.
+TEST(EditorPreferences, CollapsedComponents_AreRememberedByTypeAndSaved) {
+    editor::EditorPreferencesStore store(std::nullopt);
+    EXPECT_FALSE(store.isComponentCollapsed("BoxCollider"));
+    store.setComponentCollapsed("BoxCollider", true, 0.0);
+    store.setComponentCollapsed("Camera", true, 0.0);
+    EXPECT_TRUE(store.isComponentCollapsed("BoxCollider"));
+    store.setComponentCollapsed("Camera", false, 0.0);
+
+    const EditorPreferences read =
+        editor::preferencesFromJson(editor::preferencesToJson(store.preferences()));
+    EXPECT_EQ(read.collapsedComponents, (std::vector<std::string>{"BoxCollider"}));
+}

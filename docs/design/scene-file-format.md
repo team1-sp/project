@@ -61,7 +61,7 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 | entity | `tag` | The index of the tag in the project's tag list; a new project: 0 Untagged, 1 Obstacle, 2 Player (DEC-042, DEC-98.1). |
 | entity | `layer` | 0 to 31; 0 is Default (srs.fr.2.55). |
 | entity | `parent` | The parent's ID, which must be an entity of the same file, or 0 for a root. |
-| entity | `components` | The entity's components, in registration order of their types, then the kept components of unregistered types. |
+| entity | `components` | The entity's components in its component order, which the Inspector's Move Up and Move Down change (`World::componentOrder()`, srs.fr.22.16, DEC-99.1; registration order of the types until then), then the kept components of unregistered types. Loading keeps the file's order. |
 | component | `type` | The registered type name, such as `"Position"`. |
 | component | `enabled` | The component enabled flag (srs.fr.2.11). Left out for types without one: Position, Velocity and tags. |
 | component | `fields` | One member per registered field, by field name. |
@@ -112,3 +112,4 @@ Version 1 is the format above. Adding an optional member does not change the ver
 | --- | --- | --- |
 | 2026-11-30 | Created with US-2.4 (DEC-49.1) | claude-code (US-2.4) |
 | 2026-11-30 | `highestId`, new IDs for IDs in use, references only inside the scene (US-2.12, DEC-51.1) | claude-code (US-2.12) |
+| 2026-12-13 | Components are written in the entity's component order, and loading keeps it (US-22.2, DEC-99.1) | Zeynep Ertürk + claude (US-22.2 session) |

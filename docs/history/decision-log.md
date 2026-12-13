@@ -2440,7 +2440,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Course documents affected (for humans):** none.
 - **Supersedes / Related:** DEC-214.1, DEC-214.2.
 
-### DEC-55.1 — Collision events carry collider pairs as a bit set; gameplay raycasts through read-only `PhysicsQueries`
+### DEC-55.1 — Collision events carry collider pairs as a bit set; raycasts through read-only `PhysicsQueries`
 - **Date:** 2026-12-13
 - **Status:** Accepted (decided in the conversation; carried by the US-3.3 PR, binding once a human merges it, DEC-052)
 - **Decided by:** Zeynep Ertürk (owner of US-3.3, #55)   **Recorded by:** claude (US-3.3 session)
@@ -2452,7 +2452,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/physics-adapter-design.md`, `design/ecs-event-bus-design.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** DEC-041, DEC-53.1, E-4 of `ecs-event-bus-design.md`.
 
-### DEC-56.1 — Gameplay pushes bodies through `PhysicsCommands` (applyForce, applyImpulse), applied by PhysicsSyncIn
+### DEC-56.1 — Gameplay pushes bodies through `PhysicsCommands`, applied by PhysicsSyncIn
 - **Date:** 2026-12-13
 - **Status:** Accepted (decided in the conversation; carried by the US-3.4 PR, binding once a human merges it, DEC-052)
 - **Decided by:** Zeynep Ertürk (owner of US-3.4, #56)   **Recorded by:** claude (US-3.4 session)
@@ -2591,3 +2591,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** this entry, the index, PRB-84.1, Q-84.1 (answered, archived), the handoff, `requirements/changes/84.md` (removes srs.fr.16.18 and adds RC-84.1 with the new key at the end of US-14.7; the pending `changes/201.md` already moved srs.fr.16.18 there, and an id may be changed by only one change file, so that Move line is dropped from 201.md: the result is the same requirement in US-14.7 with the new key).
 - **Course documents affected (for humans):** SRS srs.fr.16.18 and any screen or shortcut table that shows Ctrl+,; Işık edits the SRS.
 - **Supersedes / Related:** DEC-201.5, DEC-84.6, PRB-84.1, Q-84.1.
+
+### DEC-99.1 — Component order per entity, kept in scenes; needs lists; docs link to components.md
+- **Date:** 2026-12-13
+- **Status:** Accepted (decided in the conversation; carried by the US-22.2 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Zeynep Ertürk (owner of US-22.2, #99)   **Recorded by:** claude (US-22.2 session)
+- **Human's words:** chose "Per entity, saved in scene", "Add the 'needs' list now", "Editor side only" and "components.md on GitHub".
+- **Context:** US-22.2 (srs.fr.22.10 to 22.21) needs an order for Move Up and Move Down, the components each component needs (srs.fr.3.34, part of US-3.6, #245) for Remove Component's F-02, and a page for Open Documentation. The ECS had no component order, no needs lists and the project no documentation site.
+- **Decision:**
+  1. Each entity keeps its own component order (`World::componentOrder`, `setComponentOrder`): registration order until changed, a new component last. Scene files write components in that order and loading keeps it; undo snapshots and entity copies keep it. Queries and systems ignore it.
+  2. The needs lists of srs.fr.3.34 are registered now (`needs<>()`, `needsOneOf<>()`); Inventory is left out until it exists. US-3.6 keeps the rest of its story.
+  3. The component checkbox sets the component enabled flag, so systems skip it; its physics effect (srs.fr.3.30, 3.31) comes with US-3.6.
+  4. Open Documentation opens the component's section of `docs/components.md` on GitHub (`main`); script components open its "Custom components" part.
+  5. Copy Component puts the component on the system clipboard as JSON, `{"format": "aegis-component", "type", "fields"}`, the scene file's field format. Foldout states are per-user Editor preferences (`collapsedComponents`).
+- **Rationale:** the order is the user's work, so it is saved like the hierarchy order (DEC-89.1); old files load in registration order unchanged. The needs lists are small data that F-02 cannot work without.
+- **Consequences:** an entity's component order shows only in the Inspector and the file. When the project gets a documentation site, only `componentDocumentationUrl()` changes.
+- **Docs updated:** `design/scene-file-format.md`, `design/ecs-api-design.md` §5, `components.md` §2.
+- **Supersedes / Related:** DEC-89.1, DEC-98.1, DEC-201.5.
