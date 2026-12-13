@@ -503,7 +503,7 @@ void MainWindowView::drawAssetField(const EntityHeader& header,
                 ImGui::AcceptDragDropPayload(assetPayload, ImGuiDragDropFlags_AcceptPeekOnly)) {
             AssetDrop drop{};
             std::memcpy(&drop, payload->Data,
-                        std::min<std::size_t>(sizeof drop, payload->DataSize));
+                        std::min(sizeof drop, static_cast<std::size_t>(payload->DataSize)));
             if (acceptsAsset(info, drop.kind)) {
                 if (ImGui::AcceptDragDropPayload(assetPayload) != nullptr) {
                     commitField(header, type, field, engine::FieldValue{drop.id}, key);
@@ -692,7 +692,7 @@ void MainWindowView::drawFieldValue(const EntityHeader& header,
             if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(entityPayload)) {
                 engine::EntityId id = engine::noEntity;
                 std::memcpy(&id, payload->Data,
-                            std::min<std::size_t>(sizeof id, payload->DataSize));
+                            std::min(sizeof id, static_cast<std::size_t>(payload->DataSize)));
                 commitField(header, type, row.field, engine::FieldValue{id}, key);
             }
             ImGui::EndDragDropTarget();
