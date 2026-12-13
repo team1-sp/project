@@ -33,13 +33,12 @@ namespace {
 constexpr const char* dockSpaceName = "MainDockSpace";
 
 // Indexed by Key, in the order of its enumerators.
-constexpr std::array<ImGuiKey, 31> imguiKeys = {
-    ImGuiKey_A,     ImGuiKey_B, ImGuiKey_C,  ImGuiKey_D,  ImGuiKey_E,      ImGuiKey_F,
-    ImGuiKey_G,     ImGuiKey_H, ImGuiKey_N,  ImGuiKey_O,  ImGuiKey_P,      ImGuiKey_Q,
-    ImGuiKey_R,     ImGuiKey_S, ImGuiKey_T,  ImGuiKey_V,  ImGuiKey_W,      ImGuiKey_X,
-    ImGuiKey_Y,     ImGuiKey_Z, ImGuiKey_1,  ImGuiKey_2,  ImGuiKey_3,      ImGuiKey_4,
-    ImGuiKey_5,     ImGuiKey_6, ImGuiKey_F2, ImGuiKey_F4, ImGuiKey_Delete, ImGuiKey_Escape,
-    ImGuiKey_Comma,
+constexpr std::array<ImGuiKey, 30> imguiKeys = {
+    ImGuiKey_A, ImGuiKey_B, ImGuiKey_C,  ImGuiKey_D,  ImGuiKey_E,      ImGuiKey_F,
+    ImGuiKey_G, ImGuiKey_H, ImGuiKey_N,  ImGuiKey_O,  ImGuiKey_P,      ImGuiKey_Q,
+    ImGuiKey_R, ImGuiKey_S, ImGuiKey_T,  ImGuiKey_V,  ImGuiKey_W,      ImGuiKey_X,
+    ImGuiKey_Y, ImGuiKey_Z, ImGuiKey_1,  ImGuiKey_2,  ImGuiKey_3,      ImGuiKey_4,
+    ImGuiKey_5, ImGuiKey_6, ImGuiKey_F2, ImGuiKey_F4, ImGuiKey_Delete, ImGuiKey_Escape,
 };
 
 // Dear ImGui's Ctrl stands for Cmd on macOS (ConfigMacOSXBehaviors), as srs.fr.14.6 asks.

@@ -208,9 +208,9 @@ TEST(MainMenuTest, ProjectAndAiSettingsUseTheSameAvailableAction) {
     EXPECT_EQ(actions.calls, (std::vector<std::string>{"open AI settings", "open AI settings"}));
 }
 
-// srs.fr.16.18, DEC-201.5: Edit > Preferences... on Ctrl+, opens Preferences once the Editor
-// keeps them.
-TEST(MainMenuTest, Preferences_OnCtrlCommaFollowsItsAction) {
+// srs.fr.16.18, DEC-201.5, DEC-84.8: Edit > Preferences... on Ctrl+Shift+E opens Preferences once
+// the Editor keeps them.
+TEST(MainMenuTest, Preferences_OnCtrlShiftEFollowsItsAction) {
     RecordingActions actions;
     const std::vector<Menu> menus = editor::buildMainMenu(actions);
     const editor::Command& preferences =
@@ -218,8 +218,7 @@ TEST(MainMenuTest, Preferences_OnCtrlCommaFollowsItsAction) {
 
     EXPECT_FALSE(preferences.isEnabled());
     ASSERT_TRUE(preferences.shortcut.has_value());
-    EXPECT_EQ(preferences.shortcut->key, Key::Comma);
-    EXPECT_TRUE(preferences.shortcut->ctrl);
+    EXPECT_EQ(editor::shortcutText(*preferences.shortcut, Platform::Windows), "Ctrl+Shift+E");
 
     actions.preferencesAvailable = true;
     ASSERT_TRUE(preferences.isEnabled());

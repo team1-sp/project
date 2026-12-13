@@ -2555,3 +2555,16 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** this entry, the index, the handoff, `requirements/changes/84.md` (reword srs.fr.17.3).
 - **Course documents affected (for humans):** SRS srs.fr.17.3 (the ring gets a handle); Işık edits the SRS.
 - **Supersedes / Related:** DEC-92.2, DEC-84.3.
+
+### DEC-84.8 — US-17.1: Preferences is Ctrl+Shift+E, not Ctrl+,
+- **Date:** 2026-12-13
+- **Status:** Accepted (asked for by Işık Dönger in the stack #460 review; the key was chosen by the agent and is listed for review in the US-17.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (review of stack #460, 2026-12-13)   **Recorded by:** claude-code/opus-5.5/us-17.1-review
+- **Human's words:** "Yes preferences shortcut can also be changed" (after being told Ctrl+, has the same problem on Turkish Q).
+- **Context:** srs.fr.16.18 binds Edit ▸ Preferences… to Ctrl+,. Shortcuts match physical US keys, and on Turkish Q that key types `ö`, so Ctrl+, cannot be typed as written (PRB-84.1). Every free Ctrl+letter was weighed against the menus and `docs/requirements/`: Ctrl+P, Ctrl+Shift+P and Ctrl+Alt+P are taken, and Ctrl+Alt combinations clash with AltGr.
+- **Options considered:** (A) Ctrl+Shift+E ("Editor preferences"); (B) Ctrl+Shift+O; (C) keep Ctrl+,.
+- **Decision:** A. Ctrl+Shift+E is used by no command or requirement; B was left free as it reads as an Open command next to Ctrl+O. Windows and macOS (Cmd+Shift+E) use the same key. `Key::Comma` is removed as nothing else used it. With DEC-84.6 this answers Q-84.1 with option C (change the SRS keys) for the two punctuation shortcuts the Editor had.
+- **Consequences:** every Editor shortcut is now a letter, digit, F-key, Delete or Esc, at the same place on US and Turkish Q. Letter layouts that move letters (Turkish F, AZERTY) still follow US places; not asked for.
+- **Docs updated:** this entry, the index, PRB-84.1, Q-84.1 (answered, archived), the handoff, `requirements/changes/84.md` (reword srs.fr.16.18).
+- **Course documents affected (for humans):** SRS srs.fr.16.18 and any screen or shortcut table that shows Ctrl+,; Işık edits the SRS.
+- **Supersedes / Related:** DEC-201.5, DEC-84.6, PRB-84.1, Q-84.1.
