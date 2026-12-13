@@ -203,3 +203,65 @@ TEST(WorldComponents, PoolByTypeId_IsTheSameStorage) {
     EXPECT_TRUE(pool->contains(e));
     EXPECT_EQ(world.pool(engine::typeIdFromName("Nothing")), nullptr);
 }
+
+// --- US-22.2: the component order the Inspector shows (srs.fr.22.16, DEC-99.1) ---
+
+using engine::TypeId;
+using engine::typeIdOf;
+
+TEST(WorldComponentOrder, Default_IsRegistrationOrderWithoutTheBuiltIns) {
+    World world{ecs_test::types()};
+    const Entity e = world.createEntity();
+    world.add<HealthComponent>(e);
+    world.add<PositionComponent>(e);
+
+    EXPECT_EQ(world.componentOrder(e),
+              (std::vector<TypeId>{typeIdOf<PositionComponent>(), typeIdOf<HealthComponent>()}));
+}
+
+TEST(WorldComponentOrder, SetOrder_IsKeptAndALaterComponentComesLast) {
+    World world{ecs_test::types()};
+    const Entity e = world.createEntity();
+    world.add<PositionComponent>(e);
+    world.add<HealthComponent>(e);
+    const std::vector<TypeId> moved{typeIdOf<HealthComponent>(), typeIdOf<PositionComponent>()};
+    world.setComponentOrder(e, moved);
+    world.add<VelocityComponent>(e);
+
+    EXPECT_EQ(world.componentOrder(e),
+              (std::vector<TypeId>{typeIdOf<HealthComponent>(), typeIdOf<PositionComponent>(),
+                                   typeIdOf<VelocityComponent>()}));
+    std::vector<std::string> names;
+    world.forEachComponent(e, [&names](const engine::ComponentTypeInfo& info, const void*) {
+        names.push_back(info.name);
+    });
+    EXPECT_EQ(names, (std::vector<std::string>{"Name", "EntityInfo", "Hierarchy", "Health",
+                                               "Position", "Velocity"}));
+}
+
+TEST(WorldComponentOrder, RemovedComponent_LeavesTheOrderAndANewEntityStartsFresh) {
+    World world{ecs_test::types()};
+    const Entity e = world.createEntity(editorId(5));
+    world.add<PositionComponent>(e);
+    world.add<HealthComponent>(e);
+    const std::vector<TypeId> moved{typeIdOf<HealthComponent>(), typeIdOf<PositionComponent>()};
+    world.setComponentOrder(e, moved);
+
+    world.removeComponent(e, typeIdOf<HealthComponent>());
+    EXPECT_FALSE(world.has<HealthComponent>(e));
+    EXPECT_EQ(world.componentOrder(e), (std::vector<TypeId>{typeIdOf<PositionComponent>()}));
+
+    world.destroyEntity(e);
+    const Entity again = world.createEntity(editorId(5));
+    world.add<PositionComponent>(again);
+    world.add<HealthComponent>(again);
+    EXPECT_EQ(world.componentOrder(again),
+              (std::vector<TypeId>{typeIdOf<PositionComponent>(), typeIdOf<HealthComponent>()}));
+}
+
+TEST(WorldComponentOrder, RemoveComponentByType_RefusesBuiltInsAndMissingOnes) {
+    World world{ecs_test::types()};
+    const Entity e = world.createEntity();
+    EXPECT_THROW(world.removeComponent(e, typeIdOf<engine::NameComponent>()), RunError);
+    EXPECT_THROW(world.removeComponent(e, typeIdOf<HealthComponent>()), RunError);
+}

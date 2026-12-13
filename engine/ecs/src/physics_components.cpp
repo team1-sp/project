@@ -1,5 +1,6 @@
 #include "engine/ecs/physics_components.hpp"
 
+#include "engine/ecs/core_components.hpp"
 #include "engine/ecs/type_registry.hpp"
 
 namespace engine {
@@ -9,7 +10,8 @@ namespace {
 // The fields every collider shares (srs.fr.3.7).
 template <typename T>
 void colliderFields(ComponentBuilder<T>& builder) {
-    builder.field("offsetX", &T::offsetXMeters, Unit::Meters, "Shape centre, right of the body")
+    builder.template needs<PositionComponent>()
+        .field("offsetX", &T::offsetXMeters, Unit::Meters, "Shape centre, right of the body")
         .field("offsetY", &T::offsetYMeters, Unit::Meters, "Shape centre, above the body")
         .field("friction", &T::friction, Unit::None, "Friction, 0 for ice")
         .field("restitution", &T::restitution, Unit::None, "Bounciness: 0 none, 1 full bounce")
@@ -40,6 +42,8 @@ void registerPhysicsComponents(TypeRegistry& types) {
 
     types.component<RigidBodyComponent>()
         .describe("How the entity's physics body moves; without it a collider's body is static.")
+        .needs<PositionComponent, VelocityComponent>()
+        .needsOneOf<BoxColliderComponent, CircleColliderComponent, PolygonColliderComponent>()
         .field("bodyType", &RigidBodyComponent::bodyType, Unit::None,
                "Static, Kinematic or Dynamic")
         .field("mass", &RigidBodyComponent::massKilograms, Unit::Kilograms,

@@ -40,11 +40,9 @@ SceneState captureScene(const engine::World& world, const SceneWorkspace& scenes
         entity.info = world.get<engine::EntityInfoComponent>(e);
         entity.enabled = world.isEnabled(e);
         entity.parent = world.get<engine::HierarchyComponent>(e).parent;
-        for (const engine::ComponentTypeInfo& type : types.components()) {
-            const void* raw = type.builtIn ? nullptr : world.component(e, type.id);
-            if (raw == nullptr) {
-                continue;
-            }
+        for (const engine::TypeId typeId : world.componentOrder(e)) {
+            const engine::ComponentTypeInfo& type = *types.find(typeId);
+            const void* raw = world.component(e, type.id);
             EntityState::Component component;
             component.type = type.id;
             component.bytes.resize(type.size);
@@ -81,6 +79,7 @@ void restoreScene(engine::World& world, const SceneWorkspace& scenes, const Scen
         // The scene may have a new asset ID since: its first save names it.
         info.sourceScene = scenes.sceneId();
         world.get<engine::EntityInfoComponent>(e) = info;
+        std::vector<engine::TypeId> order;
         for (const EntityState::Component& component : entity.components) {
             const engine::ComponentTypeInfo* type = types.find(component.type);
             if (type == nullptr) {
@@ -91,7 +90,9 @@ void restoreScene(engine::World& world, const SceneWorkspace& scenes, const Scen
             if (!component.enabled) {
                 world.setComponentEnabled(e, component.type, false);
             }
+            order.push_back(component.type);
         }
+        world.setComponentOrder(e, order);
         for (const engine::MissingComponent& missing : entity.missing) {
             world.addMissingComponent(e, missing);
         }

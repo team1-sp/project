@@ -21,6 +21,10 @@ namespace editor {
 struct SharedComponent {
     engine::TypeId type{};
     std::string name; // the type's name, such as "BoxCollider"
+    // srs.fr.22.11: Position and Velocity have no checkbox. `enabled` is the entities' common
+    // enabled flag, or nothing when they differ.
+    bool hasCheckbox = false;
+    std::optional<bool> enabled;
 
     friend bool operator==(const SharedComponent&, const SharedComponent&) = default;
 };
@@ -35,8 +39,8 @@ struct EntityHeader {
     std::optional<engine::EntityId> id;
     std::optional<engine::TagId> tag;
     std::optional<std::uint8_t> layer;
-    // The components all of them have, in the types' registration order. The built-in Name,
-    // EntityInfo and Hierarchy components are left out: the header shows them.
+    // The components all of them have, in the first entity's component order (srs.fr.22.16). The
+    // built-in Name, EntityInfo and Hierarchy components are left out: the header shows them.
     std::vector<SharedComponent> components;
 };
 
@@ -91,5 +95,73 @@ bool setEntitiesLayer(engine::World& world, const std::vector<engine::EntityId>&
 
 // A component type's name as a foldout shows it: "BoxCollider" becomes "Box Collider".
 [[nodiscard]] std::string componentLabel(std::string_view typeName);
+
+// --- Component foldouts (US-22.2, srs.fr.22.10 to 22.21) ---
+// Each edit applies to every entity of `ids` that exists and has the component (srs.fr.22.9), and
+// returns true when it changed at least one entity.
+
+// srs.fr.22.11: the component enabled flag; queries, and so every system, skip a disabled
+// component. Refused for Position and Velocity, which have no flag.
+bool setComponentsEnabled(engine::World& world, const std::vector<engine::EntityId>& ids,
+                          engine::TypeId type, bool enabled);
+// srs.fr.22.14: every field back to the type's default value.
+bool resetComponents(engine::World& world, const std::vector<engine::EntityId>& ids,
+                     engine::TypeId type);
+
+// srs.fr.22.15: the other components of the entities that would lose a component they need
+// (srs.fr.3.34) if `type` were removed, and then the ones those need, each type once, in the
+// first entity's order. Empty when nothing needs it.
+[[nodiscard]] std::vector<engine::TypeId>
+componentsNeeding(const engine::World& world, const std::vector<engine::EntityId>& ids,
+                  engine::TypeId type);
+// Removes the components of `types` from each entity; systems stop matching it (srs.fr.2.16).
+bool removeComponents(engine::World& world, const std::vector<engine::EntityId>& ids,
+                      const std::vector<engine::TypeId>& types);
+
+// srs.fr.22.16: moves the component one place up (-1) or down (+1) in each entity's order.
+// canMoveComponent says whether the header's foldout has a place to move to.
+[[nodiscard]] bool canMoveComponent(const EntityHeader& header, engine::TypeId type, int step);
+bool moveComponent(engine::World& world, const std::vector<engine::EntityId>& ids,
+                   engine::TypeId type, int step);
+
+// srs.fr.22.17 to 22.19: the clipboard holds a component as engine::componentText().
+// The text of the component of `id`; empty when the entity or the component is gone.
+[[nodiscard]] std::string copyComponentText(const engine::World& world, engine::EntityId id,
+                                            engine::TypeId type);
+// Paste Component Values is enabled when the clipboard holds a component of `type`.
+[[nodiscard]] bool canPasteComponentValues(const engine::World& world, engine::TypeId type,
+                                           std::string_view clipboard);
+bool pasteComponentValues(engine::World& world, const std::vector<engine::EntityId>& ids,
+                          engine::TypeId type, std::string_view clipboard);
+// Paste as New Component is enabled when the clipboard holds a component of a registered type
+// that none of the entities has.
+[[nodiscard]] bool canPasteAsNewComponent(const engine::World& world,
+                                          const std::vector<engine::EntityId>& ids,
+                                          std::string_view clipboard);
+bool pasteAsNewComponent(engine::World& world, const std::vector<engine::EntityId>& ids,
+                         std::string_view clipboard);
+
+// What the (i) popover shows (srs.fr.22.12): the semantic description of a component type.
+struct ComponentInfo {
+    struct Field {
+        std::string name;
+        std::string unit; // "m", "kg", ...; empty for a field without a unit
+        std::string description;
+    };
+    std::string label; // "Box Collider"
+    std::string description;
+    std::vector<Field> fields;
+    std::vector<std::string> needs;     // "Position", "Box Collider or Circle Collider"
+    std::vector<std::string> readBy;    // system names
+    std::vector<std::string> writtenBy; // system names
+};
+[[nodiscard]] ComponentInfo componentInfo(const engine::World& world, engine::TypeId type);
+
+// srs.fr.22.20: the question Ask AI about Component sends with the entity as context.
+[[nodiscard]] std::string componentQuestion(std::string_view typeName);
+
+// srs.fr.22.21: the component's section of docs/components.md in the project repository
+// (DEC-99.1). A type the engine does not describe there opens the page's custom component part.
+[[nodiscard]] std::string componentDocumentationUrl(std::string_view typeName);
 
 } // namespace editor

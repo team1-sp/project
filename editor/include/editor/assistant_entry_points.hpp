@@ -100,6 +100,8 @@ public:
 
     [[nodiscard]] bool canAskAboutSelection() const;
     void askAboutSelection();
+    // srs.fr.22.20: opens the Assistant and asks `question` about `entity`.
+    void askAboutEntity(engine::EntityId entity, std::string question);
     [[nodiscard]] bool canDiagnoseLastRun() const;
     void diagnoseLastRun();
     void openAiSettings();

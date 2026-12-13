@@ -314,6 +314,7 @@ EntityId resolveReference(EntityId target, const FileIds& file) {
 void loadComponents(World& world, Entity e, EntityId id, const Json& list, const FileIds& file,
                     Warnings& warnings, std::vector<EmptiedReference>& emptied) {
     const TypeRegistry& types = world.types();
+    std::vector<TypeId> order; // the file's order (srs.fr.22.16, DEC-99.1)
     for (const Json& component : list) {
         const Json* typeName = component.is_object() ? member(component, "type") : nullptr;
         if (typeName == nullptr || !typeName->is_string()) {
@@ -339,6 +340,7 @@ void loadComponents(World& world, Entity e, EntityId id, const Json& list, const
             continue;
         }
         void* raw = world.addComponent(e, info->id);
+        order.push_back(info->id);
         if (const Json* fields = member(component, "fields"); fields != nullptr) {
             if (!fields->is_object()) {
                 warnings.add(id, name + ".fields is not an object; defaults kept");
@@ -392,6 +394,7 @@ void loadComponents(World& world, Entity e, EntityId id, const Json& list, const
             }
         }
     }
+    world.setComponentOrder(e, order);
 }
 
 } // namespace
@@ -471,11 +474,9 @@ SceneSaveResult saveScene(const World& world, AssetId scene, EntityId highestUse
         entry["layer"] = static_cast<std::uint32_t>(info.layer);
         entry["parent"] = ids.contains(parent) ? value(parent) : std::uint64_t{0};
         Json components = Json::array();
-        for (const ComponentTypeInfo& type : types.components()) {
-            const void* raw = type.builtIn ? nullptr : world.component(e, type.id);
-            if (raw == nullptr) {
-                continue;
-            }
+        for (const TypeId typeId : world.componentOrder(e)) {
+            const ComponentTypeInfo& type = *types.find(typeId);
+            const void* raw = world.component(e, type.id);
             Json component;
             component["type"] = type.name;
             if (!type.alwaysEnabled) {
@@ -828,6 +829,66 @@ SceneMigration migrateSceneText(std::string_view sceneText, const TypeRegistry& 
         result.text = document.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
     }
     return result;
+}
+
+namespace {
+
+constexpr const char* componentFormat = "aegis-component";
+
+std::optional<Json> parseComponentText(std::string_view text) {
+    Json json = Json::parse(text, nullptr, false);
+    if (json.is_discarded() || !json.is_object()) {
+        return std::nullopt;
+    }
+    const Json* format = member(json, "format");
+    const Json* type = member(json, "type");
+    if (format == nullptr || *format != componentFormat || type == nullptr || !type->is_string()) {
+        return std::nullopt;
+    }
+    return json;
+}
+
+} // namespace
+
+std::string componentText(const TypeRegistry& types, const ComponentTypeInfo& type,
+                          const void* component) {
+    Json json;
+    json["format"] = componentFormat;
+    json["type"] = type.name;
+    Json fields = Json::object();
+    for (const FieldInfo& field : type.fields) {
+        fields[field.name] = toJson(types, field, readField(field, component));
+    }
+    json["fields"] = std::move(fields);
+    return json.dump(2, ' ', false, Json::error_handler_t::replace);
+}
+
+std::optional<std::string> componentTextType(std::string_view text) {
+    const std::optional<Json> json = parseComponentText(text);
+    if (!json) {
+        return std::nullopt;
+    }
+    return (*json)["type"].get<std::string>();
+}
+
+bool readComponentText(const TypeRegistry& types, const ComponentTypeInfo& type,
+                       std::string_view text, void* component) {
+    const std::optional<Json> json = parseComponentText(text);
+    if (!json || (*json)["type"].get<std::string>() != type.name) {
+        return false;
+    }
+    const Json* fields = member(*json, "fields");
+    if (fields == nullptr || !fields->is_object()) {
+        return true;
+    }
+    for (const FieldInfo& field : type.fields) {
+        if (const Json* saved = member(*fields, field.name.c_str())) {
+            if (const std::optional<FieldValue> value = fromJson(types, field, *saved)) {
+                (void)writeField(field, component, *value);
+            }
+        }
+    }
+    return true;
 }
 
 } // namespace engine

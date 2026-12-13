@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <span>
 #include <string>
@@ -38,6 +39,12 @@ struct ComponentTypeInfo {
     std::uint32_t size = 0;     // sizeof the component
     std::uint32_t index = 0;    // dense type index in registration order; never saved
     std::vector<FieldInfo> fields;
+    // The component types the entity needs beside this one (srs.fr.3.34). Each entry is met by
+    // any one of its types, so {BoxCollider, CircleCollider, PolygonCollider} reads "at least one
+    // collider". A type that is not registered meets nothing and is never asked for.
+    std::vector<std::vector<TypeId>> requiredComponents;
+    // The bytes of a default-constructed component, for Reset (srs.fr.22.14).
+    std::vector<std::byte> defaultValue;
 };
 
 // What the registry knows about one event type (srs.fr.2.48, 2.82): its semantic description and
@@ -116,6 +123,12 @@ public:
     // A system's non-const access marks a pending write that PhysicsSyncIn applies and clears
     // (D-27, DEC-040). For Position and Velocity.
     ComponentBuilder& tracksWrites();
+    // srs.fr.3.34: the entity needs a component of each of `Ts` (needs<Position, Velocity>()), or
+    // of at least one of `Ts` (needsOneOf<BoxCollider, CircleCollider, PolygonCollider>()).
+    template <ComponentType... Ts>
+    ComponentBuilder& needs();
+    template <ComponentType... Ts>
+    ComponentBuilder& needsOneOf();
     // Registers a data member as a field, with its unit and description. Every non-static data
     // member must be registered; TypeRegistry::finalize() refuses the type otherwise.
     template <typename M>
@@ -281,6 +294,9 @@ ComponentBuilder<T> TypeRegistry::component() {
     info.isTag = std::is_empty_v<T>;
     info.size = static_cast<std::uint32_t>(sizeof(T));
     info.index = static_cast<std::uint32_t>(components_.size());
+    const T defaultValue{};
+    info.defaultValue.resize(sizeof(T));
+    std::memcpy(info.defaultValue.data(), &defaultValue, sizeof(T));
     components_.push_back(std::move(info));
     cppTypes_.push_back(CppType{typeid(T).name(), &detail::makePool<T>, detail::memberCount<T>()});
     return ComponentBuilder<T>(*this, components_.size() - 1);
@@ -402,6 +418,22 @@ template <ComponentType T>
 ComponentBuilder<T>& ComponentBuilder<T>::tracksWrites() {
     registry_.checkOpen("ComponentBuilder::tracksWrites");
     info().tracksWrites = true;
+    return *this;
+}
+
+template <ComponentType T>
+template <ComponentType... Ts>
+ComponentBuilder<T>& ComponentBuilder<T>::needs() {
+    registry_.checkOpen("ComponentBuilder::needs");
+    (info().requiredComponents.push_back({typeIdOf<Ts>()}), ...);
+    return *this;
+}
+
+template <ComponentType T>
+template <ComponentType... Ts>
+ComponentBuilder<T>& ComponentBuilder<T>::needsOneOf() {
+    registry_.checkOpen("ComponentBuilder::needsOneOf");
+    info().requiredComponents.push_back({typeIdOf<Ts>()...});
     return *this;
 }
 

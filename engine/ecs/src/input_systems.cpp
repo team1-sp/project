@@ -49,6 +49,8 @@ void registerInputComponents(TypeRegistry& types) {
                "Movement vector, up is positive; length 1 at most");
     types.component<PlayerInputComponent>()
         .describe("Makes the entity a player that the input actions move.")
+        // srs.fr.3.34 also names Inventory, which comes with its own story.
+        .needs<PositionComponent, VelocityComponent>()
         .field("inputMap", &PlayerInputComponent::inputMap, Unit::None,
                "Input Map asset of this player; none uses the project's Input Map")
         .field("speed", &PlayerInputComponent::speedMetersPerSecond, Unit::MetersPerSecond,

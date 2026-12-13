@@ -24,6 +24,7 @@
 #include "editor/inspector.hpp"
 #include "editor/main_menu.hpp"
 #include "editor/play_mode.hpp"
+#include "editor/process_launcher.hpp"
 #include "editor/scene_edit_controller.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/scene_view_camera.hpp"
@@ -106,6 +107,9 @@ public:
     // list must outlive the view.
     using AddTag = std::function<AddTagResult(std::string_view name)>;
     void setTagsAndLayers(const TagsAndLayers* labels, AddTag addTag);
+    // Opens web pages, such as a component's documentation (srs.fr.22.21); null: Open
+    // Documentation is disabled. Must outlive the view.
+    void setLauncher(IProcessLauncher* launcher) { launcher_ = launcher; }
 
     // Builds this render frame's interface. Call it between ImGui::NewFrame() and ImGui::Render().
     void draw();
@@ -189,6 +193,13 @@ private:
     void drawTagCombo(const EntityHeader& header, const TagsAndLayers& labels);
     void drawLayerCombo(const EntityHeader& header, const TagsAndLayers& labels);
     void drawAddTagDialog();
+    // US-22.2: a component's foldout header with its checkbox, (i) popover and ⋮ menu (E-04),
+    // and the dialog that names the components a removal takes with it (F-02).
+    void drawComponentFoldout(const EntityHeader& header, const SharedComponent& component);
+    void drawComponentInfo(engine::TypeId type);
+    void drawComponentMenu(const EntityHeader& header, const SharedComponent& component);
+    void requestRemoveComponent(const EntityHeader& header, const SharedComponent& component);
+    void drawRemoveComponentDialog();
     void applyHeaderEdit(std::string_view action, const std::vector<engine::EntityId>& ids,
                          const std::function<void()>& change);
     // The Scene view (C-03, US-19.1): the canvas with its grid, sprites, collider outlines and
@@ -292,6 +303,17 @@ private:
     std::string newTagError_;
     std::vector<engine::EntityId> addTagFor_;
     bool addTagPending_ = false;
+    // US-22.2: the (i) popover's description, read when it opens; the removal waiting for F-02.
+    std::optional<ComponentInfo> componentInfo_;
+    struct PendingRemove {
+        std::vector<engine::EntityId> ids;
+        engine::TypeId type{};
+        std::vector<engine::TypeId> dependents;
+        std::string message;
+    };
+    std::optional<PendingRemove> pendingRemove_;
+    bool removeDialogPending_ = false;
+    IProcessLauncher* launcher_ = nullptr;
     std::array<char, 512> serviceAddress_{};
     bool projectSettingsOpen_ = false;
     GameViewModel* gameView_ = nullptr;

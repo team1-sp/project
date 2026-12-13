@@ -109,10 +109,9 @@ CopyResult copyEntities(World& world, std::span<const Entity> entities,
             info.sourceScene = options.scene;
         }
         world.get<EntityInfoComponent>(copy) = info;
-        for (const ComponentTypeInfo& type : types.components()) {
-            if (type.builtIn || view.component(original, type.id) == nullptr) {
-                continue;
-            }
+        const std::vector<TypeId> order = view.componentOrder(original);
+        for (const TypeId typeId : order) {
+            const ComponentTypeInfo& type = *types.find(typeId);
             // The original's component is read after the add: both are in the same pool, which
             // the add may move.
             void* to = world.addComponent(copy, type.id);
@@ -121,6 +120,7 @@ CopyResult copyEntities(World& world, std::span<const Entity> entities,
                 world.setComponentEnabled(copy, type.id, false);
             }
         }
+        world.setComponentOrder(copy, order);
         for (const MissingComponent& missing : view.missingComponents(original)) {
             world.addMissingComponent(copy, missing);
         }
