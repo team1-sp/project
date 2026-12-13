@@ -74,6 +74,7 @@ add_executable(engine_tests
     unit/editor/scripts_build_test.cpp
     unit/editor/undo_history_test.cpp
     unit/editor/play_mode_test.cpp
+    unit/editor/play_mode_physics_test.cpp
     unit/editor/ai_privacy_settings_test.cpp
     unit/editor/assistant_chat_context_test.cpp
     unit/editor/assistant_chat_grounded_test.cpp
@@ -95,6 +96,7 @@ add_executable(engine_tests
     unit/physics-sync/physics_sync_in_test.cpp
     unit/physics-sync/physics_sync_out_test.cpp
     unit/physics-sync/gameplay_physics_test.cpp
+    unit/physics-sync/physics_runtime_test.cpp
     unit/rendering/camera_view_test.cpp
     unit/rendering/rendering_settings_test.cpp
     unit/rendering/sprite_draw_list_test.cpp

@@ -157,8 +157,27 @@ void PhysicsSync::dropped(EntityId entity, const char* what) {
     }
 }
 
+void PhysicsSync::attach(physics::IPhysicsAdapter& adapter) {
+    clear();
+    adapter_ = &adapter;
+}
+
+void PhysicsSync::detach() {
+    clear();
+    adapter_ = nullptr;
+}
+
+void PhysicsSync::clear() {
+    bodies_.clear();
+    destroyed_.clear();
+    commands_.clear();
+    droppedOnce_.clear();
+}
+
 void PhysicsSync::onEntityDestroyed(Entity /*e*/, EntityId id) {
-    destroyed_.push_back(id);
+    if (adapter_ != nullptr) { // without a physics world there is no body to destroy
+        destroyed_.push_back(id);
+    }
 }
 
 std::optional<physics::BodyId> PhysicsSync::bodyOf(EntityId entity) const {
@@ -180,7 +199,11 @@ void PhysicsSyncInSystem::describe(SystemDescription& d) const {
 }
 
 void PhysicsSyncInSystem::update(SystemContext& ctx) {
-    physics::IPhysicsAdapter& adapter = sync_.adapter_;
+    if (sync_.adapter_ == nullptr) {
+        sync_.commands_.clear(); // no physics world: nothing to synchronize (US-3.21)
+        return;
+    }
+    physics::IPhysicsAdapter& adapter = *sync_.adapter_;
     auto& bodies = sync_.bodies_;
 
     // (1) Bodies of destroyed entities (srs.fr.3.8, srs.fr.3.58 step 1).
@@ -331,7 +354,10 @@ void PhysicsSyncOutSystem::describe(SystemDescription& d) const {
 }
 
 void PhysicsSyncOutSystem::update(SystemContext& ctx) {
-    physics::IPhysicsAdapter& adapter = sync_.adapter_;
+    if (sync_.adapter_ == nullptr) {
+        return; // no physics world (US-3.21)
+    }
+    physics::IPhysicsAdapter& adapter = *sync_.adapter_;
     for (const auto& [id, tracked] : sync_.bodies_) {
         if (tracked.type == BodyType::Static) {
             continue; // physics never moves a static body (srs.fr.3.18)

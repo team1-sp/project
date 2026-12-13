@@ -76,11 +76,11 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 | DEC-069 | US-33.5: AI/privacy settings via a window-free controller and AgentBridge health and model operations | Accepted | 2026-11-22 |
 | DEC-070 | US-11.1: grounded answers with evidence seams, typed citations and a citation-checking AgentBridge decorator | Accepted | 2026-11-22 |
 | DEC-071 | US-33.2: AI chat state is a window-free model with an injectable sender; answers run on a worker thread | Accepted | 2026-11-22 |
-| DEC-148.1 | Record ids are `<PREFIX>-<GitHub #>.<counter>`; append-only logs merge with `union`; `check_ids.py` enforces it | Accepted | 2026-11-22 |
+| DEC-148.1 | Record ids are `<PREFIX>-<GitHub #>.<counter>`; append-only logs merge with `union` | Accepted | 2026-11-22 |
 | DEC-149.1 | Task board retired: tasks are GitHub issues, assignee is the claim; `current-status.md` is increment-level | Accepted | 2026-11-22 |
 | DEC-151.1 | Işık Dönger is the only code owner and approver; the advisor is no longer a code owner | Accepted | 2026-11-22 |
 | DEC-152.1 | Agents read a one-line decision index; handoffs rotate; problems split by area; closed records go to archives | Accepted | 2026-11-24 |
-| DEC-152.2 | The project owns the requirements (`docs/requirements/`); the docs repo rebuilds deliverables from it by script | Accepted | 2026-11-24 |
+| DEC-152.2 | The project owns the requirements (`docs/requirements/`); the docs repo rebuilds deliverables from it | Accepted | 2026-11-24 |
 | DEC-152.3 | Requirement ids stay continuous; `tools/renumber_requirements.py` renumbers them and every reference | Accepted | 2026-11-24 |
 | DEC-152.4 | Requirement edits made in the docs repo come back as a normal project PR made by `propose_to_project.py` | Accepted | 2026-11-24 |
 | DEC-153.1 | Feature PRs write requirement changes to `changes/<n>.md`; one apply PR applies and renumbers | Accepted | 2026-11-24 |
@@ -122,7 +122,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-96.1 | US-21.1: Entity menu creation via SceneWorkspace, one undo step; Demo component sets; row rename | Accepted | 2026-12-01 |
 | DEC-89.1 | US-18.4: saved top-level (root) order; Hierarchy drag and drop, + button, E-01/E-02 menus | Accepted | 2026-12-01 |
 | DEC-94.1 | US-20.1: Game view drawn offscreen with window-free controls; keyboard to the game only while captured | Accepted | 2026-12-01 |
-| DEC-109.1 | US-28.1: a build is the prebuilt Aegis player + Data/game.json + scenes; build settings in aegis.project and .aegis/user | Accepted | 2026-12-01 |
+| DEC-109.1 | US-28.1: a build is the Aegis player + Data/game.json + scenes; settings in aegis.project and .aegis/user | Accepted | 2026-12-01 |
 | DEC-195.1 | `requirements/stories.md`: one row per story with points, milestone and issue | Accepted | 2026-12-02 |
 | DEC-195.2 | Stories change through change files; story ids stay continuous | Accepted | 2026-12-02 |
 | DEC-195.3 | `sync_stories.py` syncs story and epic issues with the files after merges | Accepted | 2026-12-02 |
@@ -131,7 +131,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-204.1 | Handoffs log agent time, human hours, tokens per story; review time in approval; one backfill | Accepted | 2026-12-03 |
 | DEC-204.2 | Effort line adds a measured total time; human hours optional | Accepted | 2026-12-03 |
 | DEC-204.3 | Human = total − agent; 30-min gap cap forward; review time backfilled | Accepted | 2026-12-05 |
-| DEC-125.1 | US-15.2: File menu Build Settings... and Build and Run (no output folder: opens the dialog); no build in Play mode | Accepted | 2026-12-01 |
+| DEC-125.1 | US-15.2: File menu Build Settings... and Build and Run; no build in Play mode | Accepted | 2026-12-01 |
 | DEC-197.1 | New story "Fullscreen main window" (title-bar Maximize works, F11), EP-14, Increment 1, 2 SP | Accepted | 2026-12-02 |
 | DEC-197.2 | US-2.7 (project-script component and system types) joins Increment 1; demo script moves an entity | Accepted | 2026-12-02 |
 | DEC-205.1 | SonarQube Cloud automatic analysis (free plan) as a non-blocking quality report | Accepted | 2026-12-03 |
@@ -142,7 +142,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-201.4 | Main window reopens at saved size, position and maximized state, fitted onto a monitor; never fullscreen | Accepted | 2026-12-08 |
 | DEC-201.5 | Edit ▸ Preferences: UI scale and auto-scale, per-user editor-settings.json; rest of US-27.7 later | Accepted | 2026-12-08 |
 | DEC-201.6 | srs.fr.27.31 (UI scale) moves from US-27.7 into US-14.7, built in PR #207 | Accepted | 2026-12-08 |
-| DEC-201.7 | All requirements PR #207 builds in full move to US-14.7: srs.fr.16.18, 27.29, 27.31, RC-201.1; points to revisit | Accepted | 2026-12-08 |
+| DEC-201.7 | Requirements PR #207 builds in full move to US-14.7 (srs.fr.16.18, 27.29, 27.31, RC-201.1) | Accepted | 2026-12-08 |
 | DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 | DEC-111.1 | US-28.3: aegis-build.json manifest; replace only listed files; else fail | Accepted | 2026-12-01 |
 | DEC-112.1 | US-28.4: back up to Temp/Build/Backup; failed copy puts it back; else incomplete | Accepted | 2026-12-01 |
@@ -160,8 +160,8 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-200.3 | Scripts build against the Editor's own build tree (developer SDK file); packaged SDK later | Accepted | 2026-12-09 |
 | DEC-200.4 | Built games ship aegis_scripts next to the executable, named in game.json; the player loads it | Accepted | 2026-12-09 |
 | DEC-200.5 | Entity ▸ Demo and Collectible/Unlockable/Objective stay for now; removal is a later story | Accepted | 2026-12-09 |
-| DEC-200.6 | US-2.7 pulls in no later story (US-36.4, US-2.22, 2.119, 36.1, 26.3, 6.9, 17.9/17.10); US-12.2 untouched | Accepted | 2026-12-09 |
-| DEC-200.7 | Sample projects in private repo team1-sp/samples (builds on its Releases); no samples/ here, CI uses a test copy | Accepted | 2026-12-10 |
+| DEC-200.6 | US-2.7 pulls in no later story; US-12.2 untouched | Accepted | 2026-12-09 |
+| DEC-200.7 | Sample projects in private repo team1-sp/samples; no samples/ here, CI uses a test copy | Accepted | 2026-12-10 |
 | DEC-55.1 | Collision events carry collider pair bits; raycasts via `PhysicsQueries` | Accepted | 2026-12-13 |
 | DEC-56.1 | Gameplay pushes bodies via `PhysicsCommands`, applied in PhysicsSyncIn | Accepted | 2026-12-13 |
 | DEC-99.1 | Per-entity component order kept in scenes; needs lists; docs link | Accepted | 2026-12-13 |
@@ -176,6 +176,8 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-84.6 | US-17.1: Grid snap is Ctrl+G | Accepted | 2026-12-13 |
 | DEC-84.7 | US-17.1: Rotate ring has a knob handle | Accepted | 2026-12-13 |
 | DEC-84.8 | US-17.1: Preferences is Ctrl+Shift+E | Accepted | 2026-12-13 |
+| DEC-465.1 | US-3.21: `PhysicsRuntime` owns each run's physics world | Accepted | 2026-12-13 |
+| DEC-465.2 | US-3.21: default Physics settings until US-27.2 | Accepted | 2026-12-13 |
 
 ## Archived
 

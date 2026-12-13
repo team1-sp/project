@@ -1,9 +1,9 @@
 // Aegis player: the program a built game runs (US-28.1, DEC-109.1). Build copies it into the
 // output folder as <Game>.exe next to Data/game.json and the build's scenes. It loads the first
 // scene of the build (srs.fr.28.2) and runs it with the same systems as the Editor's Play mode,
-// drawn with the project's Rendering settings. A development build (srs.fr.28.5) shows the stats
-// overlay and writes the log to the standard output (a console window on Windows); any other
-// build writes no log and, on Windows, has no console window.
+// physics included (US-3.21), drawn with the project's Rendering settings. A development build
+// (srs.fr.28.5) shows the stats overlay and writes the log to the standard output (a console window
+// on Windows); any other build writes no log and, on Windows, has no console window.
 //
 // Usage: <Game> [--data FOLDER] [--max-ticks N]
 //   --data FOLDER  read the game from FOLDER instead of the Data folder next to the executable
@@ -30,6 +30,9 @@
 #include "engine/ecs/input_systems.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/game/game_manifest.hpp"
+#include "engine/physics/physics_adapter.hpp"
+#include "engine/physics_box2d/box2d_physics_adapter.hpp"
+#include "engine/physics_sync/physics_runtime.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 #include "engine/rendering/scene_order.hpp"
 #include "engine/rendering/sprite_assets.hpp"
@@ -194,6 +197,16 @@ int main(int argc, char** argv) {
         }
         gameTypes = std::move(loadedScripts.types);
     }
+    // The game's physics (US-3.21, srs.fr.3.67): a Box2D world with the project's Physics
+    // settings, which are their defaults until the Physics tab (US-27.2) adds them to the project
+    // and game.json (srs.fr.27.43, DEC-465.1). Declared before the World, which it observes.
+    engine::physics_sync::PhysicsRuntime physics(
+        [&log]() -> std::unique_ptr<engine::physics::IPhysicsAdapter> {
+            return std::make_unique<engine::physics_box2d::Box2DPhysicsAdapter>(
+                engine::physics_box2d::Box2DPhysicsConfig{}, &log);
+        },
+        &log);
+
     engine::World world(gameTypes->types());
     world.setLogSink(&log);
     engine::addInputSystems(world.systems());
@@ -215,6 +228,10 @@ int main(int argc, char** argv) {
     }
 
     engine::EcsSimulation simulation(world);
+    // Every tick runs synchronization-in, the physics step and synchronization-out (srs.fr.3.65);
+    // the first synchronization-in creates the bodies of the start scene's entities.
+    physics.connect(world, simulation);
+    physics.start();
     engine::rendering::SceneOrder sceneOrder;
     sceneOrder.scenes = {sceneId};
     // Images come with the asset database (EP-23); until then every sprite is drawn as its
@@ -246,5 +263,7 @@ int main(int argc, char** argv) {
     }
     const int exitCode = app.run();
     app.shutdown();
+    // srs.fr.3.67, 1.10: the physics world is released when the game closes.
+    physics.stop();
     return exitCode;
 }
