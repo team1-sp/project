@@ -220,3 +220,16 @@
 - **Traps:** a synthetic click that presses and releases within one frame is missed by the Editor: hold the button about 0.15 s. The boot files are at the 60 KB budget: two index titles were shortened.
 - **Records:** DEC-120.1, HND-120.1.
 - **Effort:** agent 0.4 h; total 0.4 h; human 0.0 h (total − agent); tokens 12.29M (input 108, output 0.10M, cache write 0.83M, cache read 11.36M); measured (session_effort.py)
+
+### HND-120.2 — US-33.4: fix the macOS CI build (-Wdangling-gsl)
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5 (project thread "Fix macOS build error on PR 471"), for Işık Dönger
+- **Work:** #120 (US-33.4), PR #471, branch `feat/us-33.4-service-state-and-consent`
+- **Goal:** make the `build (macos-latest, macos-debug)` job pass.
+- **Result:** Done. The runner's Apple clang failed `question_consent_test.cpp:330` with `-Werror,-Wdangling-gsl`: a `const std::string&` bound to `.text` of an element reached through the `std::span` returned by `settledMessages()`. Clang treats the temporary span as an owner, so it warns; the reference was not really dangling, but the test now copies the string.
+- **Files changed:** `tests/unit/editor/question_consent_test.cpp`, this log.
+- **Verified:** CI on the PR (macOS job log read; fix is one line).
+- **Not verified:** local macOS build (cloud Linux session).
+- **Traps:** a local macOS clang can pass where the runner's newer Apple clang flags `-Wdangling-gsl`; copy instead of binding a reference into a temporary `std::span`.
+- **Records:** HND-120.2.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-14T14:52 (request) to 14:58 UTC (push).

@@ -327,7 +327,7 @@ TEST_F(QuestionConsentTest, DenySendsTheQuestionWithoutThatCategoryAndSaysSoInTh
     EXPECT_NE(sentDocument().find("bool unlocked"), std::string::npos);
     EXPECT_EQ(bridge.requests[0].dataCategories,
               (std::vector<std::string>{"source-code", "question"}));
-    const std::string& answer = chat->settledMessages().back().text;
+    const std::string answer = chat->settledMessages().back().text;
     EXPECT_EQ(answer.rfind("Note: telemetry was not sent, so this answer may be limited.", 0), 0U)
         << answer;
     EXPECT_FALSE(settings->settings().allowTelemetry);
