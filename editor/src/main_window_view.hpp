@@ -26,6 +26,7 @@
 #include "editor/game_view.hpp"
 #include "editor/hierarchy_panel.hpp"
 #include "editor/inspector.hpp"
+#include "editor/log_entry_menu.hpp"
 #include "editor/main_menu.hpp"
 #include "editor/play_mode.hpp"
 #include "editor/process_launcher.hpp"
@@ -188,6 +189,12 @@ private:
     void drawPanels();
     void drawAssistantPanel();
     void drawConsolePanel();
+    // US-24.2: the log entry context menu (E-06) of the last drawn row; returns the chosen item.
+    // The caller runs it after the rows, which hold references into the Console's entries.
+    [[nodiscard]] std::optional<LogEntryAction> drawLogEntryMenu(const engine::LogEntry& entry);
+    void runLogEntryAction(LogEntryAction action, const engine::LogEntry& entry);
+    // srs.fr.24.14: selects the entity, or says in a toast that it no longer exists.
+    void navigateToLoggedEntity(engine::EntityId entity);
     // The Hierarchy panel (C-02): search box and entity tree (US-18.1).
     void drawHierarchyPanel();
     // US-18.4: drag and drop of the last drawn row (`textX` is where its name starts), applied

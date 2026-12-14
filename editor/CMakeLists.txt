@@ -26,6 +26,7 @@ add_library(editor_core STATIC
     src/component_picker.cpp
     src/field_editing.cpp
     src/inspector.cpp
+    src/log_entry_menu.cpp
     src/main_menu.cpp
     src/play_mode.cpp
     src/process_launcher.cpp

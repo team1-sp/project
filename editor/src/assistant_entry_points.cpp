@@ -90,6 +90,12 @@ void AssistantEntryPoints::askAboutEntity(engine::EntityId entity, std::string q
     questions_.sendNewQuestion(AssistantQuestion{draft_, contexts_});
 }
 
+void AssistantEntryPoints::askAboutLogEntry(engine::LogEntry entry) {
+    openAssistant();
+    contexts_ = {LogEntryContext{std::move(entry)}};
+    draft_ = "Explain this log entry.";
+}
+
 bool AssistantEntryPoints::canDiagnoseLastRun() const {
     return latestRun_.latestRun().has_value();
 }
