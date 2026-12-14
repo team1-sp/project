@@ -30,6 +30,7 @@ add_library(editor_core STATIC
     src/play_mode.cpp
     src/process_launcher.cpp
     src/project_paths.cpp
+    src/question_consent.cpp
     src/scene_edit_controller.cpp
     src/scene_picking.cpp
     src/scene_state.cpp
@@ -73,6 +74,7 @@ if(ENGINE_WITH_RAYLIB)
     add_executable(editor
         src/assistant_chat_panel.cpp
         src/component_picker_panel.cpp
+        src/consent_dialog.cpp
         src/inspector_panel.cpp
         src/main.cpp
         src/main_window_view.cpp

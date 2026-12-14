@@ -9,13 +9,11 @@
 #include "aegis/assistant/chat_store.hpp"
 #include "aegis/assistant/grounded/context_assembly.hpp"
 #include "aegis/assistant/grounded/evidence_sources.hpp"
-#include "aegis/assistant/read_only_assistant.hpp"
 
 // What the AI Assistant reads while the Editor has no project open, like NoProjectSimulation: an
-// empty Semantic Graph, no run, no assets or scripts, no user-local chat area and no permission to
-// send any data category. The Project Hub (US-13.x), the Semantic Graph, telemetry recording and
-// the AI service settings (US-33.5) replace these in their stories; until then sending is refused
-// before anything reaches AgentBridge, and nothing is written.
+// empty Semantic Graph, no run, no assets or scripts and no user-local chat area. The Project Hub
+// (US-13.x), the Semantic Graph and telemetry recording replace these in their stories. Without a
+// project the AI service is offline (US-33.4), so nothing is sent or written.
 namespace editor::no_project {
 
 class EmptyGraph final : public aegis::assistant::SemanticGraphQuery {
@@ -57,11 +55,6 @@ public:
     [[nodiscard]] std::optional<std::string> readScript(std::string_view) const override {
         return std::nullopt;
     }
-};
-
-class SendNothing final : public aegis::assistant::DataTransmissionPolicy {
-public:
-    [[nodiscard]] bool allows(std::string_view) const override { return false; }
 };
 
 // ChatStore needs a user-local area; with no project there is none, and with no AI service no chat

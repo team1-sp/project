@@ -33,6 +33,8 @@ public:
 struct AnswerResult {
     MessageState state = MessageState::Failed;
     std::string error;
+    // The transport's reason when the request itself failed (srs.fr.33.21).
+    engine::bridge::ServiceFailureKind failure = engine::bridge::ServiceFailureKind::None;
 };
 
 class AnswerOperation {

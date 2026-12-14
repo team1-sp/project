@@ -42,6 +42,7 @@
 #include "editor/play_mode.hpp"
 #include "editor/process_launcher.hpp"
 #include "editor/project_paths.hpp"
+#include "editor/question_consent.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/script_host.hpp"
 #include "editor/scripts_build.hpp"
@@ -88,19 +89,6 @@ public:
     [[nodiscard]] std::optional<editor::LatestRun> latestRun() const override {
         return std::nullopt;
     }
-};
-
-// The run-report and consent-dialog stories provide the production consumer. Until both exist,
-// Diagnose Last Run is disabled because NoLatestRunSource has no report; this queue ensures a
-// future source still cannot reach an AI service except through the consent-aware seam.
-class PendingConsentQuestionQueue final : public editor::IConsentAwareQuestionSender {
-public:
-    void sendNewQuestion(editor::AssistantQuestion question) override {
-        pending_ = std::move(question);
-    }
-
-private:
-    std::optional<editor::AssistantQuestion> pending_;
 };
 
 // Play mode's hold on the game loop: the running Application's pause, resume and step.
@@ -342,26 +330,23 @@ int main(int argc, char** argv) {
     editor::ProcessExternalCodeEditor externalEditor(configuredCodeEditor());
     editor::EntityNavigation selection;
     NoLatestRunSource latestRun;
-    PendingConsentQuestionQueue questions;
-    editor::ProjectSettingsState projectSettings;
-    editor::AssistantEntryPoints assistant(selection, latestRun, questions, projectSettings);
+    editor::ToastQueue toasts;
 
     // AI Assistant chat (US-33.2) over US-11.1's GroundedAssistant and US-11.2's ChatStore. Chats
-    // live in the open project's per-user area and follow its AI and Privacy settings; without a
-    // project there is no area and nothing may be sent. The chat has no configured bridge yet,
-    // so every send is refused with the assistant's reason; the draft and chips stay.
+    // live in the open project's per-user area. Every question passes the service-state and
+    // consent rules (US-33.4) and goes to the service of the project's AI and Privacy settings;
+    // without a project the service is offline and nothing is sent.
     const editor::no_project::NoUserArea noChatArea;
     aegis::assistant::ChatStore chatStore(
         project ? static_cast<const aegis::assistant::UserProjectPaths&>(project->paths)
                 : noChatArea);
     const editor::no_project::AssistantSources assistantSources;
-    const editor::no_project::SendNothing sendNothing;
-    const aegis::assistant::DataTransmissionPolicy& dataPolicy =
-        project ? static_cast<const aegis::assistant::DataTransmissionPolicy&>(
-                      project->aiSettings.settings())
-                : sendNothing;
-    editor::GroundedChatQuestionSender chatSender(chatStore, nullptr, assistantSources.view(),
-                                                  dataPolicy, {});
+    editor::AiPrivacySettingsController* const aiSettings =
+        project ? &project->aiSettings : nullptr;
+    editor::ServiceQuestionSender serviceSender(chatStore, aiSettings, assistantSources.view(),
+                                                makeAgentBridge);
+    editor::ConsentingQuestionSender chatSender(aiSettings, assistantSources.view(), serviceSender,
+                                                toasts);
     const editor::ChatStoreLoader chatLoader(chatStore);
     const editor::EditorContextItemProvider chatItems(selection, latestRun, console);
     const editor::GroundedContextSizeEstimator chatSizes(assistantSources.view());
@@ -370,6 +355,12 @@ int main(int argc, char** argv) {
         chatSender, chatLoader, chatItems, chatSizes, [&chatCounter] {
             return editor::makeChatId(std::chrono::system_clock::now(), ++chatCounter);
         });
+    editor::ChatEntryPointSender questions(assistantChat);
+    editor::ProjectSettingsState projectSettings;
+    editor::AssistantEntryPoints assistant(selection, latestRun, questions, projectSettings);
+    if (aiSettings != nullptr) {
+        aiSettings->projectOpened();
+    }
 
     // The Editor's per-user preferences (DEC-201.5): UI scale, auto-scaling and where the main
     // window was. A missing or damaged file gives the defaults.
@@ -438,7 +429,6 @@ int main(int argc, char** argv) {
     AppLoopControl loopControl(runningApp);
     EditorSimulation simulation;
 
-    editor::ToastQueue toasts;
     std::optional<editor::NativeSceneFileDialogs> fileDialogs;
     std::optional<editor::SceneWorkspace> scenes;
     std::optional<editor::UndoHistory> undoHistory;
@@ -511,8 +501,8 @@ int main(int argc, char** argv) {
     editor::MainWindowView mainWindow(
         session, status, console, assistant, assistantChat, projectSettings, externalEditor,
         selection, [&runningApp] { runningApp->requestClose(); },
-        [&runningApp](const std::string& title) { runningApp->setWindowTitle(title); },
-        project ? &project->aiSettings : nullptr);
+        [&runningApp](const std::string& title) { runningApp->setWindowTitle(title); }, aiSettings);
+    mainWindow.setConsent(&chatSender);
     mainWindow.setToggleFullscreen(
         [&runningApp] { (void)runningApp->toggleBorderlessFullscreen(); });
     mainWindow.setPreferences(&preferences, [&runningApp] { return runningApp->windowState(); });

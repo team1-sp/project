@@ -7,7 +7,6 @@
 
 #include "aegis/assistant/grounded/answer_format.hpp"
 #include "aegis/assistant/grounded/diagnosis.hpp"
-#include "aegis/assistant/grounded/grounded_assistant.hpp"
 
 namespace editor {
 
@@ -77,6 +76,13 @@ public:
     return aa::renderContextDocument(*assembled.context, aa::Diagnosis{}).size();
 }
 
+[[nodiscard]] SendOutcome runAnswer(aa::StartAnswerResult started) {
+    if (!started.succeeded()) {
+        return {nullptr, started.error.empty() ? "The question could not be sent." : started.error};
+    }
+    return {std::make_unique<ThreadedAnswer>(std::move(started.operation)), {}};
+}
+
 } // namespace
 
 GroundedChatQuestionSender::GroundedChatQuestionSender(aa::ChatStore& store,
@@ -91,14 +97,39 @@ GroundedChatQuestionSender::GroundedChatQuestionSender(aa::ChatStore& store,
     , settings_(std::move(settings)) {
 }
 
+aa::GroundedAssistant GroundedChatQuestionSender::assistantFor(aa::Chat& chat) {
+    return {chat, store_, bridge_, sources_, policy_, settings_.modelId, settings_.timeout};
+}
+
 SendOutcome GroundedChatQuestionSender::send(aa::Chat& chat, const aa::GroundedQuestion& question) {
-    aa::GroundedAssistant assistant(chat, store_, bridge_, sources_, policy_, settings_.modelId,
-                                    settings_.timeout);
-    aa::StartAnswerResult started = assistant.ask(question);
-    if (!started.succeeded()) {
-        return {nullptr, started.error.empty() ? "The question could not be sent." : started.error};
+    return runAnswer(assistantFor(chat).ask(question));
+}
+
+SendOutcome GroundedChatQuestionSender::sendAssembled(aa::Chat& chat,
+                                                      aa::AssembledContext context) {
+    return runAnswer(assistantFor(chat).askAssembled(std::move(context)));
+}
+
+ServiceQuestionSender::ServiceQuestionSender(aa::ChatStore& store,
+                                             const AiPrivacySettingsController* settings,
+                                             aa::GroundedSources sources,
+                                             BridgeFactory bridgeFactory)
+    : store_(store)
+    , settings_(settings)
+    , sources_(sources)
+    , bridgeFactory_(std::move(bridgeFactory)) {
+}
+
+SendOutcome ServiceQuestionSender::sendApproved(aa::Chat& chat, aa::AssembledContext context,
+                                                const aa::DataTransmissionPolicy& policy) {
+    if (settings_ == nullptr) {
+        return {nullptr, "No project is open."};
     }
-    return {std::make_unique<ThreadedAnswer>(std::move(started.operation)), {}};
+    const AiPrivacySettings& settings = settings_->settings();
+    bridge_ = bridgeFactory_(settings.serviceAddress);
+    GroundedChatQuestionSender sender(store_, bridge_.get(), sources_, policy,
+                                      GroundedAnswerSettings{settings.modelIdentifier});
+    return sender.sendAssembled(chat, std::move(context));
 }
 
 aa::LoadResult ChatStoreLoader::load(const std::string& chatId) const {

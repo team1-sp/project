@@ -79,18 +79,46 @@ void drawMessage(const aa::ChatMessage& message) {
     ImGui::Spacing();
 }
 
+[[nodiscard]] float textWidth(const std::string& text) {
+    return ImGui::CalcTextSize(text.c_str()).x;
+}
+
+[[nodiscard]] float smallButtonWidth(const char* label) {
+    return ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0F;
+}
+
+// After SameLine(): goes to the next row when an item of `width` does not fit in this one.
+void startNewRowUnlessFits(float width) {
+    if (ImGui::GetContentRegionAvail().x < width) {
+        ImGui::NewLine();
+    }
+}
+
+// srs.fr.33.21: a green dot when connected, a grey dot when offline.
+void drawServiceState(bool connected) {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(connected ? ImVec4(0.28F, 0.82F, 0.45F, 1.0F)
+                                 : ImVec4(0.55F, 0.55F, 0.55F, 1.0F),
+                       ICON_FA_CIRCLE);
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", connected ? "AI service connected" : "AI service offline");
+    }
+}
+
 } // namespace
 
-void AssistantChatPanel::draw(bool focusMessageBox) {
-    drawToolbar();
+void AssistantChatPanel::draw(bool focusMessageBox, const AssistantServiceView& service) {
+    drawToolbar(service.connected);
     ImGui::Separator();
     drawMessages();
     ImGui::Separator();
     drawChips();
-    drawComposer(focusMessageBox);
+    drawComposer(focusMessageBox, service.sendDisabledReason);
 }
 
-void AssistantChatPanel::drawToolbar() {
+void AssistantChatPanel::drawToolbar(bool serviceConnected) {
+    drawServiceState(serviceConnected);
+    ImGui::SameLine();
     ImGui::BeginDisabled(!chat_.canSwitchChat());
     if (ImGui::Button(ICON_FA_PLUS " New Chat")) {
         static_cast<void>(chat_.newChat());
@@ -145,11 +173,16 @@ void AssistantChatPanel::drawAnswerProgress() {
 
 void AssistantChatPanel::drawChips() {
     std::optional<ContextChipId> removed;
+    const float rowWidth = ImGui::GetContentRegionAvail().x;
     for (const ContextChip& chip : chat_.chips().chips()) {
         ImGui::PushID(static_cast<int>(chip.id));
-        const std::string text =
-            chip.label + ": " + chip.detail + " (" + formatRequestSize(chip.requestBytes) + ")";
+        const float removeWidth = ImGui::GetStyle().ItemSpacing.x + smallButtonWidth(ICON_FA_XMARK);
+        const std::string text = fittedChipText(chip, rowWidth - removeWidth, textWidth);
+        startNewRowUnlessFits(textWidth(text) + removeWidth);
         ImGui::TextUnformatted(text.c_str());
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", chipText(chip).c_str());
+        }
         ImGui::SameLine();
         if (ImGui::SmallButton(ICON_FA_XMARK)) {
             removed = chip.id;
@@ -161,6 +194,7 @@ void AssistantChatPanel::drawChips() {
         chat_.removeChip(*removed);
     }
 
+    startNewRowUnlessFits(smallButtonWidth(ICON_FA_PLUS));
     const std::vector<ContextChipType> addable = chat_.addableChipTypes();
     ImGui::BeginDisabled(addable.empty());
     if (ImGui::SmallButton(ICON_FA_PLUS "##AddContext")) {
@@ -178,7 +212,7 @@ void AssistantChatPanel::drawChips() {
     }
 }
 
-void AssistantChatPanel::drawComposer(bool focusMessageBox) {
+void AssistantChatPanel::drawComposer(bool focusMessageBox, std::string_view sendDisabledReason) {
     // Mirror model-side changes (an entry point's draft, a cleared draft after Send) when the box
     // is not being edited, or after a send cleared it.
     const ImGuiID boxId = ImGui::GetID("##AssistantMessage");
@@ -199,9 +233,13 @@ void AssistantChatPanel::drawComposer(bool focusMessageBox) {
         chat_.setDraft(buffer_);
     }
 
-    ImGui::BeginDisabled(!chat_.canSend());
+    ImGui::BeginDisabled(!chat_.canSend() || !sendDisabledReason.empty());
     const bool sendClicked = ImGui::Button(ICON_FA_PAPER_PLANE " Send");
     ImGui::EndDisabled();
+    if (!sendDisabledReason.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        const std::string reason(sendDisabledReason);
+        ImGui::SetTooltip("%s", reason.c_str());
+    }
 
     bool sent = false;
     if (enterPressed) {

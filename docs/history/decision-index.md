@@ -73,9 +73,9 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 | DEC-066 | US-14.2: the status bar is built from a window-free `EditorStatus` model in `editor_core` | Accepted | 2026-11-17 |
 | DEC-067 | US-11.2: read-only assistant core with AgentBridge streaming, cancellable answers, user-local chats | Accepted | 2026-11-22 |
 | DEC-068 | US-24.1: structured logs owned by a window-free Console model; non-mutating projection, injected seams | Accepted | 2026-11-22 |
-| DEC-069 | US-33.5: AI/privacy settings via a window-free controller and AgentBridge health and model operations | Accepted | 2026-11-22 |
+| DEC-069 | US-33.5: window-free AI settings; AgentBridge health and models | Accepted | 2026-11-22 |
 | DEC-070 | US-11.1: grounded answers with evidence seams, typed citations and a citation-checking AgentBridge decorator | Accepted | 2026-11-22 |
-| DEC-071 | US-33.2: AI chat state is a window-free model with an injectable sender; answers run on a worker thread | Accepted | 2026-11-22 |
+| DEC-071 | US-33.2: window-free AI chat state, injectable sender, answers on a worker thread | Accepted | 2026-11-22 |
 | DEC-148.1 | Record ids are `<PREFIX>-<GitHub #>.<counter>`; append-only logs merge with `union` | Accepted | 2026-11-22 |
 | DEC-149.1 | Task board retired: tasks are GitHub issues, assignee is the claim; `current-status.md` is increment-level | Accepted | 2026-11-22 |
 | DEC-151.1 | Işık Dönger is the only code owner and approver; the advisor is no longer a code owner | Accepted | 2026-11-22 |
@@ -179,6 +179,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-465.1 | US-3.21: `PhysicsRuntime` owns each run's physics world | Accepted | 2026-12-13 |
 | DEC-465.2 | US-3.21: default Physics settings until US-27.2 | Accepted | 2026-12-13 |
 | DEC-101.1 | US-22.5: menu and picker share one catalog; Custom category | Accepted | 2026-12-13 |
+| DEC-120.1 | US-33.4: consent on one assembled context | Accepted | 2026-12-14 |
 
 ## Archived
 

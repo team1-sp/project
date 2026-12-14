@@ -26,6 +26,20 @@ constexpr double bytesPerKilobyte = 1024.0;
     return text + "...";
 }
 
+// The start of the last UTF-8 character of `text`, which is not empty.
+[[nodiscard]] std::size_t lastCharacterStart(std::string_view text) {
+    std::size_t start = text.size() - 1;
+    while (start > 0 && (static_cast<unsigned char>(text[start]) & 0xC0U) == 0x80U) {
+        --start;
+    }
+    return start;
+}
+
+[[nodiscard]] std::string chipTextWithDetail(const ContextChip& chip, std::string_view detail) {
+    return chip.label + ": " + std::string(detail) + " (" + formatRequestSize(chip.requestBytes) +
+           ")";
+}
+
 [[nodiscard]] std::string detailOf(const aa::SelectionContext& item) {
     return countOf(item.entities.size(), "entity", "entities");
 }
@@ -113,6 +127,21 @@ std::string formatRequestSize(std::optional<std::size_t> bytes) {
         return oneDecimal(kilobytes, "KB");
     }
     return oneDecimal(kilobytes / bytesPerKilobyte, "MB");
+}
+
+std::string chipText(const ContextChip& chip) {
+    return chipTextWithDetail(chip, chip.detail);
+}
+
+std::string fittedChipText(const ContextChip& chip, float availableWidth,
+                           const std::function<float(const std::string&)>& widthOf) {
+    std::string text = chipText(chip);
+    std::string_view detail = chip.detail;
+    while (!detail.empty() && widthOf(text) > availableWidth) {
+        detail = detail.substr(0, lastCharacterStart(detail));
+        text = chipTextWithDetail(chip, std::string(detail) + "...");
+    }
+    return text;
 }
 
 bool ContextChipSet::contains(ContextChipType type) const {

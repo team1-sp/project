@@ -3,6 +3,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -66,6 +67,45 @@ TEST(AssistantContextChips, RequestSizesAreFormattedForReading) {
     EXPECT_EQ(editor::formatRequestSize(1023), "1023 B");
     EXPECT_EQ(editor::formatRequestSize(1536), "1.5 KB");
     EXPECT_EQ(editor::formatRequestSize(2U * 1024U * 1024U), "2.0 MB");
+}
+
+// Every byte is one unit wide, so the expected texts can be counted.
+float byteWidth(const std::string& text) {
+    return static_cast<float>(text.size());
+}
+
+editor::ContextChip logChip(std::string detail) {
+    editor::ContextChip chip;
+    chip.label = "Log entry";
+    chip.detail = std::move(detail);
+    chip.requestBytes = 109;
+    return chip;
+}
+
+TEST(ContextChipText, TextThatFitsIsShownInFull) {
+    const editor::ContextChip chip = logChip("door.cpp");
+    const std::string full = "Log entry: door.cpp (109 B)";
+
+    EXPECT_EQ(editor::chipText(chip), full);
+    EXPECT_EQ(editor::fittedChipText(chip, byteWidth(full), byteWidth), full);
+}
+
+TEST(ContextChipText, LongDetailIsCutToTheWidthAndKeepsLabelAndSize) {
+    const editor::ContextChip chip = logChip("/a/long/path/Scripts/door.cpp");
+
+    EXPECT_EQ(editor::fittedChipText(chip, 28.0F, byteWidth), "Log entry: /a/lon... (109 B)");
+}
+
+TEST(ContextChipText, CutNeverSplitsACharacter) {
+    // Each "\xC5\x9F" is one two-byte character; the width leaves room for three bytes of detail.
+    const editor::ContextChip chip = logChip("\xC5\x9F\xC5\x9F\xC5\x9F\xC5\x9F\xC5\x9F");
+
+    EXPECT_EQ(editor::fittedChipText(chip, 25.0F, byteWidth), "Log entry: \xC5\x9F... (109 B)");
+}
+
+TEST(ContextChipText, NarrowPanelStillShowsLabelAndSize) {
+    EXPECT_EQ(editor::fittedChipText(logChip("door.cpp"), 0.0F, byteWidth),
+              "Log entry: ... (109 B)");
 }
 
 TEST(AssistantContextChips, DetailsDescribeRangesFocusAndCounts) {

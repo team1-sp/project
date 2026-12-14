@@ -118,7 +118,8 @@ public:
             return {AssistantStreamOutcome::Cancelled, {}};
         }
         if (!status.ok()) {
-            return {AssistantStreamOutcome::Failed, status.error_message()};
+            return {AssistantStreamOutcome::Failed, status.error_message(),
+                    mapFailure(status).kind};
         }
         return {AssistantStreamOutcome::Completed, {}};
     }

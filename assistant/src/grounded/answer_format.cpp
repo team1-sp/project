@@ -202,6 +202,19 @@ std::string formatDiagnosis(const Diagnosis& diagnosis) {
     return out.str();
 }
 
+std::string withheldDataNote(const std::vector<std::string>& withheldCategories) {
+    if (withheldCategories.empty()) {
+        return {};
+    }
+    std::string names;
+    for (const std::string& category : withheldCategories) {
+        names += names.empty() ? "" : " and ";
+        names += category == sourceCodeCategory ? "source code" : category;
+    }
+    return "Note: " + names + (withheldCategories.size() == 1 ? " was" : " were") +
+           " not sent, so this answer may be limited.\n\n";
+}
+
 std::vector<GroundedCitation> diagnosisCitations(const Diagnosis& diagnosis) {
     std::vector<GroundedCitation> all;
     const auto add = [&all](const std::vector<GroundedCitation>& citations) {

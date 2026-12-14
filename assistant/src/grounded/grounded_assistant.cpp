@@ -23,6 +23,14 @@ private:
     const GroundedTurn& turn_;
 };
 
+[[nodiscard]] std::shared_ptr<const GroundedTurn> makeTurn(AssembledContext context) {
+    auto turn = std::make_shared<GroundedTurn>();
+    turn->context = std::move(context);
+    turn->diagnosis = diagnose(turn->context);
+    turn->contextDocument = renderContextDocument(turn->context, turn->diagnosis);
+    return turn;
+}
+
 } // namespace
 
 GroundedAssistant::GroundedAssistant(Chat& chat, ChatStore& store,
@@ -43,11 +51,7 @@ PrepareResult GroundedAssistant::prepare(const GroundedQuestion& question) const
     if (!assembled.succeeded()) {
         return {nullptr, std::move(assembled.error)};
     }
-    auto turn = std::make_shared<GroundedTurn>();
-    turn->context = std::move(*assembled.context);
-    turn->diagnosis = diagnose(turn->context);
-    turn->contextDocument = renderContextDocument(turn->context, turn->diagnosis);
-    return {std::move(turn), {}};
+    return {makeTurn(std::move(*assembled.context)), {}};
 }
 
 StartAnswerResult GroundedAssistant::ask(const GroundedQuestion& question) {
@@ -58,10 +62,21 @@ StartAnswerResult GroundedAssistant::ask(const GroundedQuestion& question) {
     if (!prepared.succeeded()) {
         return {{}, std::move(prepared.error)};
     }
-    GroundedAgentBridge grounded(*bridge_, prepared.turn);
-    const TurnGraphView view(*prepared.turn);
+    return askTurn(prepared.turn);
+}
+
+StartAnswerResult GroundedAssistant::askAssembled(AssembledContext context) {
+    if (bridge_ == nullptr) {
+        return {{}, "AI service is not configured"};
+    }
+    return askTurn(makeTurn(std::move(context)));
+}
+
+StartAnswerResult GroundedAssistant::askTurn(const std::shared_ptr<const GroundedTurn>& turn) {
+    GroundedAgentBridge grounded(*bridge_, turn);
+    const TurnGraphView view(*turn);
     ReadOnlyAssistant assistant(chat_, store_, &grounded, view, policy_, modelId_, timeout_);
-    return assistant.startQuestion(question.text, prepared.turn->context.dataCategories);
+    return assistant.startQuestion(turn->context.question, turn->context.dataCategories);
 }
 
 } // namespace aegis::assistant

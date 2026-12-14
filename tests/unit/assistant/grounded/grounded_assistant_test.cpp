@@ -221,6 +221,53 @@ TEST_F(GroundedAssistantTest, Ask_EarlierMessagesFollowConsentRules) {
     EXPECT_EQ(bridge.requests[0].dataCategories, std::vector<std::string>{"question"});
 }
 
+// US-33.4: the approved context is sent as it is; the answer says what was withheld.
+TEST_F(GroundedAssistantTest, AskAssembled_SendsTheGivenContextAndNotesWithheldCategories) {
+    AssembledContext context;
+    context.question = "Why?";
+    context.withheldCategories = {"source-code", "telemetry"};
+    GroundedAssistant assistant = makeAssistant(&bridge);
+
+    StartAnswerResult started = assistant.askAssembled(context);
+    ASSERT_TRUE(started.succeeded()) << started.error;
+    EXPECT_EQ(started.operation->run().state, MessageState::Complete);
+
+    EXPECT_EQ(sources.telemetry.calls, 0);
+    EXPECT_EQ(bridge.requests.at(0).dataCategories, std::vector<std::string>{"question"});
+    EXPECT_EQ(chat.messages.at(1).text.rfind("Note: source code and telemetry were not sent, so "
+                                             "this answer may be limited.",
+                                             0),
+              0U)
+        << chat.messages.at(1).text;
+}
+
+TEST_F(GroundedAssistantTest, AskAssembled_StillRefusesACategoryThePolicyDenies) {
+    AssembledContext context;
+    context.question = "Why?";
+    context.dataCategories = {"telemetry"};
+    policy.denied = {"telemetry"};
+    GroundedAssistant assistant = makeAssistant(&bridge);
+
+    EXPECT_FALSE(assistant.askAssembled(context).succeeded());
+    EXPECT_FALSE(makeAssistant(nullptr).askAssembled(context).succeeded());
+    EXPECT_TRUE(bridge.requests.empty());
+    EXPECT_TRUE(chat.messages.empty());
+}
+
+TEST_F(GroundedAssistantTest, FailedAnswer_CarriesTheTransportFailureKind) {
+    bridge.control->result = {engine::bridge::AssistantStreamOutcome::Failed, "refused",
+                              engine::bridge::ServiceFailureKind::Unavailable};
+    GroundedAssistant assistant = makeAssistant(&bridge);
+    StartAnswerResult started = assistant.ask({"Why?", {}});
+    ASSERT_TRUE(started.succeeded()) << started.error;
+
+    const AnswerResult result = started.operation->run();
+
+    EXPECT_EQ(result.state, MessageState::Failed);
+    EXPECT_EQ(result.error, "refused");
+    EXPECT_EQ(result.failure, engine::bridge::ServiceFailureKind::Unavailable);
+}
+
 TEST_F(GroundedAssistantTest, Ask_NoConfiguredServiceReadsNothing) {
     GroundedAssistant assistant = makeAssistant(nullptr);
     const StartAnswerResult started = assistant.ask({"q", {LastRunContext{}}});
