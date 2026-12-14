@@ -1,0 +1,17 @@
+{
+  "fallback": "This is the Aegis demo AI service. It gives scripted answers to the presentation's demo questions only, so it has no answer for this question.",
+  "answers": [
+    {
+      "keywords": ["script", "move"],
+      "answer": "Add a project script to the player and set its Velocity in the script's update, instead of writing Position. The physics step then moves the player and stops it at colliders, while writing Position would teleport it through them."
+    },
+    {
+      "keywords": ["static", "dynamic"],
+      "answer": "A Dynamic body is moved by the physics step: gravity, forces and collisions act on it. A Static body never moves and only blocks others, which suits floors and obstacles. An entity with a Box Collider and no RigidBody also acts as static."
+    },
+    {
+      "keywords": ["rigidbody"],
+      "answer": "A RigidBody makes an entity take part in the physics simulation. Give it a collider too, such as a Box Collider, so that it can touch other bodies."
+    }
+  ]
+}
