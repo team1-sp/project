@@ -9,6 +9,7 @@
 
 #include "aegis/assistant/chat_store.hpp"
 #include "aegis/assistant/grounded/context_assembly.hpp"
+#include "aegis/assistant/grounded/evidence_sources.hpp"
 #include "aegis/assistant/grounded/grounded_assistant.hpp"
 #include "aegis/assistant/read_only_assistant.hpp"
 #include "editor/ai_privacy_settings.hpp"
@@ -106,13 +107,15 @@ private:
 };
 
 // Builds items from the Editor's state. Selection and Graph come from the current entity
-// selection, Last run from the latest run, Log entry from the Console's selected entry. Graph
-// nodes, Source code, Asset and Component type have no Editor selection yet (their panels belong
-// to later stories), so they return nothing.
+// selection, Last run from the latest run, Log entry from the Console's selected entry. Graph is
+// offered only when the Semantic Graph has nodes for it, so not before EP-10 fills it. Graph nodes,
+// Source code, Asset and Component type have no Editor selection yet (their panels belong to later
+// stories), so they return nothing.
 class EditorContextItemProvider final : public IContextItemProvider {
 public:
     EditorContextItemProvider(const ISelectionSource& selection, const ILatestRunSource& latestRun,
-                              const ConsoleModel& console);
+                              const ConsoleModel& console,
+                              const aegis::assistant::SemanticGraphQuery& graph);
 
     [[nodiscard]] std::optional<aegis::assistant::ContextItem>
     itemFor(ContextChipType type) const override;
@@ -121,6 +124,7 @@ private:
     const ISelectionSource& selection_;
     const ILatestRunSource& latestRun_;
     const ConsoleModel& console_;
+    const aegis::assistant::SemanticGraphQuery& graph_;
 };
 
 // "chat-<milliseconds since epoch>-<counter>", accepted by ChatStore.

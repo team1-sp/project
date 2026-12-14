@@ -153,10 +153,12 @@ GroundedContextSizeEstimator::requestBytes(const aa::ContextItem& item) const {
 
 EditorContextItemProvider::EditorContextItemProvider(const ISelectionSource& selection,
                                                      const ILatestRunSource& latestRun,
-                                                     const ConsoleModel& console)
+                                                     const ConsoleModel& console,
+                                                     const aa::SemanticGraphQuery& graph)
     : selection_(selection)
     , latestRun_(latestRun)
-    , console_(console) {
+    , console_(console)
+    , graph_(graph) {
 }
 
 std::optional<aa::ContextItem> EditorContextItemProvider::itemFor(ContextChipType type) const {
@@ -173,6 +175,10 @@ std::optional<aa::ContextItem> EditorContextItemProvider::itemFor(ContextChipTyp
         const EditorSelection selection = selection_.currentSelection();
         if (const auto* entity = std::get_if<EntitySelection>(&selection)) {
             graph.focus.push_back(entity->entity);
+        }
+        // One node is enough to know that there is something to attach.
+        if (graph_.neighbourhood(graph.focus, 0, 1).nodes.empty()) {
+            return std::nullopt;
         }
         return graph;
     }

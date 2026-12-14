@@ -348,7 +348,8 @@ int main(int argc, char** argv) {
     editor::ConsentingQuestionSender chatSender(aiSettings, assistantSources.view(), serviceSender,
                                                 toasts);
     const editor::ChatStoreLoader chatLoader(chatStore);
-    const editor::EditorContextItemProvider chatItems(selection, latestRun, console);
+    const editor::EditorContextItemProvider chatItems(selection, latestRun, console,
+                                                      assistantSources.graph);
     const editor::GroundedContextSizeEstimator chatSizes(assistantSources.view());
     unsigned int chatCounter = 0;
     editor::AssistantChat assistantChat(
