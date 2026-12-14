@@ -173,9 +173,18 @@ std::optional<aa::ContextItem> selectionContextItem(const EditorSelection& selec
     return std::nullopt;
 }
 
+aa::ContextItem logEntryContextItem(const engine::LogEntry& entry) {
+    return aa::LogEntryContext{
+        aa::LogEntryFacts{engine::logSeverityName(entry.severity), entry.message, entry.tick,
+                          entry.stackTrace.value_or(std::string()), entry.tick.has_value()}};
+}
+
 std::optional<aa::ContextItem> toContextItem(const AssistantContext& context) {
     if (const auto* selection = std::get_if<SelectionContext>(&context)) {
         return selectionContextItem(selection->selection);
+    }
+    if (const auto* logEntry = std::get_if<LogEntryContext>(&context)) {
+        return logEntryContextItem(logEntry->entry);
     }
     const auto& lastRun = std::get<LastRunContext>(context);
     return aa::LastRunContext{

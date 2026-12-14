@@ -8,6 +8,7 @@
 
 #include "editor/selection.hpp"
 #include "engine/core/entity_id.hpp"
+#include "engine/core/logging.hpp"
 #include "engine/core/tick.hpp"
 
 namespace editor {
@@ -48,7 +49,14 @@ struct LastRunContext {
     bool operator==(const LastRunContext&) const = default;
 };
 
-using AssistantContext = std::variant<SelectionContext, LastRunContext>;
+// A Console entry (srs.fr.24.18), copied, so it stays whole when the Console is cleared.
+struct LogEntryContext {
+    engine::LogEntry entry;
+
+    bool operator==(const LogEntryContext&) const = default;
+};
+
+using AssistantContext = std::variant<SelectionContext, LastRunContext, LogEntryContext>;
 
 struct AssistantQuestion {
     std::string text;
@@ -102,6 +110,8 @@ public:
     void askAboutSelection();
     // srs.fr.22.20: opens the Assistant and asks `question` about `entity`.
     void askAboutEntity(engine::EntityId entity, std::string question);
+    // srs.fr.24.18: opens the Assistant with `entry` attached and a question to send or change.
+    void askAboutLogEntry(engine::LogEntry entry);
     [[nodiscard]] bool canDiagnoseLastRun() const;
     void diagnoseLastRun();
     void openAiSettings();

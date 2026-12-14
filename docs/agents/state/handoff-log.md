@@ -206,3 +206,18 @@
 - **Traps:** the boot files were over the 60 KB budget with this PR's index row; four long index titles (DEC-048, 049, 055, 059) were shortened. Under Xvfb with no window manager, keys only reach raylib after a click in the window, and a key press must last over one frame.
 - **Records:** DEC-101.1, HND-101.1.
 - **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T19:38 (request) to 19:48 UTC (PR ready to open).
+
+### HND-377.1 — US-24.2: log entry context menu
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5/us-24.2, on Arda Sarıtaş's computer
+- **Work:** #377 (US-24.2), the last open story of EP-24 (#103), branch `feat/us-24.2-log-entry-context-menu`
+- **Goal:** srs.fr.24.12 to 24.18: the menu a right-click on a Console row opens (E-06).
+- **Result:** Done, awaiting review. All items are there; Jump to Tick is always disabled until runs are recorded, and opening the Telemetry panel from it moved to US-30.2 (DEC-377.1, RC-377.1). Window-free `editor/log_entry_menu.{hpp,cpp}` (items, enabled states, copied texts), `AssistantEntryPoints::askAboutLogEntry`, the drawing and actions in `main_window_view.cpp`.
+- **Files changed:** `editor` (log entry menu, assistant entry points and chat context, main window view), tests (`log_entry_menu_test.cpp` and two assistant tests), `design/console-logging.md`, `testing/test-checklists.md`, decision log and index, `requirements/changes/377.md`.
+- **Verified (macOS, Apple Clang, `ENGINE_WARNINGS_AS_ERRORS=ON`):** `headless` builds and `ctest` passes 976/976; `macos-debug` builds with the editor and `ctest` passes 995/995. A throwaway Dear ImGui program with the same table and popup calls confirmed that a right-click acts on the clicked row. clang-format 19.1.7, check_ids, check_boot, check_includes, check_md_links, check_requirements pass.
+- **Not verified:** the menu by hand in the running Editor; Windows and Linux (CI).
+- **Repo state:** builds, tests pass.
+- **Next:** 1. Hand test the menu. 2. US-30.2 enables Jump to Tick and opens the panel (RC-377.1). 3. No engine code fills `LogEntry::source` or `stackTrace` yet, so Open Source stays disabled and Copy with Stack Trace copies only the message until a log producer sets them. 4. Double-clicking an entry (srs.fr.24.11) still selects an entity that no longer exists; the menu shows a toast instead.
+- **Traps:** `BeginPopupContextItem("name")` inside a row loop without `PushID` gives every row the same popup, and the menu then acts on the wrong row; without a name it uses the row's own ID. The boot files are at the 60 KB budget: seven index titles were shortened to fit DEC-377.1.
+- **Records:** DEC-377.1, HND-377.1.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens 4.08M (input 64, output 0.03M, cache write 0.26M, cache read 3.78M); measured (session_effort.py), before the end of the session

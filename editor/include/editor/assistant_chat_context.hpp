@@ -12,6 +12,7 @@
 #include "aegis/assistant/grounded/grounded_question.hpp"
 #include "editor/assistant_entry_points.hpp"
 #include "editor/selection.hpp"
+#include "engine/core/logging.hpp"
 
 // Context chips of the AI Assistant panel (US-33.2, srs.fr.33.9 and srs.fr.33.10). A chip wraps
 // one of US-11.1's typed context items, so the chip list is exactly what the next question
@@ -106,5 +107,7 @@ private:
 toContextItem(const AssistantContext& context);
 [[nodiscard]] std::optional<aegis::assistant::ContextItem>
 selectionContextItem(const EditorSelection& selection);
+// The Log entry context of srs.fr.33.51: level, message, tick and stack trace.
+[[nodiscard]] aegis::assistant::ContextItem logEntryContextItem(const engine::LogEntry& entry);
 
 } // namespace editor

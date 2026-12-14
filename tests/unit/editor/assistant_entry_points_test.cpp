@@ -155,6 +155,26 @@ TEST_F(EntryPointTest, AskAboutSelection_WithNoEligibleSelectionIsDisabledAndDoe
     EXPECT_TRUE(questions.questions.empty());
 }
 
+// srs.fr.24.18
+TEST_F(EntryPointTest, AskAboutLogEntry_AttachesTheEntryAndAQuestionWithoutSending) {
+    engine::LogEntry entry;
+    entry.severity = engine::LogSeverity::Error;
+    entry.message = "Door is locked";
+    entry.tick = 41;
+    entry.stackTrace = "openDoor()";
+    editor::AssistantEntryPoints entryPoints = makeEntryPoints();
+
+    entryPoints.askAboutLogEntry(entry);
+
+    ASSERT_EQ(entryPoints.attachedContexts().size(), 1u);
+    EXPECT_EQ(std::get<editor::LogEntryContext>(entryPoints.attachedContexts().front()).entry,
+              entry);
+    EXPECT_EQ(entryPoints.messageDraft(), "Explain this log entry.");
+    EXPECT_TRUE(entryPoints.isAssistantOpen());
+    EXPECT_TRUE(entryPoints.takeMessageBoxFocusRequest());
+    EXPECT_TRUE(questions.questions.empty());
+}
+
 TEST_F(EntryPointTest, DiagnoseLastRun_WithNoReportIsDisabledAndDoesNotSend) {
     editor::AssistantEntryPoints entryPoints = makeEntryPoints();
 

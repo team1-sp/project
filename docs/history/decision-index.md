@@ -79,11 +79,11 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 | DEC-148.1 | Record ids are `<PREFIX>-<GitHub #>.<counter>`; append-only logs merge with `union` | Accepted | 2026-11-22 |
 | DEC-149.1 | Task board retired: tasks are GitHub issues, assignee is the claim; `current-status.md` is increment-level | Accepted | 2026-11-22 |
 | DEC-151.1 | Işık Dönger is the only code owner and approver; the advisor is no longer a code owner | Accepted | 2026-11-22 |
-| DEC-152.1 | Agents read a one-line decision index; handoffs rotate; problems split by area; closed records go to archives | Accepted | 2026-11-24 |
+| DEC-152.1 | Agents read a one-line decision index; handoffs rotate; problems split by area; closed records are archived | Accepted | 2026-11-24 |
 | DEC-152.2 | The project owns the requirements (`docs/requirements/`); the docs repo rebuilds deliverables from it | Accepted | 2026-11-24 |
-| DEC-152.3 | Requirement ids stay continuous; `tools/renumber_requirements.py` renumbers them and every reference | Accepted | 2026-11-24 |
-| DEC-152.4 | Requirement edits made in the docs repo come back as a normal project PR made by `propose_to_project.py` | Accepted | 2026-11-24 |
-| DEC-153.1 | Feature PRs write requirement changes to `changes/<n>.md`; one apply PR applies and renumbers | Accepted | 2026-11-24 |
+| DEC-152.3 | Requirement ids stay continuous; `tools/renumber_requirements.py` renumbers ids and references | Accepted | 2026-11-24 |
+| DEC-152.4 | Docs-repo requirement edits come back as a project PR made by `propose_to_project.py` | Accepted | 2026-11-24 |
+| DEC-153.1 | Feature PRs write requirement changes to `changes/<n>.md`; one PR applies and renumbers | Accepted | 2026-11-24 |
 | DEC-46.1 | ADR-001: sparse-set component storage | Accepted | 2026-11-05 |
 | DEC-46.2 | D-2 to D-29 are the ECS design | Accepted | 2026-11-05 |
 | DEC-46.3 | Hierarchy, enabled flags in US-2.1/2.2 | Accepted | 2026-11-23 |
@@ -110,7 +110,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-196.3 | Windows CI build uses ccache through the Visual Studio generator (CLToolExe, /Z7) | Accepted | 2026-12-02 |
 | DEC-173.1 | CI uses ccache (macOS, Ubuntu, bridge benchmark) and a pip cache; Windows has no compiler cache | Accepted | 2026-12-01 |
 | DEC-58.1 | US-4.1: sprite draw list in `engine/rendering`, image lookup seam, Sprite and Unlockable | Accepted | 2026-12-01 |
-| DEC-174.1 | Code, docs and the Editor mode switch say windowed mode, not normal mode | Accepted | 2026-12-01 |
+| DEC-174.1 | Code, docs and the mode switch say windowed mode, not normal mode | Accepted | 2026-12-01 |
 | DEC-80.1 | Editor opens a project from --project: aegis.project (ID, name, ID watermark), Assets/, per-user .aegis/user/ | Accepted | 2026-12-01 |
 | DEC-80.2 | Editor scenes: one World, Camera entity, new scene unsaved, picker before check, per-user recent list | Accepted | 2026-12-01 |
 | DEC-80.3 | nativefiledialog-extended v1.4.1 opens the OS file pickers (editor only) | Accepted | 2026-12-01 |
@@ -122,7 +122,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-96.1 | US-21.1: Entity menu creation via SceneWorkspace, one undo step; Demo component sets; row rename | Accepted | 2026-12-01 |
 | DEC-89.1 | US-18.4: saved top-level (root) order; Hierarchy drag and drop, + button, E-01/E-02 menus | Accepted | 2026-12-01 |
 | DEC-94.1 | US-20.1: Game view drawn offscreen with window-free controls; keyboard to the game only while captured | Accepted | 2026-12-01 |
-| DEC-109.1 | US-28.1: a build is the Aegis player + Data/game.json + scenes; settings in aegis.project and .aegis/user | Accepted | 2026-12-01 |
+| DEC-109.1 | US-28.1: a build is the Aegis player + Data/game.json + scenes; settings in aegis.project, .aegis/user | Accepted | 2026-12-01 |
 | DEC-195.1 | `requirements/stories.md`: one row per story with points, milestone and issue | Accepted | 2026-12-02 |
 | DEC-195.2 | Stories change through change files; story ids stay continuous | Accepted | 2026-12-02 |
 | DEC-195.3 | `sync_stories.py` syncs story and epic issues with the files after merges | Accepted | 2026-12-02 |
@@ -133,7 +133,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-204.3 | Human = total − agent; 30-min gap cap forward; review time backfilled | Accepted | 2026-12-05 |
 | DEC-125.1 | US-15.2: File menu Build Settings... and Build and Run; no build in Play mode | Accepted | 2026-12-01 |
 | DEC-197.1 | New story "Fullscreen main window" (title-bar Maximize works, F11), EP-14, Increment 1, 2 SP | Accepted | 2026-12-02 |
-| DEC-197.2 | US-2.7 (project-script component and system types) joins Increment 1; demo script moves an entity | Accepted | 2026-12-02 |
+| DEC-197.2 | US-2.7 (project-script types) joins Increment 1; demo script moves an entity | Accepted | 2026-12-02 |
 | DEC-205.1 | SonarQube Cloud automatic analysis (free plan) as a non-blocking quality report | Accepted | 2026-12-03 |
 | DEC-205.2 | check_includes.py fails when engine/ includes an Editor or AI Assistant header (R-1) | Accepted | 2026-12-03 |
 | DEC-201.1 | Editor main window resizable (min 960 × 540); F11 uses raylib borderless windowed, maximized state restored | Accepted | 2026-12-08 |
@@ -179,6 +179,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-465.1 | US-3.21: `PhysicsRuntime` owns each run's physics world | Accepted | 2026-12-13 |
 | DEC-465.2 | US-3.21: default Physics settings until US-27.2 | Accepted | 2026-12-13 |
 | DEC-101.1 | US-22.5: menu and picker share one catalog; Custom category | Accepted | 2026-12-13 |
+| DEC-377.1 | US-24.2: Jump to Tick disabled until recordings | Accepted | 2026-12-14 |
 
 ## Archived
 

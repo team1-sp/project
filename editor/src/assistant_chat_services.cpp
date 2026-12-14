@@ -150,9 +150,7 @@ std::optional<aa::ContextItem> EditorContextItemProvider::itemFor(ContextChipTyp
         if (entry == nullptr) {
             return std::nullopt;
         }
-        return aa::LogEntryContext{
-            aa::LogEntryFacts{engine::logSeverityName(entry->severity), entry->message, entry->tick,
-                              entry->stackTrace.value_or(std::string()), entry->tick.has_value()}};
+        return logEntryContextItem(*entry);
     }
     case ContextChipType::GraphNodes:
     case ContextChipType::SourceCode:
