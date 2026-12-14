@@ -21,6 +21,17 @@
     { "name": "windows-debug", "inherits": "windows-base", "displayName": "Windows Debug" },
     { "name": "windows-release", "inherits": "windows-base", "displayName": "Windows Release" },
     {
+      "name": "windows-debug-ai",
+      "inherits": "windows-debug",
+      "displayName": "Windows Debug with the AI service connection",
+      "description": "windows-debug plus the gRPC AgentBridge; needs vcpkg's grpc and protobuf (#472)",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "AEGIS_WITH_GRPC_BRIDGE": "ON",
+        "VCPKG_TARGET_TRIPLET": "x64-windows"
+      }
+    },
+    {
       "name": "macos-base",
       "hidden": true,
       "inherits": "base",
@@ -52,6 +63,7 @@
   "buildPresets": [
     { "name": "windows-debug", "configurePreset": "windows-debug", "configuration": "Debug" },
     { "name": "windows-release", "configurePreset": "windows-release", "configuration": "Release" },
+    { "name": "windows-debug-ai", "configurePreset": "windows-debug-ai", "configuration": "Debug" },
     { "name": "macos-debug", "configurePreset": "macos-debug" },
     { "name": "macos-release", "configurePreset": "macos-release" },
     { "name": "headless", "configurePreset": "headless", "configuration": "Debug" }

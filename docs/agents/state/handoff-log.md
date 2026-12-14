@@ -4,105 +4,6 @@
 
 ---
 
-### HND-213.1 — Fix the SonarQube Cloud findings on main
-- **Date:** 2026-12-10
-- **Agent:** claude-code/opus-5.5/sonar-fixes
-- **Work:** no-issue fix PR #213 on `fix/213-sonarqube-findings`
-- **Goal:** fix the real findings of the latest SonarQube Cloud analysis (31 open issues, read 2026-12-10).
-- **Result:** Done, awaiting review. Fixed: `contextItemName` index guard + `static_assert` (blocker), `EventBus::dispatch` no longer runs the allocating `finishDispatch()` from a destructor, sandbox option parsing has no side effect inside `||`, clearer error checks in `ScriptsFolderReader::readScript`, linear regexes for Markdown table rows, explicit `^`/`$` grouping in `sync_stories.py`/`close_epics.py`, `close_epics.main()` no longer returns a constant, `check_ids.py --base` refuses option-like values, CI jobs get their own token permissions, Windows ccache download is HTTPS-only, and `clang-format`/`pyyaml` installs are pinned and wheel-only.
-- **Files changed:** `assistant/src/grounded/{context_assembly,scripts_folder_reader}.cpp`, `engine/ecs/src/event_bus.cpp`, `sandbox/src/main.cpp`, `tools/{apply_requirement_changes,check_requirements,sync_stories,close_epics,check_ids}.py`, `.github/workflows/{ci,label-sync}.yml`.
-- **Verified:** Linux GCC 13 `headless`: 818 tests pass; `tools/tests` 27 pass; `check_ids.py`, `check_requirements.py`, `sync_stories.py` run clean on the repo; clang-format 19.1.7 clean; both workflow files parse.
-- **Not verified:** `sandbox/` is not built by `headless` (CI builds it on Windows and macOS).
-- **Repo state:** builds and tests pass; pushed.
-- **Next:** in SonarQube Cloud, mark the remaining findings as the PR lists them (false positives / accepted). Pinning `ai-services` dependencies with a lock file is a separate team call.
-- **Traps:** none.
-- **Records:** HND-213.1.
-- **Effort:** agent 0.4 h; total 0.4 h (thread messages 10:52–11:20 UTC on 2026-12-10); human 0 h; tokens ≈3M, estimated (the cloud container keeps no transcript for `session_effort.py`)
-
----
-
-### HND-55.1 — US-3.3: collision events with collider pairs, and raycasts
-- **Date:** 2026-12-13
-- **Agent:** claude (US-3.3 session), working with Zeynep Ertürk
-- **Work:** #55 (US-3.3)
-- **Goal:** CollisionEvents for contacts and sensors with collider pairs and the step's tick, and the raycast of srs.fr.3.17 (srs.fr.3.15 to 3.17, with 3.53, 3.54, 3.56, 3.62).
-- **Result:** Done. The Box2D adapter keeps touching collider pairs per entity pair (contacts and sensors apart), applies Box2D's end then begin notifications in sorted order, and reports Begin/End when a set goes between empty and not empty; removing a shape or body drops its pairs with no End. PhysicsSyncOut publishes them as the ECS event `Collision` (`a`, `b`, `phase`, `sensor`, `colliderPairs` bit set; DEC-55.1). Raycast: layers (shape category bit = layer), sensors only when asked, ties to the lower EntityId, start inside = distance 0, errors for zero direction or a bad distance; gameplay reaches it through `PhysicsQueries`.
-- **Files changed:** `engine/physics/*` (CollisionEvent, RaycastHit, LayerMask, ShapeDesc kind and layer, raycast signature), `engine/physics-box2d/*`, `engine/physics-sync/*`, `engine/ecs/physics_components.{hpp,cpp}` (ColliderKind, CollisionPhase, CollisionEvent), tests, `design/physics-adapter-design.md`, `design/ecs-event-bus-design.md`, decision log and index, current-status.
-- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 829/829 (11 new); clang-format 19.1.7 clean; check_includes, check_ids, check_boot, check_md_links and the requirement checks pass.
-- **Not verified:** Windows, macOS and windowed builds (CI).
-- **Next:** US-6.3 (#65) can subscribe to `Collision`. US-3.4 (#56) and the layer collision matrix (srs.fr.3.24) are separate stories.
-- **Traps:** raycasts are not declared in system descriptions, so the Semantic Graph does not show them. A collider kind must stay below 5 for the bit set. Shape categories are layer bits, but every shape still collides with every layer until srs.fr.3.24 is built.
-- **Records:** DEC-55.1, HND-55.1.
-- **Effort:** agent ? h; total 0.2 h; human ? h; tokens 26.45M (input 104, output 0.05M, cache write 0.54M, cache read 25.86M); measured (thread usage since the 2026-12-05 backfill total)
-
----
-
-### HND-56.1 — US-3.4: one owner for position and velocity, Box2D settings
-- **Date:** 2026-12-13
-- **Agent:** claude (US-3.4 session), working with Zeynep Ertürk
-- **Work:** #56 (US-3.4), stacked on the US-3.3 PR (#458)
-- **Goal:** srs.fr.3.18 to 3.26: the ownership rules (most came with US-3.2), forces and impulses as commands, sub-steps, the layer collision matrix and runtime collider changes.
-- **Result:** Done. `PhysicsCommands` queues forces and impulses for PhysicsSyncIn (DEC-56.1); pushes on non-dynamic bodies and Velocity writes to static bodies are dropped with one Info per entity (srs.fr.3.59). `Box2DPhysicsConfig` gets the sub-step count (1 to 8) and `layerCollisions`; shape masks follow the matrix. New `updateShape`; PhysicsSyncIn updates a changed collider in place or recreates it for an is-sensor or layer change. Collision events are compared with the last published state, so the adapter's own removals and re-adds publish nothing.
-- **Files changed:** `engine/physics/*` (`updateShape`, `ShapeDesc` equality), `engine/physics-box2d/*`, `engine/physics-sync/*` (`PhysicsCommands`, shape tracking, optional log sink), tests, `design/physics-adapter-design.md`, decision log and index, current-status.
-- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 837/837 (8 new); clang-format 19.1.7 clean; check_includes, check_ids, check_boot, check_md_links pass.
-- **Not verified:** Windows, macOS and windowed builds (CI). Sub-steps and the matrix from the project's Physics settings: those settings do not exist yet (EP-27).
-- **Next:** US-6.3 (#65) after US-3.3 merges. EP-27 passes its settings into `Box2DPhysicsConfig`.
-- **Traps:** merge #458 with **Create a merge commit** (this PR is stacked on it, DEC-158.1). A layer change recreates the shape (srs.fr.3.61's own rules are not built). Commands are not in system declarations, so the Semantic Graph does not show them.
-- **Records:** DEC-56.1, HND-56.1.
-- **Effort:** agent ? h; total 0.1 h; human ? h; tokens 24.83M (input 100, output 0.03M, cache write 0.05M, cache read 24.74M); measured (thread usage since the US-3.3 measurement)
-
----
-
-### HND-56.2 — US-3.3/3.4: merge main, fix the docs job, stack the two PRs
-- **Date:** 2026-12-13
-- **Agent:** claude-code/opus-5.5 (project thread "Fix US-3.3 and 3.4 PRs, stack them"), for Işık Dönger
-- **Work:** #55 (US-3.3, PR #458) and #56 (US-3.4, PR #459)
-- **Goal:** clear the merge conflicts with main, fix the failing `docs` job on #459 and make #458 → #459 a GitHub native stack.
-- **Result:** Done. Merged main into the US-3.3 branch and that into the US-3.4 branch (merge commits, no rebase); only the union logs overlapped, and the entries were kept with their `---` separators. The `docs` job failed because #459 targeted main, so its diff held US-3.3's DEC-55.1/HND-55.1, which must use #56; with #459's base set to the US-3.3 branch only DEC-56.1/HND-56.x are new. No code or requirement changed.
-- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** both branches build with no warnings; `ctest` 894/894 on US-3.3 and 902/902 on US-3.4; check_ids passes on both.
-- **Not verified:** Windows, macOS and windowed builds (CI).
-- **Next:** review #458 then #459. Merge #458 with **Create a merge commit** (DEC-158.1).
-- **Traps:** none new.
-- **Records:** HND-56.2.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T10:41 (request) to 10:55 UTC (these records and the CI re-check after the base change).
-
----
-
-### HND-92.1 — US-19.2: selection and gizmos in the Scene view
-- **Date:** 2026-12-13
-- **Agent:** claude-code/opus-5.5/us-19.2
-- **Work:** #92 (US-19.2) on `feat/us-19.2-selection-and-gizmos`, on Elifnur Özçelik's computer
-- **Goal:** srs.fr.19.7 to 19.12.
-- **Result:** Done, awaiting review. `scene_picking` (sprite under a point in draw order, box selection), `transform_gizmo` (tool state, targets, Pivot/Center origin, move/rotate/scale with snapping, handle hit tests), `SceneEditController` (press → handle, sprite or box; one undo step per drag; cancel for Play mode); the Scene panel draws the box and the Move, Rotate and Scale gizmos; `SpriteRenderer::imagePixels` gives picking the drawn image size (DEC-92.1, DEC-92.2).
-- **Files changed:** `editor/` (`scene_picking.*`, `transform_gizmo.*`, `scene_edit_controller.*` new; `main_window_view.*`, CMake), `engine/rendering-raylib/` (`sprite_renderer.*`, `scene_view_renderer.hpp`), `tests/unit/editor/{scene_picking,transform_gizmo,scene_edit_controller}_test.cpp` (new), `tests/CMakeLists.txt`, decision log and index.
-- **Verified:** Windows, Visual Studio 2022 Debug (`cmake --build --preset windows-debug`): clean build, no warnings; `ctest --preset windows-debug` 877/877 pass (40 new: 10 `ScenePickingTest`, 15 `TransformGizmo*`, 15 `SceneEditControllerTest`; the 16 US-19.1 `SceneView*` tests unchanged and passing); clang-format 19.1.7; `check_includes.py`, `check_ids.py`, `check_boot.py`, `check_md_links.py`, `check_requirements.py` pass. By hand, by Elifnur Özçelik in the Editor built from this branch (Windows 11, 1920×1080, Windows scaling 125 %), all passed: a click selects one entity and shows the Move gizmo; a click on the empty area keeps the selection; X-axis, Y-axis and free moves; box selection and moving several entities; a parent and child moving together, and the child moving on its own after unparenting; Undo and Redo of a drag; US-19.1's pan and zoom; UI scale 90, 100, 125 and 150 %; fullscreen and window resizing.
-- **Not verified:** by hand: picking the sprite drawn last where sprites overlap (srs.fr.19.7) was not conclusive, though `ScenePickingTest.OverlappingSpritesPickTheOneDrawnLast` passes; Play mode turning selection and drags off (DEC-92.2) was not tried. By hand, until the stories that add their controls: Rotate and Scale gizmos, Center mode and grid snapping (US-17.1, #84); leaving out hidden and locked entities (US-18.3, #359); the Inspector's Position fields updating live (US-22.3, #100, adds the fields; the World is written live). GCC and Apple Clang (CI).
-- **Repo state:** builds and tests pass; not yet committed (the member approves each commit and push, DEC-058).
-- **Next:** 1. US-17.1 sets `MainWindowView::transformTools_` from the toolbar and keys and passes the Hand tool to `SceneViewInput::handTool` (DEC-91.1, DEC-92.1); it adds the Rect tool and Local axes. 2. US-18.3 replaces the "every entity" `PickableFilter` in `MainWindowView::updateSceneEdit`. 3. US-19.3 sets the grid step.
-- **Traps:** a press on the gizmo's centre square starts a move, so clicking the middle of a selected sprite drags it instead of selecting what lies under it. `UndoHistory::perform` snapshots the scene, so a drag must put its start values back before the step (done in `SceneEditController::finish`).
-- **Records:** DEC-92.1, DEC-92.2, HND-92.1.
-- **Effort:** agent 1.3 h; total 2.8 h; human 1.5 h (total − agent); tokens 10.72M (input 136, output 0.08M, cache write 0.19M, cache read 10.45M); measured (session_effort.py --story US-19.2 --window US-19.2=2026-12-12T21:50/2026-12-13T00:22 UTC: from the request for the implementation plan, made on `main` before the branch existed, to these records; choosing the story from the open issues, before it, is not counted)
-
----
-
-### HND-84.1 — US-17.1: transform tools on the toolbar, the Rect tool and Local axes
-- **Date:** 2026-12-13
-- **Agent:** claude-code/opus-5.5/us-17.1
-- **Work:** #84 (US-17.1) on `feat/us-17.1-transform-tools`, stacked on `feat/us-19.2-selection-and-gizmos` (PR #456, `6383ef3`), on Elifnur Özçelik's computer
-- **Goal:** srs.fr.17.1 to 17.8.
-- **Result:** Done, awaiting review. The toolbar's five tools (Q, W, E, R, T) and the Pivot/Center (Z), Global/Local (X) and Snap (Ctrl+\) toggles set `MainWindowView::transformTools_`; the toggles flip their labels; the chosen tool and Snap are highlighted; they need a loaded scene, in Edit and Play mode, and their plain keys go to the game while it has the keyboard (DEC-84.5). The Hand tool pans and neither selects nor drags. The Rect tool's corner handles resize the last selected entity's sprite with the opposite corner fixed, at least 1 % per side and never mirrored, as one "Resize" undo step (DEC-84.1, DEC-84.2). Local axes turn the Move and Scale handles to the last selected entity's world rotation; snapping on a Local arrow rounds the distance along it (DEC-84.3, DEC-84.4). Global axes behave as in US-19.2.
-- **Files changed:** `editor/` (`transform_gizmo.*`, `scene_edit_controller.*`, `main_menu.*`, `main_window_view.*`), `tests/unit/editor/{transform_gizmo,scene_edit_controller,main_menu}_test.cpp`, decision log and index, `history/problems/editor.md` and its index, `state/open-questions.md`.
-- **Verified (automated):** Windows, Visual Studio 2022 Debug: clean build, no warnings; `ctest --preset windows-debug` 898/898 pass (21 new: 11 `TransformGizmo*`, 8 `SceneEditControllerTest`, 2 `MainMenuTest`; the 877 earlier tests, US-19.1's and US-19.2's included, pass unchanged); clang-format 19.1.7; `git diff --check`; `check_includes.py`, `check_ids.py`, `check_boot.py` (59.5 of 60 KB), `check_md_links.py`, `check_requirements.py` pass. Tests cover what was not tried by hand: Rect resizing of a mirrored sprite and of a child under a turned, scaled parent; the collider's fields staying unchanged while its outline follows the scale; the toolbar's shortcut texts.
-- **Verified (by hand):** by Elifnur Özçelik in the Editor built from this branch (Windows 11, Turkish Q keyboard, temporary project), all passed: the tool buttons and Q, W, E, R, T; the Hand tool pans and keeps the selection; Rotate and Scale with one-step Undo; Rect on all four corners, the opposite corner fixed, the minimum size without flipping, a rotated sprite, the collider outline following, Undo; Pivot/Center with its label and rotating two boxes and a camera about their centre; Local/Global with its label, Local Move and Local Scale; Global and Local snapping through the Snap button; typing in a text field does not switch tools; Play mode does not edit and the Game view's keyboard capture keeps the tool keys; UI scale 90, 100, 125 and 150 %, fullscreen and windowed. Ctrl+\ typed as the Turkish Q layout writes it (Ctrl with AltGr + `*`) does not toggle Snap; Ctrl + the key left of Enter, the physical US backslash key, does (PRB-84.1).
-- **Not verified:** by hand: Rect resizing of a mirrored sprite and of a parented sprite (automated only); Ctrl+\ on a US layout. GCC and Apple Clang (CI; while stacked, CI builds only `headless`, DEC-196.2).
-- **Repo state:** builds and tests pass; not yet committed (the member approves each commit and push, DEC-058).
-- **Next:** 1. Merge PR #456 with **Create a merge commit** (DEC-158.1); GitHub then retargets this PR to `main`. 2. Q-84.1 for Işık: shortcuts on non-US layouts, probably with US-14.6 (#344). 3. US-17.6 (#358) owns multi-selection gizmos and Rect with several entities. 4. US-18.3 (#359) hidden and locked; US-22.3 (#100) the Inspector's live Position fields; US-19.3 the grid step.
-- **Traps:** shortcuts match physical keys (US positions), not typed characters (PRB-84.1). `TransformTool` lists the tools in the toolbar's order; `drawToolbar` relies on it for the highlight. `hitGizmo` and `scaleTargets` take the axes angle last with a default of 0, so US-19.2's Global behaviour is the same code path.
-- **Records:** DEC-84.1 to DEC-84.5, PRB-84.1, Q-84.1, HND-84.1.
-- **Effort:** agent 1.1 h; total 1.6 h; human 0.5 h (total − agent); tokens 19.90M (input 216, output 0.11M, cache write 0.25M, cache read 19.53M); measured (session_effort.py --story US-17.1 --window US-17.1=2026-12-13T01:57/2026-12-13T03:40 UTC: from the request to plan US-17.1, made on the US-19.2 branch before this branch existed, to these records)
-
----
-
 ### HND-84.2 — US-17.1 review fixes: Rotate handle and Ctrl+G for Grid snap
 - **Date:** 2026-12-13
 - **Agent:** claude-code/opus-5.5/us-17.1-review
@@ -233,3 +134,17 @@
 - **Traps:** a local macOS clang can pass where the runner's newer Apple clang flags `-Wdangling-gsl`; copy instead of binding a reference into a temporary `std::span`.
 - **Records:** HND-120.2.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-14T14:52 (request) to 14:58 UTC (push).
+
+### HND-472.1 — #472: demo AI service with scripted answers and the Windows gRPC preset
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5 (project thread "Plan AI assistant demo for Increment 1"), for Işık Dönger
+- **Work:** #472, branch `feat/472-demo-ai-service`, stacked on #471 (US-33.4)
+- **Goal:** let the Editor's AI Assistant answer in the Increment 1 presentation on Windows: a localhost service that speaks the AgentBridge contract, and a Windows preset that builds the Editor with the gRPC bridge.
+- **Result:** Done, awaiting review. `aegis_ai_services.demo_service` (health check SERVING, `ListModels` = one model "Demo (scripted answers)", `Answer` streams the first keyword-matched answer from `demo_answers.json` or a fallback, `Exchange` UNIMPLEMENTED; binds 127.0.0.1 only). `bridge_protocol.py` generates the Python code from `proto/agent_bridge.proto` at start-up with grpcio-tools (nothing generated committed). `windows-debug-ai` configure/build preset: windows-debug + `AEGIS_WITH_GRPC_BRIDGE=ON` + vcpkg toolchain from `$env{VCPKG_ROOT}`. No language model is called.
+- **Files changed:** `ai-services/pyproject.toml` (grpcio, grpcio-health-checking, grpcio-tools 1.86.0; package data), `ai-services/src/aegis_ai_services/{bridge_protocol.py,demo_service.py,demo_answers.json}`, `ai-services/tests/test_demo_service.py` (8), `ai-services/README.md`, `README.md`, `CMakePresets.json`.
+- **Verified (Linux):** Python 3.12 venv: `ruff check`, `ruff format --check`, `pytest` 9/9 (tests start the service and call it over gRPC). Editor built on Linux with raylib, `AEGIS_WITH_GRPC_BRIDGE=ON`, `ENGINE_WARNINGS_AS_ERRORS=ON` against apt gRPC 1.51: no warnings. Hand test under Xvfb with the service on 127.0.0.1:50051 and the project's `ai-privacy.settings` pointing at it: status bar "AI service: connected", green dot in the panel, "How do I move the player with a script?" got the scripted answer streamed after US-11.1's no-context note. `CMakePresets.json` parses.
+- **Not verified:** the `windows-debug-ai` preset on Windows (vcpkg gRPC + MSVC; nobody has built `engine_bridge_grpc` with MSVC in this repo); macOS; Test Connection and the model picker clicked by hand (the settings file was written directly).
+- **Next:** 1. Işık: on the presentation PC run the README steps (vcpkg once, `windows-debug-ai`), Test Connection, ask the chosen questions. 2. Edit `demo_answers.json` for the final demo questions. 3. Follow-up: a real model behind the same service (for example a local Ollama model).
+- **Traps:** VS's bundled vcpkg may refuse classic-mode `vcpkg install`; the README uses a standalone clone. Keywords are matched as substrings ("move" also matches "remove"). The Editor sends the request with no Semantic Graph (Increment 2), so the grounded assistant always prefixes a "context does not contain the information" note.
+- **Records:** HND-472.1.
+- **Effort:** agent 0.6 h; total 0.6 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-14T15:11 (request) to 15:48 UTC (PR opened).

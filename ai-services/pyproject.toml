@@ -8,7 +8,11 @@ version = "0.1.0"
 description = "Python services for Aegis AI capabilities."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "grpcio==1.86.0",
+    "grpcio-health-checking==1.86.0",
+    "grpcio-tools==1.86.0",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -18,6 +22,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+aegis_ai_services = ["*.json"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-config --strict-markers"
