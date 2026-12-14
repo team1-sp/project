@@ -200,8 +200,8 @@ TEST_F(ContextAssemblyTest, History_LeavesOutMessagesWithNowDeniedCategories) {
     const AssemblyResult result = assemble({"And now?", {}});
     ASSERT_TRUE(result.succeeded()) << result.error;
     const std::vector<HistoryMessage> expected = {
-        {MessageRole::Question, "What does the door do?", false},
-        {MessageRole::Answer, "It unlocks.", false},
+        {MessageRole::Question, "What does the door do?", false, {"question", "semantic-graph"}},
+        {MessageRole::Answer, "It unlocks.", false, {"question", "semantic-graph"}},
         {MessageRole::Question, "[earlier message left out: contains telemetry]", true},
         {MessageRole::Answer, "[earlier message left out: contains telemetry]", true},
     };

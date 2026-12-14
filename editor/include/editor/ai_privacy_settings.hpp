@@ -127,6 +127,8 @@ public:
 
     void openTab();
     void testConnection();
+    // srs.fr.33.21: checks the stored Service address once the project is open.
+    void projectOpened();
     void poll();
 
     [[nodiscard]] ModelListState modelListState() const noexcept { return modelListState_; }
@@ -139,6 +141,13 @@ public:
     [[nodiscard]] bool sendingEnabled() const noexcept;
     [[nodiscard]] std::string_view sendDisabledReason() const noexcept;
 
+    // srs.fr.33.21: connected from a SERVING health check until a check fails, a question cannot
+    // reach the service or the Service address changes. connectionState() is the state of the last
+    // Test Connection instead, so a running check does not take a connected service offline.
+    [[nodiscard]] bool isServiceConnected() const noexcept { return serviceConnected_; }
+    // A question to `address` failed because the service was unreachable or too slow.
+    void reportUnreachable(std::string_view address);
+
     [[nodiscard]] ConnectionState connectionState() const noexcept { return connectionState_; }
     [[nodiscard]] const std::string& connectionText() const noexcept { return connectionText_; }
     [[nodiscard]] std::chrono::milliseconds connectedLatency() const noexcept {
@@ -146,6 +155,8 @@ public:
     }
 
     void requestAllow(ProjectDataCategory category, bool allow);
+    // srs.fr.33.26: Always Allow in the consent dialog, which has already named the data.
+    void allowAlways(ProjectDataCategory category);
     [[nodiscard]] PrivacyConfirmation pendingConfirmation() const noexcept {
         return pendingConfirmation_;
     }
@@ -157,6 +168,7 @@ public:
     [[nodiscard]] const std::string& persistenceError() const noexcept { return persistenceError_; }
 
 private:
+    void startHealthCheck();
     void requestModels();
     void applyHealth(const AiServiceResponse& response);
     void applyModels(const AiServiceResponse& response);
@@ -171,6 +183,7 @@ private:
     std::vector<engine::bridge::AvailableModel> models_;
     ModelListState modelListState_ = ModelListState::NotRequested;
     std::string modelsError_;
+    bool serviceConnected_ = false;
     ConnectionState connectionState_ = ConnectionState::Offline;
     std::string connectionText_;
     std::chrono::milliseconds connectedLatency_{0};

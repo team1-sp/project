@@ -18,6 +18,10 @@ inline constexpr std::string_view unavailableHeading = "Information not availabl
 // labelled hypotheses. Citations travel separately as typed values (diagnosisCitations()).
 [[nodiscard]] std::string formatDiagnosis(const Diagnosis& diagnosis);
 
+// srs.fr.33.27: "Note: telemetry was not sent, so this answer may be limited." and a blank line,
+// or nothing when no category was withheld.
+[[nodiscard]] std::string withheldDataNote(const std::vector<std::string>& withheldCategories);
+
 // Every citation of the diagnosis, in order of first use, without duplicates.
 [[nodiscard]] std::vector<GroundedCitation> diagnosisCitations(const Diagnosis& diagnosis);
 

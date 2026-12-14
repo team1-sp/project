@@ -151,9 +151,8 @@ void MainWindowView::draw() {
 
     if (aiSettings_ != nullptr) {
         aiSettings_->poll();
-        status_.aiService = aiSettings_->connectionState() == ConnectionState::Connected
-                                ? AiServiceState::Connected
-                                : AiServiceState::Offline;
+        status_.aiService =
+            aiSettings_->isServiceConnected() ? AiServiceState::Connected : AiServiceState::Offline;
     }
     // Closing the main window asked for the unsaved-changes check (srs.fr.14.3).
     if (session_.isUnsavedChangesDialogRequested()) {
@@ -202,6 +201,9 @@ void MainWindowView::draw() {
     drawComponentPicker();
     openRequestedProjectSettings();
     drawProjectSettings();
+    if (consent_ != nullptr) {
+        consentDialog_.draw(*consent_);
+    }
     drawPreferences();
     if (build_ != nullptr) {
         build_->poll();
@@ -830,18 +832,21 @@ void MainWindowView::toggleAssistant() {
 }
 
 bool MainWindowView::canAskAboutSelection() const {
-    return assistant_.canAskAboutSelection();
+    return !assistantChat_.isAwaitingConsent() && assistant_.canAskAboutSelection();
 }
 
 void MainWindowView::askAboutSelection() {
     assistant_.askAboutSelection();
     if (assistant_.isAssistantOpen()) {
         assistantChat_.importEntryPoint(assistant_.messageDraft(), assistant_.attachedContexts());
+        if (consent_ != nullptr) {
+            static_cast<void>(consent_->reportIfOffline()); // srs.fr.33.22
+        }
     }
 }
 
 bool MainWindowView::canDiagnoseLastRun() const {
-    return assistant_.canDiagnoseLastRun();
+    return !assistantChat_.isAwaitingConsent() && assistant_.canDiagnoseLastRun();
 }
 
 void MainWindowView::diagnoseLastRun() {
@@ -2108,7 +2113,11 @@ void MainWindowView::drawAssistantPanel() {
     }
     bool open = true;
     if (ImGui::Begin("AI Assistant", &open)) {
-        assistantChatPanel_.draw(focusMessageBox);
+        AssistantServiceView service;
+        if (consent_ != nullptr) {
+            service = {consent_->isServiceConnected(), consent_->sendDisabledReason()};
+        }
+        assistantChatPanel_.draw(focusMessageBox, service);
     }
     ImGui::End();
     if (!open) {
@@ -2372,9 +2381,8 @@ void MainWindowView::drawProjectSettings() {
         aiSettings_->testConnection();
     } else if (addressLostFocus) {
         aiSettings_->setAddressDraft(serviceAddress_.data());
-        if (aiSettings_->commitAddressOnFocusLoss()) {
-            aiSettings_->testConnection();
-        }
+        // A new address is checked at once (srs.fr.33.21).
+        (void)aiSettings_->commitAddressOnFocusLoss();
     }
     if (!aiSettings_->addressError().empty()) {
         ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "%s",

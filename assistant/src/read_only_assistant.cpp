@@ -58,10 +58,11 @@ public:
             answer.state = stateFor(streamResult.outcome);
             if (streamResult.outcome == engine::bridge::AssistantStreamOutcome::Failed) {
                 error = streamResult.error;
+                failure = streamResult.failure;
             }
             static_cast<void>(saveLocked());
         }
-        return {answer.state, error};
+        return {answer.state, error, failure};
     }
 
     void cancel() noexcept {
@@ -117,6 +118,7 @@ private:
     std::mutex mutex;
     bool runStarted = false;
     std::string error;
+    engine::bridge::ServiceFailureKind failure = engine::bridge::ServiceFailureKind::None;
 };
 
 AnswerOperation::AnswerOperation(std::unique_ptr<State> state)

@@ -394,16 +394,24 @@ bool AiPrivacySettingsController::commitAddressOnFocusLoss() {
     models_.clear();
     modelListState_ = ModelListState::NotRequested;
     modelsError_.clear();
+    serviceConnected_ = false;
     connectionState_ = ConnectionState::Offline;
     connectionText_.clear();
     healthRequestId_.reset();
     modelsRequestId_.reset();
     persist();
+    startHealthCheck();
     return true;
 }
 
 void AiPrivacySettingsController::openTab() {
     requestModels();
+}
+
+void AiPrivacySettingsController::projectOpened() {
+    if (!settings_.serviceAddress.empty()) {
+        startHealthCheck();
+    }
 }
 
 void AiPrivacySettingsController::testConnection() {
@@ -412,9 +420,14 @@ void AiPrivacySettingsController::testConnection() {
             connectionState_ = ConnectionState::Failed;
             connectionText_ = "Address not valid";
             healthRequestId_.reset();
-            return;
         }
+        // A committed new address is already being checked.
+        return;
     }
+    startHealthCheck();
+}
+
+void AiPrivacySettingsController::startHealthCheck() {
     if (!isValidServiceAddress(settings_.serviceAddress)) {
         connectionState_ = ConnectionState::Failed;
         connectionText_ = "Address not valid";
@@ -473,8 +486,20 @@ AiPrivacySettingsController::failureText(const engine::bridge::ServiceFailure& f
     return "Unknown service failure";
 }
 
+void AiPrivacySettingsController::reportUnreachable(std::string_view address) {
+    if (address != settings_.serviceAddress || !serviceConnected_) {
+        return;
+    }
+    serviceConnected_ = false;
+    if (connectionState_ == ConnectionState::Connected) {
+        connectionState_ = ConnectionState::Offline;
+        connectionText_.clear();
+    }
+}
+
 void AiPrivacySettingsController::applyHealth(const AiServiceResponse& response) {
     healthRequestId_.reset();
+    serviceConnected_ = response.health.isServing();
     if (response.health.failure.failed()) {
         connectionState_ = ConnectionState::Failed;
         connectionText_ = failureText(response.health.failure);
@@ -559,6 +584,12 @@ void AiPrivacySettingsController::requestAllow(ProjectDataCategory category, boo
     pendingConfirmation_ = category == ProjectDataCategory::SourceCode
                                ? PrivacyConfirmation::SourceCode
                                : PrivacyConfirmation::Telemetry;
+}
+
+void AiPrivacySettingsController::allowAlways(ProjectDataCategory category) {
+    (category == ProjectDataCategory::SourceCode ? settings_.allowSourceCode
+                                                 : settings_.allowTelemetry) = true;
+    persist();
 }
 
 std::string AiPrivacySettingsController::confirmationText() const {

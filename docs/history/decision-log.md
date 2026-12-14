@@ -2666,3 +2666,22 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** the Audio and Inventory stories only need to register their types; the menu and the picker pick them up.
 - **Docs updated:** none (editor behaviour; no requirement wording changes).
 - **Supersedes / Related:** DEC-99.1, DEC-100.1, DEC-197.2.
+
+### DEC-120.1 — US-33.4: consent works on one assembled context; denied data is removed from it
+- **Date:** 2026-12-14
+- **Status:** Accepted (carried by the US-33.4 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude-code/opus-5.5 (US-33.4 session), for review in the US-33.4 PR   **Recorded by:** claude-code/opus-5.5 (US-33.4 session)
+- **Human's words:** "implement" with the link to #120 (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.33.23 to 33.27 need a dialog that lists exactly what would be sent, and a Deny that still sends the question. DEC-070 refuses a whole question when an attached item is denied, and the dialog stays open over many frames while files and runs can change.
+- **Options considered:** (a) assemble once, list from that context, remove denied categories from it and send it; (b) filter the sources and assemble again after the answers. (b) can send data the dialog did not list.
+- **Decision:**
+  1. (a). `GroundedAssistant::ask()` keeps DEC-070's refusal; the Editor sends through the new `askAssembled()`. A category is denied until the user or the settings allow it, and `ReadOnlyAssistant` still checks it before the request.
+  2. Earlier messages that carry a category count as that category's data: they are listed ("2 earlier messages of this chat") and need consent again, also after Allow Once.
+  3. A log message, graph node or missing asset that names a source file or "line N" counts as source code. This can ask once too often, never too rarely. It covers the part of srs.fr.33.40 and 33.55 that Deny needs.
+  4. The note that an answer may be limited is the first line of the answer, like DEC-070's citation note, so the chat file format does not change and the note is there when the chat is reopened.
+  5. The toast appears when a question is blocked because the service is offline and when a question's failure takes it offline, not for failed health checks, which the settings tab and the dot show.
+  6. The sizes are the bytes an item adds to the request, as on the context chips.
+- **Rationale:** what the user reads in the dialog is the data that is sent; the rules are testable without a window.
+- **Consequences:** US-33.6 to US-33.8 (#418 and later) can build request preview and Show what was sent on the same context. srs.fr.33.41 and 33.42 are already met for sending.
+- **Docs updated:** `design/ai-privacy-settings.md`, `architecture/ai-assistant-layer.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** DEC-069, DEC-070, DEC-071.

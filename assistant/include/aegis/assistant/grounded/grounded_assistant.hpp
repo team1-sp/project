@@ -39,7 +39,13 @@ public:
     // unchanged.
     [[nodiscard]] StartAnswerResult ask(const GroundedQuestion& question);
 
+    // Sends a context that is already assembled, such as one the user has approved (US-33.4),
+    // without reading the sources again. The policy still refuses a category it does not allow.
+    [[nodiscard]] StartAnswerResult askAssembled(AssembledContext context);
+
 private:
+    [[nodiscard]] StartAnswerResult askTurn(const std::shared_ptr<const GroundedTurn>& turn);
+
     Chat& chat_;
     ChatStore& store_;
     engine::bridge::AgentBridge* bridge_;

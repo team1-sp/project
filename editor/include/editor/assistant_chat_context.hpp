@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -61,6 +62,13 @@ struct ContextChip {
     std::optional<std::size_t> requestBytes;
     aegis::assistant::ContextItem item;
 };
+
+// "Log entry: Scripts/door.cpp (109 B)".
+[[nodiscard]] std::string chipText(const ContextChip& chip);
+// chipText() with the detail cut at a character boundary and "..." added so that it is at most
+// `availableWidth` wide. The label and the size always stay. `widthOf` measures a text.
+[[nodiscard]] std::string fittedChipText(const ContextChip& chip, float availableWidth,
+                                         const std::function<float(const std::string&)>& widthOf);
 
 // Measures how many bytes an item adds to the request without contacting the AI service.
 class IContextSizeEstimator {

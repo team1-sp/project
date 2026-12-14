@@ -94,6 +94,8 @@ enum class AssistantStreamOutcome { Completed, Cancelled, Failed };
 struct AssistantStreamResult {
     AssistantStreamOutcome outcome = AssistantStreamOutcome::Failed;
     std::string error;
+    // Why a Failed answer failed; Unavailable and DeadlineExceeded mean the service is offline.
+    ServiceFailureKind failure = ServiceFailureKind::None;
 };
 
 // One server-streaming Answer RPC. cancel() is safe before, during and after consume(), and may be

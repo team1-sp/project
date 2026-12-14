@@ -1,6 +1,6 @@
 # AI Service and Privacy Settings
 
-Status: **implemented for US-33.5** (srs.fr.33.28–33.33).
+Status: **implemented for US-33.5** (srs.fr.33.28–33.33) and **US-33.4** (srs.fr.33.21–33.27).
 
 ## Contract
 
@@ -42,8 +42,8 @@ Health failures are presented as `Address not valid`, `Service not reachable`, `
 Source-code sharing, telemetry sharing and Ask before every send default off. Enabling either data
 category creates a category-specific confirmation without changing the saved value; confirming
 changes that category only, while cancellation changes neither. `AiPrivacySettings` implements
-#72's read-only `DataTransmissionPolicy` and exposes `requiresConsent(category)` for #120; this task
-does not implement #120's per-question dialog.
+#72's read-only `DataTransmissionPolicy` and exposes `requiresConsent(category)`, which the
+per-question consent below reads.
 
 `AiPrivacySettingsStore` writes only the validated address, model identifier and three booleans as
 `AEGIS_AI_PRIVACY 1` under:
@@ -56,9 +56,43 @@ The user-local project area is injected, so this store cannot select shared/vers
 project settings. It stores no provider key, token or credential. Replacement uses temporary and
 backup files; missing files load caller-supplied new-project defaults.
 
+## Service state (US-33.4)
+
+`isServiceConnected()` is the state the panel's dot, the status bar and sending use. It is false
+when the project opens and after the Service address changes; `projectOpened()` and a committed new
+address start the health check themselves. A SERVING answer makes it true. A failed check, or
+`reportUnreachable(address)` for a question that ended with `Unavailable` or `DeadlineExceeded`,
+makes it false. `connectionState()` stays the state of the last Test Connection, so a running check
+does not take a connected service offline, and a failure from an old address is ignored.
+
+## Per-question consent (US-33.4)
+
+`ConsentingQuestionSender` (`question_consent.hpp`) is the only way from the chat to the AI service:
+
+1. Offline: show the toast `AI service unavailable`, send nothing, keep the question and its chips.
+2. Assemble the question's context once. Nothing is sent while assembling.
+3. For source code, then telemetry: `discloseCategory()` lists what the context holds of it. None:
+   go on. `requiresConsent()` false: allow it. Otherwise `request()` is the dialog to draw.
+4. Allow Once allows the category for this question, Always Allow also turns on its Allow sending
+   setting, Deny removes its data with `withoutCategory()`, and ✕ or Esc sends nothing.
+5. `ServiceQuestionSender` sends that same context to the current address and model.
+
+The dialog, the removal and the request all use the context of step 2, so a file or run that
+changes while the dialog is open is never sent unseen. `QuestionDataPolicy` denies a category until
+it is allowed, and `ReadOnlyAssistant` checks it again before the request leaves. After a Deny the
+answer starts with "Note: telemetry was not sent, so this answer may be limited.", which is stored
+with the chat.
+
+`ConsentDialog` draws F-11. Keyboard navigation is off in it, so Enter presses no button
+(srs.fr.35.15), and its buttons wait 0.4 s after it opens, so a double click on the source code
+dialog cannot answer the telemetry dialog that follows it.
+
 ## Verification
 
 `tests/unit/editor/ai_privacy_settings_test.cpp` covers address forms and boundaries, focus-loss
 retention, model-list states and selection, five-second deadlines, latency/failure presentation,
 privacy confirmation independence, Ask-before-send persistence, stale completions and settings
 round trips. `main_menu_test.cpp` and `status_bar_test.cpp` cover the three routes to the tab.
+`question_consent_test.cpp` covers offline sending, the dialog order, each answer and the service
+failures through the real chat, assistant and settings with a fake bridge;
+`data_consent_test.cpp` covers what is listed and removed per category.
