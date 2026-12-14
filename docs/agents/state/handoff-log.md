@@ -162,3 +162,17 @@
 - **Traps:** the Scene view and the Game view's Free Aspect work in physical pixels (srs.fr.20.2), so on a Retina display 100 % now shows twice as much of the world in each direction, with entities half as large as before. `box2d_raylib_spike` opens its own window and is still blurred. macOS takes F11 for Show Desktop; Ctrl+F11 reaches the Editor.
 - **Records:** PRB-475.1, HND-475.1.
 - **Effort:** agent 0.4 h; total 0.4 h; human 0.0 h (total − agent); tokens 6.05M (input 78, output 0.02M, cache write 0.24M, cache read 5.79M); measured (session_effort.py)
+
+### HND-477.1 — #477: the AI Assistant chat scrolls to the answer, and Enter empties the box
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5, for Arda Sarıtaş
+- **Work:** #477, branch `fix/477-assistant-chat-scroll-and-enter`, on Arda's computer
+- **Goal:** the sent question and its answer are visible without scrolling, and Enter leaves an empty message box.
+- **Result:** Done, awaiting review. `ChatAutoScroll` (window-free) decides when the list scrolls to its end: a question was sent, another chat was opened, or the list was at its end. The message box reloads the draft when the model changes it (PRB-477.1).
+- **Files changed:** `editor/` (`chat_auto_scroll.*` new, `assistant_chat_panel.*`, `CMakeLists.txt`: the panel is now the library `editor_assistant_panel`, so tests can use it), `tests/unit/editor/{chat_auto_scroll,assistant_chat_panel}_test.cpp` (new), `history/problems/` (editor.md, README).
+- **Verified:** macOS (Apple Clang, `macos-debug` with the gRPC bridge): build, `ctest` 1036/1036 (8 new), clang-format 19.1.7. By hand with the demo service, before the Enter fix and sending with the button: the list follows the answer, stays when scrolled up, and goes down on the next question.
+- **Not verified:** by hand: Enter in the Editor, opening a chat from History. Windows and Linux (CI).
+- **Next:** 1. Review. 2. Hand test: send two questions with Enter.
+- **Traps:** the panel shows an answer only when it is complete, so an answer taller than the panel is shown from its end.
+- **Records:** PRB-477.1, HND-477.1.
+- **Effort:** agent 0.3 h; total 0.4 h; human 0.1 h (total − agent); tokens 8.40M (input 62, output 0.02M, cache write 0.08M, cache read 8.29M); measured (session_effort.py)

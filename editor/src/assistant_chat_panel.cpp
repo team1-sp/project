@@ -1,8 +1,10 @@
 #include "assistant_chat_panel.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cfloat>
 #include <cstddef>
+#include <span>
 #include <string>
 
 #include <imgui.h>
@@ -19,6 +21,8 @@ namespace {
 
 constexpr float messageBoxHeight = 90.0F;
 constexpr double spinnerFramesPerSecond = 8.0;
+// How close to its end, in pixels, the message list counts as scrolled to the end.
+constexpr float scrollEndTolerance = 1.0F;
 
 struct ComposerCallbackData {
     std::string* buffer = nullptr;
@@ -145,12 +149,20 @@ void AssistantChatPanel::drawToolbar(bool serviceConnected) {
 void AssistantChatPanel::drawMessages() {
     const float reserved = messageBoxHeight + ImGui::GetFrameHeightWithSpacing() * 3.0F;
     if (ImGui::BeginChild("##AssistantMessages", ImVec2(0.0F, -reserved))) {
-        for (const aa::ChatMessage& message : chat_.settledMessages()) {
+        // Before drawing: the range is still the one of the previous frame's content.
+        const bool atEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - scrollEndTolerance;
+        const std::span<const aa::ChatMessage> messages = chat_.settledMessages();
+        for (const aa::ChatMessage& message : messages) {
             drawMessage(message);
         }
         drawAnswerProgress();
         if (!chat_.lastError().empty()) {
             ImGui::TextColored(ImVec4(1.0F, 0.45F, 0.4F, 1.0F), "%s", chat_.lastError().c_str());
+        }
+        const auto questions =
+            std::ranges::count(messages, aa::MessageRole::Question, &aa::ChatMessage::role);
+        if (autoScroll_.update(chat_.currentChatId(), static_cast<std::size_t>(questions), atEnd)) {
+            ImGui::SetScrollHereY(1.0F);
         }
     }
     ImGui::EndChild();
@@ -213,11 +225,17 @@ void AssistantChatPanel::drawChips() {
 }
 
 void AssistantChatPanel::drawComposer(bool focusMessageBox, std::string_view sendDisabledReason) {
-    // Mirror model-side changes (an entry point's draft, a cleared draft after Send) when the box
-    // is not being edited, or after a send cleared it.
+    // Mirror model-side changes: an entry point's draft, or the draft a send cleared. Every edit
+    // below goes to the model in the same frame, so a difference never comes from typing. While the
+    // box is edited, ImGui uses its own copy of the text until it is told to read the buffer again;
+    // taking the focus away instead makes it write the old text back.
     const ImGuiID boxId = ImGui::GetID("##AssistantMessage");
-    if (chat_.draft() != buffer_ && ImGui::GetActiveID() != boxId) {
+    if (chat_.draft() != buffer_) {
         buffer_ = chat_.draft();
+        if (ImGuiInputTextState* state = ImGui::GetInputTextState(boxId);
+            state != nullptr && ImGui::GetActiveID() == boxId) {
+            state->ReloadUserBufAndMoveToEnd();
+        }
     }
     if (focusMessageBox || refocusMessageBox_) {
         ImGui::SetKeyboardFocusHere();
@@ -241,17 +259,11 @@ void AssistantChatPanel::drawComposer(bool focusMessageBox, std::string_view sen
         ImGui::SetTooltip("%s", reason.c_str());
     }
 
-    bool sent = false;
+    // Both keep the draft when the send is rejected; the next frame shows the draft they leave.
     if (enterPressed) {
-        // pressEnter() sends unless the message is empty; a rejected send keeps the draft.
-        sent = chat_.pressEnter(false) == EnterKeyAction::Send && chat_.isAnswering();
-    } else if (sendClicked) {
-        sent = chat_.send();
-    }
-    if (sent) {
-        // Drop ImGui's copy of the sent text and keep typing in the box.
-        ImGui::ClearActiveID();
-        buffer_.clear();
+        static_cast<void>(chat_.pressEnter(false));
+    } else if (sendClicked && chat_.send()) {
+        // The button took the focus; keep typing in the box.
         refocusMessageBox_ = true;
     }
 }

@@ -41,3 +41,20 @@
 - **Occurrences:**
 
 ---
+
+### PRB-477.1 — Text comes back in a Dear ImGui text box after the code empties it
+- **Date:** 2026-12-14
+- **Reported by:** Arda Sarıtaş, recorded by claude-code/opus-5.5
+- **Area:** Input
+- **Status:** Solved
+- **Symptom:** in the AI Assistant panel, Enter sends the question but the text stays in the message box, and the next message is typed after it ("FirstSecond"). Sending with the Send button empties the box.
+- **Context:** Dear ImGui 1.93.0, `InputTextMultiline` over a `std::string`, `main` at 480e63d.
+- **Root cause:** after a send the panel called `ImGui::ClearActiveID()` and emptied its buffer. When an edited text box loses the focus, Dear ImGui keeps a copy of its text (`InputTextDeactivateHook()`) and writes it into the buffer in the next frame, so the sent text returned. With the Send button the box had already lost the focus, and the copy was already used, before the send.
+- **Solution:** keep the focus, and tell Dear ImGui to read the changed buffer: `ImGui::GetInputTextState(id)->ReloadUserBufAndMoveToEnd()`. `AssistantChatPanel::drawComposer()` does it whenever the model's draft differs from the box.
+- **How verified:** `AssistantChatPanelTest` (4 tests; 3 failed before the fix).
+- **Prevention:** those tests type and press Enter in the real panel through a Dear ImGui context without a window.
+- **Keywords:** Dear ImGui, InputText, InputTextMultiline, ClearActiveID, InputTextDeactivateHook, InputTextDeactivatedState, ReloadUserBufAndMoveToEnd, text not cleared, Enter, AI Assistant, message box
+- **Related:** #477, srs.fr.33.5, srs.fr.33.6
+- **Occurrences:**
+
+---
