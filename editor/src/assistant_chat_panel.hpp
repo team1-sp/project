@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "editor/assistant_chat.hpp"
+#include "editor/chat_auto_scroll.hpp"
 
 namespace editor {
 
@@ -37,6 +38,7 @@ private:
     std::string buffer_;
     // Set after a send so the box keeps keyboard focus in the next frame.
     bool refocusMessageBox_ = false;
+    ChatAutoScroll autoScroll_;
 };
 
 } // namespace editor
