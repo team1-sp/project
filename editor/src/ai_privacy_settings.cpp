@@ -14,9 +14,10 @@ namespace {
 
 constexpr std::string_view settingsHeader = "AEGIS_AI_PRIVACY 1";
 constexpr std::uintmax_t maximumSettingsBytes = 64U * 1024U;
-// Shown by Test Connection and the model list when this Editor was built without the gRPC
-// AgentBridge (AEGIS_WITH_GRPC_BRIDGE off), so the cause is not mistaken for a stopped service.
-constexpr std::string_view noBridgeMessage =
+// The failure an Editor built without the gRPC AgentBridge (AEGIS_WITH_GRPC_BRIDGE off) reports,
+// and what Test Connection shows for it, so it is not mistaken for a stopped service (#481).
+constexpr std::string_view noBridgeFailure = "AI service bridge is unavailable";
+constexpr std::string_view noBridgeText =
     "This Editor build has no AI connection: build it with an -ai preset (windows-release-ai)";
 
 [[nodiscard]] bool parsePort(std::string_view text) {
@@ -310,46 +311,48 @@ AgentBridgeRequestRunner::~AgentBridgeRequestRunner() = default;
 
 void AgentBridgeRequestRunner::requestHealth(std::uint64_t requestId, std::string address,
                                              std::chrono::milliseconds timeout) {
-    pending_.push_back(std::async(std::launch::async, [factory = bridgeFactory_, clock = clock_,
-                                                       requestId, address = std::move(address),
-                                                       timeout]() mutable {
-        const auto started = clock();
-        std::unique_ptr<engine::bridge::AgentBridge> bridge = factory(address);
-        engine::bridge::HealthCheckResult result;
-        if (bridge) {
-            result = bridge->checkHealth(timeout);
-        } else {
-            result.failure = {
-                engine::bridge::ServiceFailureKind::Unavailable, {}, std::string(noBridgeMessage)};
-        }
-        const auto elapsed =
-            std::chrono::duration_cast<std::chrono::milliseconds>(clock() - started);
-        return AiServiceResponse{requestId,          AiServiceRequestKind::Health,
-                                 std::move(address), elapsed,
-                                 std::move(result),  {}};
-    }));
+    pending_.push_back(
+        std::async(std::launch::async, [factory = bridgeFactory_, clock = clock_, requestId,
+                                        address = std::move(address), timeout]() mutable {
+            const auto started = clock();
+            std::unique_ptr<engine::bridge::AgentBridge> bridge = factory(address);
+            engine::bridge::HealthCheckResult result;
+            if (bridge) {
+                result = bridge->checkHealth(timeout);
+            } else {
+                result.failure = {engine::bridge::ServiceFailureKind::Unavailable,
+                                  {},
+                                  "AI service bridge is unavailable"};
+            }
+            const auto elapsed =
+                std::chrono::duration_cast<std::chrono::milliseconds>(clock() - started);
+            return AiServiceResponse{requestId,          AiServiceRequestKind::Health,
+                                     std::move(address), elapsed,
+                                     std::move(result),  {}};
+        }));
 }
 
 void AgentBridgeRequestRunner::requestModels(std::uint64_t requestId, std::string address,
                                              std::chrono::milliseconds timeout) {
-    pending_.push_back(std::async(std::launch::async, [factory = bridgeFactory_, clock = clock_,
-                                                       requestId, address = std::move(address),
-                                                       timeout]() mutable {
-        const auto started = clock();
-        std::unique_ptr<engine::bridge::AgentBridge> bridge = factory(address);
-        engine::bridge::ModelListResult result;
-        if (bridge) {
-            result = bridge->listModels(timeout);
-        } else {
-            result.failure = {
-                engine::bridge::ServiceFailureKind::Unavailable, {}, std::string(noBridgeMessage)};
-        }
-        const auto elapsed =
-            std::chrono::duration_cast<std::chrono::milliseconds>(clock() - started);
-        return AiServiceResponse{
-            requestId,        AiServiceRequestKind::Models, std::move(address), elapsed, {},
-            std::move(result)};
-    }));
+    pending_.push_back(
+        std::async(std::launch::async, [factory = bridgeFactory_, clock = clock_, requestId,
+                                        address = std::move(address), timeout]() mutable {
+            const auto started = clock();
+            std::unique_ptr<engine::bridge::AgentBridge> bridge = factory(address);
+            engine::bridge::ModelListResult result;
+            if (bridge) {
+                result = bridge->listModels(timeout);
+            } else {
+                result.failure = {engine::bridge::ServiceFailureKind::Unavailable,
+                                  {},
+                                  "AI service bridge is unavailable"};
+            }
+            const auto elapsed =
+                std::chrono::duration_cast<std::chrono::milliseconds>(clock() - started);
+            return AiServiceResponse{
+                requestId,        AiServiceRequestKind::Models, std::move(address), elapsed, {},
+                std::move(result)};
+        }));
 }
 
 std::vector<AiServiceResponse> AgentBridgeRequestRunner::takeCompleted() {
@@ -479,7 +482,7 @@ AiPrivacySettingsController::failureText(const engine::bridge::ServiceFailure& f
     case ServiceFailureKind::None:
         return {};
     case ServiceFailureKind::Unavailable:
-        return failure.message == noBridgeMessage ? std::string(noBridgeMessage)
+        return failure.message == noBridgeFailure ? std::string(noBridgeText)
                                                   : std::string("Service not reachable");
     case ServiceFailureKind::DeadlineExceeded:
         return "Deadline exceeded";
