@@ -14,6 +14,11 @@ namespace {
 
 constexpr std::string_view settingsHeader = "AEGIS_AI_PRIVACY 1";
 constexpr std::uintmax_t maximumSettingsBytes = 64U * 1024U;
+// The failure an Editor built without the gRPC AgentBridge (AEGIS_WITH_GRPC_BRIDGE off) reports,
+// and what Test Connection shows for it, so it is not mistaken for a stopped service (#481).
+constexpr std::string_view noBridgeFailure = "AI service bridge is unavailable";
+constexpr std::string_view noBridgeText =
+    "This Editor build has no AI connection: build it with an -ai preset (windows-release-ai)";
 
 [[nodiscard]] bool parsePort(std::string_view text) {
     if (text.empty()) {
@@ -477,7 +482,8 @@ AiPrivacySettingsController::failureText(const engine::bridge::ServiceFailure& f
     case ServiceFailureKind::None:
         return {};
     case ServiceFailureKind::Unavailable:
-        return "Service not reachable";
+        return failure.message == noBridgeFailure ? std::string(noBridgeText)
+                                                  : std::string("Service not reachable");
     case ServiceFailureKind::DeadlineExceeded:
         return "Deadline exceeded";
     case ServiceFailureKind::RemoteStatus:

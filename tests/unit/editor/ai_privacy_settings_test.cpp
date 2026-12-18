@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -238,6 +239,25 @@ TEST_F(AiPrivacySettingsTest, TestConnectionMapsTimeoutServingLatencyAndSpecific
         3ms);
     controller_->poll();
     EXPECT_EQ(controller_->connectionText(), "UNAUTHENTICATED: bad key");
+}
+
+// An Editor built without the gRPC AgentBridge has no bridge to make; Test Connection says so
+// instead of reporting a running service as not reachable (#481).
+TEST_F(AiPrivacySettingsTest, BuildWithoutTheBridgeSaysSoOnTestConnection) {
+    editor::AgentBridgeRequestRunner noBridge(
+        [](const std::string&) { return std::unique_ptr<engine::bridge::AgentBridge>(); });
+    editor::AiPrivacySettingsController controller(*store_, noBridge);
+    controller.testConnection();
+    for (int attempt = 0;
+         attempt < 500 && controller.connectionState() != editor::ConnectionState::Failed;
+         ++attempt) {
+        std::this_thread::sleep_for(1ms);
+        controller.poll();
+    }
+    EXPECT_EQ(controller.connectionState(), editor::ConnectionState::Failed);
+    EXPECT_EQ(controller.connectionText(),
+              "This Editor build has no AI connection: build it with an -ai preset "
+              "(windows-release-ai)");
 }
 
 TEST_F(AiPrivacySettingsTest, PrivacySettingsDefaultOffAndConfirmIndependently) {

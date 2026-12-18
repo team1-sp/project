@@ -84,6 +84,12 @@ cmake --build --preset windows-debug-ai --target editor
 .\build\windows-debug-ai\editor\Debug\editor.exe --project D:\Projects\CTIS\senior-project\<ProjectName>
 ```
 
+For a Release Editor (for example on the presentation computer) use `windows-release-ai` the same
+way; the Editor is then `.\build\windows-release-ai\editor\Release\editor.exe`. The plain
+`windows-debug` and `windows-release` presets build the Editor **without** the AI service
+connection: Test Connection then says "This Editor build has no AI connection" even when the
+service is running (#481).
+
 Start the service first. In the Editor, open **Edit > Project Settings...** (AI and Privacy), set
 the Service address to `127.0.0.1:50051`, click **Test Connection** (green "Connected"), and pick
 the model **Demo (scripted answers)**. The status bar then shows "AI service: connected", and
