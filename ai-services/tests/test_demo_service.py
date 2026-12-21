@@ -50,7 +50,7 @@ def test_answer_streams_the_matching_scripted_answer(bridge) -> None:
     )
     pieces = [chunk.text for chunk in stub.Answer(request, timeout=30)]
     assert len(pieces) > 1
-    assert "".join(pieces) == ScriptedAnswers.load(DEFAULT_ANSWERS).answers[0][1]
+    assert "".join(pieces) == ScriptedAnswers.load(DEFAULT_ANSWERS).answer("script move")
 
 
 def test_answer_gives_the_fallback_for_an_unknown_question(bridge) -> None:
@@ -88,3 +88,57 @@ def test_chunks_join_back_to_the_text() -> None:
 def test_missing_proto_file_is_reported(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         load_agent_bridge(tmp_path / "missing.proto")
+
+
+PLAYER_STATIC = (
+    'entity id=7 name="Player" scene="0x1" runtime=false\n'
+    "  component Position x=0 y=1 rotation=0 scaleX=1 scaleY=1\n"
+    "  component RigidBody bodyType=Static mass=1 gravityScale=1 linearDamping=0\n"
+    "  component BoxCollider width=1 height=1\n"
+)
+
+
+def test_answer_streams_an_answer_about_the_selected_entity(bridge) -> None:
+    messages, stub = bridge
+    request = messages.AssistantRequest(
+        request_id="r3",
+        question="Why doesn't my player move?",
+        semantic_graph_structure=PLAYER_STATIC,
+    )
+    text = "".join(chunk.text for chunk in stub.Answer(request, timeout=30))
+    assert text.startswith('"Player" has a RigidBody whose Body Type is Static.')
+
+
+def test_selection_answers_follow_the_selected_components() -> None:
+    answers = ScriptedAnswers.load(DEFAULT_ANSWERS)
+    question = "Why doesn't my player move?"
+    dynamic = PLAYER_STATIC.replace("Static", "Dynamic")
+    no_body = "\n".join(line for line in PLAYER_STATIC.splitlines() if "RigidBody" not in line)
+    assert "Static" in answers.answer(question, PLAYER_STATIC)
+    assert "has no RigidBody" in answers.answer(question, no_body)
+    # A Dynamic body with a collider has nothing wrong, so the general answer is given.
+    assert answers.answer(question, dynamic) == answers.answer(question)
+    weightless = PLAYER_STATIC.replace("gravityScale=1 ", "gravityScale=0 ")
+    assert "Gravity Scale 0" in answers.answer("Why doesn't it fall?", weightless)
+    no_collider = "\n".join(line for line in dynamic.splitlines() if "BoxCollider" not in line)
+    assert "no collider" in answers.answer("Why does it fall through the floor?", no_collider)
+
+
+def test_without_a_selection_no_selection_answer_matches() -> None:
+    answers = ScriptedAnswers.load(DEFAULT_ANSWERS)
+    assert "Static" not in answers.answer("Why doesn't my player move?", "")
+
+
+def test_context_and_without_and_name_placeholder(tmp_path: Path) -> None:
+    file = tmp_path / "answers.json"
+    file.write_text(
+        '{"fallback": "none", "answers": ['
+        '{"keywords": ["q"], "context": ["Red"], "without": ["Blue"], "answer": "{name} red"},'
+        '{"keywords": ["q"], "answer": "plain"}]}',
+        encoding="utf-8",
+    )
+    answers = ScriptedAnswers.load(file)
+    assert answers.answer("Q", 'entity id=1 name="Box" scene="" runtime=false\nred') == '"Box" red'
+    assert answers.answer("q", "red") == "the selected entity red"
+    assert answers.answer("q", "red blue") == "plain"
+    assert answers.answer("q") == "plain"

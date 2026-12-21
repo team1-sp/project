@@ -151,8 +151,8 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-98.1 | US-22.1: tags and layers in aegis.project (Player after Obstacle); Inspector header, plain component foldouts | Accepted | 2026-12-09 |
 | DEC-211.1 | Earlier `?` handoff Effort lines (HND-201.1, 201.2) filled in from their project threads | Accepted | 2026-12-10 |
 | DEC-212.1 | New story US-3.21 Physics in Play mode and built games (3 SP, Increment 1), not merged into US-3.4 | Accepted | 2026-12-09 |
-| DEC-214.1 | 240 later stories get issues: 140 in Increment 2 (engine, run, AI epics), 100 in Final Product (Editor epics) | Accepted | 2026-12-10 |
-| DEC-214.2 | Story dependencies in requirements/dependencies.md; the story sync adds missing blocked-by links, removes none | Accepted | 2026-12-10 |
+| DEC-214.1 | 240 later stories get issues: 140 Increment 2, 100 Final Product | Accepted | 2026-12-10 |
+| DEC-214.2 | Story dependencies in dependencies.md; sync adds blocked-by links, removes none | Accepted | 2026-12-10 |
 | DEC-214.3 | Story sync pauses ~1.2 s after each write and retries 403/429 rate limits (Retry-After, reset, backoff) | Accepted | 2026-12-10 |
 | DEC-214.4 | US-15.6, 15.7 move to Increment 2; US-18.5, 33.10 to Final Product (no story waits for a later milestone) | Accepted | 2026-12-10 |
 | DEC-200.1 | Project scripts: one module library beside the engine; reload = save scene, World::reset, migrate, load | Accepted | 2026-12-09 |
@@ -180,6 +180,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-465.2 | US-3.21: default Physics settings until US-27.2 | Accepted | 2026-12-13 |
 | DEC-101.1 | US-22.5: menu and picker share one catalog; Custom category | Accepted | 2026-12-13 |
 | DEC-120.1 | US-33.4: consent on one assembled context | Accepted | 2026-12-14 |
+| DEC-484.1 | Assistant reads the selection until EP-10 | Accepted | 2026-12-21 |
 
 ## Archived
 

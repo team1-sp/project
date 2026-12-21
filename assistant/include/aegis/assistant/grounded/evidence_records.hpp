@@ -47,6 +47,11 @@ struct EntityFacts {
     std::string name;
     std::string sourceScene;
     bool createdAtRuntime = false;
+    // The entity's components and their field values, one line each, such as
+    // `RigidBody bodyType=Static mass=1`. Empty unless the graph source reads the live World: until
+    // the Semantic Graph (US-10.1, 10.3) exists, the Editor's selection reader fills it so that a
+    // Selection chip carries what is selected (DEC-484.1).
+    std::vector<std::string> components{};
 
     bool operator==(const EntityFacts&) const = default;
 };

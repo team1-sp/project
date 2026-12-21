@@ -201,7 +201,7 @@ private:
         return failure("invalid entity citation id or runtime flag");
     }
     EntityCitation citation{
-        EntityFacts{engine::EntityId{*entityId}, *name, *scene, *runtime == "true"}, {}};
+        EntityFacts{engine::EntityId{*entityId}, *name, *scene, *runtime == "true", {}}, {}};
     if (run) {
         const auto runNumber = parseUnsigned<std::uint32_t>(*run);
         if (!runNumber) {

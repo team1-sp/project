@@ -40,6 +40,7 @@ add_library(editor_core STATIC
     src/scene_workspace.cpp
     src/script_host.cpp
     src/scripts_build.cpp
+    src/selection_graph.cpp
     src/status_bar.cpp
     src/transform_gizmo.cpp
     src/undo_history.cpp

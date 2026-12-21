@@ -67,6 +67,9 @@ void writeGraph(std::ostream& out, const EvidenceSet& evidence) {
     for (const EntityFacts& facts : evidence.entities) {
         writeEntity(out, facts);
         out << '\n';
+        for (const std::string& component : facts.components) {
+            out << "  component " << component << '\n';
+        }
     }
     for (const GraphSlice& graph : evidence.graphs) {
         out << "GRAPH nodes=" << graph.nodes.size() << " omitted=" << graph.omittedNodes << '\n';

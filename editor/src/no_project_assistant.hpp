@@ -9,6 +9,7 @@
 #include "aegis/assistant/chat_store.hpp"
 #include "aegis/assistant/grounded/context_assembly.hpp"
 #include "aegis/assistant/grounded/evidence_sources.hpp"
+#include "editor/selection_graph.hpp"
 
 // What the AI Assistant reads while the Editor has no project open, like NoProjectSimulation: an
 // empty Semantic Graph, no run, no assets or scripts and no user-local chat area. The Project Hub
@@ -65,7 +66,9 @@ public:
 };
 
 struct AssistantSources {
-    EmptyGraph graph;
+    // Reads the selected entity from the open scene's World once main() attaches it (DEC-484.1);
+    // EmptyGraph stays for code that wants no entity at all.
+    SelectionGraph graph;
     NoRuns telemetry;
     NoAssets assets;
     NoScripts scripts;

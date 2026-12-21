@@ -2,15 +2,74 @@
   "fallback": "This is the Aegis demo AI service. It gives scripted answers to the presentation's demo questions only, so it has no answer for this question.",
   "answers": [
     {
-      "keywords": ["script", "move"],
+      "keywords": [
+        "move"
+      ],
+      "context": [
+        "bodyType=Static"
+      ],
+      "answer": "{name} has a RigidBody whose Body Type is Static. The physics step never moves a Static body: it only blocks other bodies, which suits floors and walls. Set Body Type to Dynamic in the Inspector so that gravity, velocity and collisions move it, or to Kinematic if only a script should move it."
+    },
+    {
+      "keywords": [
+        "move"
+      ],
+      "context": [
+        "entity id="
+      ],
+      "without": [
+        "component RigidBody"
+      ],
+      "answer": "{name} has no RigidBody, so the physics step does not move it. Add a RigidBody with Body Type Dynamic, and a Box Collider so that it can stand on the floor and hit obstacles."
+    },
+    {
+      "keywords": [
+        "fall"
+      ],
+      "context": [
+        "gravityScale=0 "
+      ],
+      "answer": "{name} has Gravity Scale 0 on its RigidBody, so gravity does not pull it down. Set Gravity Scale to 1 for normal gravity."
+    },
+    {
+      "keywords": [
+        "gravity"
+      ],
+      "context": [
+        "gravityScale=0 "
+      ],
+      "answer": "{name} has Gravity Scale 0 on its RigidBody, so gravity does not pull it down. Set Gravity Scale to 1 for normal gravity."
+    },
+    {
+      "keywords": [
+        "fall"
+      ],
+      "context": [
+        "bodyType=Dynamic"
+      ],
+      "without": [
+        "component BoxCollider"
+      ],
+      "answer": "{name} has a Dynamic RigidBody but no collider, so nothing can stop it and it falls through the floor. Add a Box Collider to it. The floor needs a Box Collider too."
+    },
+    {
+      "keywords": [
+        "script",
+        "move"
+      ],
       "answer": "Add a project script to the player and set its Velocity in the script's update, instead of writing Position. The physics step then moves the player and stops it at colliders, while writing Position would teleport it through them."
     },
     {
-      "keywords": ["static", "dynamic"],
+      "keywords": [
+        "static",
+        "dynamic"
+      ],
       "answer": "A Dynamic body is moved by the physics step: gravity, forces and collisions act on it. A Static body never moves and only blocks others, which suits floors and obstacles. An entity with a Box Collider and no RigidBody also acts as static."
     },
     {
-      "keywords": ["rigidbody"],
+      "keywords": [
+        "rigidbody"
+      ],
       "answer": "A RigidBody makes an entity take part in the physics simulation. Give it a collider too, such as a Box Collider, so that it can touch other bodies."
     }
   ]

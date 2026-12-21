@@ -111,10 +111,34 @@ public:
         if (evidence_.run) {
             diagnoseRun(*evidence_.run);
         }
+        describeSelection();
         return std::move(result_);
     }
 
 private:
+    // DEC-484.1: an entity read from the live World (a Selection chip before the Semantic Graph)
+    // is stated with its component types, and its RigidBody's body type, so the answer opens with
+    // what is selected instead of "no information".
+    void describeSelection() {
+        for (const EntityFacts& facts : evidence_.entities) {
+            if (facts.components.empty()) {
+                continue;
+            }
+            std::string statement = "entity " + idText(facts.id) + " \"" + facts.name + "\" has ";
+            for (std::size_t index = 0; index < facts.components.size(); ++index) {
+                const std::string& line = facts.components[index];
+                statement += (index == 0 ? "" : ", ") + line.substr(0, line.find(' '));
+                if (const std::size_t at = line.find(" bodyType="); at != std::string::npos) {
+                    const std::size_t start = at + 10;
+                    statement += " (" + line.substr(start, line.find(' ', start) - start) + ")";
+                }
+            }
+            Finding finding{statement, {}};
+            cite(finding.citations, EntityCitation{facts, std::nullopt});
+            result_.findings.push_back(std::move(finding));
+        }
+    }
+
     void cite(std::vector<GroundedCitation>& citations, GroundedCitation citation) const {
         if (checkCitation(evidence_, citation).supported &&
             std::find(citations.begin(), citations.end(), citation) == citations.end()) {

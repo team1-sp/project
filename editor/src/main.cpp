@@ -340,7 +340,7 @@ int main(int argc, char** argv) {
     aegis::assistant::ChatStore chatStore(
         project ? static_cast<const aegis::assistant::UserProjectPaths&>(project->paths)
                 : noChatArea);
-    const editor::no_project::AssistantSources assistantSources;
+    editor::no_project::AssistantSources assistantSources;
     editor::AiPrivacySettingsController* const aiSettings =
         project ? &project->aiSettings : nullptr;
     editor::ServiceQuestionSender serviceSender(chatStore, aiSettings, assistantSources.view(),
@@ -424,6 +424,8 @@ int main(int argc, char** argv) {
     // The Editor's ECS World holds the loaded scene (US-15.1). Its systems run only in Play mode
     // (US-17.2): the input systems, the project scripts' gameplay systems and physics.
     engine::World world(startTypes.types());
+    // The assistant reads the selected entity from this World (DEC-484.1).
+    assistantSources.graph.attach(world);
     world.setLogSink(&console);
     physics.observe(world);
     editor::addGameSystems(world, startTypes, &physics);

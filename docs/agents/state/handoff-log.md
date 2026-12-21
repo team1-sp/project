@@ -204,3 +204,18 @@
 - **Traps:** the service address in AI and Privacy must match the service's `--port` (default 50051).
 - **Records:** HND-481.1.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (no transcript in the cloud copy); estimated from thread timestamps 17:06–17:10 UTC
+
+### HND-484.1 — #484: the AI Assistant reads the selected entity's components
+- **Date:** 2026-12-21
+- **Agent:** claude-code/opus-5.5, for Işık Dönger
+- **Work:** #484, branch `fix/484-assistant-reads-selection`, in a cloud copy
+- **Goal:** in the Increment 1 demo, a Selection chip lets the assistant answer from the selected entity's real component values, for example a player with a Static body.
+- **Result:** Done, awaiting review. `editor::SelectionGraph` (DEC-484.1) reads the selected entities from the open World; the context document carries one `  component ...` line per component and the answer opens with what the entity has. The demo service matches answers on context text (`context`, `without`, `{name}`); five selection answers added (Static body, no RigidBody, Gravity Scale 0 twice, Dynamic without collider).
+- **Files changed:** `assistant/` (`evidence_records.hpp`, `answer_format.cpp`, `citations.cpp`, `diagnosis.cpp`), `editor/` (`selection_graph.*` new, `no_project_assistant.hpp`, `main.cpp`, `CMakeLists.txt`), `tests/unit/editor/selection_graph_test.cpp` (new), `ai-services/` (`demo_service.py`, `demo_answers.json`, tests, README), decision log + index.
+- **Verified:** Linux (GCC, `headless`): build, `engine_tests` 1017/1017, `SelectionGraph*` 4/4; `ai-services` pytest 13/13, ruff; clang-format 19.1.7.
+- **Not verified:** `editor/src/main.cpp` (not built in `headless`); Windows `windows-release-ai` build and the chip by hand.
+- **Next:** 1. Review. 2. Hand test: select Player with Body Type Static, attach Selection, ask "Why doesn't my player move?". 3. EP-10 replaces `SelectionGraph` in `main.cpp`.
+- **Traps:** answers match on the Editor's line text (`bodyType=Static`, `gravityScale=0 ` with the space); changing `componentLine()` formatting breaks them.
+- **Records:** DEC-484.1, HND-484.1.
+- **Effort:** agent 0.5 h; total 0.5 h; human 0.0 h (total − agent, the user's card answer only); tokens not available (no transcript in the cloud copy); estimated from thread timestamps 13:24–13:55 UTC
+
