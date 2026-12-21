@@ -180,7 +180,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-465.2 | US-3.21: default Physics settings until US-27.2 | Accepted | 2026-12-13 |
 | DEC-101.1 | US-22.5: menu and picker share one catalog; Custom category | Accepted | 2026-12-13 |
 | DEC-120.1 | US-33.4: consent on one assembled context | Accepted | 2026-12-14 |
-| DEC-484.1 | Assistant reads the selection until EP-10 | Accepted | 2026-12-21 |
+| DEC-484.1 | Assistant reads the selection (part of srs.fr.33.34) | Accepted | 2026-12-21 |
 
 ## Archived
 
