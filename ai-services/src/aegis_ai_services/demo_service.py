@@ -3,7 +3,7 @@
 It speaks the Editor's AgentBridge contract on localhost: the gRPC health check, ListModels and
 Answer. Answers come from a JSON file of keyword-matched questions; it calls no language model.
 An answer can also require text in the request's context document (`context`) or its absence
-(`without`), so that it answers about what is selected in the Editor, and it can name the first
+(`without`), or one line of it to hold all of `line`, so that it answers about what is selected in the Editor, and it can name the first
 selected entity with `{name}`.
 
     python -m aegis_ai_services.demo_service --port 50051
@@ -35,12 +35,17 @@ class ScriptedAnswer:
     answer: str
     context: tuple[str, ...] = ()
     without: tuple[str, ...] = ()
+    line: tuple[str, ...] = ()
 
     def matches(self, question: str, context: str) -> bool:
         return (
             all(word in question for word in self.keywords)
             and all(text in context for text in self.context)
             and not any(text in context for text in self.without)
+            and (
+                not self.line
+                or any(all(text in row for text in self.line) for row in context.splitlines())
+            )
         )
 
 
@@ -68,6 +73,7 @@ class ScriptedAnswers:
                 entry["answer"],
                 _lowered(entry, "context"),
                 _lowered(entry, "without"),
+                _lowered(entry, "line"),
             )
             for entry in data["answers"]
         )

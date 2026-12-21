@@ -122,6 +122,30 @@ def test_selection_answers_follow_the_selected_components() -> None:
     assert "Gravity Scale 0" in answers.answer("Why doesn't it fall?", weightless)
     no_collider = "\n".join(line for line in dynamic.splitlines() if "BoxCollider" not in line)
     assert "no collider" in answers.answer("Why does it fall through the floor?", no_collider)
+    assert "Gravity Scale 1" in answers.answer("Why is my player falling?", dynamic)
+
+
+PLATFORM = (
+    'entity id=9 name="MovingPlatform" scene="0x1" runtime=false\n'
+    "  component Position x=13 y=0 rotation=0 scaleX=1 scaleY=1\n"
+    "  component RigidBody bodyType=Kinematic mass=1 gravityScale=1 linearDamping=0\n"
+    "  component BoxCollider width=4 height=0.5\n"
+    "  component MovingPlatform travelX=6 travelY=0 speed=2.5 waitTime=0.5\n"
+)
+
+
+def test_platform_answers_name_the_missing_script_the_disabled_script_or_static() -> None:
+    answers = ScriptedAnswers.load(DEFAULT_ANSWERS)
+    question = "Why doesn't the moving platform move?"
+    no_script = "\n".join(line for line in PLATFORM.splitlines() if "component Moving" not in line)
+    disabled = PLATFORM.replace("waitTime=0.5", "waitTime=0.5 (disabled)")
+    static = PLATFORM.replace("Kinematic", "Static")
+    assert '"MovingPlatform" has no MovingPlatform component' in answers.answer(question, no_script)
+    assert "component is disabled" in answers.answer(question, disabled)
+    assert "Body Type is Static" in answers.answer(question, static)
+    # Another component's "(disabled)" is not the script's.
+    other = PLATFORM.replace("height=0.5", "height=0.5 (disabled)")
+    assert "disabled" not in answers.answer(question, other)
 
 
 def test_without_a_selection_no_selection_answer_matches() -> None:

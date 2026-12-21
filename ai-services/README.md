@@ -65,7 +65,8 @@ Edit `demo_answers.json` (or pass `--answers`) to change the demo questions. Kee
 keywords specific: they are matched as lower-case text anywhere in the question.
 
 An answer can also depend on what is selected in the Editor (DEC-484.1). `context` lists text that
-must appear in the request's context document, `without` lists text that must not, and `{name}` in
+must appear in the request's context document, `without` lists text that must not, `line` lists
+text that one line must hold together (such as `component MovingPlatform` and `(disabled)`), and `{name}` in
 the answer is replaced by the first selected entity's name. With a Selection chip on a player whose
 RigidBody is Static, "Why doesn't my player move?" gets the Static answer; without a chip, it gets
 the general one. The Editor writes each selected component as one line, such as
