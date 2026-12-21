@@ -2685,3 +2685,16 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** US-33.6 to US-33.8 (#418 and later) can build request preview and Show what was sent on the same context. srs.fr.33.41 and 33.42 are already met for sending.
 - **Docs updated:** `design/ai-privacy-settings.md`, `architecture/ai-assistant-layer.md`, `testing/test-checklists.md`.
 - **Supersedes / Related:** DEC-069, DEC-070, DEC-071.
+
+### DEC-484.1 — The Editor's AI Assistant reads the selected entities from the live World (part of srs.fr.33.34, ahead of US-33.6)
+- **Date:** 2026-12-21
+- **Status:** Accepted (decided in the conversation; carried by the #484 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger   **Recorded by:** claude (advisor demo thread)
+- **Human's words:** "What if we dont make it like semantic graph, we just make it be able to read the selection, and explain our semantic graph would solve it being able to offer this in big projects." Then chose "Yes, build selection reading".
+- **Context:** the Editor passes `no_project::EmptyGraph` as the assistant's `SemanticGraphQuery`, so a Selection chip carries only "not in the Semantic Graph" and the demo cannot show a project-aware answer. The Semantic Graph is US-10.1/10.3 (Increment 2).
+- **Decision:** `editor::SelectionGraph` implements `SemanticGraphQuery::entity()` from the open World: name, source scene, runtime flag and each non-built-in component as one line `Name field=value ...` (enums by name, `(disabled)` for a disabled component). `EntityFacts` gets `components`; the context document writes them as `  component ...` lines, and the diagnosis opens with what the selected entity has instead of the "context does not contain" note. `neighbourhood`, `nodes` and `componentType` stay empty, so Graph chips stay disabled (HND-479.1). The demo service's answers can require (`context`) or exclude (`without`) text in the context and name the entity with `{name}`.
+- **Rationale:** srs.fr.33.34 (US-33.6) already says the Selection context carries every component with its field values, so this builds part of it early and needs no SRS change. Still missing for 33.34: tag, layer, parent and children IDs, semantic descriptions, and selected events or bug findings. The Graph context (srs.fr.33.36, EP-10) adds relations and whole-project reach, which the demo explains as the next step.
+- **Consequences:** EP-10 replaces `SelectionGraph` with the real graph in `main.cpp` (same `SemanticGraphQuery`). Component lines are not budgeted per field; a component with many fields makes a long line.
+- **Docs updated:** `ai-services/README.md`.
+- **Supersedes / Related:** HND-479.1, US-10.1, US-10.3, US-33.6.
+

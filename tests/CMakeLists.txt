@@ -52,6 +52,7 @@ add_executable(engine_tests
     unit/scene/scene_migration_test.cpp
     unit/ecs/write_tracking_test.cpp
     unit/editor/build_controller_test.cpp
+    unit/editor/selection_graph_test.cpp
     unit/editor/build_job_test.cpp
     unit/editor/build_output_test.cpp
     unit/editor/build_settings_test.cpp

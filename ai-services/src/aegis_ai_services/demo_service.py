@@ -2,12 +2,16 @@
 
 It speaks the Editor's AgentBridge contract on localhost: the gRPC health check, ListModels and
 Answer. Answers come from a JSON file of keyword-matched questions; it calls no language model.
+An answer can also require text in the request's context document (`context`) or its absence
+(`without`), or one line of it to hold all of `line`, so that it answers about what is selected in the Editor, and it can name the first
+selected entity with `{name}`.
 
     python -m aegis_ai_services.demo_service --port 50051
 """
 
 import argparse
 import json
+import re
 import time
 from collections.abc import Iterator
 from concurrent import futures
@@ -26,25 +30,66 @@ DEFAULT_ANSWERS = Path(__file__).with_name("demo_answers.json")
 
 
 @dataclass(frozen=True)
+class ScriptedAnswer:
+    keywords: tuple[str, ...]
+    answer: str
+    context: tuple[str, ...] = ()
+    without: tuple[str, ...] = ()
+    line: tuple[str, ...] = ()
+
+    def matches(self, question: str, context: str) -> bool:
+        return (
+            all(word in question for word in self.keywords)
+            and all(text in context for text in self.context)
+            and not any(text in context for text in self.without)
+            and (
+                not self.line
+                or any(all(text in row for text in self.line) for row in context.splitlines())
+            )
+        )
+
+
+def _lowered(entry: dict, key: str) -> tuple[str, ...]:
+    return tuple(text.lower() for text in entry.get(key, ()))
+
+
+def selected_name(context: str) -> str:
+    """The name of the first entity in the context document, or "the selected entity"."""
+    match = re.search(r'^entity id=\S+ name="([^"]*)"', context, re.MULTILINE)
+    return f'"{match.group(1)}"' if match and match.group(1) else "the selected entity"
+
+
+@dataclass(frozen=True)
 class ScriptedAnswers:
     fallback: str
-    answers: tuple[tuple[tuple[str, ...], str], ...]
+    answers: tuple[ScriptedAnswer, ...]
 
     @classmethod
     def load(cls, path: Path) -> "ScriptedAnswers":
         data = json.loads(path.read_text(encoding="utf-8"))
         answers = tuple(
-            (tuple(word.lower() for word in entry["keywords"]), entry["answer"])
+            ScriptedAnswer(
+                _lowered(entry, "keywords"),
+                entry["answer"],
+                _lowered(entry, "context"),
+                _lowered(entry, "without"),
+                _lowered(entry, "line"),
+            )
             for entry in data["answers"]
         )
         return cls(data["fallback"], answers)
 
-    def answer(self, question: str) -> str:
-        """The first answer whose keywords all appear in the question, else the fallback."""
+    def answer(self, question: str, context: str = "") -> str:
+        """The first answer whose keywords and context all match, else the fallback.
+
+        `context` is the request's context document (`semantic_graph_structure`); an answer that
+        needs context text matches only when the Editor attached it, for example the Selection.
+        """
         text = question.lower()
-        for keywords, answer in self.answers:
-            if all(word in text for word in keywords):
-                return answer
+        lowered_context = context.lower()
+        for entry in self.answers:
+            if entry.matches(text, lowered_context):
+                return entry.answer.replace("{name}", selected_name(context))
         return self.fallback
 
 
@@ -70,7 +115,7 @@ def build_server(
             return messages.ListModelsResponse(models=[model])
 
         def Answer(self, request, context):  # noqa: N802 (gRPC method name)
-            for piece in chunks(answers.answer(request.question)):
+            for piece in chunks(answers.answer(request.question, request.semantic_graph_structure)):
                 if not context.is_active():
                     return
                 yield messages.AssistantChunk(text=piece)
