@@ -119,7 +119,7 @@ Keyboard (gamepad: may) translated to actions: move, interact (ip.fr.5.1, 5.3). 
 
 ## 8. Telemetry (engine-side)
 
-Recorded per tick: samples, events, entity lifecycle, timings (ip.fr.8.*, srs.fr.8.*), by a recorder that observes the World and the event bus. Details in [../design/telemetry-and-events.md](../design/telemetry-and-events.md). The engine only *records and exports*; interpreting is the Semantic layer's job.
+Recorded per tick: samples, events, entity lifecycle, timings (ip.fr.8.*, srs.fr.8.*), by the recorder in `engine/telemetry`, which observes the World, the event bus and the tick phases (`TelemetryRecorder`, US-8.1, DEC-287.1). Details in [../design/telemetry-and-events.md](../design/telemetry-and-events.md). The engine only *records and exports*; interpreting is the Semantic layer's job.
 
 ## 9. Worked example: pressing "right"
 

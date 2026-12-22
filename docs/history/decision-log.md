@@ -2713,3 +2713,22 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Rationale:** an optional makes the compiler ask for the "no tick" case. Two separate types would touch every simulation signature for little gain.
 - **Docs updated:** `architecture/engine-layer.md`.
 - **Supersedes / Related:** DEC-047, DEC-057.
+
+### DEC-287.1 — US-8.1: the telemetry recorder is an engine module that observes a run and records it in memory
+- **Date:** 2026-12-22
+- **Status:** Accepted (1 and 2 decided in the conversation; carried by the US-8.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (1, 2 and the status part of 4); claude (US-8.1 session) for the rest, for review by Işık Dönger (owner of US-8.1, #287)   **Recorded by:** claude (US-8.1 session)
+- **Human's words:** "question 1-2 both A", "2.option" (option 2: leave "dropped" to US-8.9; US-8.1, 8.4 and 8.8 get built).
+- **Context:** `telemetry-and-events.md` put the recorder in `semantic/`, while the ECS design and the repository structure named `engine/telemetry`. Files, format and the connection to runs are other stories (US-8.2, 8.3), and the event limit that drops events is US-2.21.
+- **Decision:**
+  1. US-8.1 builds the recorder with default settings and tests; records stay in memory. No files, no Play mode or headless connection, no settings tab.
+  2. The recorder is `engine/telemetry` (target `engine::telemetry`, links `engine::ecs` only).
+  3. It learns about a run through observers: `IEventObserver` on the event bus and `ITickObserver` on `EcsSimulation`, which Play mode and headless runs both use. Without a recorder nothing is measured.
+  4. An event record is made at publication and gets the tick of dispatch, just before delivery, also when no system handles it. "Dropped" is US-8.9.
+  5. The state is read after every tick into one reused buffer, and kept only for sampled ticks. Only this gives a true last sample (srs.fr.8.6) when the run ends with an error or after edits during a pause. Measured (GCC -O2, 1 000 entities with Position and Velocity): 0.05 ms per tick with N = 1, 0.03 ms with N = 10.
+  6. Samples include disabled entities, because srs.fr.8.3 names every entity that has the component.
+  7. A recording copies names and event types, so it can be read after its World is gone. Payloads are kept as raw bytes and turned into fields when read.
+  8. `worldTransformOf()` moves from rendering to the ECS (`engine/ecs/world_transform.hpp`); rendering code still finds it under its old name.
+- **Rationale:** the engine records and the semantic layer interprets (R-1); observers keep the ECS free of telemetry.
+- **Docs updated:** `design/telemetry-and-events.md`, `design/ecs-event-bus-design.md`, `architecture/engine-layer.md`, `guidelines/repository-structure.md`, `agents/state/current-status.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** corrects the module named in DEC-042's telemetry document; DEC-043, DEC-50.1.

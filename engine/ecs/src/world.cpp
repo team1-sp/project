@@ -46,7 +46,7 @@ void World::reset(const TypeRegistry& types) {
     pools_.clear();
     types_ = &types;
     entities_ = EntityTable{};
-    events_ = EventBus(types);
+    events_.reset(types);
     subtree_.clear();
     pending_.clear();
     pendingEnables_.clear();

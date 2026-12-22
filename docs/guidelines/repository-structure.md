@@ -31,7 +31,7 @@ project/
 │   ├── game/                 what the Editor and a built game share: standard component types, Rendering settings JSON, Data/game.json (US-28.1, DEC-109.1)
 │   ├── scripting/            project scripts: the script API, the scripts library loader and the developer scripts SDK (US-2.7, DEC-200.1, DEC-200.3)
 │   ├── input/                action layer, scripted replay, agent action source
-│   ├── telemetry/            recording + export (what the semantic layer reads)
+│   ├── telemetry/            the telemetry recorder and the recording in memory (US-8.1, DEC-287.1); export later (what the semantic layer reads)
 │   ├── headless/             headless runner, limits, exit codes
 │   └── bridge/               transport-neutral AgentBridge; optional production gRPC client
 ├── assistant/                LAYER 3 window-free C++ client core: read-only orchestration + chat storage
@@ -90,4 +90,5 @@ Dependency checks: only `physics-box2d` includes Box2D and only `rendering-rayli
 | 2026-11-30 | `engine/scene/` also holds the Editor ID allocator and entity copies (US-2.12, DEC-51.1) | claude-code (US-2.12) |
 | 2026-11-26 | `engine/physics-sync/` for the PhysicsSyncIn/Out systems (US-3.1, DEC-53.1) | claude (US-3.1 session) |
 | 2026-12-01 | `engine/game/` (target `engine::game`) and `player/` (the Aegis player) for Build (US-28.1, DEC-109.1) | claude-code/opus-5.5/us-28.1 |
+| 2026-12-22 | `engine/telemetry/` (target `engine::telemetry`) for the telemetry recorder (US-8.1, DEC-287.1) | claude-code/opus-5.6/implementation-stack |
 | 2026-12-03 | `check_includes.py` also enforces that `engine/` includes no Editor or AI Assistant header (DEC-205.2); `.sonarcloud.properties` at the root (DEC-205.1) | claude (PR #205) |
