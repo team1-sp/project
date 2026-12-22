@@ -5,6 +5,7 @@
 
 #include "engine/core/simulation.hpp"
 #include "engine/core/tick_phase.hpp"
+#include "engine/ecs/tick_observer.hpp"
 
 namespace engine {
 
@@ -23,11 +24,16 @@ public:
         physicsStep_ = std::move(step);
     }
 
+    // Told about every phase from now on; null for none. Not owned. Without one, nothing is
+    // measured.
+    void setTickObserver(ITickObserver* observer) { tickObserver_ = observer; }
+
     void runPhase(TickPhase phase, const TickContext& context) override;
 
 private:
     World& world_;
     std::function<void(const TickContext&)> physicsStep_;
+    ITickObserver* tickObserver_ = nullptr;
 };
 
 } // namespace engine

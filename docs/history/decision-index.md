@@ -182,6 +182,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-120.1 | US-33.4: consent on one assembled context | Accepted | 2026-12-14 |
 | DEC-484.1 | Assistant reads the selection (part of srs.fr.33.34) | Accepted | 2026-12-21 |
 | DEC-215.1 | Tick numbers are optional: lastTickNumber() turns a count into the last tick, "—" when none | Accepted | 2026-12-22 |
+| DEC-287.1 | Telemetry recorder in `engine/telemetry`, in memory, as an observer of World, bus and phases | Accepted | 2026-12-22 |
 
 ## Archived
 
