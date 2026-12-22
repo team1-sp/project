@@ -205,6 +205,7 @@ void TelemetryRecorder::onPhaseEnded(TickPhase phase, const TickContext& context
     // srs.fr.8.28: the phase's systems, dispatch and playback are done, so this is the state after
     // the tick.
     takeSample(context.tick);
+    sample_.sequence = recording_.nextSequence(); // srs.fr.8.27: after the tick's other records
     const TelemetrySettings& settings = recording_.settings_;
     const bool sampled = context.tick % settings.sampleEveryTicks == 0;
     if (sampled) {
