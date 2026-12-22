@@ -14,6 +14,7 @@ add_library(engine_core STATIC
     src/leak_check.cpp
     src/logging.cpp
     src/run_options.cpp
+    src/tick.cpp
     src/tick_phase.cpp
     src/version.cpp
     src/window_placement.cpp
