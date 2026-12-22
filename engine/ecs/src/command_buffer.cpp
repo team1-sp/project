@@ -103,9 +103,13 @@ void CommandBuffer::playback() {
                         command.id);
             continue;
         }
+        const RequesterScope requester(world_, command.issuer != nullptr
+                                                   ? Requester{command.issuer->name, true}
+                                                   : world_.requester());
         switch (command.kind) {
         case Kind::Create:
             world_.addBuiltIns(command.entity, command.id);
+            world_.notifyCreated(command.entity, command.id);
             break;
         case Kind::Destroy:
             if (isUnplayed(command.entity)) {

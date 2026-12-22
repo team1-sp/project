@@ -115,6 +115,8 @@ private:
         // Runs at the dispatch point of the phase that published the event (PhysicsSyncOut).
         // Disabling takes effect at once; structural changes apply at the end of that phase.
         // ...if one side is the player and the other an enabled Collectible:
+        // A handler writes fields with ctx.set(e, &Component::field, value), so that telemetry records
+        // the write with this event as its cause (srs.fr.8.19).
         ctx.publish(ItemCollectedEvent{/* ... */});  // waits for the next dispatch point (2.76)
     }
 };

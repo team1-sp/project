@@ -47,7 +47,14 @@ EventSeq EventBus::publish(const EventTypeInfo& type, const void* payload, Tick 
 
 void EventBus::subscribe(const EventTypeInfo& type, SystemId system, std::uint32_t rank,
                          EventHandler handler) {
-    Subscription subscription{system, rank, ++subscriptionCount_, EventSeq{lastSeq_},
+    if (countBySystem_.size() <= system) {
+        countBySystem_.resize(static_cast<std::size_t>(system) + 1, 0);
+    }
+    Subscription subscription{system,
+                              rank,
+                              ++subscriptionCount_,
+                              countBySystem_[system]++,
+                              EventSeq{lastSeq_},
                               std::move(handler)};
     if (dispatching_) {
         // The subscribers of a dispatch point are fixed while it runs.
@@ -78,7 +85,8 @@ void EventBus::dispatch(Receivers& receivers, Tick tick) {
                     !receivers.receives(subscription.system)) {
                     continue; // published before it subscribed (2.77), or disabled (2.113)
                 }
-                receivers.deliver(subscription.system, subscription.handler, event.info, payload);
+                receivers.deliver(subscription.system, subscription.indexInSystem,
+                                  subscription.handler, event.info, payload);
             }
         }
     } catch (...) {

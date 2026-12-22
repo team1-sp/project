@@ -69,6 +69,7 @@ Build copies `.aegis/scripts/bin/aegis_scripts.dll` next to the game's executabl
 
 ## 8. Limits and later work
 
+- In an event handler, write component fields with `ctx.set(entity, &Component::field, value)`. A write through a reference from `ctx.get<T>()` works too, but telemetry cannot record it (srs.fr.8.19, DEC-290.1).
 - The scripts library must be built by the same compiler, configuration and engine sources as the program that loads it; the signature check refuses anything else.
 - Data asset migration (the other half of srs.fr.2.42) has nothing to act on until US-36.1.
 - Later stories keep their parts: US-36.4 (reload toast, Console list of lost values, "Not registered" section), US-2.22 (Play disabled on build errors, dropped systems, renames), srs.fr.17.9/17.10 (Play refused on compile errors), US-36.1/26.3 (New Script), srs.fr.6.9 (script event types in panels), srs.fr.2.119 (type cache).

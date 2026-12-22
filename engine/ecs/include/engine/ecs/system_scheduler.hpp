@@ -156,8 +156,8 @@ private:
     // Tells the event bus each system's place after the run order changed.
     void reorderSubscriptions();
     // Runs one event handler of `system` with its context, in the phase being dispatched.
-    void deliver(SystemId system, const EventHandler& handler, const EventInfo& info,
-                 const void* payload, TickPhase phase, Tick tick);
+    void deliver(SystemId system, std::uint32_t subscription, const EventHandler& handler,
+                 const EventInfo& info, const void* payload, TickPhase phase, Tick tick);
 
     World& world_;
     CommandBuffer commands_;

@@ -15,6 +15,7 @@ add_library(engine_ecs STATIC
     src/schema.cpp
     src/system.cpp
     src/system_access.cpp
+    src/system_context.cpp
     src/system_scheduler.cpp
     src/type_registry.cpp
     src/world.cpp

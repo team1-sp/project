@@ -116,6 +116,8 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] Every sampled tick has the ticked fields only, as the state after the tick (8.1, 8.3)
 - [ ] Every Nth tick from tick 0 and the last completed tick are sampled, also after a run error (8.6)
 - [ ] Every event is recorded with its publication tick and gets its dispatch tick, whatever N (8.2, 2.80)
+- [ ] Every creation, destruction and enabled-state change is recorded with who asked for it, from the initial state on (8.18)
+- [ ] Every `ctx.set()` in an event handler is recorded with its event, order and old and new values (8.19)
 - [ ] Tick time and telemetry phase time are totalled for every completed tick (8.7)
 - [ ] A run computes the same with and without recording (R-6)
 - [ ] Recording can be switched off (ip.fr.8.5); off ⇒ no overhead/alloc
