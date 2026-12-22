@@ -35,7 +35,7 @@ Statuses: `Open` · `Answered` · `Obsolete`.
   2. **License.** No `LICENSE` file exists. A public repository without a license is "all rights reserved" by default. Which license (or none on purpose)? Raylib is zlib and Box2D is MIT, so any choice works.
   3. **Access.** GitHub usernames/roles of the 5 members and read access for the advisor (Leyla Sezer), if the repo goes private again.
   4. **Git LFS** for assets: yes or no? [no until needed]
-- **Answered by:** project name → Q-005 (answered 2026-10-24: Aegis, DEC-034); branch rules → DEC-027; agent permissions → DEC-025; task tracking → DEC-028; layout/hygiene/CI/naming → DEC-022, `git-workflow.md`, PB-001.
+- **Answered by:** the other items → DEC-022, 025, 027, 028, 034.
 - **Answer:** —
 
 ### Q-016 — Which demo game do we build?
