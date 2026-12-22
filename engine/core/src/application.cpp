@@ -133,7 +133,7 @@ int Application::run() {
     // incomplete, with what was written so far.
     if (config_.inputRecorder != nullptr) {
         config_.inputRecorder->end(ticksExecuted_, outcome_ != RunOutcome::Error);
-        reportRecordingProblem(ticksExecuted_);
+        reportRecordingProblem();
     }
     return outcome_ == RunOutcome::Error ? exitCodeError : exitCodeOk;
 }
@@ -219,6 +219,10 @@ bool Application::isPaused() const {
 
 Tick Application::ticksExecuted() const {
     return ticksExecuted_;
+}
+
+std::optional<Tick> Application::lastCompletedTick() const {
+    return lastTickNumber(ticksExecuted_);
 }
 
 double Application::simulatedSeconds() const {
@@ -335,9 +339,9 @@ void Application::collectKeyboard() {
     }
 }
 
-void Application::reportRecordingProblem(Tick tick) {
+void Application::reportRecordingProblem() {
     if (const std::optional<std::string> problem = config_.inputRecorder->takeProblem()) {
-        writeLog(config_.logSink, LogSeverity::Error, problem->c_str(), tick);
+        writeLog(config_.logSink, LogSeverity::Error, problem->c_str(), lastCompletedTick());
     }
 }
 
@@ -375,7 +379,7 @@ bool Application::runOneTick() {
     // srs.fr.5.4, 5.12: the transitions the completed tick consumed join the input recording.
     if (config_.inputRecorder != nullptr) {
         config_.inputRecorder->tickCompleted(tick, tickTransitions_);
-        reportRecordingProblem(tick);
+        reportRecordingProblem();
     }
     return true;
 }

@@ -13,13 +13,13 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 
 | ID | Decision | Status | Date |
 | --- | --- | --- | --- |
-| DEC-001 | Three-layer architecture with one-way dependencies | Accepted | 2026-10-12 (extracted) |
-| DEC-002 | ECS is the central data hub; gameplay decisions live in gameplay systems | Accepted | 2026-10-12 (extracted) |
-| DEC-003 | Physics is accessed only through a Physics Adapter | Accepted | 2026-10-12 (extracted) |
-| DEC-004 | Fixed physics timestep 1/60 s and fixed frame order | Accepted | 2026-10-12 (extracted) |
-| DEC-005 | Headless mode is a core requirement | Accepted | 2026-10-12 (extracted) |
-| DEC-007 | Graphics framework is accessed through an abstraction | Accepted | 2026-10-12 (extracted) |
-| DEC-008 | Telemetry is recorded every frame inside the loop | Accepted | 2026-10-12 (extracted) |
+| DEC-001 | Three-layer architecture with one-way dependencies | Accepted | 2026-10-12 |
+| DEC-002 | ECS is the central data hub; gameplay decisions live in gameplay systems | Accepted | 2026-10-12 |
+| DEC-003 | Physics is accessed only through a Physics Adapter | Accepted | 2026-10-12 |
+| DEC-004 | Fixed physics timestep 1/60 s and fixed frame order | Accepted | 2026-10-12 |
+| DEC-005 | Headless mode is a core requirement | Accepted | 2026-10-12 |
+| DEC-007 | Graphics framework is accessed through an abstraction | Accepted | 2026-10-12 |
+| DEC-008 | Telemetry is recorded every frame inside the loop | Accepted | 2026-10-12 |
 | DEC-009 | Adopt this docs structure and agent protocol | Accepted | 2026-10-12 |
 | DEC-010 | MCP is an optional later interoperability layer, not the first integration | Proposed | 2026-10-12 |
 | DEC-013 | Programming language is C++ | Accepted | 2026-10-13 |
@@ -181,6 +181,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-101.1 | US-22.5: menu and picker share one catalog; Custom category | Accepted | 2026-12-13 |
 | DEC-120.1 | US-33.4: consent on one assembled context | Accepted | 2026-12-14 |
 | DEC-484.1 | Assistant reads the selection (part of srs.fr.33.34) | Accepted | 2026-12-21 |
+| DEC-215.1 | Tick numbers are optional: lastTickNumber() turns a count into the last tick, "—" when none | Accepted | 2026-12-22 |
 
 ## Archived
 
@@ -188,9 +189,9 @@ Superseded and rejected decisions. Agents skip this table unless they trace a de
 
 | ID | Decision | Status | Date |
 | --- | --- | --- | --- |
-| DEC-006 | MVP is 2D; architecture must not block 3D | Superseded by DEC-016 | 2026-10-12 (extracted) |
+| DEC-006 | MVP is 2D; architecture must not block 3D | Superseded by DEC-016 | 2026-10-12 |
 | DEC-011 | AI orchestration in Python, engine-facing contract via gRPC/protobuf | Superseded by DEC-038 (protocol) and DEC-039 (Python) | 2026-10-12 |
-| DEC-012 | Graphics framework selection is decided by the shader benchmark | Superseded by DEC-015 | 2026-10-12 (extracted) |
+| DEC-012 | Graphics framework selection is decided by the shader benchmark | Superseded by DEC-015 | 2026-10-12 |
 | DEC-021 | Raylib version is v6.0 | Superseded by DEC-033 | 2026-10-13 |
 | DEC-025 | AI agents push only after a human approves; humans approve and merge every PR | Superseded by DEC-053 | 2026-10-15 |
 | DEC-028 | GitHub issues are created from ClickUp tasks with ClickUp's GitHub integration | Superseded by DEC-050 | 2026-10-15 |

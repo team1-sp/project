@@ -67,7 +67,7 @@ public:
 private:
     // Writes the entries since the last marker and a marker of `ticksExecuted`.
     void commit(Tick ticksExecuted);
-    void fail(Tick tick);
+    void fail(Tick ticksExecuted);
 
     std::ofstream out_;
     std::filesystem::path path_;

@@ -134,9 +134,9 @@ void InputRecorder::commit(Tick ticksExecuted) {
     }
 }
 
-void InputRecorder::fail(Tick tick) {
-    problem_ = "input recording " + display(path_) + ": writing failed at tick " +
-               std::to_string(tick) + "; the recording is incomplete";
+void InputRecorder::fail(Tick ticksExecuted) {
+    problem_ = "input recording " + display(path_) + ": writing failed after " +
+               std::to_string(ticksExecuted) + " ticks; the recording is incomplete";
     out_.close();
 }
 
