@@ -93,7 +93,7 @@ private:
     EcsSimulation& simulation_;
     TelemetryRecording recording_;
     bool listening_ = true;
-    std::optional<Tick> tick_; // the tick changes belong to now; nothing for the initial state
+    TickBoundary tick_; // the tick changes belong to now; runStart for the initial state
     std::vector<NewEntity> newEntities_;
     std::uint32_t writesInDispatch_ = 0;
     Clock::time_point tickStart_;

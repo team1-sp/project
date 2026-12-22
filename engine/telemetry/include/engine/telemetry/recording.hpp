@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "engine/core/entity_id.hpp"
@@ -24,9 +25,20 @@ namespace engine::telemetry {
 // the text. Records hold these instead of strings, so making one allocates no text.
 enum class NameId : std::uint32_t {};
 
-// The place of a lifecycle, event or field-write record in the order the Engine made them
-// (srs.fr.8.27): from 1 and one higher for every record of the recording, whatever its kind. It is
-// not the event's own number (EventSeq), which counts only events.
+// Recorded state is state at a tick boundary (srs.fr.8.26): after tick N completed, or, with no
+// tick, the run's initial state after the scenes loaded and debug injection, before tick 0. The
+// initial state is called "Start" and is not a tick: it exists also in a run that completed none.
+using TickBoundary = std::optional<Tick>;
+inline constexpr TickBoundary runStart = std::nullopt;
+
+// "Start" or the tick number, as the Editor and reports name a boundary.
+[[nodiscard]] std::string boundaryText(TickBoundary boundary);
+
+// The place of a record in the order the Engine made them (srs.fr.8.27): it increases over the
+// whole recording, whatever the kind of record, from 1 for the first record of the initial state.
+// A tick's sample comes after every other record of its tick. Numbers can be missing: a tick that
+// is not sampled leaves out its sample's number. It is not the event's own number (EventSeq),
+// which counts only events.
 enum class RecordSequence : std::uint64_t {};
 
 // Where an entity with a Position is, in world space (srs.fr.3.37).
@@ -50,6 +62,7 @@ struct SystemTimeSample {
 // in the recording's settings is empty here. Entities are in ascending EntityId and include
 // disabled ones; systems are in run order.
 struct TickSample {
+    RecordSequence sequence{};
     Tick tick = 0;
     std::vector<TransformSample> transforms;
     std::vector<VelocitySample> velocities;
@@ -97,9 +110,9 @@ struct CreationDetails {
 // An entity was created, destroyed, enabled or disabled (srs.fr.8.18).
 struct LifecycleRecord {
     RecordSequence sequence{};
-    // The tick it belongs to; nothing for the run's initial state. A change made between two ticks,
-    // such as by the Editor during a pause, belongs to the later one.
-    std::optional<Tick> tick;
+    // The tick it belongs to, or runStart for the run's initial state. A change made between two
+    // ticks, such as by the Editor during a pause, belongs to the later one.
+    TickBoundary tick;
     LifecycleChange change = LifecycleChange::Created;
     EntityId entity = noEntity;
     // The entity's enabled flag after the change; the last one it had when it was destroyed.
@@ -129,6 +142,11 @@ struct RecordedField {
     std::string_view name; // valid as long as the recording
     FieldValue value;
 };
+
+// One record of any kind; the pointers are valid until the recording gets its next record.
+using RecordRef = std::variant<const LifecycleRecord*, const EventRecord*, const FieldWriteRecord*,
+                               const TickSample*>;
+[[nodiscard]] RecordSequence sequenceOf(const RecordRef& record);
 
 // Running totals over every completed tick, whatever the sample settings (srs.fr.8.7).
 struct TelemetryTotals {
@@ -161,6 +179,13 @@ public:
     [[nodiscard]] std::span<const TickSample> samples() const { return samples_; }
     // The sample of tick `tick`, or null when that tick was not sampled.
     [[nodiscard]] const TickSample* sampleOf(Tick tick) const;
+
+    // The last tick that completed; nothing before tick 0 completed. Records of a later tick are of
+    // a tick that is still running or that a RunError or the end of the run cut short.
+    [[nodiscard]] TickBoundary lastCompletedTick() const { return lastTickNumber(totals_.ticks); }
+    // Everything recorded in tick `boundary`, or in the initial state for runStart, in the one
+    // order of srs.fr.8.27, the sample last. The events are those published while the tick ran.
+    [[nodiscard]] std::vector<RecordRef> recordsOf(TickBoundary boundary) const;
 
     // Every event in publication order.
     [[nodiscard]] std::span<const EventRecord> events() const { return events_; }
