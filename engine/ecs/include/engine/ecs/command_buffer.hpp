@@ -31,7 +31,9 @@ public:
     // Requests that `e` and all its descendants be destroyed at playback (srs.fr.2.3, 2.4). Until
     // then it stays alive and can be found (srs.fr.2.116).
     void destroy(Entity e);
-    // Requests World::setParent(child, parent) at playback.
+    // Requests a new parent at playback. An entity that is already in the world keeps its world
+    // position, rotation and scale (World::reparent(), srs.fr.3.41). An entity this buffer created
+    // gets its first place: its Position is relative to `parent` (World::setParent()).
     void setParent(Entity child, Entity parent);
     // Requests adding a component of a registered type at playback (srs.fr.2.6). The value is
     // copied now. Built-in components cannot be added or removed.
