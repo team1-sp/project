@@ -230,6 +230,10 @@ int main(int argc, char** argv) {
                 static_cast<unsigned long long>(app.ticksExecuted()), app.simulatedSeconds());
     // srs.fr.1.19, 1.20.
     std::printf("last tick: %s\n", engine::tickNumberText(app.lastCompletedTick()).c_str());
+    if (recorded && recorded->endedAt()) { // srs.fr.5.16
+        std::printf("input recording ended at tick %llu\n",
+                    static_cast<unsigned long long>(*recorded->endedAt()));
+    }
     // srs.fr.1.12: seven tick phases per tick, in either mode.
     std::printf("tick phases run: %llu\n", static_cast<unsigned long long>(simulation.phasesRun()));
     if (renderFrames > 0) {
