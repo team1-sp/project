@@ -4,21 +4,6 @@
 
 ---
 
-### HND-242.1 — US-2.34: engine systems and groups
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #242 (US-2.34) on `feat/us-2.34-engine-systems-and-groups`, stacked on US-3.10, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.2.128: turning off a group or system never stops the physics synchronization.
-- **Result:** Done, awaiting review. 1160/1160 tests pass on Linux, 0 warnings.
-- **Files changed:** engine/ecs (system_scheduler), tests (system_order, motion_timing).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1160/1160 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.11 (transform composition), US-3.12.
-- **Traps:** setEnabled(false) on such a system is accepted but `runs()` stays true; the Systems panel (EP-25) should show no checkbox for it.
-- **Records:** HND-242.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:11 to 20:14 UTC.
-
 ### HND-250.1 — US-3.11: transform composition
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** the callback uses the window's GLFW user pointer; raylib leaves it free in 6.2. Check that again when raylib is updated.
 - **Records:** HND-265.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:35 to 20:37 UTC.
+
+### HND-266.1 — US-5.3: keyboard focus
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #266 (US-5.3) on `feat/us-5.3-keyboard-focus`, stacked on US-5.2, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.5.8 to 5.10: nothing happens in the game while the user works elsewhere.
+- **Result:** Done except playback, awaiting review. 1199/1199 tests pass on Linux, 0 warnings. Checked with real X11 key and focus events under Xvfb; the Windows code was compiled with MinGW, not run.
+- **Files changed:** engine/core (`KeyEventKind`, `InputTransition::focusLostMarker()`, `KeyTranslator::stopListening()`/`listen()`, `ApplicationConfig::hasKeyboard`, recorder), engine/rendering-raylib (focus events, `physical_keys`), editor (Game view capture), tests.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1199/1199 (6 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-2.23 (runtime ID range).
+- **Traps:** GLFW reports held keys as up right after a focus loss and forgets them, so keys held when focus returns are asked from the operating system (`isPhysicallyDown`, Windows and X11; macOS always answers no). US-5.4's playback must read `focus-lost`.
+- **Records:** HND-266.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:37 to 20:42 UTC.

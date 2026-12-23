@@ -58,10 +58,15 @@ struct ApplicationConfig {
     // player's Player Input when set, the project's Input Map otherwise.
     InputMap inputMap = InputMap::defaults();
     // Windowed mode: asked for each key change of a render frame before the Input Map sees it.
-    // A change it refuses is dropped, as if the key had not changed. The Editor uses it to give
-    // the keyboard to the game only while the Game view has captured it (srs.fr.20.8). Empty:
-    // every key change is used.
+    // It answers whether the keyboard is the game's from this change on. The Editor uses it to
+    // give the keyboard to the game only while the Game view has captured it (srs.fr.20.8). The
+    // first refusal takes the keyboard from the game (srs.fr.5.8); an accepted change gives it
+    // back, and keys that went down before stay ignored until they go up (srs.fr.5.9). Empty: the
+    // keyboard is the game's whenever the window has focus.
     std::function<bool(const KeyEvent&)> acceptKey;
+    // With acceptKey: asked once a render frame, because a host can take the keyboard without a
+    // key change, as when Play mode stops. False takes it from the game. Empty: never.
+    std::function<bool()> hasKeyboard;
     // Where the run's input recording is written (srs.fr.5.4): the host opens it with the run's
     // number for every Play mode session and every headless run of the Playtest Agent. The game
     // loop records each completed tick's transitions and ends the recording when the run ends.
@@ -202,6 +207,7 @@ private:
     KeyboardQueue keyboardQueue_;
     NoInputSource noInput_;
     KeyTranslator keyTranslator_;
+    bool windowFocused_ = true;
     // Reused by every render frame's keyboard collection.
     std::vector<InputTransition> frameTransitions_;
     // The input action state of the running or last completed tick; held actions carry over

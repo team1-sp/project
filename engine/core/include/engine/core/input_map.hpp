@@ -52,14 +52,22 @@ public:
 
     // Appends the action transitions of one key change to `transitions`.
     void translate(KeyEvent event, std::vector<InputTransition>& transitions);
+    // The keyboard is taken from the game (srs.fr.5.8): appends a focus-lost marker, and no up
+    // transitions. Until listen(), keys give no transitions. Does nothing when not listening.
+    void stopListening(std::vector<InputTransition>& transitions);
+    // The keyboard is the game's again: a key that is down now gives no transitions until it has
+    // gone up (srs.fr.5.9).
+    void listen();
     // Every key up and no action held, as when a run starts. Gives no transitions.
-    void reset();
+    void reset(bool listening = true);
 
     [[nodiscard]] const InputMap& map() const { return map_; }
 
 private:
     InputMap map_;
+    bool listening_ = true;
     std::array<bool, keyCount> keyDown_{};
+    std::array<bool, keyCount> ignored_{}; // until the key goes up: it went down unheard
     std::array<std::uint8_t, inputActionCount> keysHeld_{}; // bound keys of each action held now
 };
 

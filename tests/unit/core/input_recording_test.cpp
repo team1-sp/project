@@ -98,6 +98,21 @@ TEST_F(InputRecordingTest, NormalEnd_WritesTheDocumentedFormat) {
     EXPECT_FALSE(recorder.isOpen());
 }
 
+// srs.fr.5.10: a focus-lost marker stands in its tick's entry, at its place among the transitions.
+TEST_F(InputRecordingTest, FocusLostMarker_IsWrittenInItsPlace) {
+    InputRecorder recorder;
+    ASSERT_FALSE(recorder.open(path_, header).has_value());
+    runTicks(recorder, 0, 3,
+             {{0, {{InputAction::MoveUp, true}}},
+              {1, {engine::InputTransition::focusLostMarker()}},
+              {2, {{InputAction::Interact, true}, engine::InputTransition::focusLostMarker()}}});
+
+    recorder.end(3, true);
+
+    EXPECT_NE(readFile(path_).find("0 +MoveUp\n1 focus-lost\n2 +Interact focus-lost\nexecuted 3\n"),
+              std::string::npos);
+}
+
 // srs.fr.5.18: entries reach the disk with a marker at least every 60 ticks, while the run goes
 // on and the completion flag is still off.
 TEST_F(InputRecordingTest, EverySixtyTicks_EntriesReachTheDiskWithAMarker) {

@@ -36,7 +36,9 @@ public:
     // Polls the operating system's events. The only input poll of a render frame (DEC-051).
     // Every change of a key the Input Map can bind becomes a key event, in the order the
     // operating system reports them, also when a key goes down and up again within one poll
-    // (srs.fr.5.5). Key repeat gives none (srs.fr.5.24).
+    // (srs.fr.5.5). Key repeat gives none (srs.fr.5.24). Losing and getting back keyboard focus are
+    // events too; the keys already down when it comes back are given as down just before it, so
+    // that the game loop knows to ignore them (srs.fr.5.8, 5.9).
     void collectInput() override;
     [[nodiscard]] std::span<const KeyEvent> keyEvents() const override { return keyEvents_; }
     void beginFrame() override;
@@ -59,6 +61,11 @@ private:
     // Called by the GLFW inside raylib for every key change of a poll; passes it on to raylib.
     static void onKey(GLFWwindow* window, int key, int scancode, int action, int mods);
 
+    // Called when the window loses or gets back keyboard focus; passes it on to raylib.
+    static void onFocus(GLFWwindow* window, int focused);
+    // Gives the up events GLFW leaves out: those of keys already down when focus came back.
+    void releaseKeysHeldSinceFocus();
+
     // Only open() constructs one, after raylib reports that the window is ready.
     explicit RaylibWindow(double targetFrameSeconds);
 
@@ -68,7 +75,9 @@ private:
     double lastPresentSeconds_;
     FullscreenSwitch fullscreen_;
     std::vector<KeyEvent> keyEvents_;
+    std::vector<Key> heldSinceFocus_; // down when focus came back, and not seen going up yet
     KeyCallback raylibKeyCallback_ = nullptr;
+    void (*raylibFocusCallback_)(GLFWwindow*, int) = nullptr;
 };
 
 } // namespace engine::rendering_raylib

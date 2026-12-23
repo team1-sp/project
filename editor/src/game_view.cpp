@@ -158,14 +158,10 @@ void GameViewModel::clicked(bool playing) {
 }
 
 bool GameViewModel::acceptKey(const engine::KeyEvent& event) {
-    if (!captured_) {
-        return !event.down;
-    }
     if (event.key == engine::Key::Escape && event.down) {
         captured_ = false; // srs.fr.20.8: Esc gives the keyboard back to the Editor
-        return false;
     }
-    return true;
+    return captured_;
 }
 
 } // namespace editor
