@@ -331,6 +331,15 @@ TEST(SceneViewCameraBounds, OutlinesCamerasWithBounds) {
     EXPECT_TRUE(hasLine(lines, Vec2{4.0F, 2.0F}, Vec2{-4.0F, 2.0F}));
     EXPECT_EQ(lines[0].rgba, editor::sceneViewColor::cameraBounds);
 
+    // srs.fr.18.12: a hidden entity's helpers are left out too.
+    const editor::EntityFilter hidden = [](engine::EntityId id) {
+        return id != engine::EntityId{1};
+    };
+    EXPECT_TRUE(editor::cameraBoundsOutlines(world, SceneOrder{}, hidden).empty());
+    world.add(bounded, engine::BoxColliderComponent{});
+    EXPECT_EQ(editor::colliderOutlines(world, SceneOrder{}).size(), 4U);
+    EXPECT_TRUE(editor::colliderOutlines(world, SceneOrder{}, hidden).empty());
+
     world.setEnabled(bounded, false);
     EXPECT_TRUE(editor::cameraBoundsOutlines(world, SceneOrder{}).empty());
 }
