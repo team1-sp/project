@@ -327,3 +327,61 @@ TEST(TouchingSets, RandomChanges_BeginAndEndInTurnTheSameEveryRun) {
         }
     }
 }
+
+// srs.fr.3.61: a refiltered shape loses the pairs its new layer doesn't allow, without an End;
+// those it still allows stay, and those it allows again begin by themselves.
+TEST(RefilteredShapes, KeepAllowedPairsAndLoseTheOthersSilently) {
+    engine::physics_box2d::Box2DPhysicsConfig config;
+    config.gravityMetersPerSecondSquared = Vec2{};
+    config.layerCollisions[5] = 1u << 2; // layer 5 touches only layer 2
+    Box2DPhysicsAdapter physics{config};
+    const auto eventsOf = [&physics](int steps) {
+        std::vector<CollisionEvent> events;
+        for (int i = 0; i < steps; ++i) {
+            physics.step(1.0f / 60.0f);
+            const auto now = physics.collisionEvents();
+            events.insert(events.end(), now.begin(), now.end());
+        }
+        return events;
+    };
+    constexpr EntityId other{3};
+    const ShapeId sensor =
+        physics.addShape(physics.createBody(coin, BodyDesc{}), square(0, 1.0f, {}, true));
+    BodyDesc moving;
+    moving.type = BodyType::Dynamic;
+    moving.positionMeters = Vec2{-0.4f, 0.0f};
+    physics.addShape(physics.createBody(player, moving), square(0, 0.5f)); // layer 0
+    moving.positionMeters = Vec2{0.4f, 0.0f};
+    ShapeDesc onLayer2 = square(0, 0.5f);
+    onLayer2.layer = 2;
+    const BodyId otherBody = physics.createBody(other, moving);
+    physics.addShape(otherBody, onLayer2);
+    ASSERT_EQ(eventsOf(2).size(), 2u);
+
+    physics.setShapeLayer(sensor, 5);
+    EXPECT_TRUE(eventsOf(5).empty());
+    physics.setTransform(otherBody, Vec2{9.0f, 0.0f}, 0.0f); // the pair it kept really ends
+    const std::vector<CollisionEvent> ended = eventsOf(5);
+    ASSERT_EQ(ended.size(), 1u);
+    EXPECT_EQ(ended[0].phase, ContactPhase::End);
+    EXPECT_EQ(ended[0].entityB, other);
+
+    physics.setShapeLayer(sensor, 0); // the player never left
+    const std::vector<CollisionEvent> back = eventsOf(5);
+    ASSERT_EQ(back.size(), 1u);
+    EXPECT_EQ(back[0].phase, ContactPhase::Begin);
+    EXPECT_EQ(back[0].entityB, player);
+}
+
+TEST(RefilteredShapes, ContactPairThatStaysAllowed_PublishesNothing) {
+    CoinAndPlayer scene;
+    const ShapeId coinShape = scene.physics.addShape(scene.coinBody, square(0, 1.0f));
+    scene.physics.setTransform(scene.playerBody, Vec2{-0.74f, 0.0f}, 0.0f);
+    scene.physics.addShape(scene.playerBody, square(0, 0.5f));
+    scene.physics.setLinearVelocity(scene.playerBody, Vec2{0.1f, 0.0f}); // pressed against it
+    ASSERT_EQ(scene.eventsDuring(3).size(), 1u);
+    for (std::uint8_t layer = 1; layer < 6; ++layer) {
+        scene.physics.setShapeLayer(coinShape, layer);
+        EXPECT_TRUE(scene.eventsDuring(3).empty()) << int{layer};
+    }
+}

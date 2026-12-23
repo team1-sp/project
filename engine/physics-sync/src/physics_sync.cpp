@@ -388,15 +388,15 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             } else if (!shape && shapeId) {
                 adapter.removeShape(*shapeId);
                 shapeId.reset();
-            } else if (shape && shapeId &&
-                       (shape->isSensor != applied.isSensor || shape->layer != applied.layer)) {
+            } else if (shape && shapeId && shape->isSensor != applied.isSensor) {
                 // srs.fr.3.25: recreate (the adapter drops the old pairs silently, srs.fr.3.56).
                 adapter.removeShape(*shapeId);
                 shapeId = adapter.addShape(tracked.body, *shape);
                 applied = *shape;
             } else if (shape && shapeId) {
-                shape->friction = applied.friction; // these two wait for (5)
+                shape->friction = applied.friction; // these three wait for (5)
                 shape->restitution = applied.restitution;
+                shape->layer = applied.layer;
                 if (*shape != applied) {
                     adapter.updateShape(*shapeId, *shape);
                     applied = *shape;
@@ -422,19 +422,25 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
         }
     }
 
-    // (5) Friction and restitution (srs.fr.3.57); a shape made in (3) has them already.
+    // (5) Friction, restitution (srs.fr.3.57) and layer (srs.fr.3.61); a shape made in (3) has
+    // them already.
     for (const auto& [e, tracked] : existing) {
         for (const ColliderKind kind : colliderKinds) {
             const auto slot = static_cast<std::size_t>(kind);
             ShapeDesc& applied = tracked->shapeDescs[slot];
-            const std::optional<ShapeDesc> shape = colliderShapeOfKind(ctx, e, kind, Vec2{1, 1});
-            if (shape && tracked->shapes[slot] &&
-                (shape->friction != applied.friction ||
-                 shape->restitution != applied.restitution)) {
+            const std::optional<ShapeDesc> shape = colliderShape(ctx, e, kind, Vec2{1, 1});
+            if (!shape || !tracked->shapes[slot]) {
+                continue;
+            }
+            if (shape->friction != applied.friction || shape->restitution != applied.restitution) {
                 adapter.setShapeMaterial(*tracked->shapes[slot], shape->friction,
                                          shape->restitution);
                 applied.friction = shape->friction;
                 applied.restitution = shape->restitution;
+            }
+            if (shape->layer != applied.layer) {
+                adapter.setShapeLayer(*tracked->shapes[slot], shape->layer);
+                applied.layer = shape->layer;
             }
         }
     }
