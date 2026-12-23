@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <tuple>
 #include <utility>
 
 #include "engine/core/run_error.hpp"
@@ -255,6 +256,44 @@ OrderResult SystemScheduler::setManualOrder(std::span<const SystemId> order) {
     runOrder_ = std::move(computed);
     reorderSubscriptions();
     return {};
+}
+
+std::vector<SystemId> SystemScheduler::defaultOrder() const {
+    // 0 without a group, then the groups in definition order.
+    const auto groupPlace = [this](const Entry& entry) {
+        const SystemGroup* group = findGroup(entry.declaration.group);
+        return group == nullptr ? std::ptrdiff_t{0} : group - groups_.data() + 1;
+    };
+    std::vector<SystemId> order;
+    order.reserve(entries_.size());
+    for (std::size_t i = 0; i < entries_.size(); ++i) {
+        order.push_back(static_cast<SystemId>(i));
+    }
+    std::sort(order.begin(), order.end(), [&](SystemId a, SystemId b) {
+        const Entry& first = entries_[a];
+        const Entry& second = entries_[b];
+        return std::tuple(indexOf(first.phase), groupPlace(first), first.gameplay,
+                          std::string_view(first.declaration.name)) <
+               std::tuple(indexOf(second.phase), groupPlace(second), second.gameplay,
+                          std::string_view(second.declaration.name));
+    });
+    return order;
+}
+
+OrderResult SystemScheduler::setSavedOrder(std::span<const std::string> names) {
+    std::vector<SystemId> order;
+    for (const std::string& name : names) {
+        const std::optional<SystemId> system = find(name);
+        if (system && std::find(order.begin(), order.end(), *system) == order.end()) {
+            order.push_back(*system);
+        }
+    }
+    auto place = order.begin(); // behind the previous system of the default order
+    for (const SystemId system : defaultOrder()) {
+        const auto saved = std::find(order.begin(), order.end(), system);
+        place = (saved != order.end() ? saved : order.insert(place, system)) + 1;
+    }
+    return setManualOrder(order);
 }
 
 void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {

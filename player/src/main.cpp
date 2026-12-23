@@ -239,6 +239,12 @@ int main(int argc, char** argv) {
     // Every tick runs synchronization-in, the physics step and synchronization-out (srs.fr.3.65);
     // the first synchronization-in creates the bodies of the start scene's entities.
     physics.connect(world, simulation);
+    // The project's order of the systems (srs.fr.25.3), once all of them are there.
+    if (const engine::OrderResult order = world.systems().setSavedOrder(game.systemOrder);
+        !order.accepted) {
+        player::reportStartError("Cannot order the game's systems: " + order.problem);
+        return exitCodeStartFailed;
+    }
     physics.start();
     engine::rendering::SceneOrder sceneOrder;
     sceneOrder.scenes = {sceneId};
