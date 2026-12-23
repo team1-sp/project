@@ -165,6 +165,11 @@ public:
     void toggleGizmoAxes() override;
     void toggleGridSnap() override;
     [[nodiscard]] bool canCreateEntity() const override;
+    [[nodiscard]] bool canSetCameraTarget() const override;
+    [[nodiscard]] std::string cameraTargetProblem() const override;
+    void setSelectedAsCameraTarget() override;
+    [[nodiscard]] bool canMoveSprite() const override;
+    void moveSelectedSprite(SpriteEnd end) override;
     void createEntity(NewEntityKind kind) override;
     [[nodiscard]] bool canUseComponentMenu() const override;
     [[nodiscard]] bool canAddComponent(const std::string& typeName) const override;
@@ -209,6 +214,11 @@ private:
     void applyPendingDrop();
     void drawEntityContextMenu(engine::EntityId id, const std::string& name);
     void drawEmptyAreaContextMenu();
+    // The entity the Entity menu's single-entity commands act on: the only selected one, while the
+    // scene can be edited.
+    [[nodiscard]] std::optional<engine::EntityId> soleEditableEntity() const;
+    // Which scenes are loaded, the active one first.
+    [[nodiscard]] engine::rendering::SceneOrder loadedScenes() const;
     void selectChildren(engine::EntityId id);
     // The Inspector panel (C-05, inspector_panel.cpp): the entity header of US-22.1, the Add Tag
     // dialog and one foldout per shared component. A header edit is one undo step in Edit mode and

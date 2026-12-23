@@ -64,6 +64,7 @@ add_executable(engine_tests
     unit/editor/build_output_test.cpp
     unit/editor/build_settings_test.cpp
     unit/editor/editor_preferences_test.cpp
+    unit/editor/entity_arranging_test.cpp
     unit/editor/entity_creation_test.cpp
     unit/editor/game_build_test.cpp
     unit/editor/game_view_test.cpp

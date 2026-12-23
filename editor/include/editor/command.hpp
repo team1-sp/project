@@ -54,6 +54,8 @@ struct Command {
     // For a command whose label changes, such as "Undo Move Player" (srs.fr.16.4): called each
     // time the label is shown, in place of `label`. `label` stays its stable name.
     std::function<std::string()> labelSource;
+    // For a command that says why it is disabled: the tooltip to show then, or an empty string.
+    std::function<std::string()> disabledReason;
 
     // True when the command can be chosen now. A disabled command is drawn in muted text and
     // with no hover effect (srs.fr.14.5).
