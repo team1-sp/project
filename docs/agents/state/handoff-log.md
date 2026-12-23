@@ -4,21 +4,6 @@
 
 ---
 
-### HND-251.1 — US-3.12: ancestor moves and body state
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #251 (US-3.12) on `feat/us-3.12-ancestor-moves`, stacked on US-3.11, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.50 to 3.52: children follow their parents in physics without dynamic bodies jumping.
-- **Result:** Done, awaiting review. 1167/1167 tests pass on Linux, 0 warnings.
-- **Files changed:** engine/ecs (`World::settleMoves`, `noteMoved`, `IWorldObserver::onAncestorMoved`, scheduler), engine/physics-sync (`onAncestorMoved`, PhysicsSyncOut order), engine/physics-box2d (exact angles), editor `markWrittenIfTracked`, tests.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1167/1167 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.14 (transform states), US-3.16.
-- **Traps:** code that edits a running World between ticks must call `markWritten` and then `settleMoves`. The system that moves an ancestor still reads the child's old local Position until its update ends. A child entity can sit one tick ahead of its body, as srs.fr.3.55 allows.
-- **Records:** HND-251.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:15 to 20:21 UTC.
-
 ### HND-255.1 — US-3.16: runtime physics properties
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** Revert and recovery (srs.fr.2.106) don't exist yet; their stories must restore IDs the same way.
 - **Records:** HND-231.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:42 to 20:43 UTC.
+
+### HND-273.1 — US-6.4: gameplay event types of project scripts
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #273 (US-6.4) on `feat/us-6.4-gameplay-events`, stacked on US-2.23, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.6.9: a game's own event types work like the engine's.
+- **Result:** Done as far as panels exist, awaiting review. 1204/1204 tests pass on Linux, 0 warnings. US-2.7 and US-2.8 already allowed it; this adds a scripts library with an event type and a test through the schema, a handler and telemetry.
+- **Files changed:** tests (scripting/events.cpp, game_types_test).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1204/1204 (1 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-2.10 (tags and layers; the user chose that deleting a tag closes the gap).
+- **Traps:** the Event Bus panel (US-36.8) and the Semantic Graph read the same schema; neither is built yet.
+- **Records:** HND-273.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:43 to 20:44 UTC.
