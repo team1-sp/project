@@ -1,17 +1,25 @@
-// When motion written by gameplay reaches the physics step (US-3.5; srs.fr.3.27, 3.28).
+// When motion written by gameplay reaches the physics step (US-3.5, US-3.10;
+// srs.fr.3.27, 3.28, 3.47, 3.48).
 #include <memory>
 #include <ostream>
 #include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 
+#include "engine/core/input_actions.hpp"
+#include "engine/core/simulation.hpp"
 #include "engine/core/tick_phase.hpp"
 #include "engine/ecs/core_components.hpp"
+#include "engine/ecs/ecs_simulation.hpp"
 #include "engine/ecs/event.hpp"
 #include "engine/ecs/physics_components.hpp"
 #include "engine/ecs/system.hpp"
 #include "engine/ecs/system_context.hpp"
 #include "engine/ecs/system_scheduler.hpp"
+#include "engine/ecs/world.hpp"
+#include "engine/physics_box2d/box2d_physics_adapter.hpp"
+#include "engine/physics_sync/physics_sync.hpp"
 #include "physics_game.hpp"
 
 namespace {
@@ -24,7 +32,9 @@ using engine::SystemContext;
 using engine::TickPhase;
 using engine::Vec2;
 using engine::VelocityComponent;
+using engine::World;
 using engine::physics_sync::testing::Game;
+using engine::physics_sync::testing::types;
 
 // Moves one body in one tick, from its update or from an event handler dispatched at the end of
 // its phase: a Position and a Velocity write, and an impulse on a second body.
@@ -76,6 +86,26 @@ private:
     TickPhase phase_;
 };
 
+// Notes the position of the one entity, in the PhysicsSyncOut phase.
+class PositionReader final : public engine::ISystem {
+public:
+    explicit PositionReader(std::vector<float>& read)
+        : read_(read) {}
+    void describe(engine::SystemDescription& d) const override {
+        d.name("PositionReader")
+            .purpose("Notes the position.")
+            .phase(TickPhase::PhysicsSyncOut)
+            .reads<PositionComponent>();
+    }
+    void update(SystemContext& ctx) override {
+        ctx.each<const PositionComponent>(
+            [&](const PositionComponent& position) { read_.push_back(position.xMeters); });
+    }
+
+private:
+    std::vector<float>& read_;
+};
+
 struct Case {
     std::string name;
     TickPhase phase;
@@ -125,12 +155,39 @@ INSTANTIATE_TEST_SUITE_P(
                       Case{"InputHandler", TickPhase::InputApplication, true, true},
                       Case{"GameplayInputSystem", TickPhase::GameplayInput, false, true},
                       Case{"GameplayInputHandler", TickPhase::GameplayInput, true, true},
+                      Case{"SyncInSystem", TickPhase::PhysicsSyncIn, false, true},
+                      Case{"SyncInHandler", TickPhase::PhysicsSyncIn, true, true},
+                      Case{"SyncOutSystem", TickPhase::PhysicsSyncOut, false, false},
                       Case{"SyncOutHandler", TickPhase::PhysicsSyncOut, true, false},
                       Case{"GameplayRulesSystem", TickPhase::GameplayRules, false, false},
                       Case{"GameplayRulesHandler", TickPhase::GameplayRules, true, false},
                       Case{"TelemetrySystem", TickPhase::TelemetryRecording, false, false},
                       Case{"TelemetryHandler", TickPhase::TelemetryRecording, true, false}),
     [](const ::testing::TestParamInfo<Case>& test) { return test.param.name; });
+
+// srs.fr.3.47: PhysicsSyncOut wrote the results before the other systems of its phase run, also
+// one that was registered before it and one that the user moved to the front.
+TEST(PhysicsPlace, SystemOfTheSyncOutPhase_ReadsThisTicksResults) {
+    World world{types()};
+    std::vector<float> read;
+    world.systems().add([&] { return std::make_unique<PositionReader>(read); });
+    engine::physics_box2d::Box2DPhysicsAdapter physics;
+    engine::physics_sync::PhysicsSync sync{physics};
+    engine::EcsSimulation simulation{world};
+    engine::physics_sync::connectPhysics(world, simulation, sync, physics);
+    const Entity platform = world.createEntity();
+    world.add(platform, PositionComponent{});
+    world.add(platform, VelocityComponent{6.0f, 0.0f});
+    world.add(platform, engine::BoxColliderComponent{});
+    world.add(platform, engine::RigidBodyComponent{RigidBodyType::Kinematic});
+    ASSERT_TRUE(world.systems().setManualOrder(std::vector<engine::SystemId>{0, 1, 2}).accepted);
+    const engine::InputActionState input;
+    for (const TickPhase phase : engine::tickPhases) {
+        simulation.runPhase(phase, engine::TickContext{0, input});
+    }
+    ASSERT_EQ(read.size(), 1u);
+    EXPECT_NEAR(read[0], 0.1f, 1e-5f);
+}
 
 TEST(KinematicVelocity, WrittenOnce_StaysUntilWrittenAgain) {
     Game game;
