@@ -38,10 +38,9 @@ enum class BuildUnsavedChoice { SaveAndBuild, BuildSavedVersion, Cancel };
 // scenes, session, dialogs, launcher and toasts must outlive it.
 class BuildController {
 public:
-    BuildController(const ProjectPaths& paths, std::string projectName,
-                    engine::rendering::RenderingSettings rendering, std::filesystem::path player,
-                    SceneWorkspace& scenes, EditorSession& session, IFolderDialog& folders,
-                    IProcessLauncher& launcher, ToastQueue& toasts);
+    BuildController(const ProjectPaths& paths, const ProjectMetadata& project,
+                    std::filesystem::path player, SceneWorkspace& scenes, EditorSession& session,
+                    IFolderDialog& folders, IProcessLauncher& launcher, ToastQueue& toasts);
 
     // File > Build Settings... opens the dialog (srs.fr.15.13).
     [[nodiscard]] bool isDialogOpen() const { return dialogOpen_; }
@@ -114,8 +113,7 @@ private:
     void store();
 
     const ProjectPaths& paths_;
-    std::string projectName_;
-    engine::rendering::RenderingSettings rendering_;
+    const ProjectMetadata& project_;
     std::filesystem::path player_;
     std::function<std::filesystem::path()> scriptsLibrary_;
     SceneWorkspace& scenes_;

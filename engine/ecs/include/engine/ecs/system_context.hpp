@@ -42,9 +42,24 @@ public:
     // (D-27), so a system declares `const T` unless it writes.
     template <typename... Ts, typename Fn>
     void each(Fn&& fn) {
+        eachFiltered<Ts...>(EntityFilter{}, std::forward<Fn>(fn));
+    }
+
+    // Queries by tag and layer (srs.fr.2.57):
+    // ctx.query<const PositionComponent>().withTag(tag).withLayer(2).each(fn), or .count().
+    // Filtering reads EntityInfoComponent, so the system declares it in reads or writes.
+    template <typename... Ts>
+    [[nodiscard]] Query<SystemContext, Ts...> query() {
+        return Query<SystemContext, Ts...>(*this);
+    }
+    template <typename... Ts, typename Fn>
+    void eachFiltered(const EntityFilter& filter, Fn&& fn) {
         (check<Ts>("each"), ...);
+        if (!filter.isEmpty()) {
+            check<const EntityInfoComponent>("query filter");
+        }
         if constexpr ((... || !std::is_const_v<Ts>)) {
-            world_.each<Ts...>([this, &fn](Entity e, Ts&... components) {
+            world_.eachFiltered<Ts...>(filter, [this, &fn](Entity e, Ts&... components) {
                 (markIfWrite<Ts>(e), ...);
                 if constexpr (std::is_invocable_v<Fn&, Entity, Ts&...>) {
                     fn(e, components...);
@@ -53,7 +68,7 @@ public:
                 }
             });
         } else {
-            world_.each<Ts...>(std::forward<Fn>(fn));
+            world_.eachFiltered<Ts...>(filter, std::forward<Fn>(fn));
         }
     }
 

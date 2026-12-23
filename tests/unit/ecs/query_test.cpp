@@ -1,5 +1,6 @@
 // Queries by component and singletons (US-2.3; srs.fr.2.15, 2.18, 2.116;
 // design/ecs-api-design.md §7).
+#include <cstdint>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -7,8 +8,11 @@
 #include "ecs_test_helpers.hpp"
 #include "engine/core/entity_id.hpp"
 #include "engine/core/run_error.hpp"
+#include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/entity.hpp"
+#include "engine/ecs/query.hpp"
+#include "engine/ecs/tag_id.hpp"
 #include "engine/ecs/world.hpp"
 
 using ecs_test::editorId;
@@ -137,4 +141,46 @@ TEST(Query, Single_GivesTheOneComponentAndRefusesNoneOrTwo) {
 
     world.createSingleton(HealthComponent{8});
     EXPECT_THROW((void)world.single<HealthComponent>(), RunError);
+}
+
+// srs.fr.2.57: a query keeps only the entities with the tag, the layer, or both.
+TEST(QueryFilter, ByTagAndLayer_VisitsOnlyMatchingEntitiesInIdOrder) {
+    World world{ecs_test::types()};
+    const auto create = [&world](std::uint64_t id, std::uint32_t tag, std::uint8_t layer) {
+        const Entity e = world.createEntity(editorId(id));
+        world.add<PositionComponent>(e);
+        world.get<engine::EntityInfoComponent>(e).tag = engine::TagId{tag};
+        world.get<engine::EntityInfoComponent>(e).layer = layer;
+        return e;
+    };
+    create(4, 1, 2);
+    create(2, 1, 0);
+    create(3, 0, 2);
+    const Entity disabled = create(1, 1, 2);
+    world.setEnabled(disabled, false);
+    const Entity withoutPosition = world.createEntity(editorId(5));
+    world.get<engine::EntityInfoComponent>(withoutPosition).tag = engine::TagId{1};
+
+    const auto ids = [&world](auto query) {
+        std::vector<EntityId> found;
+        query.each([&](Entity e, const PositionComponent&) { found.push_back(world.idOf(e)); });
+        EXPECT_EQ(query.count(), found.size());
+        return found;
+    };
+    const engine::TagId tag{1};
+    using Ids = std::vector<EntityId>;
+    EXPECT_EQ(ids(world.query<const PositionComponent>().withTag(tag)),
+              (Ids{editorId(2), editorId(4)}));
+    EXPECT_EQ(ids(world.query<const PositionComponent>().withLayer(2)),
+              (Ids{editorId(3), editorId(4)}));
+    EXPECT_EQ(ids(world.query<const PositionComponent>().withTag(tag).withLayer(2)),
+              (Ids{editorId(4)}));
+    EXPECT_EQ(ids(world.query<const PositionComponent>()),
+              (Ids{editorId(2), editorId(3), editorId(4)}));
+    EXPECT_EQ(world.query<PositionComponent>().withTag(engine::TagId{9}).count(), 0u);
+}
+
+TEST(QueryFilter, LayerPast31_IsARunError) {
+    World world{ecs_test::types()};
+    EXPECT_THROW((void)world.query<PositionComponent>().withLayer(32), RunError);
 }

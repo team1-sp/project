@@ -40,7 +40,7 @@ The output folder of a build holds:
 }
 ```
 
-`scenes` lists the ticked scenes in build order; the first is the start scene. `rendering` uses the same JSON as the `rendering` member of `aegis.project` (`engine/game/rendering_json.hpp`). The project's scripts library (US-2.7, DEC-200.4) is one more file of the build plan (`BuildFile`), copied next to the executable, and the optional manifest member `scripts`, its file name; the player loads it at start ([project-scripts.md](project-scripts.md) §7).
+`scenes` lists the ticked scenes in build order; the first is the start scene. `rendering` uses the same JSON as the `rendering` member of `aegis.project` (`engine/game/rendering_json.hpp`), and `nonCollidingLayers` the same JSON as that member of `aegis.project` (`engine/game/layer_collisions_json.hpp`, US-2.10). The project's scripts library (US-2.7, DEC-200.4) is one more file of the build plan (`BuildFile`), copied next to the executable, and the optional manifest member `scripts`, its file name; the player loads it at start ([project-scripts.md](project-scripts.md) §7).
 
 ## 3. Build settings
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <memory>
 #include <optional>
 #include <span>
@@ -8,6 +7,7 @@
 #include "engine/core/entity_id.hpp"
 #include "engine/core/logging.hpp"
 #include "engine/core/vec2.hpp"
+#include "engine/physics/layer_collisions.hpp"
 #include "engine/physics/physics_adapter.hpp"
 
 namespace engine::physics_box2d {
@@ -20,11 +20,7 @@ struct Box2DPhysicsConfig {
     int subStepCount = 4; // 1 to 8 (srs.fr.27.8)
     // srs.fr.2.56, 3.24: bit b of entry a says whether layers a and b collide; a pair collides
     // only when both entries allow it. Every pair collides by default (srs.fr.27.43).
-    std::array<physics::LayerMask, 32> layerCollisions = [] {
-        std::array<physics::LayerMask, 32> all{};
-        all.fill(physics::allLayers);
-        return all;
-    }();
+    physics::LayerCollisions layerCollisions = physics::everyLayerCollides();
 };
 
 // The Physics Adapter implemented with the Box2D v3.1.1 C API (srs.fr.3.1, DEC-014, DEC-020).

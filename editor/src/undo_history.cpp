@@ -105,6 +105,26 @@ void UndoHistory::sceneReplaced(const std::vector<engine::EntityIdChange>& remap
     }
 }
 
+void UndoHistory::labelRemoved(const engine::LabelRemoval& removal) {
+    const engine::TypeRegistry& types = world_.types();
+    const auto change = [&](SceneState& state) {
+        for (EntityState& entity : state) {
+            (void)engine::removeLabel(removal, entity.info);
+            for (EntityState::Component& component : entity.components) {
+                if (const engine::ComponentTypeInfo* info = types.find(component.type)) {
+                    (void)engine::removeLabel(removal, *info, component.bytes.data());
+                }
+            }
+        }
+    };
+    for (std::vector<Step>* stack : {&undo_, &redo_}) {
+        for (Step& step : *stack) {
+            change(step.before);
+            change(step.after);
+        }
+    }
+}
+
 void UndoHistory::clear() {
     undo_.clear();
     redo_.clear();

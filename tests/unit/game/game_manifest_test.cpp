@@ -5,7 +5,10 @@
 #include <gtest/gtest.h>
 
 #include "engine/game/game_manifest.hpp"
+#include "engine/game/layer_collisions_json.hpp"
 #include "engine/game/standard_types.hpp"
+#include "engine/physics/layer_collisions.hpp"
+#include <nlohmann/json.hpp>
 
 namespace {
 
@@ -19,12 +22,41 @@ TEST(GameManifestTest, TextThenParse_GivesTheSameManifest) {
     manifest.rendering.clearColor = 0x203040FFu;
     manifest.rendering.vsync = false;
     manifest.rendering.targetFramesPerSecond = 144;
+    engine::physics::setLayersCollide(manifest.layerCollisions, 3, 0, false);
+    engine::physics::setLayersCollide(manifest.layerCollisions, 4, 4, false);
 
     const engine::game::GameManifestResult parsed =
         engine::game::parseGameManifest(engine::game::gameManifestText(manifest));
 
     ASSERT_TRUE(parsed.succeeded()) << parsed.error;
     EXPECT_EQ(parsed.manifest, manifest);
+}
+
+// srs.fr.2.56: the file lists the pairs that do not collide; every other pair collides.
+TEST(LayerCollisionsJsonTest, PairsThatDoNotCollide_AreListedOnceAndReadBothWays) {
+    engine::physics::LayerCollisions matrix = engine::physics::everyLayerCollides();
+    EXPECT_EQ(engine::game::layerCollisionsToJson(matrix).dump(), "[]");
+    engine::physics::setLayersCollide(matrix, 3, 0, false);
+    engine::physics::setLayersCollide(matrix, 31, 31, false);
+    const nlohmann::json json = engine::game::layerCollisionsToJson(matrix);
+    EXPECT_EQ(json.dump(), "[[0,3],[31,31]]");
+
+    const engine::physics::LayerCollisions read = engine::game::layerCollisionsFromJson(json);
+    EXPECT_EQ(read, matrix);
+    EXPECT_FALSE(engine::physics::layersCollide(read, 0, 3));
+    EXPECT_FALSE(engine::physics::layersCollide(read, 3, 0));
+    EXPECT_TRUE(engine::physics::layersCollide(read, 0, 0));
+    EXPECT_TRUE(engine::physics::layersCollide(read, 30, 31));
+}
+
+TEST(LayerCollisionsJsonTest, DamagedEntries_AreIgnored) {
+    const nlohmann::json json =
+        nlohmann::json::parse(R"([[1, 2], [1, 32], [1], [-1, 2], "x", [1, "2"]])");
+    engine::physics::LayerCollisions expected = engine::physics::everyLayerCollides();
+    engine::physics::setLayersCollide(expected, 1, 2, false);
+    EXPECT_EQ(engine::game::layerCollisionsFromJson(json), expected);
+    EXPECT_EQ(engine::game::layerCollisionsFromJson(nlohmann::json("all")),
+              engine::physics::everyLayerCollides());
 }
 
 // US-2.7, DEC-200.4: the scripts library's file name goes with the manifest.

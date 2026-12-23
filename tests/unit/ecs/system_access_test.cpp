@@ -1,5 +1,6 @@
 // Checking every system access against its declaration (US-2.3, US-2.33; srs.fr.2.16,
 // 2.127, 7.5).
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -264,4 +265,32 @@ TEST(SystemAccessCheck, Random_FollowsTheRunsSeed) {
 
     EXPECT_EQ(draws(42), draws(42));
     EXPECT_NE(draws(42), draws(43));
+}
+
+// srs.fr.2.57, 2.16: a filter reads the entity's tag or layer, so it is declared like any read.
+TEST(SystemAccessCheck, QueryFilter_NeedsEntityInfoDeclared) {
+    const auto queryUntagged = [](SystemContext& ctx, Entity) {
+        ctx.query<const HealthComponent>()
+            .withTag(engine::untaggedTag)
+            .each([](const HealthComponent&) {});
+    };
+    EXPECT_NE(violation([](SystemDescription& d) { d.reads<HealthComponent>(); }, queryUntagged)
+                  .find("read of EntityInfo"),
+              std::string::npos);
+    EXPECT_EQ(
+        violation(
+            [](SystemDescription& d) { d.reads<HealthComponent, engine::EntityInfoComponent>(); },
+            queryUntagged),
+        "");
+}
+
+// Counting only reads, also with a component type that each() could write.
+TEST(SystemAccessCheck, QueryCount_NeedsOnlyARead) {
+    std::size_t found = 0;
+    EXPECT_EQ(violation([](SystemDescription& d) { d.reads<HealthComponent>(); },
+                        [&found](SystemContext& ctx, Entity) {
+                            found = ctx.query<HealthComponent>().count();
+                        }),
+              "");
+    EXPECT_EQ(found, 1u);
 }
