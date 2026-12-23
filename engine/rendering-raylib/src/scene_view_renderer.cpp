@@ -46,7 +46,8 @@ SceneViewRenderer::~SceneViewRenderer() = default;
 void SceneViewRenderer::render(int widthPixels, int heightPixels,
                                const rendering::ViewTransform& view,
                                std::span<const rendering::WorldLine> under,
-                               std::span<const rendering::WorldLine> over) {
+                               std::span<const rendering::WorldLine> over,
+                               const std::function<bool(EntityId)>& shown) {
     const int width = std::max(widthPixels, 1);
     const int height = std::max(heightPixels, 1);
     std::optional<RenderTexture2D>& image = target_->image;
@@ -65,7 +66,7 @@ void SceneViewRenderer::render(int widthPixels, int heightPixels,
     BeginTextureMode(*image);
     ClearBackground(colorOf(clearColor_));
     drawLines(under, screen, view);
-    (void)sprites_.drawSprites(screen, view);
+    (void)sprites_.drawSprites(screen, view, shown);
     drawLines(over, screen, view);
     EndTextureMode();
 }

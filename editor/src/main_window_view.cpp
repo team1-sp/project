@@ -1330,6 +1330,10 @@ void MainWindowView::drawHierarchyPanel() {
     const float indent = style.IndentSpacing;
     const float arrowWidth = ImGui::GetFontSize();
     ImDrawList& drawList = *ImGui::GetWindowDrawList();
+    // srs.fr.18.16.
+    engine::rendering::SceneOrder order;
+    order.scenes = {scenes_->sceneId()};
+    const engine::EntityId followed = cameraTarget(world, order);
     for (const HierarchyRow& row : view.rows) {
         ImGui::PushID(static_cast<int>(static_cast<std::uint64_t>(row.id)));
         const float rowX = ImGui::GetCursorPosX() + indent * static_cast<float>(row.depth + 1);
@@ -1376,7 +1380,9 @@ void MainWindowView::drawHierarchyPanel() {
         // The row selects on click: Ctrl adds or removes, Shift selects a range, and a double
         // click centres the Scene view camera on the entity (srs.fr.18.8 to 18.11).
         const bool selected = selection_ != nullptr && selection_->isSelected(row.id);
-        if (ImGui::Selectable("##Row", selected, ImGuiSelectableFlags_AllowDoubleClick,
+        if (ImGui::Selectable("##Row", selected,
+                              ImGuiSelectableFlags_AllowDoubleClick |
+                                  ImGuiSelectableFlags_AllowOverlap,
                               ImVec2(0.0F, ImGui::GetTextLineHeight())) &&
             selection_ != nullptr) {
             const ImGuiIO& io = ImGui::GetIO();
@@ -1405,16 +1411,8 @@ void MainWindowView::drawHierarchyPanel() {
                                    themeColor::searchHighlight);
         }
         drawList.AddText(textPos, textColor, shown.c_str());
-        if (row.approximated) { // srs.fr.3.43
-            const ImVec2 badge(textPos.x + ImGui::CalcTextSize(shown.c_str()).x +
-                                   style.ItemInnerSpacing.x,
-                               textPos.y);
-            const ImVec2 size = ImGui::CalcTextSize(ICON_FA_TRIANGLE_EXCLAMATION);
-            drawList.AddText(badge, themeColor::warningText, ICON_FA_TRIANGLE_EXCLAMATION);
-            if (ImGui::IsMouseHoveringRect(badge, ImVec2(badge.x + size.x, badge.y + size.y))) {
-                ImGui::SetTooltip("%s", approximatedShapeText);
-            }
-        }
+        drawRowIcons(row, engine::Vec2{textPos.x + ImGui::CalcTextSize(shown.c_str()).x, textPos.y},
+                     row.id == followed);
         ImGui::PopID();
     }
     if (view.searching && view.rows.empty()) {
@@ -1443,6 +1441,81 @@ void MainWindowView::drawHierarchyPanel() {
     }
     ImGui::EndChild();
     applyPendingDrop();
+}
+
+void MainWindowView::drawRowIcons(const HierarchyRow& row, engine::Vec2 nameEnd,
+                                  bool isCameraTarget) {
+    const float y = nameEnd.y;
+    // The row is one item over its whole width, so each icon with a click is a button on top of it.
+    const float right = ImGui::GetItemRectMax().x;
+    const bool rowHovered =
+        ImGui::IsMouseHoveringRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+    const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+    const float side = ImGui::CalcTextSize(ICON_FA_LOCK_OPEN).x; // the widest icon
+    ImDrawList& drawList = *ImGui::GetWindowDrawList();
+    const auto button = [&](const char* name, const char* icon, float x, unsigned int color) {
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        const bool clicked = ImGui::InvisibleButton(name, ImVec2(side, ImGui::GetTextLineHeight()));
+        drawList.AddText(ImVec2(x, y), color, icon);
+        return clicked;
+    };
+    const ImVec2 after = ImGui::GetCursorScreenPos();
+
+    float x = nameEnd.x + gap;
+    if (!row.problems.empty()) { // srs.fr.18.14, 18.15
+        const bool clicked =
+            button("##Problems", ICON_FA_CIRCLE_EXCLAMATION, x, themeColor::errorText);
+        if (ImGui::IsItemHovered()) {
+            std::string text;
+            for (const std::string& problem : row.problems) {
+                text += (text.empty() ? "" : "\n") + problem;
+            }
+            ImGui::SetTooltip("%s", text.c_str());
+        }
+        if (clicked && selection_ != nullptr) {
+            selection_->selectEntities({row.id});
+            inspector_.unlock(); // it must show this entity
+            showPanel(Panel::Inspector);
+        }
+        x += side + gap;
+    }
+    if (row.approximated) { // srs.fr.3.43
+        drawList.AddText(ImVec2(x, y), themeColor::warningText, ICON_FA_TRIANGLE_EXCLAMATION);
+        if (ImGui::IsMouseHoveringRect(ImVec2(x, y), ImVec2(x + side, y + side))) {
+            ImGui::SetTooltip("%s", approximatedShapeText);
+        }
+        x += side + gap;
+    }
+    if (isCameraTarget) { // srs.fr.18.16
+        drawList.AddText(ImVec2(x, y), ImGui::GetColorU32(ImGuiCol_Text), ICON_FA_VIDEO);
+        if (ImGui::IsMouseHoveringRect(ImVec2(x, y), ImVec2(x + side, y + side))) {
+            ImGui::SetTooltip("The active camera follows this entity");
+        }
+    }
+
+    // srs.fr.18.12, 18.13: the icons of a visible, selectable entity show while the mouse is on its
+    // row, the others always.
+    if (marks_ != nullptr) {
+        const bool hidden = marks_->isHidden(row.id);
+        const bool locked = marks_->isLocked(row.id);
+        if (hidden || rowHovered) {
+            if (button("##Eye", hidden ? ICON_FA_EYE_SLASH : ICON_FA_EYE,
+                       right - 2.0F * (side + gap),
+                       hidden ? ImGui::GetColorU32(ImGuiCol_Text) : themeColor::mutedText)) {
+                marks_->toggleHidden(row.id);
+            }
+            ImGui::SetItemTooltip(hidden ? "Show in the Scene view" : "Hide in the Scene view");
+        }
+        if (locked || rowHovered) {
+            if (button("##SceneLock", locked ? ICON_FA_LOCK : ICON_FA_LOCK_OPEN, right - side - gap,
+                       locked ? ImGui::GetColorU32(ImGuiCol_Text) : themeColor::mutedText)) {
+                marks_->toggleLocked(row.id);
+            }
+            ImGui::SetItemTooltip(locked ? "Let the Scene view select it"
+                                         : "Keep the Scene view from selecting it");
+        }
+    }
+    ImGui::SetCursorScreenPos(after);
 }
 
 void MainWindowView::drawRowDragAndDrop(const HierarchyRow& row, const std::string& name,
@@ -1642,12 +1715,16 @@ void MainWindowView::drawSceneViewPanel() {
     const engine::World& world = std::as_const(*scenes_).world();
     const engine::rendering::ViewTransform view = sceneView_.view();
     const std::vector<engine::rendering::WorldLine> grid = gridLines(view, input.canvasPixels);
-    std::vector<engine::rendering::WorldLine> helpers = colliderOutlines(world, *sceneOrder_);
+    const EntityFilter shown = [this](engine::EntityId id) { // srs.fr.18.12
+        return marks_ == nullptr || !marks_->isHidden(id);
+    };
+    std::vector<engine::rendering::WorldLine> helpers =
+        colliderOutlines(world, *sceneOrder_, shown);
     const std::vector<engine::rendering::WorldLine> bounds =
-        cameraBoundsOutlines(world, *sceneOrder_);
+        cameraBoundsOutlines(world, *sceneOrder_, shown);
     helpers.insert(helpers.end(), bounds.begin(), bounds.end());
     sceneRenderer_->render(static_cast<int>(input.canvasPixels.x),
-                           static_cast<int>(input.canvasPixels.y), view, grid, helpers);
+                           static_cast<int>(input.canvasPixels.y), view, grid, helpers, shown);
 
     const ImVec2 end(origin.x + avail.x, origin.y + avail.y);
     ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -1703,22 +1780,20 @@ void MainWindowView::updateSceneEdit(const SceneViewInput& input, float handleSc
     edit.dragThresholdPixels =
         ImGui::GetIO().MouseDragThreshold * ImGui::GetIO().DisplayFramebufferScale.x;
     edit.handleScale = handleScale;
-    SceneEditContext context{world, *sceneOrder_, *selection_, transformTools_,
-                             [this](engine::AssetId sprite) -> std::optional<engine::Vec2> {
-                                 return sceneRenderer_ != nullptr
-                                            ? sceneRenderer_->imagePixels(sprite)
-                                            : std::nullopt;
-                             },
-                             // srs.fr.18.12, 18.13: the eye and lock icons come with US-18.3
-                             // (#359); until then every entity can be picked (DEC-92.1).
-                             [](engine::EntityId) { return true; },
-                             [this](const std::string& name, const std::function<void()>& change) {
-                                 if (history_ != nullptr) {
-                                     history_->perform(name, change);
-                                 } else {
-                                     change();
-                                 }
-                             }};
+    SceneEditContext context{
+        world, *sceneOrder_, *selection_, transformTools_,
+        [this](engine::AssetId sprite) -> std::optional<engine::Vec2> {
+            return sceneRenderer_ != nullptr ? sceneRenderer_->imagePixels(sprite) : std::nullopt;
+        },
+        // srs.fr.18.12, 18.13
+        [this](engine::EntityId id) { return marks_ == nullptr || marks_->isPickable(id); },
+        [this](const std::string& name, const std::function<void()>& change) {
+            if (history_ != nullptr) {
+                history_->perform(name, change);
+            } else {
+                change();
+            }
+        }};
     // srs.fr.22.32: while Edit Collider is on, the last selected entity's collider has handles,
     // which take the mouse before the selection and the gizmo.
     colliderHandlesShown_.clear();
