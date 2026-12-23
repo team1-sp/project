@@ -172,6 +172,7 @@ public:
     void setSelectedAsCameraTarget() override;
     [[nodiscard]] bool canMoveSprite() const override;
     void moveSelectedSprite(SpriteEnd end) override;
+    [[nodiscard]] bool isEntityPanelActive() const override;
     [[nodiscard]] bool canDeleteSelection() const override;
     void deleteSelection() override;
     [[nodiscard]] bool canRenameSelection() const override;
@@ -206,7 +207,8 @@ private:
     // sets the UI scale the next frame is drawn with (DEC-201.3).
     void applyPreferences();
     void updateTitle();
-    void runShortcuts(const std::vector<MenuEntry>& entries);
+    void runShortcuts(const std::vector<MenuEntry>& entries, const ShortcutFocus& focus);
+    void runShortcut(const Command& command, const ShortcutFocus& focus);
     void drawMenuBar();
     void drawMenuEntries(const std::vector<MenuEntry>& entries);
     void drawToolbar();
