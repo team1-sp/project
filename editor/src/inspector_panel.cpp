@@ -275,6 +275,16 @@ void MainWindowView::beginFieldDrag(const EntityHeader& header, engine::TypeId t
                                     const std::string& key) {
     fieldDrag_.emplace(scenes_->world(), header.ids, type);
     dragKey_ = key;
+    dragValue_.reset();
+}
+
+void MainWindowView::dragFieldTo(const EntityHeader& header, engine::TypeId type, std::size_t field,
+                                 const engine::FieldValue& value) {
+    if (!setFieldValue(scenes_->world(), header.ids, type, field, value).problem) {
+        dragValue_ = value;
+    } else {
+        dragValue_.reset(); // refused: the World holds the values from before the drag
+    }
 }
 
 void MainWindowView::endFieldDrag(const engine::ComponentTypeInfo& type, std::size_t field) {
@@ -283,7 +293,8 @@ void MainWindowView::endFieldDrag(const engine::ComponentTypeInfo& type, std::si
     }
     engine::World& world = scenes_->world();
     const std::vector<engine::EntityId> ids = fieldDrag_->ids();
-    const std::optional<engine::FieldValue> final = sharedFieldValue(world, ids, type.id, field);
+    // Not read back from the field: storing a polygon's vertices can change their order.
+    const std::optional<engine::FieldValue> final = dragValue_;
     fieldDrag_->restore(world);
     const std::optional<engine::FieldValue> start = sharedFieldValue(world, ids, type.id, field);
     fieldDrag_.reset();
@@ -364,7 +375,7 @@ void MainWindowView::drawComponentFields(const EntityHeader& header,
                 const double speed = ImGui::GetIO().KeyShift ? 10.0 : 1.0;
                 if (const std::optional<engine::FieldValue> value = numberValue(
                         field.type, storedNumber(field.unit, base + delta * step * speed))) {
-                    (void)setFieldValue(world, header.ids, type.id, row.field, *value);
+                    dragFieldTo(header, type.id, row.field, *value);
                 }
             }
             if (ImGui::IsItemDeactivated() && dragKey_ == key) {
@@ -437,7 +448,7 @@ void MainWindowView::drawNumberBox(const EntityHeader& header,
             const double delta = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F).x;
             const double speed = ImGui::GetIO().KeyShift ? 0.1 : 0.01;
             if (const std::optional<engine::FieldValue> value = valueOf(base + delta * speed)) {
-                (void)setFieldValue(world, header.ids, type.id, field, *value);
+                dragFieldTo(header, type.id, field, *value);
             }
         }
         if (ImGui::IsItemDeactivated() && dragKey_ == boxKey) {
@@ -579,8 +590,7 @@ void MainWindowView::drawColorField(const EntityHeader& header,
             if (!fieldDrag_ || dragKey_ != key) {
                 beginFieldDrag(header, type.id, key);
             }
-            (void)setFieldValue(world, header.ids, type.id, field,
-                                engine::FieldValue{pack(colour)});
+            dragFieldTo(header, type.id, field, engine::FieldValue{pack(colour)});
         }
         if (ImGui::IsItemDeactivated() && dragKey_ == key) {
             endFieldDrag(type, field);

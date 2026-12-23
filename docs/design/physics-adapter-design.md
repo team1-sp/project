@@ -126,6 +126,8 @@ physics.start();                      // Play / game start: a new physics world
 physics.stop();                       // Stop / game close: the world and its bodies go
 ```
 
+**Valid polygons (US-22.6).** `engine/physics_box2d/polygon_rule.hpp` decides which vertices make a polygon that Box2D keeps whole, and names the vertex at fault. The adapter and the Inspector both use it (srs.fr.22.57).
+
 **Colliders and scale (US-3.7).** PhysicsSyncIn gives the adapter each collider in the entity's world scale (srs.fr.3.40): box sizes follow the absolute scale, a circle's radius the larger absolute axis, offsets and polygon vertices the signed scale. `b2ComputeHull` puts mirrored vertices back in counter-clockwise order. The scale is part of the `ShapeDesc` that PhysicsSyncIn compares every tick, so a scale change in a run resizes the shape.
 
 **When motion takes effect (US-3.5).** A Position or Velocity write or a push made before PhysicsSyncIn, by a system or an event handler of the first three phases, acts in the same tick's step; one made after it stays pending and acts in the next tick's (srs.fr.3.27, 3.48). PhysicsSyncIn runs after the other systems of its phase and their events' handlers, PhysicsSyncOut before the other systems of its phase (srs.fr.3.47, US-3.10). A kinematic body keeps a written Velocity until the next write (srs.fr.3.28). `tests/unit/physics-sync/motion_timing_test.cpp` checks every phase.

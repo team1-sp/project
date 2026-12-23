@@ -3,6 +3,7 @@
 add_library(engine_physics_box2d STATIC
     src/box2d_info.cpp
     src/box2d_physics_adapter.cpp
+    src/polygon_rule.cpp
 )
 add_library(engine::physics_box2d ALIAS engine_physics_box2d)
 target_include_directories(engine_physics_box2d PUBLIC include)
