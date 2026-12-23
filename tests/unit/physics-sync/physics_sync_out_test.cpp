@@ -27,6 +27,7 @@
 #include "engine/ecs/world.hpp"
 #include "engine/physics_box2d/box2d_physics_adapter.hpp"
 #include "engine/physics_sync/physics_sync.hpp"
+#include "physics_game.hpp"
 
 namespace {
 
@@ -40,17 +41,7 @@ using engine::TickPhase;
 using engine::Vec2;
 using engine::VelocityComponent;
 using engine::World;
-
-const engine::TypeRegistry& types() {
-    static const engine::TypeRegistry registry = [] {
-        engine::TypeRegistry r;
-        engine::registerCoreComponents(r);
-        engine::registerPhysicsComponents(r);
-        r.finalize();
-        return r;
-    }();
-    return registry;
-}
+using engine::physics_sync::testing::Game;
 
 // A gameplay system for tests: runs `body` in GameplayInput, before PhysicsSyncIn.
 class GameplayInput final : public engine::ISystem {
@@ -67,44 +58,6 @@ public:
 
 private:
     std::function<void(SystemContext&)> body_;
-};
-
-// A World on the game loop's phases, connected to Box2D the way a game does it.
-struct Game {
-    Game() { engine::physics_sync::connectPhysics(world, simulation, sync, physics); }
-
-    void tick(int count = 1) {
-        const engine::InputActionState input;
-        for (int i = 0; i < count; ++i) {
-            for (const TickPhase phase : engine::tickPhases) {
-                simulation.runPhase(phase, engine::TickContext{tickNumber, input});
-            }
-            ++tickNumber;
-        }
-    }
-
-    Entity body(Vec2 at, std::optional<RigidBodyType> type) {
-        const Entity e = world.createEntity();
-        world.add(e, PositionComponent{at.x, at.y, 0.0f, 1.0f, 1.0f});
-        world.add(e, VelocityComponent{});
-        world.add(e, BoxColliderComponent{});
-        if (type) {
-            world.add(e, RigidBodyComponent{*type, 1.0f, 1.0f, 0.0f, false});
-        }
-        return e;
-    }
-
-    const PositionComponent& position(Entity e) const { return world.get<PositionComponent>(e); }
-    const VelocityComponent& velocity(Entity e) const { return world.get<VelocityComponent>(e); }
-    engine::physics::BodyState bodyState(Entity e) const {
-        return physics.bodyState(*physics.findBody(world.idOf(e)));
-    }
-
-    engine::physics_box2d::Box2DPhysicsAdapter physics;
-    engine::physics_sync::PhysicsSync sync{physics};
-    World world{types()};
-    engine::EcsSimulation simulation{world};
-    engine::Tick tickNumber = 0;
 };
 
 } // namespace
@@ -334,47 +287,6 @@ TEST(PhysicsQueries, Raycast_FindsAnEntityByItsLayer) {
 
 // --- US-3.4: runtime collider changes and forces (srs.fr.3.21, 3.25, 3.59) ---
 
-namespace {
-
-struct LogCollector final : engine::ILogSink {
-    void write(engine::LogEntry entry) override { entries.push_back(std::move(entry)); }
-    std::vector<engine::LogEntry> entries;
-};
-
-// A Game whose PhysicsSync logs, and whose gameplay pushes through PhysicsCommands.
-struct LoggingGame {
-    LoggingGame() { engine::physics_sync::connectPhysics(world, simulation, sync, physics); }
-    void tick(int count = 1) {
-        const engine::InputActionState input;
-        for (int i = 0; i < count; ++i) {
-            for (const TickPhase phase : engine::tickPhases) {
-                simulation.runPhase(phase, engine::TickContext{tickNumber, input});
-            }
-            ++tickNumber;
-        }
-    }
-    Entity body(Vec2 at, std::optional<RigidBodyType> type) {
-        const Entity e = world.createEntity();
-        world.add(e, PositionComponent{at.x, at.y, 0.0f, 1.0f, 1.0f});
-        world.add(e, VelocityComponent{});
-        world.add(e, BoxColliderComponent{});
-        if (type) {
-            world.add(e, RigidBodyComponent{*type, 1.0f, 0.0f, 0.0f, false}); // no gravity
-        }
-        return e;
-    }
-
-    LogCollector log;
-    engine::physics_box2d::Box2DPhysicsAdapter physics;
-    engine::physics_sync::PhysicsSync sync{physics, &log};
-    engine::physics_sync::PhysicsCommands commands{sync};
-    World world{types()};
-    engine::EcsSimulation simulation{world};
-    engine::Tick tickNumber = 0;
-};
-
-} // namespace
-
 TEST(PhysicsSyncIn, ColliderResizedAtRuntime_TheShapeFollows) {
     Game game;
     const Entity wall = game.body({5, 0}, std::nullopt);
@@ -400,7 +312,7 @@ TEST(PhysicsSyncIn, ColliderTurnedIntoASensor_StopsHoldingTheCrate) {
 }
 
 TEST(PhysicsCommands, ImpulseAndForces_MoveADynamicBodyAndAddUp) {
-    LoggingGame game;
+    Game game{0.0f}; // no gravity
     const Entity jumper = game.body({0, 0}, RigidBodyType::Dynamic);
     game.tick();
     game.commands.applyImpulse(game.world.idOf(jumper), Vec2{0.0f, 2.0f}); // 1 kg: +2 m/s
@@ -412,7 +324,7 @@ TEST(PhysicsCommands, ImpulseAndForces_MoveADynamicBodyAndAddUp) {
 }
 
 TEST(PhysicsCommands, PushOnAStaticBody_IsDroppedWithOneInfoMessage) {
-    LoggingGame game;
+    Game game{0.0f}; // no gravity
     const Entity wall = game.body({0, 0}, std::nullopt);
     game.tick();
     game.commands.applyImpulse(game.world.idOf(wall), Vec2{5.0f, 0.0f});
@@ -539,7 +451,7 @@ TEST(DisableTiming, EntityDisabledFromTheStart_GetsItsBodyWhenEnabled) {
 
 // srs.fr.3.59: a disabled body takes a Position write and drops a Velocity write or a push.
 TEST(DisableTiming, WritesToADisabledBody_OnlyThePositionApplies) {
-    LoggingGame game;
+    Game game{0.0f}; // no gravity
     const Entity crate = game.body({0, 0}, RigidBodyType::Dynamic);
     game.tick();
     game.world.setEnabled(crate, false);
