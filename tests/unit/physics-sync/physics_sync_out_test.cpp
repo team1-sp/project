@@ -289,6 +289,25 @@ TEST(PhysicsSyncOut, CrateLanding_PublishesOneCollisionNamingTheColliders) {
                                          engine::ColliderKind::Box));
 }
 
+// srs.fr.2.116, 3.58: an entity destroyed in an earlier phase of the tick gets no CollisionEvent,
+// although its body still takes part in that tick's step until the next synchronization-in.
+TEST(PhysicsSyncOut, EntityDestroyedBeforeCollection_PublishesNoCollision) {
+    Game game;
+    std::vector<engine::CollisionEvent> received;
+    game.world.systems().add([&] { return std::make_unique<CollisionListener>(received); });
+    const Entity floor = game.body({0, 0}, std::nullopt);
+    const Entity crate = game.body({0, 0.9f}, RigidBodyType::Dynamic); // overlaps in the first step
+    game.simulation.setPhysicsStep([&](const engine::TickContext& /*context*/) {
+        game.physics.step(static_cast<float>(engine::fixedDeltaSeconds));
+        game.world.destroyEntity(crate);
+    });
+    game.tick(1);
+
+    ASSERT_FALSE(game.physics.collisionEvents().empty()); // the adapter still reports the touch
+    EXPECT_TRUE(game.world.isAlive(floor));
+    EXPECT_TRUE(received.empty());
+}
+
 TEST(PhysicsSyncOut, ColliderPairBits_MatchTheAdapterNumbering) {
     for (std::uint8_t a = 0; a < engine::colliderKindCount; ++a) {
         for (std::uint8_t b = 0; b < engine::colliderKindCount; ++b) {

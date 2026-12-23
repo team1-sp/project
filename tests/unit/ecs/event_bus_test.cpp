@@ -596,3 +596,99 @@ TEST(EventBus, BeginRun_RestartsSequenceNumbersAndDiscardsQueuedEvents) {
     ASSERT_EQ(log.size(), 1u);
     EXPECT_EQ(log[0].seq, 1u);
 }
+
+// srs.fr.2.115: a subscription a handler ends still receives the rest of the running dispatch,
+// also the other handlers' events, and nothing after it.
+TEST(EventBus, UnsubscribeDuringADispatch_TakesEffectAfterIt) {
+    World world{ecs_test::types()};
+    Log log;
+    add(world, sender(TickPhase::GameplayInput, {1, 2}));
+    engine::SubscriptionId first{};
+    engine::SubscriptionId second{};
+    Script leaving = receiver("Leaving", log);
+    leaving.setup = [&](SystemContext& ctx) {
+        first = ctx.subscribe(&EventSystem::onPing);
+        second = ctx.subscribe(&EventSystem::onPingAgain);
+    };
+    leaving.onPing = [&](const PingEvent& ping, SystemContext& ctx) {
+        if (ping.value == 1) {
+            ctx.unsubscribe(second);
+            ctx.unsubscribe(first); // the running handler itself
+        }
+    };
+    add(world, leaving);
+    add(world, receiver("Staying", log));
+
+    runTick(world, 0);
+    EXPECT_NE(first, second);
+    EXPECT_EQ(whoReceived(log),
+              (std::vector<std::string>{"Leaving.onPing 1", "Leaving.onPingAgain 1",
+                                        "Staying.onPing 1", "Leaving.onPing 2",
+                                        "Leaving.onPingAgain 2", "Staying.onPing 2"}));
+    log.clear();
+    runTick(world, 1);
+    EXPECT_EQ(whoReceived(log), (std::vector<std::string>{"Staying.onPing 1", "Staying.onPing 2"}));
+}
+
+// srs.fr.2.115: outside a dispatch it takes effect at once, for the events already queued too.
+TEST(EventBus, UnsubscribeInUpdate_TakesEffectBeforeTheNextDispatch) {
+    World world{ecs_test::types()};
+    Log log;
+    add(world, sender(TickPhase::GameplayInput, {1}));
+    engine::SubscriptionId subscription{};
+    Script leaving = receiver("Leaving", log, TickPhase::GameplayInput);
+    leaving.setup = [&](SystemContext& ctx) { subscription = ctx.subscribe(&EventSystem::onPing); };
+    leaving.update = [&](SystemContext& ctx) {
+        if (ctx.tick() == 1) {
+            ctx.unsubscribe(subscription); // after Sender published in this phase
+        }
+    };
+    add(world, leaving);
+
+    runTick(world, 0);
+    ASSERT_EQ(log.size(), 1u);
+    runTick(world, 1);
+    EXPECT_EQ(log.size(), 1u);
+}
+
+// A subscription made and ended in the same dispatch never receives anything.
+TEST(EventBus, SubscriptionMadeAndEndedInOneDispatch_ReceivesNothing) {
+    World world{ecs_test::types()};
+    Log log;
+    add(world, sender(TickPhase::GameplayInput, {1}));
+    Script brief = receiver("Brief", log);
+    brief.onPing = [](const PingEvent& /*ping*/, SystemContext& ctx) {
+        ctx.unsubscribe(ctx.subscribe(&EventSystem::onPingAgain));
+    };
+    add(world, brief);
+
+    runTick(world, 0);
+    runTick(world, 1);
+
+    EXPECT_EQ(whoReceived(log), (std::vector<std::string>{"Brief.onPing 1", "Brief.onPing 1"}));
+}
+
+TEST(EventBus, UnsubscribeTwiceOrAnotherSystemsSubscription_StopsTheRun) {
+    World world{ecs_test::types()};
+    Log log;
+    add(world, sender(TickPhase::GameplayInput, {1}));
+    engine::SubscriptionId others{};
+    Script owner = receiver("Owner", log);
+    owner.setup = [&](SystemContext& ctx) { others = ctx.subscribe(&EventSystem::onPing); };
+    add(world, owner);
+    Script thief = receiver("Thief", log);
+    thief.setup = {};
+    thief.update = [&](SystemContext& ctx) { ctx.unsubscribe(others); };
+    const engine::SystemId thiefId = add(world, thief);
+    EXPECT_THROW(runTick(world, 0), RunError);
+    world.systems().setEnabled(thiefId, false);
+
+    Script twice = receiver("Twice", log);
+    twice.setup = [&](SystemContext& ctx) { others = ctx.subscribe(&EventSystem::onPing); };
+    twice.onPing = [&](const PingEvent& /*ping*/, SystemContext& ctx) {
+        ctx.unsubscribe(others);
+        ctx.unsubscribe(others);
+    };
+    add(world, twice);
+    EXPECT_THROW(runTick(world, 1), RunError);
+}
