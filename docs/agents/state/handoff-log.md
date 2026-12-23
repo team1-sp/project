@@ -4,21 +4,6 @@
 
 ---
 
-### HND-271.1 — US-5.8: recover interrupted input recordings
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #271 (US-5.8) on `feat/us-5.8-recover-recordings`, stacked on US-5.5, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** an interrupted recording plays up to the point it was safely written (srs.fr.5.27, 5.20)
-- **Result:** A recording whose run had no normal end is read up to its last complete marker. The marker gives the length, only that part is checked, and the file isn't changed. A warning states how many entries were ignored.
-- **Files changed:** `engine/core/{input_playback.hpp,.cpp}`, `sandbox/src/main.cpp`
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1268/1268 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** the label Incomplete in the Editor's run list comes with US-29.3.
-- **Traps:** A last line without its line end is never trusted: "executed 12" can be the start of "executed 120".
-- **Records:** HND-271.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:15 to 21:16 UTC.
-
 ### HND-359.1 — US-18.3: add the Hierarchy's eye, lock, badge and camera icons
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** A modal opened with a close button must handle the frame in which `BeginPopupModal` returns false with `open` false, or its pending state stays set and the dialog opens again.
 - **Records:** HND-426.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:47 to 21:51 UTC.
+
+### HND-343.1 — US-14.5: show the first steps in an empty Hierarchy and Inspector
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #343 (US-14.5) on `feat/us-14.5-empty-project-state`, stacked on US-35.1, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** An empty scene shows how to start.
+- **Result:** A scene without entities shows + Create Entity and + Add Demo Player in the Hierarchy, and the Inspector says what to select while nothing is selected.
+- **Files changed:** `HierarchyView::sceneIsEmpty` in `editor/hierarchy_panel`, `MainWindowView::drawEmptyHierarchy`, `inspector_panel.cpp`, `tests/unit/editor/hierarchy_panel_test.cpp`.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1302/1302 (1 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** Import Asset… comes with the Project panel (US-23.1); the hint texts of the Console, Game and other panels need the user's wording.
+- **Traps:** A new scene has a Camera, so it is not empty: the two buttons show only after its last entity is deleted.
+- **Records:** HND-343.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:53 to 21:55 UTC.
