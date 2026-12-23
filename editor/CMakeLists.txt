@@ -55,7 +55,7 @@ find_package(Threads REQUIRED)
 target_link_libraries(editor_core PUBLIC aegis::assistant engine::bridge engine::core engine::ecs
                       engine::game engine::physics_sync engine::rendering engine::scene
                       engine::scripting
-                      PRIVATE Threads::Threads nlohmann_json::nlohmann_json)
+                      PRIVATE engine::physics_box2d Threads::Threads nlohmann_json::nlohmann_json)
 # Open Folder after a build uses ShellExecuteW (US-28.2).
 if(WIN32)
     target_link_libraries(editor_core PRIVATE shell32)
