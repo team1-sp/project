@@ -19,6 +19,7 @@
 #include "editor/collider_editing.hpp"
 #include "editor/command.hpp"
 #include "editor/component_picker.hpp"
+#include "editor/components_panel.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_preferences.hpp"
 #include "editor/editor_session.hpp"
@@ -86,7 +87,11 @@ public:
     void setUndoHistory(UndoHistory* history) { history_ = history; }
     // Play mode of the open project's scenes (US-17.2); null while no project is open.
     void setPlayMode(PlayMode* play) { play_ = play; }
-    // The Systems panel (US-25.1); empty without a project.
+    // Where the Components panel (US-26.1) reads which components the project's scripts define.
+    void setProjectComponents(std::function<ProjectComponents()> source) {
+        projectComponents_ = std::move(source);
+    }
+    // The Systems panel (US-25.1), and the World of both panels; empty without a project.
     void setSystems(SystemsController* systems) { systems_ = systems; }
     // Build Settings and Build of the open project (US-28.1); null while no project is open.
     void setBuild(BuildController* build);
@@ -226,6 +231,10 @@ private:
     std::optional<engine::SystemId> drawSystemRow(const SystemRow& row);
     void drawSystemDetails();
     void drawResetOrderDialog();
+    // The Components panel (C-15, US-26.1).
+    void refreshComponents();
+    void drawComponentsPanel();
+    void drawComponentsToolbar();
     // The two first steps of a scene without entities (B-06, srs.fr.14.32 to 14.34).
     void drawEmptyHierarchy();
     // US-18.4: drag and drop of the last drawn row (`textX` is where its name starts), applied
@@ -438,6 +447,12 @@ private:
         engine::Vec2 at{}; // where the dialog opens, on the screen
     };
     std::optional<EntityPick> entityPick_;
+    ComponentsPanelModel components_;
+    std::function<ProjectComponents()> projectComponents_;
+    std::array<char, 65> componentSearch_{};
+    std::optional<ComponentColumn> sortComponentsBy_;
+    const engine::TypeRegistry* listedTypes_ = nullptr; // compared only, never read
+    engine::AssetId listedScene_{};
     SystemsController* systems_ = nullptr;
     std::string selectedSystem_; // by name, which a scripts reload keeps
     std::array<char, 65> entityPickSearch_{};
