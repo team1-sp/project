@@ -169,6 +169,41 @@ TEST_F(PlayModeTest, Stop_RestoresTheSnapshotAndKeepsUnsavedState) {
     EXPECT_EQ(scenes_->hasUnsavedChanges(), unsavedBefore);
 }
 
+// srs.fr.2.106, 2.107: Stop brings back the same entities with their IDs, references and scene,
+// and lowers no watermark; runtime IDs start again in the next run.
+TEST_F(PlayModeTest, Stop_KeepsIdentitiesAndTheWatermark) {
+    scenes_->newScene();
+    const engine::Entity camera = scenes_->sceneEntities().at(0);
+    const engine::EntityId cameraId = world_.idOf(camera);
+    const auto childId = scenes_->createEntity(editor::NewEntityKind::Empty, {});
+    ASSERT_TRUE(childId.has_value());
+    world_.setParent(*world_.find(*childId), camera);
+    const engine::AssetId scene = scenes_->sceneId();
+
+    play_->togglePlay();
+    world_.destroyEntity(camera); // and its child
+    const auto madeInPlay = scenes_->createEntity(editor::NewEntityKind::Empty, {});
+    ASSERT_TRUE(madeInPlay.has_value());
+    const engine::EntityId spawned = world_.allocateRuntimeId();
+    EXPECT_EQ(spawned, engine::firstRuntimeEntityId);
+    world_.createEntity(spawned);
+    play_->togglePlay();
+
+    ASSERT_EQ(world_.entityCount(), 2U);
+    ASSERT_TRUE(world_.find(cameraId).has_value());
+    ASSERT_TRUE(world_.find(*childId).has_value());
+    const engine::Entity child = *world_.find(*childId);
+    EXPECT_EQ(world_.get<engine::HierarchyComponent>(child).parent, cameraId);
+    EXPECT_EQ(world_.get<engine::EntityInfoComponent>(child).sourceScene, scene);
+    EXPECT_EQ(ids_.watermark(), *madeInPlay);
+    const auto next = scenes_->createEntity(editor::NewEntityKind::Empty, {});
+    ASSERT_TRUE(next.has_value());
+    EXPECT_GT(*next, *madeInPlay);
+
+    play_->togglePlay();
+    EXPECT_EQ(world_.allocateRuntimeId(), engine::firstRuntimeEntityId);
+}
+
 TEST_F(PlayModeTest, PlayAgain_StartsTheCounterAtZero) {
     scenes_->newScene();
     play_->togglePlay();
