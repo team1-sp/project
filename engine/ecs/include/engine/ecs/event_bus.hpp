@@ -34,16 +34,16 @@ using EventHandler = std::function<void(const EventInfo&, const void* payload, S
 // published after it subscribed (srs.fr.2.78). An event published by a handler during a dispatch
 // waits for the next dispatch point and keeps its publication tick; after the last phase of a tick
 // that is the end of the first phase of the next tick (srs.fr.2.77). A subscription made during a
-// dispatch takes effect after it. Each event leaves the queue before it is delivered, so no event
-// is delivered twice. Payloads are copied into a byte buffer that is reused, so publishing
+// dispatch takes effect after it, and so does one taken back: the subscribers of a dispatch point
+// are fixed while it runs (srs.fr.2.115). Each event leaves the queue before it is delivered, so no
+// event is delivered twice. Payloads are copied into a byte buffer that is reused, so publishing
 // allocates nothing once warm (E-5).
 //
 // A tick dispatches at most maxDispatchedPerTick events, those deferred from the tick before
 // counted first; every further event that reaches a dispatch point in that tick is dropped: no
 // subscriber receives it, then or later (srs.fr.2.79). Publishing is never limited.
 //
-// Later (event bus design §11): run-end drops (srs.fr.2.100), unsubscribing (2.115) and managed
-// payloads.
+// Later (event bus design §11): run-end drops (srs.fr.2.100) and managed payloads.
 class EventBus {
 public:
     static constexpr std::size_t maxDispatchedPerTick = 10'000; // srs.fr.2.79
@@ -81,8 +81,12 @@ public:
     EventSeq publish(const EventTypeInfo& type, const void* payload, Tick tick, TickPhase phase,
                      std::string_view publisher);
     // Adds a subscription of `system`, whose position in the run order is `rank`.
-    void subscribe(const EventTypeInfo& type, SystemId system, std::uint32_t rank,
-                   EventHandler handler);
+    SubscriptionId subscribe(const EventTypeInfo& type, SystemId system, std::uint32_t rank,
+                             EventHandler handler);
+    // Ends a subscription of `system`: it receives no event dispatched after this call, or, during
+    // a dispatch, after that dispatch. False when `system` has no such subscription, because it
+    // ended already or belongs to another system.
+    [[nodiscard]] bool unsubscribe(SystemId system, SubscriptionId id);
     // Delivers the events queued before this call, or drops them once tick `tick` has reached the
     // limit; called at the end of every phase of tick `tick`.
     void dispatch(Receivers& receivers, Tick tick);
@@ -120,8 +124,8 @@ private:
 
     struct Subscription {
         SystemId system = 0;
-        std::uint32_t rank = 0;          // the system's position in the run order
-        std::uint64_t order = 0;         // when it subscribed, across all systems
+        std::uint32_t rank = 0;  // the system's position in the run order
+        std::uint64_t order = 0; // when it subscribed, across all systems; its SubscriptionId
         std::uint32_t indexInSystem = 0; // its place among the system's subscriptions
         EventSeq after{};                // the last event published before it subscribed
         EventHandler handler;
@@ -133,6 +137,7 @@ private:
     };
 
     void add(std::uint32_t typeIndex, Subscription subscription);
+    void removeSubscription(std::uint64_t order);
     void finishDispatch();
     void startLimit(Tick tick);
 
@@ -144,6 +149,7 @@ private:
     Queue batch_;    // the events the running dispatch delivers
     std::vector<std::vector<Subscription>> subscribers_; // by event type index, in delivery order
     std::vector<PendingSubscription> pending_;           // made during the running dispatch
+    std::vector<std::uint64_t> ended_; // the orders of those ended during the running dispatch
     std::vector<IEventObserver*> observers_;
     bool dispatching_ = false;
     // srs.fr.2.79, for the tick of the last dispatch that had events.

@@ -301,6 +301,31 @@ TEST(TelemetryRecorder, Event_GetsItsDispatchTick) {
     EXPECT_EQ(event.dispatchedTick, std::optional<Tick>{0});
 }
 
+// srs.fr.2.114: an event whose subscribers are all disabled is dispatched too.
+TEST(TelemetryRecorder, EventWithOnlyDisabledSubscribers_IsDispatched) {
+    class Listener final : public engine::ISystem {
+    public:
+        void describe(SystemDescription& d) const override {
+            d.name("Listener").purpose("Never runs.").phase(TickPhase::GameplayRules);
+            d.subscribes<PingEvent>();
+        }
+        void setup(SystemContext& ctx) override { ctx.subscribe(&Listener::onPing); }
+        void update(SystemContext& /*ctx*/) override {}
+        void onPing(const engine::EventInfo& /*info*/, const PingEvent& /*ping*/,
+                    SystemContext& /*ctx*/) {
+            ADD_FAILURE() << "a disabled system received an event";
+        }
+    };
+    RecordedRun run;
+    run.world.systems().add(pingEveryTick(TickPhase::GameplayRules));
+    run.world.systems().setEnabled(run.world.systems().add<Listener>(), false);
+    run.start();
+
+    run.runTicks(1);
+
+    EXPECT_EQ(run.recording().events()[0].status(), EventStatus::Dispatched);
+}
+
 // srs.fr.2.77: an event a handler publishes in the last phase waits for the next tick; until then
 // its status is not final.
 TEST(TelemetryRecorder, EventOfTheLastDispatch_IsPendingUntilTheNextTick) {
