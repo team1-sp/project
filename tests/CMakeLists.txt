@@ -123,6 +123,7 @@ add_executable(engine_tests
     unit/physics-sync/transform_states_test.cpp
     unit/physics-sync/world_transform_test.cpp
     unit/physics-sync/gameplay_physics_test.cpp
+    integration/headless_run_test.cpp
     unit/physics-sync/physics_runtime_test.cpp
     unit/physics-sync/physics_systems_test.cpp
     unit/rendering/camera_view_test.cpp
