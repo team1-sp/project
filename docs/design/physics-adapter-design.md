@@ -129,7 +129,9 @@ physics.stop();                       // Stop / game close: the world and its bo
 
 **Destroyed and disabled entities (US-2.26).** Step 1 of PhysicsSyncIn destroys the bodies of entities destroyed since the last synchronization-in and disables the bodies of entities whose enabled flag is off now (srs.fr.2.117); step 8 enables the bodies of entities enabled again, with their old position and velocity (srs.fr.3.29). Until then the body still takes part in the steps, so a handler in the PhysicsSyncOut dispatch that destroys or disables an entity does not lose the other collision events of that step (srs.fr.2.118). Box2D forgets the velocity of a disabled body, so the adapter keeps it. A disabled body takes a Position write; a Velocity write, force or impulse on it is dropped with the Info message of srs.fr.3.59. An entity that is disabled before it ever had a body gets one when it is enabled.
 
-Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled colliders and RigidBodies (srs.fr.3.30, 3.31), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), dynamic descendants of a rescaled ancestor (srs.fr.3.60).
+**Disabled components (US-3.6).** A disabled collider has no shape until it is enabled again, then one made from its current values. A body whose colliders are all disabled is disabled in step 1, before its shapes go, so it keeps its velocity (srs.fr.3.30). A disabled RigidBody makes the body static; enabled again, the body gets its type and mass back, a kinematic one also its Velocity (srs.fr.3.31, 3.19), and a dynamic one starts at rest. None of these changes publishes a collision event (srs.fr.3.32).
+
+Not yet: runtime RigidBody property changes other than the body type (srs.fr.3.57), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), dynamic descendants of a rescaled ancestor (srs.fr.3.60).
 
 ## 8. Visualising physics (optional aid)
 
