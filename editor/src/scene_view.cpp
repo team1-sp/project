@@ -144,11 +144,15 @@ std::vector<WorldLine> gridLines(const engine::rendering::ViewTransform& view, V
 }
 
 std::vector<WorldLine> colliderOutlines(const engine::World& world,
-                                        const engine::rendering::SceneOrder& sceneOrder) {
+                                        const engine::rendering::SceneOrder& sceneOrder,
+                                        const EntityFilter& shown) {
     std::vector<WorldLine> lines;
     engine::rendering::forEachInHierarchyOrder(
         world, sceneOrder, [&](const engine::rendering::OrderedEntity& visit) {
             const engine::Entity e = visit.entity;
+            if (shown && !shown(world.idOf(e))) {
+                return;
+            }
             if (!world.isEnabled(e)) {
                 return;
             }
@@ -206,11 +210,15 @@ std::vector<WorldLine> colliderOutlines(const engine::World& world,
 }
 
 std::vector<WorldLine> cameraBoundsOutlines(const engine::World& world,
-                                            const engine::rendering::SceneOrder& sceneOrder) {
+                                            const engine::rendering::SceneOrder& sceneOrder,
+                                            const EntityFilter& shown) {
     std::vector<WorldLine> lines;
     engine::rendering::forEachInHierarchyOrder(
         world, sceneOrder, [&](const engine::rendering::OrderedEntity& visit) {
             const engine::Entity e = visit.entity;
+            if (shown && !shown(world.idOf(e))) {
+                return;
+            }
             const auto* camera = world.tryGet<engine::CameraComponent>(e);
             if (camera == nullptr || !camera->hasBounds || !world.isEnabled(e) ||
                 !world.isComponentEnabled<engine::CameraComponent>(e)) {
