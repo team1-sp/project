@@ -18,6 +18,9 @@ public:
     // The event left the queue and is delivered to its subscribers now, in tick `tick`. An event
     // that no running system handles is dispatched too (srs.fr.2.82).
     virtual void onDispatched(const EventInfo& info, Tick tick) = 0;
+    // The event left the queue and no subscriber will ever receive it (srs.fr.2.80). Every event
+    // gets at most one onDispatched() or onDropped().
+    virtual void onDropped(const EventInfo& info, DropReason reason) = 0;
 };
 
 } // namespace engine

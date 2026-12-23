@@ -21,7 +21,8 @@ void EventBus::Queue::clear() {
 }
 
 EventBus::EventBus(const TypeRegistry& types)
-    : subscribers_(types.events().size()) {
+    : subscribers_(types.events().size())
+    , droppedByType_(types.events().size(), 0) {
 }
 
 void EventBus::reset(const TypeRegistry& types) {
@@ -72,10 +73,22 @@ void EventBus::dispatch(Receivers& receivers, Tick tick) {
     // events handlers publish now collect in deferred_ for the next dispatch point.
     std::swap(batch_, queue_);
     dispatching_ = true;
+    if (limitTick_ != tick) {
+        startLimit(tick);
+    }
     // finishDispatch() allocates, so it is not run from a destructor (it could throw during
     // unwinding); a handler's exception still leaves the bus ready for the next dispatch.
     try {
         for (const Queued& event : batch_.events) {
+            if (dispatchedInTick_ == maxDispatchedPerTick) {
+                ++droppedInTick_;
+                ++droppedByType_[event.typeIndex];
+                for (IEventObserver* observer : observers_) {
+                    observer->onDropped(event.info, DropReason::Limit);
+                }
+                continue;
+            }
+            ++dispatchedInTick_;
             const void* payload = batch_.bytes.data() + event.bytesAt;
             for (IEventObserver* observer : observers_) {
                 observer->onDispatched(event.info, tick);
@@ -107,6 +120,25 @@ void EventBus::finishDispatch() {
     pending_.clear();
 }
 
+void EventBus::startLimit(Tick tick) {
+    limitTick_ = tick;
+    dispatchedInTick_ = 0;
+    droppedInTick_ = 0;
+    std::fill(droppedByType_.begin(), droppedByType_.end(), 0);
+}
+
+std::optional<EventBus::LimitDrops> EventBus::takeLimitDrops() {
+    if (droppedInTick_ == 0) {
+        return std::nullopt;
+    }
+    const auto most = std::max_element(droppedByType_.begin(), droppedByType_.end());
+    const LimitDrops drops{*limitTick_, droppedInTick_,
+                           static_cast<std::uint32_t>(most - droppedByType_.begin()), *most};
+    droppedInTick_ = 0;
+    std::fill(droppedByType_.begin(), droppedByType_.end(), 0);
+    return drops;
+}
+
 void EventBus::reorder(std::span<const std::uint32_t> rankOf) {
     for (std::vector<Subscription>& subscriptions : subscribers_) {
         for (Subscription& subscription : subscriptions) {
@@ -120,6 +152,8 @@ void EventBus::beginRun() {
     lastSeq_ = 0;
     queue_.clear();
     deferred_.clear();
+    startLimit(0);
+    limitTick_.reset();
     for (std::vector<Subscription>& subscriptions : subscribers_) {
         for (Subscription& subscription : subscriptions) {
             subscription.after = EventSeq{0};
