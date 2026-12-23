@@ -792,7 +792,7 @@ The team builds about 20 % of the whole project this semester (human decision, 2
 | Events | Typed publish/subscribe, sequence numbers, dispatch at the end of the publishing phase, handler events wait for the next dispatch point; disabled subscribers receive nothing (US-2.8, DEC-50.1); the 10,000-per-tick limit with drop statuses (US-2.15); unsubscribing (US-2.25) | Run-end drops, engine publishers |
 | Reflection and export | `TypeRegistry` with descriptions, units, field layout, member-count check; `Schema` written to telemetry | Data assets, enums beyond the ones the test scene needs, Q-013 extras |
 | Singletons | `single<T>()` for `InputStateComponent` | General singleton support |
-| Physics link | Write tracking for Position/Velocity, `writeUntracked`, `PhysicsSyncIn`/`PhysicsSyncOut` systems (DEC-040, DEC-041); built in US-3.1 and US-3.2, with `compose`/`localFromWorld` in `transform.hpp` (srs.fr.3.49) | Ancestor-change marks (srs.fr.3.50, 3.51) |
+| Physics link | Write tracking for Position/Velocity, `writeUntracked`, `PhysicsSyncIn`/`PhysicsSyncOut` systems (DEC-040, DEC-041); built in US-3.1 and US-3.2, with `compose`/`localFromWorld` in `transform.hpp` (srs.fr.3.49) | — |
 | Time, randomness, errors | `fixedDeltaSeconds()`, `GameplayRandom` (PCG32), `RunError` | — |
 | Agent I/O and snapshot | Rules only: input is the only way in, no static state in systems, unmanaged built-ins | `AgentObservationSystem`, `snapshot()`/`restore()`, the bridge itself |
 
