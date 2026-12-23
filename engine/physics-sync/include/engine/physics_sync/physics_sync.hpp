@@ -76,6 +76,7 @@ private:
     struct Tracked {
         physics::BodyId body;
         physics::BodyType type;
+        physics::BodyDesc properties; // mass, gravity scale, damping and fixed rotation
         std::array<std::optional<physics::ShapeId>, colliderKindCount> shapes;
         std::array<physics::ShapeDesc, colliderKindCount>
             shapeDescs;      // as last given to the adapter
@@ -107,13 +108,16 @@ private:
 // (2) creates a body for each entity with a collider and no body, in ascending EntityId, typed by
 //     its RigidBody or static without one, at the entity's world transform, with its Velocity
 //     and one shape per collider (srs.fr.3.2);
-// (3, 4) adds and removes shapes as colliders come and go or are enabled and disabled, destroys
+// (3, 4) adds, removes and resizes shapes as colliders come and go or are enabled and disabled,
+// destroys
 //     the body with the last collider, makes it static when the RigidBody is removed (srs.fr.3.8)
 //     and while it is disabled (srs.fr.3.31);
+// (5) gives shapes a new friction and restitution, (6, 7) bodies a new gravity scale, linear
+//     damping, fixed rotation and mass (srs.fr.3.57), disabled bodies too;
 // (8) enables the bodies of entities and colliders enabled again;
-// then applies pending writes (srs.fr.3.11, 3.22): a Position write moves the body to the
-// entity's new world transform and a Velocity write sets the velocity of a kinematic or dynamic
-// body; both marks are cleared. Static and kinematic bodies of child entities follow their
+// (9 to 11) applies pending writes and pushes (srs.fr.3.11, 3.22): a Position write moves the body
+// to the entity's new world transform and a Velocity write sets the velocity of a kinematic or
+// dynamic body; both marks are cleared. Static and kinematic bodies of child entities follow their
 // parent's world transform (srs.fr.3.39). Physics never moves a static body (srs.fr.3.18).
 class PhysicsSyncInSystem final : public ISystem {
 public:
