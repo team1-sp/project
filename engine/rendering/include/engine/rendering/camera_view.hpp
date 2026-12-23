@@ -52,13 +52,12 @@ enum class CameraFollow { On, Off };
 [[nodiscard]] bool hasLostFollowTarget(const World& world, Entity camera);
 
 // srs.fr.4.25: the view of `camera` (an entity with a Camera component) on a screen of
-// `viewportPixels`. It starts at the camera entity's world position, moves to the follow target's
+// `viewportPixels`. It starts at `start`, or at the camera entity's world position without one
+// (GameCamera gives the position of srs.fr.4.16), moves to the follow target's
 // world position when `follow` is On and the target is an enabled entity (srs.fr.4.7), then is
-// clamped to the bounds (srs.fr.4.8). A zoom that is not above 0 counts as 1. While the follow
-// target is lost, the view starts at `lastFollowed`, or at the camera's position without one
-// (srs.fr.4.16); GameCamera retains that position.
+// clamped to the bounds (srs.fr.4.8). A zoom that is not above 0 counts as 1.
 [[nodiscard]] ViewTransform cameraView(const World& world, Entity camera, Vec2 viewportPixels,
                                        CameraFollow follow,
-                                       std::optional<Vec2> lastFollowed = std::nullopt);
+                                       std::optional<Vec2> start = std::nullopt);
 
 } // namespace engine::rendering
