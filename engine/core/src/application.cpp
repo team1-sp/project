@@ -115,7 +115,9 @@ int Application::run() {
     ticksExecuted_ = 0;
     inputState_ = InputActionState{};
     keyboardQueue_.clear();
-    keyTranslator_.reset();
+    windowFocused_ = true;
+    // A host that decides who has the keyboard gives it with the first change it accepts.
+    keyTranslator_.reset(!config_.acceptKey);
     outcome_ = RunOutcome::NotRun;
     closeRequested_ = false;
     pauseRequested_ = false;
@@ -328,10 +330,29 @@ void Application::collectKeyboard() {
     // srs.fr.5.1: keys become input actions with the run's Input Map, in the order they changed
     // (srs.fr.5.5).
     frameTransitions_.clear();
+    if (config_.hasKeyboard && !config_.hasKeyboard()) {
+        keyTranslator_.stopListening(frameTransitions_);
+    }
     for (const KeyEvent& event : window_->keyEvents()) {
-        if (config_.acceptKey && !config_.acceptKey(event)) {
-            continue; // the host keeps this change from the game (srs.fr.20.8)
+        if (event.kind != KeyEventKind::Key) {
+            // srs.fr.5.8, 5.9. With a host, the next change it accepts gives the keyboard back.
+            windowFocused_ = event.kind == KeyEventKind::FocusReturned;
+            if (!windowFocused_) {
+                keyTranslator_.stopListening(frameTransitions_);
+            } else if (!config_.acceptKey) {
+                keyTranslator_.listen();
+            }
+            continue;
         }
+        if (windowFocused_ && config_.acceptKey) {
+            if (config_.acceptKey(event)) {
+                keyTranslator_.listen();
+            } else {
+                keyTranslator_.stopListening(frameTransitions_); // srs.fr.20.8
+            }
+        }
+        // Also while the game does not have the keyboard: the translator follows which keys are
+        // down.
         keyTranslator_.translate(event, frameTransitions_);
     }
     for (const InputTransition& transition : frameTransitions_) {

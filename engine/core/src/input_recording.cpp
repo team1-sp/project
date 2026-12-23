@@ -85,6 +85,10 @@ void InputRecorder::tickCompleted(Tick tick, std::span<const InputTransition> tr
     if (!transitions.empty()) {
         entries_ += std::to_string(tick);
         for (const InputTransition& transition : transitions) {
+            if (transition.focusLost) {
+                entries_ += " focus-lost";
+                continue;
+            }
             entries_ += transition.down ? " +" : " -";
             entries_ += inputActionName(transition.action);
         }
