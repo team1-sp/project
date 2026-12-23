@@ -174,6 +174,21 @@ TEST_F(FieldEditingTest, Drag_RestoresTheValuesFromBeforeIt) {
 }
 
 // srs.fr.22.30.
+// srs.fr.3.38: only the Inspector's text is in degrees; the stored value stays in radians.
+TEST(FieldEditingUnits, Rotation_IsShownAndTypedInDegrees) {
+    using engine::Unit;
+    const auto stored = static_cast<float>(editor::storedNumber(Unit::Radians, 90.0));
+    EXPECT_FLOAT_EQ(stored, 1.57079633F);
+    EXPECT_EQ(editor::shownNumber(Unit::Radians, stored), 90.0);
+    EXPECT_EQ(editor::shownNumber(Unit::Radians,
+                                  static_cast<float>(editor::storedNumber(Unit::Radians, -12.5))),
+              -12.5);
+    EXPECT_EQ(editor::shownUnit(Unit::Radians), "deg");
+    EXPECT_EQ(editor::shownNumber(Unit::Meters, 1.23456789), 1.23456789);
+    EXPECT_EQ(editor::storedNumber(Unit::Meters, 2.5), 2.5);
+    EXPECT_EQ(editor::shownUnit(Unit::Meters), "m");
+}
+
 TEST(FieldEditingColor, HexText_RoundTripsAndReadsSixDigitsAsOpaque) {
     EXPECT_EQ(editor::colorHex(0xFF8000C0U), "#FF8000C0");
     EXPECT_EQ(editor::parseColorHex("#FF8000C0"), 0xFF8000C0U);

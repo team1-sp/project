@@ -76,54 +76,66 @@ WorldTransform worldTransformOf(SystemContext& ctx, std::optional<Entity> e) {
     return world;
 }
 
+Vec2 scaled(Vec2 v, Vec2 scale) {
+    return Vec2{v.x * scale.x, v.y * scale.y};
+}
+
+// srs.fr.3.40: `scale` is the entity's world scale. Sizes follow its absolute value; offsets and
+// polygon vertices follow it with its sign, so a negative scale mirrors them. The adapter's hull
+// puts mirrored vertices in counter-clockwise order again.
 template <typename C>
-ShapeDesc commonShapeDesc(ShapeType type, const C& collider) {
+ShapeDesc commonShapeDesc(ShapeType type, const C& collider, Vec2 scale) {
     ShapeDesc desc;
     desc.type = type;
-    desc.offsetMeters = Vec2{collider.offsetXMeters, collider.offsetYMeters};
+    desc.offsetMeters = scaled(Vec2{collider.offsetXMeters, collider.offsetYMeters}, scale);
     desc.friction = collider.friction;
     desc.restitution = collider.restitution;
     desc.isSensor = collider.isSensor;
     return desc;
 }
 
-ShapeDesc shapeDescOf(const BoxColliderComponent& box) {
-    ShapeDesc desc = commonShapeDesc(ShapeType::Box, box);
-    desc.boxSizeMeters = Vec2{box.widthMeters, box.heightMeters};
+ShapeDesc shapeDescOf(const BoxColliderComponent& box, Vec2 scale) {
+    ShapeDesc desc = commonShapeDesc(ShapeType::Box, box, scale);
+    desc.boxSizeMeters =
+        Vec2{box.widthMeters * std::abs(scale.x), box.heightMeters * std::abs(scale.y)};
     return desc;
 }
 
-ShapeDesc shapeDescOf(const CircleColliderComponent& circle) {
-    ShapeDesc desc = commonShapeDesc(ShapeType::Circle, circle);
-    desc.circleRadiusMeters = circle.radiusMeters;
+ShapeDesc shapeDescOf(const CircleColliderComponent& circle, Vec2 scale) {
+    ShapeDesc desc = commonShapeDesc(ShapeType::Circle, circle, scale);
+    desc.circleRadiusMeters = circle.radiusMeters * std::max(std::abs(scale.x), std::abs(scale.y));
     return desc;
 }
 
-ShapeDesc shapeDescOf(const PolygonColliderComponent& polygon) {
-    ShapeDesc desc = commonShapeDesc(ShapeType::Polygon, polygon);
+ShapeDesc shapeDescOf(const PolygonColliderComponent& polygon, Vec2 scale) {
+    ShapeDesc desc = commonShapeDesc(ShapeType::Polygon, polygon, scale);
     desc.polygonVerticesMeters = {polygon.vertex0, polygon.vertex1, polygon.vertex2,
                                   polygon.vertex3, polygon.vertex4, polygon.vertex5,
                                   polygon.vertex6, polygon.vertex7};
+    for (Vec2& vertex : desc.polygonVerticesMeters) {
+        vertex = scaled(vertex, scale);
+    }
     desc.polygonVertexCount = polygon.vertexCount; // the adapter refuses fewer than 3 or above 8
     return desc;
 }
 
 // The collider of kind `kind` on the entity as a shape, if it has one.
-std::optional<ShapeDesc> colliderShapeOfKind(SystemContext& ctx, Entity e, ColliderKind kind) {
+std::optional<ShapeDesc> colliderShapeOfKind(SystemContext& ctx, Entity e, ColliderKind kind,
+                                             Vec2 scale) {
     switch (kind) {
     case ColliderKind::Box:
         if (const auto* box = ctx.tryGet<const BoxColliderComponent>(e)) {
-            return shapeDescOf(*box);
+            return shapeDescOf(*box, scale);
         }
         break;
     case ColliderKind::Circle:
         if (const auto* circle = ctx.tryGet<const CircleColliderComponent>(e)) {
-            return shapeDescOf(*circle);
+            return shapeDescOf(*circle, scale);
         }
         break;
     case ColliderKind::Polygon:
         if (const auto* polygon = ctx.tryGet<const PolygonColliderComponent>(e)) {
-            return shapeDescOf(*polygon);
+            return shapeDescOf(*polygon, scale);
         }
         break;
     }
@@ -131,9 +143,10 @@ std::optional<ShapeDesc> colliderShapeOfKind(SystemContext& ctx, Entity e, Colli
 }
 
 // The collider of kind `kind` on the entity as a shape, tagged with its kind and the entity's
-// layer (srs.fr.3.17, 3.54).
-std::optional<ShapeDesc> colliderShape(SystemContext& ctx, Entity e, ColliderKind kind) {
-    std::optional<ShapeDesc> shape = colliderShapeOfKind(ctx, e, kind);
+// layer (srs.fr.3.17, 3.54), in the entity's world scale.
+std::optional<ShapeDesc> colliderShape(SystemContext& ctx, Entity e, ColliderKind kind,
+                                       Vec2 scale) {
+    std::optional<ShapeDesc> shape = colliderShapeOfKind(ctx, e, kind, scale);
     if (shape) {
         shape->colliderKind = static_cast<std::uint8_t>(kind);
         shape->layer = ctx.get<const EntityInfoComponent>(e).layer;
@@ -234,8 +247,8 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
     ctx.each<const PolygonColliderComponent>(collect);
     for (const EntityId id : candidates) {
         const Entity e = *ctx.find(id);
-        const BodyDesc desc =
-            bodyDescOf(worldTransformOf(ctx, e), ctx.tryGet<const RigidBodyComponent>(e));
+        const WorldTransform transform = worldTransformOf(ctx, e);
+        const BodyDesc desc = bodyDescOf(transform, ctx.tryGet<const RigidBodyComponent>(e));
         const physics::BodyId body = adapter.createBody(id, desc);
         if (body == physics::noBody) {
             continue; // the adapter logged why
@@ -248,7 +261,8 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
         PhysicsSync::Tracked tracked{body, desc.type, {}, {}, ctx.has<const RigidBodyComponent>(e),
                                      true};
         for (const ColliderKind kind : colliderKinds) {
-            if (const std::optional<ShapeDesc> shape = colliderShape(ctx, e, kind)) {
+            if (const std::optional<ShapeDesc> shape =
+                    colliderShape(ctx, e, kind, transform.scale)) {
                 const auto slot = static_cast<std::size_t>(kind);
                 tracked.shapes[slot] = adapter.addShape(body, *shape);
                 tracked.shapeDescs[slot] = *shape;
@@ -267,12 +281,13 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             ++it; // destroyed entities were handled in (1); new bodies are up to date
             continue;
         }
+        const Vec2 scale = worldTransformOf(ctx, *e).scale;
         bool anyCollider = false;
         for (const ColliderKind kind : colliderKinds) {
             const auto slot = static_cast<std::size_t>(kind);
             auto& shapeId = tracked.shapes[slot];
             ShapeDesc& applied = tracked.shapeDescs[slot];
-            const std::optional<ShapeDesc> shape = colliderShape(ctx, *e, kind);
+            const std::optional<ShapeDesc> shape = colliderShape(ctx, *e, kind, scale);
             anyCollider = anyCollider || shape.has_value();
             if (shape && !shapeId) {
                 shapeId = adapter.addShape(tracked.body, *shape);

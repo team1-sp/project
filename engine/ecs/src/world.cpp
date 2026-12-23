@@ -6,7 +6,10 @@
 #include <iostream>
 #include <utility>
 
+#include "engine/ecs/core_components.hpp"
 #include "engine/ecs/system_scheduler.hpp"
+#include "engine/ecs/transform.hpp"
+#include "engine/ecs/world_transform.hpp"
 
 namespace engine {
 
@@ -145,6 +148,22 @@ void World::setParent(Entity child, Entity parent, Entity before) {
     for (const Entity root : order) {
         rootOrder_[root.index] = ++lastRootOrder_;
     }
+}
+
+void World::reparent(Entity child, Entity parent, Entity before) {
+    const bool sameParent =
+        entities_.isAlive(child) &&
+        hierarchyOf(child).parent == (parent == nullEntity ? noEntity : idOf(parent));
+    const bool hasPosition = types_->find(typeIdOf<PositionComponent>()) != nullptr &&
+                             entities_.isAlive(child) && has<PositionComponent>(child);
+    if (sameParent || !hasPosition) {
+        setParent(child, parent, before); // a new place among the same siblings, or no Position
+        return;
+    }
+    const WorldTransform kept = worldTransformOf(*this, child);
+    setParent(child, parent, before);
+    get<PositionComponent>(child) =
+        localFromWorld(parent == nullEntity ? worldOrigin : worldTransformOf(*this, parent), kept);
 }
 
 std::uint64_t World::rootOrder(Entity e) const {
