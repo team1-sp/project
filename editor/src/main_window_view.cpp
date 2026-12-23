@@ -78,6 +78,7 @@ void buildDefaultLayout(ImGuiID dockSpaceId, const ImGuiViewport& viewport) {
         ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, inspectorShare, nullptr, &centre);
 
     ImGui::DockBuilderDockWindow(panelName(Panel::Hierarchy), left);
+    ImGui::DockBuilderDockWindow(panelName(Panel::Systems), left);
     ImGui::DockBuilderDockWindow(panelName(Panel::Scene), centre);
     ImGui::DockBuilderDockWindow(panelName(Panel::Game), centre);
     ImGui::DockBuilderDockWindow(panelName(Panel::Inspector), right);
@@ -1462,10 +1463,11 @@ void MainWindowView::drawPanels() {
     for (int i = 0; i < panelCount; ++i) {
         const auto panel = static_cast<Panel>(i);
         ImGui::SetNextWindowClass(&panelClass);
-        // The Default layout starts with Scene and Project in front of Game and Console. Dear
+        // The Default layout starts with Scene, Hierarchy and Project in front of the others. Dear
         // ImGui docks the panels in the first frame, so they are brought to the front in the
         // second.
-        const bool startsInFront = panel == Panel::Scene || panel == Panel::Project;
+        const bool startsInFront =
+            panel == Panel::Scene || panel == Panel::Hierarchy || panel == Panel::Project;
         if (focusThisFrame == panel || (frameIndex_ == 1 && startsInFront)) {
             ImGui::SetNextWindowFocus();
         }
@@ -1477,6 +1479,8 @@ void MainWindowView::drawPanels() {
             }
             if (panel == Panel::Console) {
                 drawConsolePanel();
+            } else if (panel == Panel::Systems && systems_ != nullptr) {
+                drawSystemsPanel();
             } else if (panel == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene()) {
                 drawHierarchyPanel();
             } else if (panel == Panel::Scene && scenes_ != nullptr && scenes_->hasScene() &&
