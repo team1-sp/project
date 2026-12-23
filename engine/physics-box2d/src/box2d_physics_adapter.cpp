@@ -38,6 +38,16 @@ Vec2 fromB2(b2Vec2 v) {
     return Vec2{v.x, v.y};
 }
 
+// Box2D's own b2MakeRot and b2Rot_GetAngle are approximations, up to about 0.002 rad off. A body
+// that takes its angle from the ECS and gives it back every tick would turn away with them.
+b2Rot rotationOf(float angleRadians) {
+    return b2Rot{std::cos(angleRadians), std::sin(angleRadians)};
+}
+
+float angleOf(b2Rot rotation) {
+    return std::atan2(rotation.s, rotation.c);
+}
+
 b2BodyType toB2(BodyType type) {
     switch (type) {
     case BodyType::Static:
@@ -256,7 +266,7 @@ BodyId Box2DPhysicsAdapter::createBody(EntityId entity, const BodyDesc& desc) {
     b2BodyDef def = b2DefaultBodyDef();
     def.type = toB2(desc.type);
     def.position = toB2(desc.positionMeters);
-    def.rotation = b2MakeRot(desc.angleRadians);
+    def.rotation = rotationOf(desc.angleRadians);
     def.gravityScale = desc.gravityScale;
     def.linearDamping = desc.linearDamping;
     def.fixedRotation = desc.fixedRotation;
@@ -502,7 +512,7 @@ void Box2DPhysicsAdapter::removeShape(ShapeId shape) {
 
 void Box2DPhysicsAdapter::setTransform(BodyId body, Vec2 positionMeters, float angleRadians) {
     if (world_->find(body, "setTransform") != nullptr) {
-        b2Body_SetTransform(toB2(body), toB2(positionMeters), b2MakeRot(angleRadians));
+        b2Body_SetTransform(toB2(body), toB2(positionMeters), rotationOf(angleRadians));
     }
 }
 
@@ -649,11 +659,10 @@ BodyState Box2DPhysicsAdapter::bodyState(BodyId body) const {
     }
     const b2BodyId b2Body = toB2(body);
     if (record->whileDisabled) {
-        return BodyState{fromB2(b2Body_GetPosition(b2Body)),
-                         b2Rot_GetAngle(b2Body_GetRotation(b2Body)),
+        return BodyState{fromB2(b2Body_GetPosition(b2Body)), angleOf(b2Body_GetRotation(b2Body)),
                          fromB2(record->whileDisabled->linear), record->whileDisabled->angular};
     }
-    return BodyState{fromB2(b2Body_GetPosition(b2Body)), b2Rot_GetAngle(b2Body_GetRotation(b2Body)),
+    return BodyState{fromB2(b2Body_GetPosition(b2Body)), angleOf(b2Body_GetRotation(b2Body)),
                      fromB2(b2Body_GetLinearVelocity(b2Body)), b2Body_GetAngularVelocity(b2Body)};
 }
 

@@ -109,6 +109,7 @@ add_executable(engine_tests
     unit/physics-sync/physics_sync_out_test.cpp
     unit/physics-sync/motion_timing_test.cpp
     unit/physics-sync/collider_scale_test.cpp
+    unit/physics-sync/ancestor_moves_test.cpp
     unit/physics-sync/enabled_components_test.cpp
     unit/physics-sync/world_transform_test.cpp
     unit/physics-sync/gameplay_physics_test.cpp
