@@ -130,3 +130,74 @@ TEST(CollisionPairs, PairTheAdapterRemovesItself_PublishesNoEnd) {
         EXPECT_TRUE(scene.eventsDuring(60).empty());
     }
 }
+
+// --- US-3.15: raw notifications only update the touching sets (srs.fr.3.56) ---
+
+// The player rests inside the coin's two sensors; the shape that changes is recreated.
+TEST(RecreatedShapes, StillTouchingThroughAnotherCollider_PublishNothing) {
+    CoinAndPlayer scene;
+    scene.physics.addShape(scene.coinBody, square(0, 1.0f, {}, true));
+    ShapeId changing = scene.physics.addShape(scene.coinBody, square(1, 1.0f, {}, true));
+    scene.physics.addShape(scene.playerBody, square(0, 0.5f));
+    ASSERT_EQ(scene.eventsDuring(30).size(), 1u);
+    scene.physics.setLinearVelocity(scene.playerBody, Vec2{});
+
+    for (int i = 0; i < 3; ++i) {
+        scene.physics.removeShape(changing);
+        changing = scene.physics.addShape(scene.coinBody, square(1, 1.2f, {}, true));
+        EXPECT_TRUE(scene.eventsDuring(5).empty()) << i;
+    }
+    // Both pairs are held again, so the End names both.
+    scene.physics.setLinearVelocity(scene.playerBody, Vec2{60.0f, 0.0f});
+    const std::vector<CollisionEvent> events = scene.eventsDuring(10);
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(events[0].phase, ContactPhase::End);
+    EXPECT_EQ(events[0].colliderPairs, colliderPairBit(0, 0) | colliderPairBit(1, 0));
+}
+
+// A shape recreated on another layer (refiltered): its pairs go without an End, and none come
+// back when the new layer does not collide; the pair through the other collider stays.
+TEST(RecreatedShapes, OnALayerThatDoesNotCollide_LeaveOnlyTheOtherPair) {
+    engine::physics_box2d::Box2DPhysicsConfig config;
+    config.gravityMetersPerSecondSquared = Vec2{};
+    config.layerCollisions[5] = 0; // layer 5 touches nothing
+    Box2DPhysicsAdapter physics{config};
+    const BodyId coinBody = physics.createBody(coin, BodyDesc{});
+    const ShapeId first = physics.addShape(coinBody, square(0, 1.0f, {}, true));
+    const ShapeId second = physics.addShape(coinBody, square(1, 1.0f, {}, true));
+    BodyDesc moving;
+    moving.type = BodyType::Dynamic;
+    physics.addShape(physics.createBody(player, moving), square(0, 0.5f));
+    physics.step(1.0f / 60.0f);
+    ASSERT_EQ(physics.collisionEvents().size(), 1u);
+
+    ShapeDesc apart = square(1, 1.0f, {}, true);
+    apart.layer = 5;
+    physics.removeShape(second);
+    physics.addShape(coinBody, apart);
+    for (int i = 0; i < 5; ++i) {
+        physics.step(1.0f / 60.0f);
+        EXPECT_TRUE(physics.collisionEvents().empty());
+    }
+    physics.removeShape(first); // the last pair: removed by the adapter, so no End either
+    apart.colliderKind = 0;
+    physics.addShape(coinBody, apart);
+    for (int i = 0; i < 5; ++i) {
+        physics.step(1.0f / 60.0f);
+        EXPECT_TRUE(physics.collisionEvents().empty());
+    }
+}
+
+// The only touching shape is recreated while the two stay together, then they really part.
+TEST(RecreatedShapes, TheOnlyTouchingOne_EndsOnceWhenTheyPart) {
+    CoinAndPlayer scene;
+    const ShapeId only = scene.physics.addShape(scene.coinBody, square(0, 1.0f, {}, true));
+    scene.physics.addShape(scene.playerBody, square(0, 0.5f));
+    ASSERT_EQ(scene.eventsDuring(30).size(), 1u);
+    scene.physics.removeShape(only);
+    scene.physics.addShape(scene.coinBody, square(0, 1.1f, {}, true));
+    const std::vector<CollisionEvent> events = scene.eventsDuring(60);
+
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(events[0].phase, ContactPhase::End);
+}
