@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -16,6 +17,7 @@
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/event.hpp"
 #include "engine/ecs/event_bus.hpp"
+#include "engine/ecs/field.hpp"
 #include "engine/ecs/gameplay_random.hpp"
 #include "engine/ecs/system.hpp"
 #include "engine/ecs/system_access.hpp"
@@ -89,6 +91,29 @@ public:
             }
             return component;
         }
+    }
+
+    // Writes one field: ctx.set(door, &UnlockableComponent::locked, false). The same as assigning
+    // through get<T>(), and in an event handler telemetry also records the write with its cause
+    // and its old and new values (srs.fr.8.19). A write through a reference from get(), tryGet(),
+    // single() or each() cannot be seen, so handlers write fields with set(). Needs T in writes().
+    template <ComponentType T, typename M>
+    void set(Entity e, M T::* member, const std::type_identity_t<M>& value) {
+        check<T>("set");
+        T& component = world_.get<T>(e);
+        markIfWrite<T>(e);
+        if (world_.handler_ == nullptr || world_.fieldWriteObservers_.empty()) {
+            component.*member = value;
+            return;
+        }
+        const ComponentTypeInfo& info = world_.infoOf<T>("set");
+        const FieldInfo& field = fieldAt(
+            info,
+            static_cast<std::size_t>(reinterpret_cast<const std::byte*>(&(component.*member)) -
+                                     reinterpret_cast<const std::byte*>(&component)));
+        FieldValue oldValue = readField(field, &component);
+        component.*member = value;
+        reportWrite(e, info, field, std::move(oldValue), readField(field, &component));
     }
 
     // D-27, engine systems only: sets the component without a pending-write mark (PhysicsSyncOut
@@ -208,6 +233,13 @@ public:
 
 private:
     friend class SystemScheduler;
+
+    // The field at a byte offset of the component; every member of a registered type is one.
+    [[nodiscard]] static const FieldInfo& fieldAt(const ComponentTypeInfo& type,
+                                                  std::size_t offset);
+    // Tells the World's field-write observers about a write of the running handler.
+    void reportWrite(Entity e, const ComponentTypeInfo& type, const FieldInfo& field,
+                     FieldValue oldValue, FieldValue newValue) const;
 
     // Adds the subscription with the system's place in the run order.
     void addSubscription(const EventTypeInfo& info, EventHandler handler);

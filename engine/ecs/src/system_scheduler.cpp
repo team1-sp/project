@@ -263,6 +263,7 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
         running.context->phase_ = phase;
         running.context->input_ = &context.input;
         commands_.setIssuer(running.access.get());
+        const RequesterScope requester(world_, Requester{running.access->name, true});
         const auto start = std::chrono::steady_clock::now();
         running.system->update(*running.context);
         running.lastMilliseconds += millisecondsSince(start);
@@ -283,9 +284,10 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
             , dispatchTick(atTick) {}
 
         [[nodiscard]] bool receives(SystemId system) const override { return owner.runs(system); }
-        void deliver(SystemId system, const EventHandler& handler, const EventInfo& info,
-                     const void* payload) override {
-            owner.deliver(system, handler, info, payload, dispatchPhase, dispatchTick);
+        void deliver(SystemId system, std::uint32_t subscription, const EventHandler& handler,
+                     const EventInfo& info, const void* payload) override {
+            owner.deliver(system, subscription, handler, info, payload, dispatchPhase,
+                          dispatchTick);
         }
     } delivery{*this, phase, context.tick};
     tickInput_ = &context.input;
@@ -293,13 +295,22 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
     commands_.playback();
 }
 
-void SystemScheduler::deliver(SystemId system, const EventHandler& handler, const EventInfo& info,
+void SystemScheduler::deliver(SystemId system, std::uint32_t subscription,
+                              const EventHandler& handler, const EventInfo& info,
                               const void* payload, TickPhase phase, Tick tick) {
     Entry& receiving = entries_[system];
     receiving.context->tick_ = tick;
     receiving.context->phase_ = phase;
     receiving.context->input_ = tickInput_;
     commands_.setIssuer(receiving.access.get());
+    const RequesterScope requester(world_, Requester{receiving.access->name, true});
+    const HandlerRun run{info, receiving.access->name, subscription};
+    // Field writes are reported while the handler runs, also when it throws.
+    struct HandlerGuard {
+        const HandlerRun*& handler;
+        ~HandlerGuard() { handler = nullptr; }
+    } handlerGuard{world_.handler_};
+    world_.handler_ = &run;
     const auto start = std::chrono::steady_clock::now();
     handler(info, payload, *receiving.context);
     receiving.lastMilliseconds += millisecondsSince(start);

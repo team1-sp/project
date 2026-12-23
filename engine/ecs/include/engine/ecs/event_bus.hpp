@@ -43,12 +43,14 @@ using EventHandler = std::function<void(const EventInfo&, const void* payload, S
 class EventBus {
 public:
     // What a dispatch needs from the scheduler: who receives events now, and the call of one
-    // handler with its system's context.
+    // handler with its system's context. `subscription` counts the system's own subscriptions from
+    // 0, in the order it made them.
     class Receivers {
     public:
         virtual ~Receivers() = default;
         [[nodiscard]] virtual bool receives(SystemId system) const = 0;
-        virtual void deliver(SystemId system, const EventHandler& handler, const EventInfo& info,
+        virtual void deliver(SystemId system, std::uint32_t subscription,
+                             const EventHandler& handler, const EventInfo& info,
                              const void* payload) = 0;
     };
 
@@ -98,9 +100,10 @@ private:
 
     struct Subscription {
         SystemId system = 0;
-        std::uint32_t rank = 0;  // the system's position in the run order
-        std::uint64_t order = 0; // when it subscribed, across all systems
-        EventSeq after{};        // the last event published before it subscribed
+        std::uint32_t rank = 0;          // the system's position in the run order
+        std::uint64_t order = 0;         // when it subscribed, across all systems
+        std::uint32_t indexInSystem = 0; // its place among the system's subscriptions
+        EventSeq after{};                // the last event published before it subscribed
         EventHandler handler;
     };
 
@@ -114,7 +117,8 @@ private:
 
     std::uint64_t lastSeq_ = 0;
     std::uint64_t subscriptionCount_ = 0;
-    Queue queue_;    // waiting for the next dispatch point
+    std::vector<std::uint32_t> countBySystem_; // subscriptions made by each system
+    Queue queue_;                              // waiting for the next dispatch point
     Queue deferred_; // published by handlers during the running dispatch (srs.fr.2.77)
     Queue batch_;    // the events the running dispatch delivers
     std::vector<std::vector<Subscription>> subscribers_; // by event type index, in delivery order

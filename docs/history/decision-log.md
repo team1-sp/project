@@ -2732,3 +2732,23 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Rationale:** the engine records and the semantic layer interprets (R-1); observers keep the ECS free of telemetry.
 - **Docs updated:** `design/telemetry-and-events.md`, `design/ecs-event-bus-design.md`, `architecture/engine-layer.md`, `guidelines/repository-structure.md`, `agents/state/current-status.md`, `testing/test-checklists.md`.
 - **Supersedes / Related:** corrects the module named in DEC-042's telemetry document; DEC-043, DEC-50.1.
+
+### DEC-290.1 — US-8.4: event handlers write fields with `ctx.set()`, and the World knows who asks for a change
+- **Date:** 2026-12-22
+- **Status:** Accepted (1 decided in the conversation; carried by the US-8.4 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (1); claude (US-8.4 session) for the rest, for review by Işık Dönger (owner of US-8.4, #290)   **Recorded by:** claude (US-8.4 session)
+- **Human's words:** "3B" (option B: a new "set field" call that records every write exactly; scripts must use it to get exact records).
+- **Context:** srs.fr.8.19 wants every field write of an event handler in order, each with its old and new value. Handlers write through references (`ctx.get<T>(e).field = x`), which the ECS cannot see. srs.fr.8.18 wants the system that asked for each creation, destruction and enabled-state change, which World observers were not told.
+- **Options considered:** (a) compare components before and after each handler: one record per changed field, but several writes to one field become one and equal writes disappear; (b) a call that writes one field and reports it.
+- **Decision:**
+  1. (b): `SystemContext::set(entity, &Component::field, value)`. It is in the scripts SDK. A write through a reference still works and is not recorded; nothing warns about it.
+  2. Only `set()` calls made while a handler runs are recorded, and a write of an equal value too. `setComponentEnabled()` and commands are not field writes.
+  3. The subscription index and the write index count from 0. The write index counts the writes of one phase's dispatch, over all its events.
+  4. `World::requester()` names who asks: the scheduler and command playback set the system, other Engine code names itself with `RequesterScope`, and the default is "Engine". The initial state is asked for by "Scene loading".
+  5. `IWorldObserver::onEntityCreated()` is new. The recorder makes the creation record when the entity is complete: at the end of the phase, or just before the entity is destroyed.
+  6. A change between two ticks belongs to the later tick, because the earlier tick's sample does not have it.
+  7. This story adds the record numbering of srs.fr.8.27 that its records need, and the name, source scene and runtime flag of srs.fr.8.20. The rest of US-8.5 stays there.
+- **Rationale:** the user chose exact records over a smaller API; telling observers through the World keeps their other calls unchanged.
+- **Consequences:** gameplay handlers of later stories (Collect, Unlock, Objective) use `set()`. US-8.3 connects the recorder to Play mode, where Inspector edits must not be recorded (srs.fr.8.23): an enabled-state change by the Inspector is recorded as asked for by "Engine" until then.
+- **Docs updated:** `design/telemetry-and-events.md`, `design/ecs-api-design.md` §9 and §10, `design/ecs-event-bus-design.md`, `design/project-scripts.md`, `testing/test-checklists.md`, `agents/state/current-status.md`.
+- **Supersedes / Related:** DEC-287.1, DEC-46.4, DEC-50.1.
