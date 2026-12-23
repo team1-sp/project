@@ -308,6 +308,15 @@ bool renameEntity(engine::World& world, engine::EntityId id, std::string_view na
     return component.name.assign(name);
 }
 
+void HierarchyPanelModel::selectAll(const HierarchyView& view, EntityNavigation& selection) {
+    std::vector<engine::EntityId> ids;
+    ids.reserve(view.rows.size());
+    for (const HierarchyRow& row : view.rows) {
+        ids.push_back(row.id);
+    }
+    selection.selectEntities(std::move(ids));
+}
+
 void HierarchyPanelModel::collapseAll(const engine::World& world) {
     const engine::ComponentPool<engine::HierarchyComponent>& links =
         world.pool<engine::HierarchyComponent>();

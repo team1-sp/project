@@ -90,6 +90,18 @@ public:
     // that stays refers to one of them (srs.fr.16.11).
     [[nodiscard]] virtual bool canDeleteSelection() const { return false; }
     virtual void deleteSelection() {}
+    // Edit > Rename (srs.fr.16.12): opens the one selected entity's name in its Hierarchy row.
+    [[nodiscard]] virtual bool canRenameSelection() const { return false; }
+    virtual void renameSelection() {}
+    // Edit > Select All (srs.fr.16.14): every row of the active panel, a Hierarchy.
+    [[nodiscard]] virtual bool canSelectAll() const { return false; }
+    virtual void selectAll() {}
+    // Edit > Frame Selected (srs.fr.16.15): centres the Scene view on the selection.
+    [[nodiscard]] virtual bool canFrameSelection() const { return false; }
+    virtual void frameSelection() {}
+    // Edit > Find (srs.fr.16.16): the keyboard goes to the active panel's search box.
+    [[nodiscard]] virtual bool canFind() const { return false; }
+    virtual void find() {}
     // The Component menu (US-22.5): enabled only while one or more entities are selected
     // (srs.fr.22.53). A component can be chosen when its type is registered; choosing it adds it to
     // every selected entity that lacks it (srs.fr.22.54). Search... opens the Add Component picker
