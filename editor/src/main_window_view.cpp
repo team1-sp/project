@@ -1405,6 +1405,16 @@ void MainWindowView::drawHierarchyPanel() {
                                    themeColor::searchHighlight);
         }
         drawList.AddText(textPos, textColor, shown.c_str());
+        if (row.approximated) { // srs.fr.3.43
+            const ImVec2 badge(textPos.x + ImGui::CalcTextSize(shown.c_str()).x +
+                                   style.ItemInnerSpacing.x,
+                               textPos.y);
+            const ImVec2 size = ImGui::CalcTextSize(ICON_FA_TRIANGLE_EXCLAMATION);
+            drawList.AddText(badge, themeColor::warningText, ICON_FA_TRIANGLE_EXCLAMATION);
+            if (ImGui::IsMouseHoveringRect(badge, ImVec2(badge.x + size.x, badge.y + size.y))) {
+                ImGui::SetTooltip("%s", approximatedShapeText);
+            }
+        }
         ImGui::PopID();
     }
     if (view.searching && view.rows.empty()) {
@@ -1493,6 +1503,12 @@ void MainWindowView::applyPendingDrop() {
     const bool toRoot = drop.target == engine::noEntity;
     if (toRoot ? world.get<engine::HierarchyComponent>(*dragged).parent == engine::noEntity
                : dropProblem(world, drop.dragged, drop.target, drop.place).has_value()) {
+        return;
+    }
+    if (!dropKeepsScale(world, drop.dragged, drop.target, toRoot ? DropPlace::Onto : drop.place)) {
+        if (toasts_ != nullptr) {
+            toasts_->push({ToastKind::Error, scaleDropProblem, {}}); // srs.fr.3.45
+        }
         return;
     }
     const std::string name(world.get<engine::NameComponent>(*dragged).name.view());

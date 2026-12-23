@@ -174,6 +174,25 @@ TEST_F(FieldEditingTest, Drag_RestoresTheValuesFromBeforeIt) {
 }
 
 // srs.fr.22.30.
+// srs.fr.3.44: a negative scale mirrors; one closer to 0 than 0.001 is refused.
+TEST_F(FieldEditingTest, Scale_RefusesValuesNearZero) {
+    entity(1);
+    const engine::TypeId type = typeIdOf<engine::PositionComponent>();
+    for (const std::string_view name : {"scaleX", "scaleY"}) {
+        const std::size_t field = fieldIndex(type, name);
+        for (const float refused : {0.0F, 0.0009F, -0.0009F}) {
+            EXPECT_TRUE(
+                editor::setFieldValue(world_, one, type, field, FieldValue{refused}).problem);
+        }
+        for (const float accepted : {0.001F, -0.001F, -2.0F}) {
+            EXPECT_TRUE(
+                editor::setFieldValue(world_, one, type, field, FieldValue{accepted}).changed);
+        }
+    }
+    EXPECT_TRUE(editor::setFieldValue(world_, one, type, fieldIndex(type, "x"), FieldValue{0.0005F})
+                    .changed);
+}
+
 // srs.fr.3.38: only the Inspector's text is in degrees; the stored value stays in radians.
 TEST(FieldEditingUnits, Rotation_IsShownAndTypedInDegrees) {
     using engine::Unit;
