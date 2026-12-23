@@ -80,6 +80,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] Write-back: PositionComponent == body position after Step (3.5)
 - [ ] DestroyBody on entity destruction leaves no orphan body
 - [x] A handler that destroys or disables an entity in the PhysicsSyncOut dispatch: every event of the step still finds it, later handlers see it disabled, its body goes or is disabled in the next sync-in (srs.fr.2.117, 2.118)
+- [x] A Position or Velocity write or a push from phases 1 and 2, or their handlers, acts in the same tick's step; a later one in the next tick's; a kinematic body keeps its Velocity (srs.fr.3.27, 3.28)
 - [x] A disabled body does not move, collide, get hit by a raycast or publish an End event; enabled again it keeps its position and velocity (srs.fr.2.117, 3.29)
 
 ## Rendering data (ip.fr.4.*)
