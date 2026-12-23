@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "editor/command.hpp"
+#include "editor/entity_arranging.hpp"
 #include "editor/entity_creation.hpp"
 #include "editor/transform_gizmo.hpp"
 
@@ -77,6 +78,14 @@ public:
     // Entity > Create Empty, 2D Object and Demo (US-21.1). They need a loaded scene.
     [[nodiscard]] virtual bool canCreateEntity() const { return false; }
     virtual void createEntity(NewEntityKind /*kind*/) {}
+    // Entity > Set as Camera Target, Move to Front and Move to Back (US-21.2, srs.fr.21.9 to
+    // 21.12), for one selected entity; the last two need its Sprite. While a camera is all that is
+    // missing, cameraTargetProblem() says so (srs.fr.18.31).
+    [[nodiscard]] virtual bool canSetCameraTarget() const { return false; }
+    [[nodiscard]] virtual std::string cameraTargetProblem() const { return {}; }
+    virtual void setSelectedAsCameraTarget() {}
+    [[nodiscard]] virtual bool canMoveSprite() const { return false; }
+    virtual void moveSelectedSprite(SpriteEnd /*end*/) {}
     // The Component menu (US-22.5): enabled only while one or more entities are selected
     // (srs.fr.22.53). A component can be chosen when its type is registered; choosing it adds it to
     // every selected entity that lacks it (srs.fr.22.54). Search... opens the Add Component picker
