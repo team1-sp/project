@@ -4,21 +4,6 @@
 
 ---
 
-### HND-260.1 — US-4.3: camera choice and its messages per run
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #260 (US-4.3) on `feat/us-4.3-camera-selection`, stacked on US-2.9, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.4.12 to 4.18: a clear rule for which camera is used, with messages that explain it.
-- **Result:** Done, awaiting review. 1235/1235 tests pass on Linux, 0 warnings. US-4.2 had built the choice itself; "No active camera" was logged once per program start, also in Edit mode, and now once per run.
-- **Files changed:** engine/rendering (game_camera, camera_view), engine/rendering-raylib (sprite_renderer), engine/ecs (World::runCount).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1235/1235 (6 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-4.5 to US-4.7 (view transform, retained follow position, lost targets).
-- **Traps:** when the target is lost the view goes back to the camera's authored position until US-4.6 retains the followed one. The window-size and VSync parts of srs.fr.4.18 rest on US-1.3 and US-20.1.
-- **Records:** HND-260.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:57 to 21:00 UTC.
-
 ### HND-262.1 — US-4.5: follow then bounds in a run, authored view in Edit mode
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** A row is one ImGui item over its whole width with AllowOverlap, so its icon buttons are drawn after the drag target and the context menu, which use the row as the last item.
 - **Records:** HND-359.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:16 to 21:23 UTC.
+
+### HND-364.1 — US-21.2: add camera target and sprite order to the Entity menu
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #364 (US-21.2) on `feat/us-21.2-arrange-entities`, stacked on US-18.3, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** arrange the selected entity from the Entity menu (srs.fr.21.9 to 21.12, 18.31)
+- **Result:** Set as Camera Target makes the active camera follow the selected entity, from the Entity menu and the row's context menu. Move to Front and Move to Back change the order in layer of the selected sprite. Create Prefab from Selection stays disabled until prefabs exist (US-2.6), so the issue stays open.
+- **Files changed:** `editor/{entity_arranging,main_menu,command,main_window_view}`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1277/1277 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** srs.fr.21.8 with US-2.6 (prefabs).
+- **Traps:** The requirements speak of the selected entity in the singular, so these three items are enabled for exactly one selected entity.
+- **Records:** HND-364.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:23 to 21:26 UTC.

@@ -42,6 +42,15 @@ public:
     void createEntity(editor::NewEntityKind kind) override {
         calls.push_back(std::string("create ") + editor::menuLabel(kind));
     }
+    [[nodiscard]] bool canSetCameraTarget() const override { return entitySelected && hasCamera; }
+    [[nodiscard]] std::string cameraTargetProblem() const override {
+        return hasCamera ? "" : "No enabled camera";
+    }
+    void setSelectedAsCameraTarget() override { calls.push_back("camera target"); }
+    [[nodiscard]] bool canMoveSprite() const override { return entitySelected; }
+    void moveSelectedSprite(editor::SpriteEnd end) override {
+        calls.push_back(end == editor::SpriteEnd::Front ? "to front" : "to back");
+    }
     void showPanel(Panel panel) override {
         calls.push_back(std::string("show ") + editor::panelName(panel));
     }
@@ -81,6 +90,7 @@ public:
     bool assistantOpen = false;
     bool preferencesAvailable = false;
     bool entitySelected = false;
+    bool hasCamera = false;
 };
 
 const Menu& menuTitled(const std::vector<Menu>& menus, const char* title) {
@@ -679,4 +689,31 @@ TEST(MainMenuTest, ComponentMenu_ListsCategoriesAndFollowsTheSelection) {
     box.command.run();
     search.command.run();
     EXPECT_EQ(actions.calls, (std::vector<std::string>{"add BoxCollider", "open picker"}));
+}
+
+// srs.fr.21.9 to 21.12, 18.31: the Entity menu's items on a selection are disabled without one, and
+// Set as Camera Target says when a camera is missing.
+TEST(MainMenuTest, EntityMenu_ArrangesTheSelectedEntity) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<MenuEntry>& entries = menuTitled(menus, "Entity").entries;
+    const MenuEntry& target = entryLabelled(entries, "Set as Camera Target");
+    const MenuEntry& front = entryLabelled(entries, "Move to Front");
+    const MenuEntry& back = entryLabelled(entries, "Move to Back");
+    actions.hasCamera = true;
+    for (const MenuEntry* entry : {&target, &front, &back}) {
+        EXPECT_FALSE(entry->command.isEnabled()) << entry->command.label;
+    }
+    EXPECT_EQ(target.command.disabledReason(), "");
+
+    actions.entitySelected = true;
+    for (const MenuEntry* entry : {&target, &front, &back}) {
+        EXPECT_TRUE(entry->command.isEnabled()) << entry->command.label;
+        entry->command.run();
+    }
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"camera target", "to front", "to back"}));
+
+    actions.hasCamera = false;
+    EXPECT_FALSE(target.command.isEnabled());
+    EXPECT_EQ(target.command.disabledReason(), "No enabled camera");
 }
