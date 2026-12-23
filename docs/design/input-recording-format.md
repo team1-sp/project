@@ -1,6 +1,6 @@
 # Input Recording Format
 
-Status: **Accepted with US-5.1** (DEC-61.1): writing. Reading and playback (srs.fr.5.13 to 5.17), recovery of incomplete recordings (srs.fr.5.19, 5.27) and focus-lost markers (srs.fr.5.10) come with their stories. Requirements: srs.fr.5.4, 5.12, 5.18, 5.19, 5.21. Code: `engine/core` (`InputRecorder`, `inputRecordingPath` in `engine/core/input_recording.hpp`). Layer: Engine.
+Status: **Accepted with US-5.1** (DEC-61.1): writing. Reading and playback (srs.fr.5.13 to 5.17), and recovery of incomplete recordings (srs.fr.5.19, 5.27) come with their stories. Focus-lost markers (srs.fr.5.10) came with US-5.3. Requirements: srs.fr.5.4, 5.12, 5.18, 5.19, 5.21. Code: `engine/core` (`InputRecorder`, `inputRecordingPath` in `engine/core/input_recording.hpp`). Layer: Engine.
 
 An input recording holds the input actions one run consumed, tick by tick, so that the run can be replayed in windowed or headless mode (srs.fr.5.13). It is a UTF-8 text file with `\n` line ends.
 
@@ -44,7 +44,7 @@ The first eight lines, in this order. A value is the rest of the line after one 
 
 After the header come two kinds of lines, in tick order:
 
-- **An entry** for each tick that consumed at least one transition (srs.fr.5.12): the tick number, then the transitions in the order the tick consumed them, `+<action>` for down and `-<action>` for up. Action names are those of `inputActionName()`: `MoveUp`, `MoveDown`, `MoveLeft`, `MoveRight`, `Interact`. One action may go down and up several times in one tick. A tick without transitions has no entry, so a run with the source None has no entries.
+- **An entry** for each tick that consumed at least one transition or focus-lost marker (srs.fr.5.12): the tick number, then the transitions in the order the tick consumed them, `+<action>` for down and `-<action>` for up. Action names are those of `inputActionName()`: `MoveUp`, `MoveDown`, `MoveLeft`, `MoveRight`, `Interact`. `focus-lost` at its place among them says that the keyboard was taken from the game (srs.fr.5.10): every held action ends there, without a released state; example: `12 +Interact focus-lost`. One action may go down and up several times in one tick. A tick without transitions has no entry, so a run with the source None has no entries.
 - **A marker** `executed <n>`: the number of ticks executed so far (srs.fr.1.19). Everything before a marker is on disk.
 
 ## 5. Writing (srs.fr.5.18)
@@ -64,3 +64,4 @@ Version 1 is the format above. A reader refuses versions it does not know.
 | Date | Change | By |
 | --- | --- | --- |
 | 2026-11-30 | Created with US-5.1 (DEC-61.1) | claude-code (US-5.1) |
+| 2026-12-23 | Focus-lost markers | claude-code (US-5.3) |
