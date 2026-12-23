@@ -186,7 +186,7 @@ TEST_F(GameCameraTest, Follow_LeavesTheCameraEntityAsItWas) {
     EXPECT_EQ(frame().view.centerMeters, (Vec2{7.0f, 3.0f}));
 
     const engine::PositionComponent& position = world_.get<engine::PositionComponent>(main);
-    EXPECT_EQ((Vec2{position.x, position.y}), (Vec2{1.0f, 1.0f}));
+    EXPECT_EQ((Vec2{position.xMeters, position.yMeters}), (Vec2{1.0f, 1.0f}));
     EXPECT_EQ(world_.get<CameraComponent>(main).followTarget, EntityId{1});
 }
 

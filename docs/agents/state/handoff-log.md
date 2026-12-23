@@ -146,7 +146,7 @@
 - **Goal:** srs.fr.4.25 and 4.26: following changes only what is seen.
 - **Result:** Done, awaiting review. 1237/1237 tests pass on Linux, 0 warnings. US-4.2 built the view transform and US-20.1 the Edit mode view; these tests hold both through `GameCamera`.
 - **Files changed:** tests (rendering/game_camera_test).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1235/1235 (0 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1237/1237 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
 - **Not verified:** Windows and macOS (CI).
 - **Repo state:** committed and pushed.
 - **Next:** US-4.6 (the view stays at the last followed position).
