@@ -14,7 +14,6 @@ namespace editor {
 namespace {
 
 // The project's tag list in Phase 1 is Untagged, Obstacle (DEC-042).
-constexpr engine::TagId obstacleTag{1};
 
 // Sprites have no image yet (DEC-58.1), so each kind has its own colour (RGBA).
 constexpr std::uint32_t greyTint = 0xB0B0B0FFu;
@@ -171,7 +170,7 @@ void buildNewEntity(engine::World& world, engine::EntityId id, NewEntityKind kin
         break;
     }
     case NewEntityKind::DemoObstacle:
-        world.get<engine::EntityInfoComponent>(e).tag = obstacleTag;
+        world.get<engine::EntityInfoComponent>(e).tag = engine::obstacleTag;
         world.add(e, tinted(brownTint));
         world.add(e, engine::BoxColliderComponent{});
         break;
