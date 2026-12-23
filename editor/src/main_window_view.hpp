@@ -22,6 +22,7 @@
 #include "editor/console_model.hpp"
 #include "editor/editor_preferences.hpp"
 #include "editor/editor_session.hpp"
+#include "editor/entity_deletion.hpp"
 #include "editor/entity_navigation.hpp"
 #include "editor/field_editing.hpp"
 #include "editor/game_view.hpp"
@@ -171,6 +172,8 @@ public:
     void setSelectedAsCameraTarget() override;
     [[nodiscard]] bool canMoveSprite() const override;
     void moveSelectedSprite(SpriteEnd end) override;
+    [[nodiscard]] bool canDeleteSelection() const override;
+    void deleteSelection() override;
     void createEntity(NewEntityKind kind) override;
     [[nodiscard]] bool canUseComponentMenu() const override;
     [[nodiscard]] bool canAddComponent(const std::string& typeName) const override;
@@ -296,6 +299,10 @@ private:
     void drawBuildProgressDialog();
     // The Unsaved Changes dialog (F-01, srs.fr.15.22) while the scenes ask for it.
     void drawUnsavedChangesDialog();
+    // srs.fr.35.5 to 35.8: F-02 for entities that others refer to, and the deletion itself, one
+    // undo step.
+    void drawDeleteConfirmation();
+    void deleteNow(const std::vector<engine::EntityId>& ids);
     void drawToasts();
     // srs.fr.17.17: the whole main window is tinted during Play mode.
     void drawPlayTint();
@@ -390,6 +397,13 @@ private:
         std::string message;
     };
     std::optional<PendingRemove> pendingRemove_;
+    // The entities F-02 asks about, and what refers to them.
+    struct PendingDelete {
+        std::vector<engine::EntityId> ids;
+        std::string subject;
+        std::vector<EntityReference> references;
+    };
+    std::optional<PendingDelete> pendingDelete_;
     bool removeDialogPending_ = false;
     // US-22.5: the picker, where it opens (under the Inspector's button, or centred for the
     // Component menu), its search text, and the component whose new foldout to scroll to.
