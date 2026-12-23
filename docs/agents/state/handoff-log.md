@@ -4,21 +4,6 @@
 
 ---
 
-### HND-224.1 — US-2.16: built-in tags and layer that every project keeps
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #224 (US-2.16) on `feat/us-2.16-default-tags`, stacked on US-2.10, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.2.81: Untagged, Obstacle and Default are in every project, so checks that rely on them work.
-- **Result:** Done, awaiting review. 1225/1225 tests pass on Linux, 0 warnings. A new project already had the three tags and the Default layer.
-- **Files changed:** engine/ecs (tag_id.hpp), editor (project_labels, project_paths, entity_creation).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1225/1225 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-2.9 (system groups and ordering), which looks mostly built.
-- **Traps:** a tag list without Untagged and Obstacle at places 0 and 1 is read as damaged and replaced by the new-project list. The Tags and Layers tab (US-36.7) should call `layerNameProblem()` before it names a slot.
-- **Records:** HND-224.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:53 to 20:56 UTC.
-
 ### HND-218.1 — US-2.9: cycle report names only the systems in the cycle, order rules tested
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** The release happens in the tick equal to the length, so a run that stops exactly at the length never releases; that is what srs.fr.5.16 says.
 - **Records:** HND-268.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:14 to 21:15 UTC.
+
+### HND-271.1 — US-5.8: recover interrupted input recordings
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #271 (US-5.8) on `feat/us-5.8-recover-recordings`, stacked on US-5.5, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** an interrupted recording plays up to the point it was safely written (srs.fr.5.27, 5.20)
+- **Result:** A recording whose run had no normal end is read up to its last complete marker. The marker gives the length, only that part is checked, and the file isn't changed. A warning states how many entries were ignored.
+- **Files changed:** `engine/core/{input_playback.hpp,.cpp}`, `sandbox/src/main.cpp`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1268/1268 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** the label Incomplete in the Editor's run list comes with US-29.3.
+- **Traps:** A last line without its line end is never trusted: "executed 12" can be the start of "executed 120".
+- **Records:** HND-271.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:15 to 21:16 UTC.
