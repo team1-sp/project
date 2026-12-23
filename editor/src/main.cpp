@@ -411,13 +411,18 @@ int main(int argc, char** argv) {
     const engine::scripting::GameTypes& startTypes = scripts ? scripts->current() : *standardTypes;
 
     // The physics of Play mode (US-3.21): each Play makes a Box2D world with the project's
-    // Physics settings. Until the Project Settings Physics tab (US-27.2) adds them to the project,
-    // every project uses their defaults (srs.fr.27.43, DEC-465.1). Declared before the World,
+    // layer collision matrix as it is then (srs.fr.2.56). Until the Project Settings Physics tab
+    // (US-27.2) adds the other Physics settings to the project, every project uses their defaults
+    // (srs.fr.27.43, DEC-465.1). Declared before the World,
     // which it observes.
     engine::physics_sync::PhysicsRuntime physics(
-        [&console]() -> std::unique_ptr<engine::physics::IPhysicsAdapter> {
-            return std::make_unique<engine::physics_box2d::Box2DPhysicsAdapter>(
-                engine::physics_box2d::Box2DPhysicsConfig{}, &console);
+        [&console, &project]() -> std::unique_ptr<engine::physics::IPhysicsAdapter> {
+            engine::physics_box2d::Box2DPhysicsConfig physicsConfig;
+            if (project) {
+                physicsConfig.layerCollisions = project->metadata.tagsAndLayers.collisions;
+            }
+            return std::make_unique<engine::physics_box2d::Box2DPhysicsAdapter>(physicsConfig,
+                                                                                &console);
         },
         &console);
 
@@ -454,8 +459,8 @@ int main(int argc, char** argv) {
                          editor::PlayMode::HasCompileErrors{}, &physics);
         simulation.play = &*playMode;
         // Build Settings and Build (US-28.1).
-        build.emplace(project->paths, project->metadata.name, project->metadata.rendering,
-                      aegisPlayerPath(), *scenes, session, *fileDialogs, processes, toasts);
+        build.emplace(project->paths, project->metadata, aegisPlayerPath(), *scenes, session,
+                      *fileDialogs, processes, toasts);
         // A built game gets the scripts library too (DEC-200.4).
         build->setScriptsLibrary([layout = editor::scriptsLayout(project->paths)] {
             return editor::hasCompiledSources(editor::snapshotScripts(layout.sources))
