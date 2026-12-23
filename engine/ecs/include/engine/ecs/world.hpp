@@ -314,6 +314,9 @@ public:
     // events still queued from an earlier run are discarded. Refused while an entity with a
     // runtime ID is alive, because its ID would be given out again (srs.fr.2.2).
     void beginRun(std::uint64_t seed = 0);
+    // How many runs were begun: code outside the simulation, such as the renderer, sees by it
+    // that a new run started.
+    [[nodiscard]] std::uint64_t runCount() const { return runCount_; }
 
     // --- Observers and warnings ---
 
@@ -438,6 +441,7 @@ private:
     // Entities whose enabled flag changed since the last query started (srs.fr.2.117).
     std::vector<Entity> pendingEnables_;
     std::size_t queryDepth_ = 0;
+    std::uint64_t runCount_ = 0;
     std::vector<Entity> moved_; // since the last settleMoves()
     // The root order key of each entity slot (rootOrder()), and the last key given.
     std::vector<std::uint64_t> rootOrder_;

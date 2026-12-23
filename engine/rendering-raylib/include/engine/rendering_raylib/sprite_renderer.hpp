@@ -7,6 +7,7 @@
 #include "engine/core/vec2.hpp"
 #include "engine/ecs/asset_id.hpp"
 #include "engine/rendering/camera_view.hpp"
+#include "engine/rendering/game_camera.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 
 namespace engine {
@@ -38,8 +39,9 @@ struct SpriteRendererOptions {
 // asset is unknown or whose image cannot be loaded is drawn as a 1 m square in its tint, and logged
 // once per asset (DEC-58.1). Each frame is cleared with the clear colour (srs.fr.4.9) and drawn
 // through the active camera's view (srs.fr.4.6 to 4.8, US-4.2); without a camera it uses the
-// default view and warns "No active camera" once (srs.fr.4.15). It only reads the World
-// (srs.fr.4.5). The World, assets, scene order and log sink are not owned and must outlive it.
+// default view (srs.fr.4.15). GameCamera logs what a run must know about its cameras. It only reads
+// the World (srs.fr.4.5). The World, assets, scene order and log sink are not owned and must
+// outlive it.
 class SpriteRenderer final : public IFrameRenderer {
 public:
     SpriteRenderer(const World& world, const rendering::ISpriteAssets& assets,
@@ -75,9 +77,9 @@ private:
     const rendering::ISpriteAssets& assets_;
     const rendering::SceneOrder& sceneOrder_;
     ILogSink* log_;
+    rendering::GameCamera camera_;
     SpriteRendererOptions options_;
     std::unique_ptr<Textures> textures_;
-    bool warnedNoCamera_ = false;
 };
 
 } // namespace engine::rendering_raylib

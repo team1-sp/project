@@ -13,6 +13,7 @@
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/rendering/camera_view.hpp"
+#include "engine/rendering/game_camera.hpp"
 #include "engine/rendering/sprite_view.hpp"
 
 namespace {
@@ -23,7 +24,6 @@ using engine::EntityId;
 using engine::PositionComponent;
 using engine::Vec2;
 using engine::World;
-using engine::rendering::activeView;
 using engine::rendering::CameraFollow;
 using engine::rendering::cameraView;
 using engine::rendering::clampToBounds;
@@ -100,12 +100,12 @@ TEST(CameraView, FindActiveCamera_SeveralScenes_PrefersActiveThenPersistentThenL
 }
 
 // srs.fr.4.15: no eligible camera gives the default view at (0, 0) and zoom 1.
-TEST(CameraView, ActiveView_NoCamera_GivesDefaultView) {
+TEST(CameraView, GameCamera_NoCamera_GivesDefaultView) {
     World world{types()};
     at(world, 1, Vec2{5.0f, 5.0f});
 
     const engine::rendering::ActiveView view =
-        activeView(world, SceneOrder{}, viewport, CameraFollow::On);
+        engine::rendering::GameCamera{}.frame(world, SceneOrder{}, viewport, CameraFollow::On);
 
     EXPECT_FALSE(view.camera.has_value());
     EXPECT_EQ(view.view, ViewTransform{});
