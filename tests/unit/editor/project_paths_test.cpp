@@ -11,6 +11,7 @@
 #include "editor/project_paths.hpp"
 #include "engine/core/entity_id.hpp"
 #include "engine/rendering/rendering_settings.hpp"
+#include "engine/scene/editor_ids.hpp"
 
 namespace {
 
@@ -105,6 +106,40 @@ TEST_F(ProjectPathsTest, OpenProjectFolder_DamagedProjectFile_IsRefused) {
     const editor::OpenedProject opened = editor::openProjectFolder(root_ / "Broken");
     EXPECT_FALSE(opened.paths.has_value());
     EXPECT_NE(opened.error.find("not valid JSON"), std::string::npos);
+}
+
+// srs.fr.2.105: IDs from 2^32 up are the runtime's, so no project can have issued them.
+TEST_F(ProjectPathsTest, OpenProjectFolder_WatermarkInTheRuntimeRange_IsRefused) {
+    const editor::OpenedProject first = editor::openProjectFolder(root_ / "MyGame");
+    ASSERT_TRUE(first.paths.has_value()) << first.error;
+    editor::ProjectMetadata changed = first.metadata;
+    changed.editorIdWatermark = engine::lastEditorEntityId;
+    ASSERT_EQ(editor::writeProjectMetadata(first.paths->projectFile(), changed), "");
+    EXPECT_TRUE(editor::openProjectFolder(root_ / "MyGame").paths.has_value());
+
+    changed.editorIdWatermark = engine::firstRuntimeEntityId;
+    ASSERT_EQ(editor::writeProjectMetadata(first.paths->projectFile(), changed), "");
+    const editor::OpenedProject opened = editor::openProjectFolder(root_ / "MyGame");
+    EXPECT_FALSE(opened.paths.has_value());
+    EXPECT_NE(opened.error.find("runtime ID range"), std::string::npos) << opened.error;
+}
+
+// srs.fr.2.107: an ID issued for content that is discarded stays used, also after the project is
+// opened again.
+TEST_F(ProjectPathsTest, IdOfDiscardedContent_IsNotIssuedAfterReopening) {
+    const auto issueOne = [this] {
+        editor::OpenedProject opened = editor::openProjectFolder(root_ / "MyGame");
+        EXPECT_TRUE(opened.paths.has_value()) << opened.error;
+        engine::EditorIdAllocator ids(opened.metadata.editorIdWatermark, [&opened](auto watermark) {
+            opened.metadata.editorIdWatermark = watermark;
+            return editor::writeProjectMetadata(opened.paths->projectFile(), opened.metadata)
+                .empty();
+        });
+        return ids.next().id; // nothing keeps the entity: no scene is saved
+    };
+
+    EXPECT_EQ(issueOne(), engine::EntityId{1});
+    EXPECT_EQ(issueOne(), engine::EntityId{2});
 }
 
 TEST_F(ProjectPathsTest, WriteProjectMetadata_UnknownMembers_AreKept) {
