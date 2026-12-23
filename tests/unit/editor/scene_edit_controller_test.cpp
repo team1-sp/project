@@ -503,6 +503,56 @@ TEST_F(SceneEditControllerTest, OnLocalAxesTheMoveArrowsFollowTheEntitysRotation
     EXPECT_FLOAT_EQ(controller_.gizmo()->axesRadians, 0.0F);
 }
 
+// srs.fr.17.29: the gizmo follows the last selected entity, even when only its ancestor changes,
+// and a selected entity below another selected one is changed through that one alone.
+TEST_F(SceneEditControllerTest, ASelectedDescendantMovesOnceThroughItsSelectedAncestor) {
+    const EntityId top = sprite("Top", {1.0F, 0.0F});
+    const EntityId between = sprite("Between", {1.0F, 0.0F}); // not selected
+    const EntityId below = sprite("Below", {1.0F, 0.0F});     // world (3, 0)
+    world_.setParent(*world_.find(between), *world_.find(top));
+    world_.setParent(*world_.find(below), *world_.find(between));
+    world_.get<engine::PositionComponent>(*world_.find(below)).rotationRadians = quarterTurn;
+    selection_.selectEntities({top, below});
+    tools_.axes = editor::GizmoAxes::Local;
+    frame(pixelOf({8.0F, 8.0F}), false);
+    ASSERT_TRUE(controller_.gizmo().has_value());
+    EXPECT_NEAR(controller_.gizmo()->axesRadians, quarterTurn, 1e-5F); // Below's, not Top's
+
+    const Vec2 onXArrow{pixelOf({3.0F, 0.0F}).x, pixelOf({3.0F, 0.0F}).y - 40.0F};
+    drag(onXArrow, Vec2{onXArrow.x, onXArrow.y - 2.0F * perMeter});
+
+    ASSERT_EQ(steps_.size(), 1U);
+    EXPECT_EQ(steps_[0].name, "Move Top");
+    expectNear({position(top).xMeters, position(top).yMeters}, {1.0F, 2.0F});
+    expectNear({position(below).xMeters, position(below).yMeters}, {1.0F, 0.0F});
+}
+
+// srs.fr.17.29, 17.6: in Center mode a selected child counts for the gizmo's origin, and a rotation
+// turns it once, with its parent.
+TEST_F(SceneEditControllerTest, ASelectedChildTurnsOnceWithItsParentAboutTheCenter) {
+    const EntityId parent = sprite("P", {0.0F, 0.0F});
+    const EntityId child = sprite("C", {4.0F, 0.0F});
+    world_.setParent(*world_.find(child), *world_.find(parent));
+    selection_.selectEntities({parent, child});
+    tools_.tool = TransformTool::Rotate;
+    tools_.origin = editor::GizmoOrigin::Center;
+    const Vec2 o = pixelOf({2.0F, 0.0F}); // the middle of both
+    const auto onRing = [&](float radians) {
+        return Vec2{o.x + 70.0F * std::cos(radians), o.y - 70.0F * std::sin(radians)};
+    };
+    frame(onRing(0.5F), false);
+    frame(onRing(0.5F), true);
+    for (int i = 1; i <= 4; ++i) {
+        frame(onRing(0.5F + quarterTurn * static_cast<float>(i) / 4.0F), true);
+    }
+    frame(onRing(0.5F + quarterTurn), false);
+
+    expectNear({position(parent).xMeters, position(parent).yMeters}, {2.0F, -2.0F});
+    EXPECT_NEAR(position(parent).rotationRadians, quarterTurn, 1e-3F);
+    expectNear({position(child).xMeters, position(child).yMeters}, {4.0F, 0.0F});
+    EXPECT_FLOAT_EQ(position(child).rotationRadians, 0.0F);
+}
+
 TEST_F(SceneEditControllerTest, LocalSnappingKeepsTheMoveOnItsAxis) {
     // DEC-84.4: whole grid steps along the entity's own axis.
     const EntityId a = sprite("A", {0.3F, 0.2F});
