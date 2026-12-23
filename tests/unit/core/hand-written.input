@@ -1,0 +1,10 @@
+aegis-input-recording 1
+build 0.1.0
+scene Scenes/LevelOne.scene
+seed 42
+source hand-written
+length 12
+complete yes
+entries
+2 +MoveUp
+5 -MoveUp +Interact -Interact
