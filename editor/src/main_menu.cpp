@@ -166,6 +166,10 @@ Menu editMenu(IEditorActions& actions) {
     find.command.enabled = [&actions] { return actions.canFind(); };
     find.command.run = [&actions] { actions.find(); };
 
+    for (MenuEntry* entry : {&remove, &rename, &frame}) {
+        entry->command.actsOnFocusedPanel = [&actions] { return actions.isEntityPanelActive(); };
+    }
+
     return Menu{"Edit",
                 {
                     std::move(undo),
