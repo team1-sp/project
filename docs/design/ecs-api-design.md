@@ -414,6 +414,7 @@ public:
 3. **Stable topological sort** (Kahn's algorithm): among the systems whose predecessors have all been placed, take the one that comes first in the manual order (initially registration order). This keeps the user's order wherever the rules allow.
 4. If systems are left over, the rules form a cycle: the new order is refused, the last valid order is kept, and the systems in the cycle are reported.
 5. Disabled systems and groups keep their place in the order; they are skipped when the phase runs.
+6. An engine system can have a fixed place in its phase (`SystemDescription::place`, srs.fr.3.47, US-3.10): PhysicsSyncOut runs first in its phase, and PhysicsSyncIn runs after its phase's systems, event dispatch and playback. The manual order can't change that, and a rule against it is refused as a cycle.
 
 **Timings.** The scheduler measures each system's `update()` plus its event handlers in that tick, in milliseconds, with `std::chrono::steady_clock`. The values are only reported (Systems panel, telemetry) and never feed back into the simulation (rule 5, R-6).
 
@@ -443,6 +444,7 @@ runPhase(phase):
         if enabled: system.update(ctx)       commands are only recorded
     events.dispatch(phase)                    handlers run; their commands join the same buffer
     commands.playback()                       structural changes become visible
+    PhysicsSyncIn, in its phase               the only system placed after the dispatch (srs.fr.3.47)
 ```
 
 **`createEntity()`** allocates the handle and the next runtime `EntityId` at once. It touches no pool, so it is safe during iteration, and the new `EntityId` can be stored in other components straight away. The entity has no components (not even the built-ins) until playback, so no query sees it before then. Since systems run in a fixed order, IDs are allocated in a deterministic order.

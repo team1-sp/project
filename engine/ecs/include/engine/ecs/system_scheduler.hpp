@@ -56,6 +56,7 @@ struct OrderResult {
 // and refused when it contradicts it. Rules that form a cycle are refused. A refused change
 // keeps the last valid order and reports the systems or the rule and phases at fault. A rule
 // that names no known system or group is ignored. PhysicsStep holds no systems (srs.fr.2.49).
+// A system with a fixed PhasePlace keeps it, whatever the rules and the manual order say.
 class SystemScheduler {
 public:
     explicit SystemScheduler(World& world);
@@ -83,8 +84,8 @@ public:
     // (srs.fr.2.38, 6.1). Gameplay logic runs only in gameplay systems, which belong to a system
     // group of the GameplayInput or GameplayRules phase (srs.fr.1.12). Refused like add(), and
     // also when the system names no group, its group is in another phase, or it declares
-    // untracked writes, which only engine systems may (D-27). Engine code registers its own
-    // systems, such as PhysicsSyncIn and PhysicsSyncOut, with add().
+    // untracked writes (D-27) or a fixed place in its phase, which only engine systems may. Engine
+    // code registers its own systems, such as PhysicsSyncIn and PhysicsSyncOut, with add().
     SystemId addGameplay(const SystemFactory& factory);
     template <typename S>
     SystemId addGameplay() {
@@ -110,7 +111,8 @@ public:
     // Runs one tick phase (srs.fr.2.14): every system of the phase that runs, in order, once;
     // then the dispatch of the events queued so far, whose handlers run in this phase
     // (srs.fr.2.47, 2.75); then the phase's command playback (srs.fr.2.117), so handlers still
-    // find the entities whose destruction was requested in this phase (srs.fr.2.116).
+    // find the entities whose destruction was requested in this phase (srs.fr.2.116); last, the
+    // systems placed after the dispatch (srs.fr.3.47).
     void runPhase(TickPhase phase, const TickContext& context);
 
     // --- Introspection: the Systems panel, the schema (srs.fr.8.29) ---
@@ -153,6 +155,7 @@ private:
                                                           PhaseOrder& order) const;
     // The systems a rule names: the system, or every system of the group.
     [[nodiscard]] std::vector<SystemId> resolve(std::string_view name) const;
+    void runSystem(SystemId system, TickPhase phase, const TickContext& context);
     // Tells the event bus each system's place after the run order changed.
     void reorderSubscriptions();
     // Logs one error when the event limit dropped events in the tick (srs.fr.2.79).

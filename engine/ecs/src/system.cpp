@@ -47,6 +47,11 @@ SystemDescription& SystemDescription::togglesEnabled() {
     return *this;
 }
 
+SystemDescription& SystemDescription::place(PhasePlace phasePlace) {
+    declaration_.place = phasePlace;
+    return *this;
+}
+
 SystemDescription& SystemDescription::usesRandom() {
     declaration_.usesRandom = true;
     return *this;
