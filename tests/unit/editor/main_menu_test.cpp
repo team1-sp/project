@@ -48,6 +48,7 @@ public:
     }
     void setSelectedAsCameraTarget() override { calls.push_back("camera target"); }
     [[nodiscard]] bool canMoveSprite() const override { return entitySelected; }
+    [[nodiscard]] bool isEntityPanelActive() const override { return entityPanelActive; }
     [[nodiscard]] bool canDeleteSelection() const override { return entitySelected; }
     void deleteSelection() override { calls.push_back("delete"); }
     [[nodiscard]] bool canRenameSelection() const override { return entitySelected; }
@@ -101,6 +102,7 @@ public:
     bool preferencesAvailable = false;
     bool entitySelected = false;
     bool hasCamera = false;
+    bool entityPanelActive = false;
 };
 
 const Menu& menuTitled(const std::vector<Menu>& menus, const char* title) {
@@ -743,4 +745,42 @@ TEST(MainMenuTest, EditMenu_WorksOnTheSelection) {
     }
     EXPECT_EQ(actions.calls,
               (std::vector<std::string>{"delete", "rename", "select all", "frame", "find"}));
+}
+
+// srs.fr.14.39 to 14.41: when a shortcut acts, by where the keyboard is.
+TEST(MainMenuTest, Shortcuts_FollowTheFocus) {
+    RecordingActions actions;
+    actions.entitySelected = true;
+    actions.entityPanelActive = true;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<MenuEntry>& entries = menuTitled(menus, "Edit").entries;
+    const editor::Command& remove = entryLabelled(entries, "Delete").command;        // Del
+    const editor::Command& selectAll = entryLabelled(entries, "Select All").command; // Ctrl+A
+    const auto acts = [](const editor::Command& command, const editor::ShortcutFocus& focus) {
+        return editor::shortcutActs(command, editor::Platform::Windows, focus);
+    };
+    editor::ShortcutFocus dialog;
+    dialog.dialogOpen = true;
+    editor::ShortcutFocus menu;
+    menu.menuOpen = true;
+    editor::ShortcutFocus game;
+    game.gameHasKeyboard = true;
+
+    EXPECT_TRUE(acts(remove, {}));
+    EXPECT_TRUE(acts(selectAll, {}));
+    EXPECT_FALSE(acts(remove, dialog));
+    EXPECT_FALSE(acts(selectAll, dialog));
+    EXPECT_FALSE(acts(remove, menu));
+    EXPECT_TRUE(acts(selectAll, menu));
+    EXPECT_FALSE(acts(remove, game));
+    EXPECT_TRUE(acts(selectAll, game));
+
+    actions.entityPanelActive = false; // such as in the Console; the menu item still works
+    EXPECT_FALSE(acts(remove, {}));
+    EXPECT_TRUE(remove.isEnabled());
+
+    actions.entityPanelActive = true;
+    actions.entitySelected = false;
+    EXPECT_FALSE(acts(remove, {}));
+    EXPECT_FALSE(acts(entryLabelled(entries, "Undo").command, {})); // nothing to undo
 }
