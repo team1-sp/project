@@ -90,6 +90,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] By hand: the warning badge in the Hierarchy and the Inspector, and the toast of a refused drop (srs.fr.3.43, 3.45)
 - [x] The Inspector shows and takes rotations in degrees, the component stores radians (srs.fr.3.38)
 - [x] A Position or Velocity write or a push from phases 1 and 2, or their handlers, acts in the same tick's step; a later one in the next tick's; a kinematic body keeps its Velocity (srs.fr.3.27, 3.28)
+- [x] The physics synchronization systems join no group and run whatever system or group is disabled (srs.fr.2.128)
 - [x] PhysicsSyncIn sees the writes of every system and handler of its phase; systems of the PhysicsSyncOut phase see that tick's results, whatever the manual order (srs.fr.3.47, 3.48)
 - [x] A disabled collider has no shape, all colliders disabled stop the body, a disabled RigidBody is static; enabling brings back shape, velocity, type and mass (srs.fr.3.30 to 3.33)
 - [x] Adding a component adds what it needs with an Info message; a system cannot remove a component another one needs (srs.fr.3.35, 3.36)

@@ -64,7 +64,8 @@ public:
     SystemDescription& group(std::string_view groupName);
     SystemDescription& runsBefore(std::string_view systemOrGroup);
     SystemDescription& runsAfter(std::string_view systemOrGroup);
-    // A fixed place in the phase, whatever the manual order (srs.fr.3.47). Engine systems only. A
+    // A fixed place in the phase, whatever the manual order (srs.fr.3.47). Engine systems only;
+    // such a system belongs to no group and always runs (srs.fr.2.128). A
     // system placed after the dispatch must not publish events or record commands: they would wait
     // for the next phase.
     SystemDescription& place(PhasePlace phasePlace);
