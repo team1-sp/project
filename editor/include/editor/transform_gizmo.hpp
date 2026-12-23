@@ -32,8 +32,8 @@ enum class GizmoAxes { Global, Local };
 
 // The tool options the Scene view's gizmo follows (DEC-92.1). The toolbar and the Q, W, E, R, T,
 // Z, X and Ctrl+G keys set them (US-17.1, srs.fr.17.1 to 17.8); the Editor starts with the Move
-// tool, Pivot, Global axes, grid snapping off and a grid step of 1 m, which US-19.3 makes
-// configurable (srs.fr.19.13).
+// tool, Pivot, Global axes, grid snapping off and a grid step of 1 m, which the Scene
+// view's grid step field sets (srs.fr.19.13).
 struct TransformToolState {
     TransformTool tool = TransformTool::Move;
     GizmoOrigin origin = GizmoOrigin::Pivot;

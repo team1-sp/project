@@ -46,7 +46,12 @@ WorldTransform parentTransformOf(const engine::World& world, engine::Entity e) {
 }
 
 float snapped(float value, float step) {
-    return step > 0.0F ? std::round(value / step) * step + 0.0F : value;
+    if (step <= 0.0F) {
+        return value;
+    }
+    // In double, as a small grid step (srs.fr.19.13) would overflow the quotient in float.
+    const double grid = step;
+    return static_cast<float>(std::round(static_cast<double>(value) / grid) * grid) + 0.0F;
 }
 
 float distanceToSegment(Vec2 p, Vec2 a, Vec2 b) {
