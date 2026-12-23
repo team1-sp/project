@@ -4,21 +4,6 @@
 
 ---
 
-### HND-364.1 — US-21.2: add camera target and sprite order to the Entity menu
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #364 (US-21.2) on `feat/us-21.2-arrange-entities`, stacked on US-18.3, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** arrange the selected entity from the Entity menu (srs.fr.21.9 to 21.12, 18.31)
-- **Result:** Set as Camera Target makes the active camera follow the selected entity, from the Entity menu and the row's context menu. Move to Front and Move to Back change the order in layer of the selected sprite. Create Prefab from Selection stays disabled until prefabs exist (US-2.6); the merge closes the issue, so reopen it afterwards.
-- **Files changed:** `editor/{entity_arranging,main_menu,command,main_window_view}`
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1277/1277 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** srs.fr.21.8 with US-2.6 (prefabs).
-- **Traps:** The requirements speak of the selected entity in the singular, so these three items are enabled for exactly one selected entity.
-- **Records:** HND-364.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:23 to 21:26 UTC.
-
 ### HND-362.1 — US-19.3: add the Scene view overlay controls
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** The Pick Entity dialog is not modal, so every place that selects an entity by a click must ask `pickEntity()` first.
 - **Records:** HND-439.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:55 to 21:59 UTC.
+
+### HND-378.1 — US-25.1: add the Systems panel
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #378 (US-25.1) on `feat/us-25.1-systems-list`, stacked on US-36.5, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** See, disable and reorder the systems of a tick.
+- **Result:** The Systems panel lists every system by tick phase with its last time, turns systems off, reorders them by drag, shows what each reads and writes, and resets the order. The order is saved in aegis.project and goes into a built game.
+- **Files changed:** `editor/systems_panel.hpp` and `.cpp` (`systemPhases`, `SystemsController`), `editor/src/systems_panel_view.cpp`, `SystemScheduler::defaultOrder` and `setSavedOrder`, `engine/game/system_order_json.hpp`, `Panel::Systems`, tests in `systems_panel_test.cpp` and `system_order_test.cpp`.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1314/1314 (9 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-25.2 (Per render frame row), US-25.3 (tooltip of the engine systems) and US-36.6 (groups and rules) build on this panel.
+- **Traps:** A scripts reload makes the scheduler anew, so `SystemsController::apply()` must follow every reload. The default order is now by name, not by registration, in the Editor and in a built game.
+- **Records:** HND-378.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T22:00 to 22:08 UTC.
