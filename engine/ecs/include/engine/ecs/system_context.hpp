@@ -26,7 +26,7 @@
 namespace engine {
 
 // A system's view of its World (design/ecs-api-design.md §10). Every call is checked against
-// the system's declaration in every build (srs.fr.2.16, 2.126): a `const T` needs T in reads or
+// the system's declaration in every build (srs.fr.2.16, 2.127): a `const T` needs T in reads or
 // writes, a plain `T` needs it in writes, and entity creation, destruction, enabled-flag changes
 // and random draws need their flags. Systems cannot reach the World any other way, so the check
 // cannot be bypassed. One context per system per World; the scheduler sets the tick.
