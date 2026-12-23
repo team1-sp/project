@@ -1,4 +1,5 @@
 // srs.fr.3.49 composition and its inverse (srs.fr.3.45).
+#include <cmath>
 #include <numbers>
 
 #include <gtest/gtest.h>
@@ -54,5 +55,23 @@ TEST(Transform, LocalFromWorld_UndoesCompose) {
         EXPECT_NEAR(back.yMeters, local.yMeters, 1e-4f);
         EXPECT_NEAR(back.rotationRadians, local.rotationRadians, 1e-5f);
         EXPECT_EQ(back.scaleX, 3.0f);
+    }
+}
+
+// srs.fr.3.49 for every combination of signs, against the formula written with a matrix that has
+// the parent's signed scale: only a parent with one negative axis turns the rotation around.
+TEST(Transform, EverySignOfTheParentScale_FollowsTheFormula) {
+    for (const float sx : {2.0f, -2.0f}) {
+        for (const float sy : {0.5f, -0.5f}) {
+            const WorldTransform parent{Vec2{3, -4}, 0.6f, Vec2{sx, sy}};
+            const WorldTransform child = compose(parent, PositionComponent{1.5f, -2, 0.25f, -3, 4});
+            const float px = sx * 1.5f;
+            const float py = sy * -2.0f;
+
+            EXPECT_NEAR(child.position.x, 3 + std::cos(0.6f) * px - std::sin(0.6f) * py, 1e-5f);
+            EXPECT_NEAR(child.position.y, -4 + std::sin(0.6f) * px + std::cos(0.6f) * py, 1e-5f);
+            EXPECT_FLOAT_EQ(child.rotationRadians, sx * sy < 0 ? 0.6f - 0.25f : 0.6f + 0.25f);
+            EXPECT_EQ(child.scale, (Vec2{sx * -3, sy * 4}));
+        }
     }
 }
