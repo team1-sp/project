@@ -116,6 +116,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] Every sampled tick has the ticked fields only, as the state after the tick (8.1, 8.3)
 - [ ] Every Nth tick from tick 0 and the last completed tick are sampled, also after a run error (8.6)
 - [ ] Every event is recorded with its publication tick and gets its dispatch tick, whatever N (8.2, 2.80)
+- [ ] An event over the 10,000 of a tick is dropped with the reason "limit", and the tick logs one error (2.79)
 - [ ] Every creation, destruction and enabled-state change is recorded with who asked for it, from the initial state on (8.18)
 - [ ] Every `ctx.set()` in an event handler is recorded with its event, order and old and new values (8.19)
 - [ ] The records of a tick have one order with the sample last, and the initial state is "Start", before tick 0 (8.26, 8.27)
