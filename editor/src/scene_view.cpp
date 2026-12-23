@@ -105,14 +105,16 @@ std::string cursorLabel(Vec2 worldMeters) {
     return text.data();
 }
 
-std::vector<WorldLine> gridLines(const engine::rendering::ViewTransform& view, Vec2 canvasPixels) {
+std::vector<WorldLine> gridLines(const engine::rendering::ViewTransform& view, Vec2 canvasPixels,
+                                 float stepMeters) {
     std::vector<WorldLine> lines;
-    if (canvasPixels.x <= 0.0F || canvasPixels.y <= 0.0F || view.zoom <= 0.0F) {
+    if (canvasPixels.x <= 0.0F || canvasPixels.y <= 0.0F || view.zoom <= 0.0F ||
+        stepMeters <= 0.0F) {
         return lines;
     }
     // Steps of 1, 2 and 5 times a power of ten, so the lines thin out a little at a time.
-    double decade = 1.0;
-    double step = 1.0;
+    double decade = stepMeters;
+    double step = stepMeters;
     for (int i = 0; step * engine::rendering::pixelsPerMeter * view.zoom < minGridSpacingPixels;
          ++i) {
         constexpr std::array<double, 3> factors{2.0, 5.0, 10.0};

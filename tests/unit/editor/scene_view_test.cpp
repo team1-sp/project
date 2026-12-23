@@ -254,6 +254,21 @@ TEST(SceneViewGrid, ThinsOutWhenZoomedOut) {
     EXPECT_TRUE(editor::gridLines({}, Vec2{}).empty());
 }
 
+// srs.fr.19.13: the grid follows the step field, and thins out from that step.
+TEST(SceneViewGrid, FollowsTheGridStep) {
+    // 64 px is 2 m wide at zoom 1; 2 m steps leave x = 0 only, 0.625 m steps x = -0.625 to 0.625.
+    EXPECT_EQ(editor::gridLines({}, Vec2{64.0F, 32.0F}, 2.0F).size(), 2U);
+    const std::vector<WorldLine> lines = editor::gridLines({}, Vec2{64.0F, 32.0F}, 0.625F);
+    EXPECT_EQ(lines.size(), 4U);
+    EXPECT_TRUE(hasLine(lines, Vec2{0.625F, -0.5F}, Vec2{0.625F, 0.5F}));
+    // 0.25 m is 8 px, below 20 px; twice that still is, so every 5th line is left.
+    EXPECT_TRUE(hasLine(editor::gridLines({}, Vec2{160.0F, 32.0F}, 0.25F), Vec2{1.25F, -0.5F},
+                        Vec2{1.25F, 0.5F}));
+    // The smallest and largest steps don't flood the canvas.
+    EXPECT_LT(editor::gridLines({}, canvas, 1e-40F).size(), 100U);
+    EXPECT_EQ(editor::gridLines({}, canvas, 3e38F).size(), 2U);
+}
+
 // srs.fr.19.1, srs.fr.3.40: a box's offset follows the signed scale and its size the absolute
 // scale, then the entity's rotation and position.
 TEST(SceneViewColliders, BoxFollowsTheWorldTransform) {

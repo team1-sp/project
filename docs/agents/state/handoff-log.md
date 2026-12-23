@@ -4,21 +4,6 @@
 
 ---
 
-### HND-262.1 — US-4.5: follow then bounds in a run, authored view in Edit mode
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #262 (US-4.5) on `feat/us-4.5-view-transform`, stacked on US-4.3, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.4.25 and 4.26: following changes only what is seen.
-- **Result:** Done, awaiting review. 1237/1237 tests pass on Linux, 0 warnings. US-4.2 built the view transform and US-20.1 the Edit mode view; these tests hold both through `GameCamera`.
-- **Files changed:** tests (rendering/game_camera_test).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1237/1237 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-4.6 (the view stays at the last followed position).
-- **Traps:** the start position while the follow target is lost comes with US-4.6 and US-4.7.
-- **Records:** HND-262.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:00 to 21:01 UTC.
-
 ### HND-263.1 — US-4.6: the view stays where the camera last followed
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -144,7 +129,7 @@
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
 - **Work:** #364 (US-21.2) on `feat/us-21.2-arrange-entities`, stacked on US-18.3, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
 - **Goal:** arrange the selected entity from the Entity menu (srs.fr.21.9 to 21.12, 18.31)
-- **Result:** Set as Camera Target makes the active camera follow the selected entity, from the Entity menu and the row's context menu. Move to Front and Move to Back change the order in layer of the selected sprite. Create Prefab from Selection stays disabled until prefabs exist (US-2.6), so the issue stays open.
+- **Result:** Set as Camera Target makes the active camera follow the selected entity, from the Entity menu and the row's context menu. Move to Front and Move to Back change the order in layer of the selected sprite. Create Prefab from Selection stays disabled until prefabs exist (US-2.6); the merge closes the issue, so reopen it afterwards.
 - **Files changed:** `editor/{entity_arranging,main_menu,command,main_window_view}`
 - **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1277/1277 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
 - **Not verified:** Windows and macOS (CI).
@@ -153,3 +138,18 @@
 - **Traps:** The requirements speak of the selected entity in the singular, so these three items are enabled for exactly one selected entity.
 - **Records:** HND-364.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:23 to 21:26 UTC.
+
+### HND-362.1 — US-19.3: add the Scene view overlay controls
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #362 (US-19.3) on `feat/us-19.3-scene-view-overlays`, stacked on US-21.2, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** let the user choose the Scene view's helper graphics (srs.fr.19.13, 19.14)
+- **Result:** The Scene view has a Grid toggle, a grid step field and a Gizmos menu for colliders, velocity arrows, camera bounds and entity IDs. The step sets the grid lines and the snapping; a value that is not a finite number above 0 is refused with the required message. Raycast debug is in the menu but disabled, because nothing records the rays of a run. The choices are not saved yet, because layouts do not exist (US-14.4). The merge closes the issue, so reopen it afterwards for both.
+- **Files changed:** `editor/{scene_overlays,scene_view,transform_gizmo,main_window_view}`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1282/1282 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** srs.fr.19.15 with US-14.4 (layouts); raycast debug needs a record of the rays cast in a tick.
+- **Traps:** Snapping rounds in double, because a tiny grid step overflows the quotient in float.
+- **Records:** HND-362.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:26 to 21:30 UTC.

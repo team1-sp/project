@@ -36,6 +36,7 @@ add_library(editor_core STATIC
     src/project_paths.cpp
     src/question_consent.cpp
     src/scene_edit_controller.cpp
+    src/scene_overlays.cpp
     src/scene_picking.cpp
     src/scene_view_marks.cpp
     src/scene_state.cpp
