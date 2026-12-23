@@ -1,4 +1,4 @@
-// The run order of systems (US-2.3; srs.fr.2.14, 2.49 to 2.51).
+// The run order of systems (US-2.3, US-2.9; srs.fr.2.14, 2.49 to 2.53).
 #include <string>
 #include <vector>
 
@@ -134,6 +134,80 @@ TEST(SystemOrder, RulesAcrossPhases_AreIgnoredOrRefusedByThePhaseOrder) {
         EXPECT_NE(message.find("GameplayInput"), std::string::npos) << message;
     }
     EXPECT_EQ(namesInOrder(world, rules), (std::vector<std::string>{"Fine"}));
+}
+
+// srs.fr.2.52: only the systems in the cycle are named, not those that run after it.
+TEST(SystemOrder, SystemsAfterACycle_AreNotNamed) {
+    World world{ecs_test::types()};
+    world.systems().add(ruled("A", {"B"}, {}));
+    world.systems().add(ruled("C", {"D"}, {}));
+    world.systems().add(ruled("Between", {"C"}, {"A"}));
+    world.systems().add(ruled("D", {}, {}));
+    try {
+        world.systems().add(ruled("B", {"A"}, {}));
+        FAIL() << "the cycle was accepted";
+    } catch (const RunError& error) {
+        const std::string message = error.what();
+        EXPECT_NE(message.find("cycle between A, B"), std::string::npos) << message;
+        EXPECT_EQ(message.find("Between"), std::string::npos) << message;
+        EXPECT_EQ(message.find("C,"), std::string::npos) << message;
+    }
+}
+
+// srs.fr.2.50, 2.52: rules that name groups can form a cycle and can contradict the phases.
+TEST(SystemOrder, RulesNamingGroups_AreCheckedLikeRulesNamingSystems) {
+    World world{ecs_test::types()};
+    world.systems().defineGroup("Doors", rules, "Door rules.");
+    world.systems().defineGroup("Keys", rules, "Key rules.");
+    world.systems().defineGroup("Reading", TickPhase::GameplayInput, "Reads the input.");
+    world.systems().add(ruled("Open", {"Keys"}, {}, "Doors"));
+    world.systems().add(ruled("PickUp", {}, {}, "Keys"));
+    world.systems().add(ruled("Read", {}, {}, "Reading"));
+
+    const auto refusal = [&world](const engine::SystemFactory& factory) -> std::string {
+        try {
+            world.systems().add(factory);
+        } catch (const RunError& error) {
+            return error.what();
+        }
+        return "";
+    };
+    // Turn runs before the group Doors, but Open of Doors runs before Turn's group Keys.
+    EXPECT_NE(refusal(ruled("Turn", {"Doors"}, {}, "Keys")).find("cycle between Open, Turn"),
+              std::string::npos);
+    const std::string phases = refusal(ruled("Late", {"Reading"}, {}));
+    EXPECT_NE(phases.find("Late runs before Read"), std::string::npos) << phases;
+    EXPECT_NE(phases.find("GameplayRules and GameplayInput"), std::string::npos) << phases;
+    EXPECT_EQ(namesInOrder(world, rules), (std::vector<std::string>{"Open", "PickUp"}));
+}
+
+// srs.fr.2.51: a refused change also keeps the user's manual order.
+TEST(SystemOrder, ManualOrder_StaysAfterARefusedSystem) {
+    World world{ecs_test::types()};
+    const SystemId a = world.systems().add(ruled("A", {}, {}));
+    const SystemId b = world.systems().add(ruled("B", {}, {}));
+    ASSERT_TRUE(world.systems().setManualOrder(std::vector<SystemId>{b, a}).accepted);
+
+    EXPECT_THROW(world.systems().add(ruled("C", {"A"}, {"A"})), RunError);
+    EXPECT_EQ(namesInOrder(world, rules), (std::vector<std::string>{"B", "A"}));
+
+    world.systems().add(ruled("D", {}, {}));
+    EXPECT_EQ(namesInOrder(world, rules), (std::vector<std::string>{"B", "A", "D"}));
+}
+
+// srs.fr.2.53: a disabled group keeps its place, so enabling it brings the same order back.
+TEST(SystemOrder, DisabledGroup_KeepsItsPlace) {
+    World world{ecs_test::types()};
+    world.systems().defineGroup("Doors", rules, "Door rules.");
+    world.systems().add(ruled("Open", {}, {}, "Doors"));
+    world.systems().add(ruled("Score", {}, {"Doors"}));
+    world.systems().setGroupEnabled("Doors", false);
+    EXPECT_FALSE(world.systems().isGroupEnabled("Doors"));
+
+    world.systems().add(ruled("First", {"Doors"}, {}));
+
+    EXPECT_EQ(namesInOrder(world, rules), (std::vector<std::string>{"First", "Open", "Score"}));
+    EXPECT_THROW(world.systems().setGroupEnabled("Windows", false), RunError);
 }
 
 TEST(SystemOrder, RuleNamingAnUnknownSystem_IsIgnored) {
