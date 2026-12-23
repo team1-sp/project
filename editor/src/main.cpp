@@ -43,6 +43,7 @@
 #include "editor/process_launcher.hpp"
 #include "editor/project_paths.hpp"
 #include "editor/question_consent.hpp"
+#include "editor/scene_view_marks.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/script_host.hpp"
 #include "editor/scripts_build.hpp"
@@ -329,6 +330,7 @@ int main(int argc, char** argv) {
     });
     editor::ProcessExternalCodeEditor externalEditor(configuredCodeEditor());
     editor::EntityNavigation selection;
+    editor::SceneViewMarks sceneViewMarks; // the Hierarchy's eye and lock icons
     NoLatestRunSource latestRun;
     editor::ToastQueue toasts;
 
@@ -450,11 +452,12 @@ int main(int argc, char** argv) {
         undoHistory.emplace(world, *scenes);
         // A replaced scene leaves nothing selected (srs.fr.15.3) and clears or, after Save As,
         // remaps the undo history (srs.fr.16.5).
-        scenes->onSceneReplaced(
-            [&selection, &undoHistory](const std::vector<engine::EntityIdChange>& remap) {
-                selection.clear();
-                undoHistory->sceneReplaced(remap);
-            });
+        scenes->onSceneReplaced([&selection, &sceneViewMarks,
+                                 &undoHistory](const std::vector<engine::EntityIdChange>& remap) {
+            selection.clear();
+            sceneViewMarks.sceneReplaced(remap);
+            undoHistory->sceneReplaced(remap);
+        });
         playMode.emplace(world, *scenes, loopControl, status, console, toasts,
                          editor::PlayMode::HasCompileErrors{}, &physics);
         simulation.play = &*playMode;
@@ -522,6 +525,7 @@ int main(int argc, char** argv) {
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);
     mainWindow.setSelection(&selection);
+    mainWindow.setSceneViewMarks(&sceneViewMarks);
     mainWindow.setBuild(build ? &*build : nullptr);
     mainWindow.setGameView(project ? &gameView : nullptr, gameRenderer ? &*gameRenderer : nullptr,
                            &sceneOrder, rendering);
