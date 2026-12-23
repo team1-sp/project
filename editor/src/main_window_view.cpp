@@ -18,6 +18,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "dialog_input.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/render_components.hpp"
 #include "engine/ecs/world.hpp"
@@ -504,16 +505,21 @@ void MainWindowView::drawUnsavedChangesDialog() {
     }
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
-    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    bool open = true;
+    if (!ImGui::BeginPopupModal(title, &open, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (!open) {
+            scenes_->answerUnsavedPrompt(UnsavedChoice::Cancel); // srs.fr.35.2
+        }
         return;
     }
+    const DialogAnswer keys = dialogAnswer(DialogRule::General, dialogInput());
     ImGui::TextUnformatted("Do you want to save the changes to these items?");
     for (const std::string& item : *scenes_->unsavedPrompt()) {
         ImGui::BulletText("%s", item.c_str());
     }
     ImGui::Spacing();
     std::optional<UnsavedChoice> choice;
-    if (ImGui::Button("Save")) {
+    if (ImGui::Button("Save") || keys == DialogAnswer::Primary) {
         choice = UnsavedChoice::Save;
     }
     ImGui::SameLine();
@@ -521,7 +527,7 @@ void MainWindowView::drawUnsavedChangesDialog() {
         choice = UnsavedChoice::DontSave;
     }
     ImGui::SameLine();
-    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+    if (ImGui::Button("Cancel") || keys == DialogAnswer::Cancel) {
         choice = UnsavedChoice::Cancel;
     }
     if (choice) {
@@ -672,10 +678,9 @@ void MainWindowView::drawDeleteConfirmation() {
     if (ImGui::IsWindowAppearing()) {
         ImGui::SetKeyboardFocusHere();
     }
-    const bool cancelled = ImGui::Button("Cancel") || !open ||
-                           ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                           ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-                           ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
+    const bool cancelled =
+        ImGui::Button("Cancel") ||
+        dialogAnswer(DialogRule::Destructive, dialogInput()) == DialogAnswer::Cancel;
     if (confirmed || cancelled) {
         ImGui::CloseCurrentPopup();
     }
@@ -798,15 +803,16 @@ void MainWindowView::drawBuildSettingsDialog() {
     const bool buildable = build_->canBuild() && !isPlaying() && canOpenScenes();
     ImGui::BeginDisabled(!buildable);
     const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-    const bool buildNow = ImGui::Button("Build") ||
-                          (focused && buildable && ImGui::IsKeyPressed(ImGuiKey_Enter, false));
+    const DialogAnswer keys =
+        dialogAnswer(DialogRule::General, focused ? dialogInput() : DialogInput{}, buildable);
+    const bool buildNow = ImGui::Button("Build") || keys == DialogAnswer::Primary;
     ImGui::SameLine();
     const bool buildAndRun = ImGui::Button("Build and Run");
     ImGui::EndDisabled();
     if (isPlaying()) {
         ImGui::TextDisabled("Stop Play mode to build.");
     }
-    if (focused && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+    if (keys == DialogAnswer::Cancel) {
         open = false;
     }
     ImGui::End();
@@ -837,9 +843,14 @@ void MainWindowView::drawBuildUnsavedDialog() {
     }
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
-    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    bool open = true;
+    if (!ImGui::BeginPopupModal(title, &open, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (!open) {
+            build_->answerUnsavedPrompt(BuildUnsavedChoice::Cancel); // srs.fr.35.2
+        }
         return;
     }
+    const DialogAnswer keys = dialogAnswer(DialogRule::General, dialogInput());
     // srs.fr.28.8: the build uses the saved files.
     ImGui::TextUnformatted("These items have unsaved changes. The build uses the saved files.");
     for (const std::string& item : *build_->unsavedPrompt()) {
@@ -847,7 +858,7 @@ void MainWindowView::drawBuildUnsavedDialog() {
     }
     ImGui::Spacing();
     std::optional<BuildUnsavedChoice> choice;
-    if (ImGui::Button("Save and Build") || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
+    if (ImGui::Button("Save and Build") || keys == DialogAnswer::Primary) {
         choice = BuildUnsavedChoice::SaveAndBuild;
     }
     ImGui::SameLine();
@@ -855,7 +866,7 @@ void MainWindowView::drawBuildUnsavedDialog() {
         choice = BuildUnsavedChoice::BuildSavedVersion;
     }
     ImGui::SameLine();
-    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+    if (ImGui::Button("Cancel") || keys == DialogAnswer::Cancel) {
         choice = BuildUnsavedChoice::Cancel;
     }
     if (choice) {
@@ -2357,7 +2368,8 @@ void MainWindowView::drawCustomResolutionDialog() {
         std::snprintf(customHeight_.data(), customHeight_.size(), "%d", custom.height);
         ImGui::OpenPopup(title);
     }
-    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    bool open = true;
+    if (!ImGui::BeginPopupModal(title, &open, ImGuiWindowFlags_AlwaysAutoResize)) {
         return;
     }
     // srs.fr.20.3: each refused field shows its reason under it.
@@ -2376,15 +2388,16 @@ void MainWindowView::drawCustomResolutionDialog() {
     field("Width (px)", customWidth_, widthProblem);
     field("Height (px)", customHeight_, heightProblem);
     ImGui::Spacing();
-    ImGui::BeginDisabled(widthProblem.has_value() || heightProblem.has_value());
-    if (ImGui::Button("Apply") ||
-        (!widthProblem && !heightProblem && ImGui::IsKeyPressed(ImGuiKey_Enter, false))) {
+    const bool valid = !widthProblem && !heightProblem;
+    const DialogAnswer keys = dialogAnswer(DialogRule::General, dialogInput(), valid);
+    ImGui::BeginDisabled(!valid);
+    if (ImGui::Button("Apply") || keys == DialogAnswer::Primary) {
         (void)gameView_->applyCustom(customWidth_.data(), customHeight_.data());
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("Cancel")) {
+    if (ImGui::Button("Cancel") || keys == DialogAnswer::Cancel) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
@@ -2856,19 +2869,22 @@ void MainWindowView::drawProjectSettings() {
     if (aiSettings_->pendingConfirmation() != PrivacyConfirmation::None) {
         ImGui::OpenPopup("Confirm data sharing");
     }
-    if (ImGui::BeginPopupModal("Confirm data sharing", nullptr,
-                               ImGuiWindowFlags_AlwaysAutoResize)) {
+    bool open = true;
+    if (ImGui::BeginPopupModal("Confirm data sharing", &open, ImGuiWindowFlags_AlwaysAutoResize)) {
+        const DialogAnswer keys = dialogAnswer(DialogRule::General, dialogInput());
         ImGui::TextWrapped("%s", aiSettings_->confirmationText().c_str());
-        if (ImGui::Button("Enable")) {
+        if (ImGui::Button("Enable") || keys == DialogAnswer::Primary) {
             aiSettings_->confirmPrivacyChange();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("Cancel")) {
+        if (ImGui::Button("Cancel") || keys == DialogAnswer::Cancel) {
             aiSettings_->cancelPrivacyChange();
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
+    } else if (!open) {
+        aiSettings_->cancelPrivacyChange(); // srs.fr.35.2
     }
 
     if (!aiSettings_->persistenceError().empty()) {
