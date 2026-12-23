@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -29,6 +30,10 @@ struct InputRecording {
     Tick length = 0;
     // In ascending tick order, all below `length`.
     std::vector<InputRecordingEntry> entries;
+    // The recorded run had no normal end (srs.fr.5.19): `entries` and `length` are the committed
+    // prefix, and `ignoredEntries` were written after its last marker (srs.fr.5.27).
+    bool incomplete = false;
+    std::size_t ignoredEntries = 0;
 };
 
 // The recording, or why it was refused.
@@ -41,13 +46,18 @@ struct InputRecordingResult {
 // the line, one that isn't in the documented format, names an unknown action, has tick numbers that
 // do not increase, has an entry at or after its length, or has an up transition for an action that
 // is not held at that point.
+//
+// An Incomplete recording is recovered (srs.fr.5.27): only the entries before its last complete
+// marker, with ticks below that marker's ticks executed, are kept and checked, and its length is
+// that number, or 0 without a marker. The file is not changed.
 [[nodiscard]] InputRecordingResult parseInputRecording(std::string_view text);
 // The same for a file; the problem then starts with the file's path.
 [[nodiscard]] InputRecordingResult readInputRecording(const std::filesystem::path& path);
 
 // srs.fr.5.14: one warning for each of the build, scene and seed that differs between the recording
-// and the run that plays it. The run goes on, and its report carries them.
-[[nodiscard]] std::vector<std::string> playbackWarnings(const InputRecordingHeader& recorded,
+// and the run that plays it, and one for an Incomplete recording with the number of entries ignored
+// (srs.fr.5.20). The run goes on, and its report carries them.
+[[nodiscard]] std::vector<std::string> playbackWarnings(const InputRecording& recording,
                                                         const InputRecordingHeader& run);
 
 // srs.fr.5.12: the `source` of a run that plays a recording: "recording <file name> <content

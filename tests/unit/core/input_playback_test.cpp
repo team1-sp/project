@@ -29,6 +29,13 @@ std::string recordingWith(const std::string& entries) {
            entries;
 }
 
+// The same without a normal end, as the Engine leaves it: length 0 and complete no.
+std::string incompleteWith(const std::string& entries) {
+    std::string text = recordingWith(entries);
+    text.replace(text.find("length 10\ncomplete yes"), 22, "length 0 \ncomplete no ");
+    return text;
+}
+
 InputTransition down(InputAction action) {
     return {action, true};
 }
@@ -201,18 +208,88 @@ TEST(InputPlayback, InvalidHeader_IsRefused) {
               "line 1: format version 2 is not supported");
     EXPECT_EQ(parseInputRecording("aegis-input-recording 1\nscene A\n").problem,
               "line 2: expected the header line \"build\"");
-    std::string incomplete = recordingWith("");
-    incomplete.replace(incomplete.find("yes"), 3, "no ");
-    EXPECT_EQ(parseInputRecording(incomplete).problem,
-              "line 7: the recording is Incomplete: its run had no normal end");
     EXPECT_EQ(engine::readInputRecording("no-such-file.input").problem,
               "no-such-file.input: cannot open the input recording");
 }
 
+// srs.fr.5.27: the run was interrupted after its last marker, in the middle of a line. What comes
+// after the marker is ignored and not checked, and the marker gives the length.
+TEST(InputPlayback, IncompleteRecording_IsRecoveredUpToItsLastMarker) {
+    const InputRecordingResult read = parseInputRecording(
+        incompleteWith("3 +MoveUp\nexecuted 60\n61 -MoveUp\n62 +Interact\nexecuted 120\n"
+                       "130 +MoveUp\n125 -Jump\n140 +Move"));
+    ASSERT_TRUE(read.recording.has_value()) << read.problem;
+    EXPECT_TRUE(read.recording->incomplete);
+    EXPECT_EQ(read.recording->length, 120U);
+    EXPECT_EQ(read.recording->entries.size(), 3U);
+    EXPECT_EQ(read.recording->ignoredEntries, 2U);
+    EXPECT_EQ(engine::playbackWarnings(*read.recording, read.recording->header),
+              (std::vector<std::string>{"The input recording is Incomplete: it plays up to tick "
+                                        "120, and 2 entries after its last marker are ignored"}));
+
+    // srs.fr.5.20: it plays up to that length, where the held Interact is released.
+    RecordedInputSource source(*read.recording);
+    EXPECT_TRUE(headlessRun(source, 121).back().released(InputAction::Interact));
+}
+
+// srs.fr.5.27: a marker without its line end was only partly written, here "executed 120".
+TEST(InputPlayback, IncompleteRecording_IgnoresAPartlyWrittenMarker) {
+    const InputRecordingResult read =
+        parseInputRecording(incompleteWith("3 +MoveUp\nexecuted 60\n61 -MoveUp\nexecuted 12"));
+    ASSERT_TRUE(read.recording.has_value()) << read.problem;
+    EXPECT_EQ(read.recording->length, 60U);
+    EXPECT_EQ(read.recording->entries.size(), 1U);
+    EXPECT_EQ(read.recording->ignoredEntries, 1U);
+}
+
+TEST(InputPlayback, IncompleteRecordingWithoutAMarker_HasLengthZero) {
+    const InputRecordingResult read = parseInputRecording(incompleteWith("3 +MoveUp\n"));
+    ASSERT_TRUE(read.recording.has_value()) << read.problem;
+    EXPECT_EQ(read.recording->length, 0U);
+    EXPECT_TRUE(read.recording->entries.empty());
+    EXPECT_EQ(read.recording->ignoredEntries, 1U);
+}
+
+// srs.fr.5.15, 5.27: the checks still hold for the committed prefix; an entry at or after the
+// marker's ticks executed isn't part of it.
+TEST(InputPlayback, IncompleteRecording_IsCheckedUpToItsLastMarker) {
+    EXPECT_EQ(parseInputRecording(incompleteWith("3 -MoveUp\nexecuted 60\n")).problem,
+              "line 9: MoveUp goes up but is not held at this point");
+    const InputRecordingResult read =
+        parseInputRecording(incompleteWith("3 +MoveUp\n60 -Jump\nexecuted 60\n"));
+    ASSERT_TRUE(read.recording.has_value()) << read.problem;
+    EXPECT_EQ(read.recording->entries.size(), 1U);
+}
+
+// srs.fr.5.18, 5.27: what the Engine leaves behind when its process stops, and the file stays as
+// it is.
+TEST(InputPlayback, RecordingOfAnInterruptedRun_IsRecoveredWithoutChangingTheFile) {
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() / "aegis-input-playback-interrupted.input";
+    engine::InputRecorder recorder;
+    ASSERT_FALSE(recorder.open(path, InputRecordingHeader{}).has_value());
+    for (Tick tick = 0; tick < 100; ++tick) {
+        const std::vector<InputTransition> pressed{down(InputAction::MoveUp)};
+        recorder.tickCompleted(tick, tick % 40 == 0 ? pressed : std::vector<InputTransition>{});
+    }
+    const auto sizeBefore = std::filesystem::file_size(path);
+
+    const InputRecordingResult read = engine::readInputRecording(path); // no end() yet
+
+    EXPECT_EQ(std::filesystem::file_size(path), sizeBefore);
+    recorder.end(100, false);
+    std::filesystem::remove(path);
+    ASSERT_TRUE(read.recording.has_value()) << read.problem;
+    EXPECT_TRUE(read.recording->incomplete);
+    EXPECT_EQ(read.recording->length, 60U);
+    EXPECT_EQ(read.recording->entries.size(), 2U); // ticks 0 and 40
+}
+
 // srs.fr.5.14: one warning for each difference; the recording still plays.
 TEST(InputPlayback, OtherBuildSceneOrSeed_GivesWarnings) {
-    const InputRecordingHeader recorded{"0.1.0", "Scenes/A.scene", 42, "keyboard"};
-    EXPECT_TRUE(engine::playbackWarnings(recorded, recorded).empty());
+    engine::InputRecording recorded;
+    recorded.header = {"0.1.0", "Scenes/A.scene", 42, "keyboard"};
+    EXPECT_TRUE(engine::playbackWarnings(recorded, recorded.header).empty());
     const std::vector<std::string> warnings =
         engine::playbackWarnings(recorded, {"0.2.0", "Scenes/B.scene", 7, "none"});
     ASSERT_EQ(warnings.size(), 3U);

@@ -193,7 +193,7 @@ int main(int argc, char** argv) {
         engine::InputRecordingHeader run;
         run.scene = read.recording->header.scene;
         run.seed = options.run.seed;
-        for (const std::string& warning : engine::playbackWarnings(read.recording->header, run)) {
+        for (const std::string& warning : engine::playbackWarnings(*read.recording, run)) {
             std::fprintf(stderr, "warning: %s\n", warning.c_str());
         }
         recorded.emplace(std::move(*read.recording));
