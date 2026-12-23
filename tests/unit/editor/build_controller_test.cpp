@@ -341,6 +341,21 @@ TEST_F(BuildProgressTest, ShowErrors_AfterFailure_SendsEachErrorToTheSink) {
     EXPECT_EQ(sent, (std::vector<std::string>{"Scene file not found: Assets/Level1.scene"}));
 }
 
+// srs.fr.35.9, 35.12: a finished build says so in a toast whose link opens the folder.
+TEST_F(BuildProgressTest, Success_ShowsAToastWithOpenFolder) {
+    readyToBuild();
+    controller_->build();
+    finishBuild();
+
+    const std::vector<editor::Toast> toasts = toasts_.takePending();
+    ASSERT_EQ(toasts.size(), 1U);
+    EXPECT_EQ(toasts[0].text, "Build done");
+    ASSERT_TRUE(toasts[0].action);
+    EXPECT_EQ(toasts[0].action->label, "Open Folder");
+    toasts[0].action->run();
+    EXPECT_EQ(launcher_.opened.size(), 1U);
+}
+
 TEST_F(BuildProgressTest, OpenFolderAndRun_AfterFailure_DoNothing) {
     readyToBuild();
     std::filesystem::remove(asset("Level1.scene"));
