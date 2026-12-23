@@ -4,21 +4,6 @@
 
 ---
 
-### HND-256.1 — US-3.17: synchronization-in order
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #256 (US-3.17) on `feat/us-3.17-synchronization-in-order`, stacked on US-3.16, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.58 and 3.59: one defined order for every physics change of a tick.
-- **Result:** Done, awaiting review. 1178/1178 tests pass on Linux, 0 warnings. The order was built with US-3.16 and the dropped writes with US-3.4 and US-2.26; this adds the tests that hold them.
-- **Files changed:** tests (sync_in_order_test, with a recording adapter).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1178/1178 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.18 (layer at runtime).
-- **Traps:** a new adapter call needs a line in the test's `RecordingAdapter`.
-- **Records:** HND-256.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:25 to 20:26 UTC.
-
 ### HND-257.1 — US-3.18: scale and layer at runtime
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** a script that writes a tag as a number (`TagId{4}`) isn't updated when an earlier tag is deleted. `ProjectLabels` refuses during Play mode and when any scene file can't be read. A query with a tag or layer filter needs EntityInfoComponent declared. `with`, `without` and `includeDisabled` of the query design aren't built.
 - **Records:** HND-219.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:45 to 20:53 UTC.
+
+### HND-224.1 — US-2.16: built-in tags and layer that every project keeps
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #224 (US-2.16) on `feat/us-2.16-default-tags`, stacked on US-2.10, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.2.81: Untagged, Obstacle and Default are in every project, so checks that rely on them work.
+- **Result:** Done, awaiting review. 1225/1225 tests pass on Linux, 0 warnings. A new project already had the three tags and the Default layer.
+- **Files changed:** engine/ecs (tag_id.hpp), editor (project_labels, project_paths, entity_creation).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1225/1225 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-2.9 (system groups and ordering), which looks mostly built.
+- **Traps:** a tag list without Untagged and Obstacle at places 0 and 1 is read as damaged and replaced by the new-project list. The Tags and Layers tab (US-36.7) should call `layerNameProblem()` before it names a slot.
+- **Records:** HND-224.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:53 to 20:56 UTC.

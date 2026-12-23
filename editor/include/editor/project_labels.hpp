@@ -39,9 +39,9 @@ public:
         , play_(play) {}
 
     // Entities and Tag fields that used `tag` become Untagged, and the tags behind it move down by
-    // one. Refused for Untagged, for a tag that is not in the list, during Play mode (Stop would
-    // bring the old tags back), and when a scene file cannot be read or written, because its
-    // entities would silently get another tag.
+    // one. Refused for Untagged and Obstacle (srs.fr.2.81), for a tag that is not in the list,
+    // during Play mode (Stop would bring the old tags back), and when a scene file cannot be read
+    // or written, because its entities would silently get another tag.
     LabelDeletion deleteTag(engine::TagId tag);
     // Entities on `layer` move to Default; the slot loses its name and collides with every layer
     // again, as a new one does. Refused for Default and a slot without a name, and as deleteTag().

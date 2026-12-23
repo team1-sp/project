@@ -46,7 +46,22 @@ bool sameIgnoringCase(std::string_view a, std::string_view b) {
            });
 }
 
-// A list of strings that starts with Untagged, or the new-project list: entities hold indexes,
+// Why `name` cannot be the name of a `kind` ("tag" or "layer"), whatever the other names are.
+std::string nameProblem(const std::string& kind, std::string_view name) {
+    if (name.empty()) {
+        return "Enter a " + kind + " name";
+    }
+    if (name.size() > TagsAndLayers::maxNameBytes) {
+        return "A " + kind + " name can have at most 64 bytes";
+    }
+    if (name.front() == ' ' || name.back() == ' ') {
+        return "A " + kind + " name cannot start or end with a space";
+    }
+    return {};
+}
+
+// A list of strings that starts with Untagged and Obstacle, which every project has at these
+// places, or the new-project list: entities hold indexes,
 // so a damaged list is not repaired entry by entry (srs.fr.2.81).
 std::vector<std::string> tagsFromJson(const nlohmann::json& json) {
     const TagsAndLayers defaults;
@@ -60,7 +75,7 @@ std::vector<std::string> tagsFromJson(const nlohmann::json& json) {
         }
         tags.push_back(tag.get<std::string>());
     }
-    if (tags.front() != defaults.tags.front()) {
+    if (tags.size() < 2 || tags[0] != defaults.tags[0] || tags[1] != defaults.tags[1]) {
         return defaults.tags;
     }
     return tags;
@@ -230,21 +245,38 @@ std::string writeProjectMetadata(const std::filesystem::path& file,
 }
 
 std::string tagNameProblem(const TagsAndLayers& labels, std::string_view name) {
-    if (name.empty()) {
-        return "Enter a tag name";
-    }
-    if (name.size() > TagsAndLayers::maxNameBytes) {
-        return "A tag name can have at most 64 bytes";
-    }
-    if (name.front() == ' ' || name.back() == ' ') {
-        return "A tag name cannot start or end with a space";
-    }
+    std::string problem = nameProblem("tag", name);
     for (const std::string& tag : labels.tags) {
-        if (sameIgnoringCase(tag, name)) {
-            return "The tag " + tag + " already exists";
+        if (problem.empty() && sameIgnoringCase(tag, name)) {
+            problem = "The tag " + tag + " already exists";
         }
     }
-    return {};
+    return problem;
+}
+
+std::string layerNameProblem(const TagsAndLayers& labels, std::size_t layer,
+                             std::string_view name) {
+    if (layer >= TagsAndLayers::layerCount) {
+        return "The project has no such layer";
+    }
+    if (isBuiltInLayer(layer)) {
+        return "The layer Default cannot be renamed";
+    }
+    std::string problem = nameProblem("layer", name);
+    for (std::size_t other = 0; other < labels.layers.size(); ++other) {
+        if (problem.empty() && other != layer && sameIgnoringCase(labels.layers.at(other), name)) {
+            problem = "The layer " + labels.layers.at(other) + " already exists";
+        }
+    }
+    return problem;
+}
+
+bool isBuiltInTag(engine::TagId tag) {
+    return tag == engine::untaggedTag || tag == engine::obstacleTag;
+}
+
+bool isBuiltInLayer(std::size_t layer) {
+    return layer == 0;
 }
 
 AddTagResult addProjectTag(const std::filesystem::path& projectFile, ProjectMetadata& metadata,
