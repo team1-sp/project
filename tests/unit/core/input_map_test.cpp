@@ -119,3 +119,39 @@ TEST(KeyTranslator, Reset_ForgetsTheKeysHeld) {
     EXPECT_EQ(translate(translator, {{Key::A, true}}),
               (std::vector<InputTransition>{{InputAction::MoveLeft, true}}));
 }
+
+// srs.fr.5.8: losing the keyboard gives a focus-lost marker and no up transitions; keys that
+// change until it is back give nothing.
+TEST(KeyTranslator, StopListening_GivesOneMarkerAndNoTransitionsUntilListen) {
+    KeyTranslator translator;
+    (void)translate(translator, {{Key::A, true}});
+    std::vector<InputTransition> lost;
+
+    translator.stopListening(lost);
+    translator.stopListening(lost);
+
+    EXPECT_EQ(lost, (std::vector<InputTransition>{InputTransition::focusLostMarker()}));
+    EXPECT_TRUE(translate(translator, {{Key::A, false}, {Key::E, true}, {Key::E, false}}).empty());
+    translator.listen();
+    EXPECT_EQ(translate(translator, {{Key::A, true}, {Key::A, false}}),
+              (std::vector<InputTransition>{{InputAction::MoveLeft, true},
+                                            {InputAction::MoveLeft, false}}));
+}
+
+// srs.fr.5.9: a key that is down when the keyboard comes back is ignored until it goes up,
+// whether it went down before the loss or during it. Another key of the same action counts.
+TEST(KeyTranslator, KeyDownWhenTheKeyboardReturns_IsIgnoredUntilItGoesUp) {
+    KeyTranslator translator;
+    std::vector<InputTransition> lost;
+    (void)translate(translator, {{Key::A, true}});
+    translator.stopListening(lost);
+    (void)translate(translator, {{Key::E, true}});
+    translator.listen();
+
+    EXPECT_TRUE(translate(translator, {{Key::A, true}, {Key::E, true}}).empty()); // key repeat
+    EXPECT_EQ(translate(translator, {{Key::Left, true}, {Key::A, false}, {Key::Left, false}}),
+              (std::vector<InputTransition>{{InputAction::MoveLeft, true},
+                                            {InputAction::MoveLeft, false}}));
+    EXPECT_EQ(translate(translator, {{Key::E, false}, {Key::E, true}}),
+              (std::vector<InputTransition>{{InputAction::Interact, true}}));
+}

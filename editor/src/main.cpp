@@ -500,6 +500,7 @@ int main(int argc, char** argv) {
     config.acceptKey = [&gameView](const engine::KeyEvent& event) {
         return gameView.acceptKey(event);
     };
+    config.hasKeyboard = [&gameView] { return gameView.keyboardCaptured(); };
 
     editor::MainWindowView mainWindow(
         session, status, console, assistant, assistantChat, projectSettings, externalEditor,

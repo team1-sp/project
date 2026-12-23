@@ -33,6 +33,10 @@ void InputActionState::applyTick(std::span<const InputTransition> transitions) {
     released_.fill(false);
     // Held follows the last transition of each action; an action with none keeps its state.
     for (const InputTransition& transition : transitions) {
+        if (transition.focusLost) {
+            held_.fill(false);
+            continue;
+        }
         const std::size_t i = indexOf(transition.action);
         if (transition.down) {
             pressed_[i] = true;

@@ -1358,6 +1358,76 @@ TEST_F(ApplicationTest, KeyChangesTheHostRefuses_DoNotReachTheTicks) {
               (std::vector<bool>{true, false}));
 }
 
+// srs.fr.5.8, 5.9: the window loses focus with W held, and gets it back while W is still down.
+// Frame 0 runs no tick, so tick n takes the keys of frame n + 1.
+TEST_F(ApplicationTest, WindowFocusLostAndReturned_HeldActionEndsWithoutARelease) {
+    engine::Application app(simulation_, renderer_, windowFactory({20ms, 20ms, 20ms, 20ms}),
+                            timeSource());
+    using engine::KeyEventKind;
+    keysOfFrame = [](std::size_t frame) -> std::vector<engine::KeyEvent> {
+        switch (frame) {
+        case 0:
+            return {{engine::Key::W, true}};
+        case 2: // the window library reports the held key as up right after the loss
+            return {{engine::Key::A, false, KeyEventKind::FocusLost}, {engine::Key::W, false}};
+        case 3:
+            return {{engine::Key::W, true},
+                    {engine::Key::A, false, KeyEventKind::FocusReturned},
+                    {engine::Key::W, true}}; // key repeat
+        case 4:
+            return {{engine::Key::W, false}, {engine::Key::W, true}};
+        default:
+            return {};
+        }
+    };
+    ASSERT_TRUE(app.init(engine::ApplicationConfig{}));
+
+    ASSERT_EQ(app.run(), 0);
+
+    const ActionTrace up = traceOf(simulation_.phases, InputAction::MoveUp);
+    EXPECT_EQ(up.pressed, (std::vector<bool>{true, false, false, true}));
+    EXPECT_EQ(up.held, (std::vector<bool>{true, false, false, true}));
+    EXPECT_EQ(up.released, (std::vector<bool>{false, false, false, false}));
+}
+
+// srs.fr.5.8 with srs.fr.20.8: the host takes the keyboard, by a key it refuses or without one.
+TEST_F(ApplicationTest, HostTakesTheKeyboard_HeldActionEndsWithoutARelease) {
+    for (const bool byKey : {false, true}) {
+        simulation_.phases.clear();
+        engine::Application app(simulation_, renderer_, windowFactory({20ms, 20ms, 20ms}),
+                                timeSource());
+        bool captured = true;
+        keysOfFrame = [byKey](std::size_t frame) -> std::vector<engine::KeyEvent> {
+            if (frame == 0) {
+                return {{engine::Key::W, true}};
+            }
+            if (frame == 2 && byKey) {
+                return {{engine::Key::Escape, true}};
+            }
+            return {};
+        };
+        onCollectInput = [&captured, byKey](std::size_t frame) {
+            if (frame == 2 && !byKey) {
+                captured = false;
+            }
+        };
+        engine::ApplicationConfig config;
+        config.acceptKey = [&captured](const engine::KeyEvent& event) {
+            captured = captured && event.key != engine::Key::Escape;
+            return captured;
+        };
+        config.hasKeyboard = [&captured] { return captured; };
+        ASSERT_TRUE(app.init(config));
+
+        ASSERT_EQ(app.run(), 0);
+
+        const ActionTrace up = traceOf(simulation_.phases, InputAction::MoveUp);
+        EXPECT_EQ(up.held, (std::vector<bool>{true, false, false})) << byKey;
+        EXPECT_EQ(up.released, (std::vector<bool>{false, false, false})) << byKey;
+        app.shutdown();
+    }
+}
+
 // srs.fr.5.3: the Playtest Agent's actions come through the same action interface as the
 // keyboard's and give the ticks the same input action states.
 TEST_F(ApplicationTest, AgentActions_GiveTheSameStatesAsTheSameTransitionsFromAnotherSource) {
