@@ -12,6 +12,7 @@
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/ecs_simulation.hpp"
 #include "engine/ecs/physics_components.hpp"
+#include "engine/ecs/system.hpp"
 #include "engine/ecs/system_context.hpp"
 #include "engine/ecs/system_scheduler.hpp"
 #include "engine/ecs/transform.hpp"
@@ -234,6 +235,7 @@ void PhysicsSyncInSystem::describe(SystemDescription& d) const {
         .purpose("Creates, changes and destroys physics bodies and shapes to match the "
                  "entities' RigidBody and collider components.")
         .phase(TickPhase::PhysicsSyncIn)
+        .place(PhasePlace::AfterDispatch)
         .reads<HierarchyComponent, EntityInfoComponent, PositionComponent, VelocityComponent,
                RigidBodyComponent, BoxColliderComponent, CircleColliderComponent,
                PolygonColliderComponent>();
@@ -412,6 +414,7 @@ void PhysicsSyncOutSystem::describe(SystemDescription& d) const {
     d.name("PhysicsSyncOut")
         .purpose("Writes the positions and velocities physics computed back to the entities.")
         .phase(TickPhase::PhysicsSyncOut)
+        .place(PhasePlace::First)
         .reads<HierarchyComponent>()
         .writesUntracked<PositionComponent, VelocityComponent>()
         .publishes<CollisionEvent>();
