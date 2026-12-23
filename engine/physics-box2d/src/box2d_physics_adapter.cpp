@@ -603,7 +603,18 @@ void Box2DPhysicsAdapter::removeShape(ShapeId shape) {
 
 void Box2DPhysicsAdapter::setTransform(BodyId body, Vec2 positionMeters, float angleRadians) {
     if (world_->find(body, "setTransform") != nullptr) {
-        b2Body_SetTransform(toB2(body), toB2(positionMeters), rotationOf(angleRadians));
+        // Box2D wakes nothing here: a sleeping body would hang in the air, moved or left behind.
+        const b2BodyId moved = toB2(body);
+        std::vector<b2ContactData> contacts(
+            static_cast<std::size_t>(b2Body_GetContactCapacity(moved)));
+        contacts.resize(static_cast<std::size_t>(
+            b2Body_GetContactData(moved, contacts.data(), static_cast<int>(contacts.size()))));
+        for (const b2ContactData& contact : contacts) {
+            b2Body_SetAwake(b2Shape_GetBody(contact.shapeIdA), true);
+            b2Body_SetAwake(b2Shape_GetBody(contact.shapeIdB), true);
+        }
+        b2Body_SetTransform(moved, toB2(positionMeters), rotationOf(angleRadians));
+        b2Body_SetAwake(moved, true);
     }
 }
 
