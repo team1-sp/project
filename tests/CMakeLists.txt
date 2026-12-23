@@ -52,6 +52,7 @@ add_executable(engine_tests
     unit/scene/scene_file_test.cpp
     unit/scene/scene_migration_test.cpp
     unit/ecs/write_tracking_test.cpp
+    unit/telemetry/recorder_test.cpp
     unit/editor/build_controller_test.cpp
     unit/editor/selection_graph_test.cpp
     unit/editor/build_job_test.cpp
@@ -122,6 +123,7 @@ target_link_libraries(engine_tests PRIVATE
     engine::physics_sync
     engine::rendering
     engine::scripting
+    engine::telemetry
     GTest::gtest_main
 )
 engine_set_warnings(engine_tests)

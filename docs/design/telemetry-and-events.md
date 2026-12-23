@@ -1,6 +1,6 @@
 # Telemetry and Events
 
-Status: **Phase 1 record set decided (DEC-042, 2026-11-05)**; exact field spelling is settled by the telemetry PB task, owned by the semantic layer. Requirements: ip.fr.8.1–8.5, ip.fr.9.3, ip.nfr.1.3, srs.fr.8.*. Decisions: DEC-008, DEC-042, DEC-043.
+Status: **Phase 1 record set decided (DEC-042, 2026-11-05)**; exact field spelling of the file is settled by US-8.3. Requirements: ip.fr.8.1–8.5, ip.fr.9.3, ip.nfr.1.3, srs.fr.8.*. Decisions: DEC-008, DEC-042, DEC-043.
 
 Telemetry is numbered by **tick** (one 1/60 s simulation step, srs.fr.1.12), never by render frame. Event types and their payloads are defined in [ecs-design.md](ecs-design.md) §4 and the [event bus design](ecs-event-bus-design.md); component types and fields come from the registry and are listed in the schema record.
 
@@ -12,7 +12,23 @@ Telemetry is numbered by **tick** (one 1/60 s simulation step, srs.fr.1.12), nev
 
 ## 2. Who writes it
 
-A **telemetry recorder** in `semantic/` (C++, linked into the engine) writes the file. It is not an ECS system: it observes the World (`IWorldObserver`) and the event bus (`IEventObserver`), and the scheduler calls it at the end of the TelemetryRecording phase in the order of srs.fr.8.28 (systems, dispatch, playback, sample, write, timing). It only reads (R-6). With recording off it allocates nothing.
+A **telemetry recorder** in `engine/telemetry` (C++, target `engine::telemetry`; DEC-287.1) makes the records. It is not an ECS system: it observes the World (`IWorldObserver`), the event bus (`IEventObserver`) and the tick phases (`ITickObserver`, set on `EcsSimulation`), which call it at the end of the TelemetryRecording phase in the order of srs.fr.8.28 (systems, dispatch, playback, sample, write, timing). It only reads (R-6). With recording off there is no recorder, so nothing is measured or allocated. The semantic layer reads what it wrote (R-1).
+
+**Built so far (US-8.1):** `TelemetryRecorder` records one run into a `TelemetryRecording` in memory.
+
+```cpp
+world.beginRun(seed);                                       // after the scenes are loaded
+telemetry::TelemetryRecorder recorder(world, simulation, settings); // before tick 0
+...                                                         // the run
+recorder.finish();                                          // also after a RunError
+recorder.recording().samples();                             // events(), totals(), ...
+```
+
+- `TelemetrySettings` holds the sample fields and N with the defaults of srs.fr.8.4 (srs.fr.8.3 to 8.6). The settings tab is US-27.5.
+- A `TickSample` is the state after the tick: world transforms and velocities in ascending `EntityId`, disabled entities included, and the times. The recorder takes the state of every tick into one reused buffer and keeps it when the tick is a sampled one, so the last tick of the run can be added at `finish()` whatever happened to the World after it.
+- An `EventRecord` is made at publication and gets its dispatch tick at dispatch (srs.fr.2.80). The status "dropped" comes with US-8.9, once US-2.21 can drop events; until then an event that never gets dispatched stays pending.
+- `TelemetryTotals` adds up the tick time and the telemetry phase time of every completed tick (srs.fr.8.7).
+- Not built yet: switching recording on and off, files and export (US-8.2), the JSON Lines format and the connection to Play mode and headless runs (US-8.3), the schema record (US-8.10).
 
 ## 3. Phase 1 records
 
@@ -69,4 +85,5 @@ Later: final event status records (`eventStatus`, srs.fr.2.82, 2.83), field-chan
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-22 | The recorder lives in `engine/telemetry`, not `semantic/`; what US-8.1 built (DEC-287.1) | claude-code/opus-5.6/implementation-stack |
 | 2026-11-05 | Rewritten for DEC-042: ticks instead of frames, recorder instead of TelemetrySystem, schema and entity records, SRS event names and bug classes | claude (PR #28 review) |

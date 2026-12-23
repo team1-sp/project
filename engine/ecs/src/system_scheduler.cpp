@@ -289,7 +289,7 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
         }
     } delivery{*this, phase, context.tick};
     tickInput_ = &context.input;
-    world_.events_.dispatch(delivery);
+    world_.events_.dispatch(delivery, context.tick);
     commands_.playback();
 }
 

@@ -10,6 +10,7 @@ add_subdirectory(physics-sync)
 add_subdirectory(rendering)
 add_subdirectory(game)
 add_subdirectory(scripting)
+add_subdirectory(telemetry)
 
 if(ENGINE_WITH_RAYLIB)
     add_subdirectory(rendering-raylib)

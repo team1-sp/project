@@ -10,6 +10,7 @@
 #include "engine/core/tick.hpp"
 #include "engine/core/tick_phase.hpp"
 #include "engine/ecs/event.hpp"
+#include "engine/ecs/event_observer.hpp"
 #include "engine/ecs/system.hpp"
 #include "engine/ecs/type_registry.hpp"
 
@@ -37,8 +38,8 @@ using EventHandler = std::function<void(const EventInfo&, const void* payload, S
 // allocates nothing once warm (E-5).
 //
 // Later (event bus design §11): the 10,000-per-tick limit and dropped events (srs.fr.2.79),
-// final statuses for telemetry (2.79, 2.81), run-end drops (2.99), unsubscribing (2.114) and
-// managed payloads.
+// the status "dropped" for telemetry (2.80, 2.82, US-8.9), run-end drops (2.99), unsubscribing
+// (2.114) and managed payloads.
 class EventBus {
 public:
     // What a dispatch needs from the scheduler: who receives events now, and the call of one
@@ -53,6 +54,9 @@ public:
 
     // One subscriber list per event type of `types`.
     explicit EventBus(const TypeRegistry& types);
+    // A new bus for the events of another registry, without events or subscriptions; the observers
+    // stay (World::reset).
+    void reset(const TypeRegistry& types);
 
     // Queues an event of a registered type; `payload` is the raw memory of a value of it.
     // Returns its sequence number. During a dispatch the event waits for the next dispatch point.
@@ -61,13 +65,18 @@ public:
     // Adds a subscription of `system`, whose position in the run order is `rank`.
     void subscribe(const EventTypeInfo& type, SystemId system, std::uint32_t rank,
                    EventHandler handler);
-    // Delivers the events queued before this call; called at the end of every tick phase.
-    void dispatch(Receivers& receivers);
+    // Delivers the events queued before this call; called at the end of every phase of tick `tick`.
+    void dispatch(Receivers& receivers, Tick tick);
     // The run order changed: `rankOf[system]` is each system's new position.
     void reorder(std::span<const std::uint32_t> rankOf);
     // A new run: sequence numbers start at 1 again, queued events of the earlier run are
     // discarded, and every subscription receives the new run's events.
     void beginRun();
+
+    // Observers are told about every event, in the order they were added (srs.fr.2.80). They are
+    // not owned; one that goes before the bus removes itself first.
+    void addObserver(IEventObserver& observer) { observers_.push_back(&observer); }
+    void removeObserver(IEventObserver& observer) { std::erase(observers_, &observer); }
 
     // The events waiting for the next dispatch point.
     [[nodiscard]] std::size_t queuedCount() const { return queue_.events.size(); }
@@ -110,6 +119,7 @@ private:
     Queue batch_;    // the events the running dispatch delivers
     std::vector<std::vector<Subscription>> subscribers_; // by event type index, in delivery order
     std::vector<PendingSubscription> pending_;           // made during the running dispatch
+    std::vector<IEventObserver*> observers_;
     bool dispatching_ = false;
 };
 

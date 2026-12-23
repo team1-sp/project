@@ -18,6 +18,7 @@ add_library(engine_ecs STATIC
     src/system_scheduler.cpp
     src/type_registry.cpp
     src/world.cpp
+    src/world_transform.cpp
 )
 add_library(engine::ecs ALIAS engine_ecs)
 target_include_directories(engine_ecs PUBLIC include)

@@ -24,6 +24,12 @@ EventBus::EventBus(const TypeRegistry& types)
     : subscribers_(types.events().size()) {
 }
 
+void EventBus::reset(const TypeRegistry& types) {
+    EventBus fresh(types);
+    fresh.observers_ = std::move(observers_);
+    *this = std::move(fresh);
+}
+
 EventSeq EventBus::publish(const EventTypeInfo& type, const void* payload, Tick tick,
                            TickPhase phase, std::string_view publisher) {
     const EventSeq seq{++lastSeq_};
@@ -31,8 +37,11 @@ EventSeq EventBus::publish(const EventTypeInfo& type, const void* payload, Tick 
     const auto at = static_cast<std::uint32_t>(target.bytes.size());
     target.bytes.resize(target.bytes.size() + type.size);
     std::memcpy(target.bytes.data() + at, payload, type.size);
-    target.events.push_back(
-        Queued{EventInfo{seq, tick, phase, type.id, publisher}, type.index, at});
+    const EventInfo info{seq, tick, phase, type.id, publisher};
+    target.events.push_back(Queued{info, type.index, at});
+    for (IEventObserver* observer : observers_) {
+        observer->onPublished(info, payload);
+    }
     return seq;
 }
 
@@ -48,7 +57,7 @@ void EventBus::subscribe(const EventTypeInfo& type, SystemId system, std::uint32
     add(type.index, std::move(subscription));
 }
 
-void EventBus::dispatch(Receivers& receivers) {
+void EventBus::dispatch(Receivers& receivers, Tick tick) {
     if (queue_.events.empty()) {
         return;
     }
@@ -61,6 +70,9 @@ void EventBus::dispatch(Receivers& receivers) {
     try {
         for (const Queued& event : batch_.events) {
             const void* payload = batch_.bytes.data() + event.bytesAt;
+            for (IEventObserver* observer : observers_) {
+                observer->onDispatched(event.info, tick);
+            }
             for (const Subscription& subscription : subscribers_[event.typeIndex]) {
                 if (subscription.after >= event.info.seq ||
                     !receivers.receives(subscription.system)) {
