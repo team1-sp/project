@@ -52,6 +52,11 @@ public:
     // srs.fr.2.117, 3.58: the body is destroyed in the next synchronization-in.
     void onEntityDestroyed(Entity e, EntityId id) override;
 
+    // srs.fr.3.51: keeps the entities with a dynamic body below `ancestor` where they are, by
+    // computing their Position again without marking it written. One with a pending Position write
+    // keeps the written value.
+    void onAncestorMoved(World& world, Entity ancestor) override;
+
     // The body PhysicsSyncIn made for an entity, if any (srs.fr.3.10).
     [[nodiscard]] std::optional<physics::BodyId> bodyOf(EntityId entity) const;
 
@@ -75,6 +80,9 @@ private:
         std::array<physics::ShapeDesc, colliderKindCount>
             shapeDescs;      // as last given to the adapter
         bool enabled = true; // as last given to the adapter
+        // Where the body is: the ECS world transform when it was last brought in step.
+        Vec2 positionMeters{};
+        float angleRadians = 0.0f;
     };
 
     // srs.fr.3.59: one Info message per entity per run for a dropped write or command.

@@ -5,6 +5,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "engine/core/tick.hpp"
@@ -17,6 +18,7 @@
 #include "engine/ecs/system_scheduler.hpp"
 #include "engine/ecs/transform.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/ecs/world_transform.hpp"
 
 namespace engine::physics_sync {
 
@@ -222,6 +224,49 @@ void PhysicsSync::onEntityDestroyed(Entity /*e*/, EntityId id) {
     }
 }
 
+void PhysicsSync::onAncestorMoved(World& world, Entity ancestor) {
+    if (bodies_.empty()) {
+        return;
+    }
+    struct Visit {
+        Entity entity;
+        WorldTransform parent;
+    };
+    std::vector<Visit> pending;
+    const auto addChildren = [&](Entity e, const WorldTransform& transform) {
+        for (EntityId child = std::as_const(world).get<HierarchyComponent>(e).firstChild;
+             child != noEntity;) {
+            const std::optional<Entity> found = world.find(child);
+            if (!found) {
+                break;
+            }
+            pending.push_back(Visit{*found, transform});
+            child = std::as_const(world).get<HierarchyComponent>(*found).nextSibling;
+        }
+    };
+    addChildren(ancestor, engine::worldTransformOf(world, ancestor));
+    while (!pending.empty()) {
+        const Visit visit = pending.back();
+        pending.pop_back();
+        WorldTransform transform = visit.parent;
+        if (auto* position = world.tryGet<PositionComponent>(visit.entity)) {
+            transform = compose(visit.parent, *position);
+            const auto it = bodies_.find(world.idOf(visit.entity));
+            if (it != bodies_.end() && it->second.type == BodyType::Dynamic &&
+                !world.hasPendingWrite<PositionComponent>(visit.entity) &&
+                (transform.position != it->second.positionMeters ||
+                 transform.rotationRadians != it->second.angleRadians)) {
+                *position =
+                    localFromWorld(visit.parent, it->second.positionMeters, it->second.angleRadians,
+                                   Vec2{position->scaleX, position->scaleY});
+                transform.position = it->second.positionMeters;
+                transform.rotationRadians = it->second.angleRadians;
+            }
+        }
+        addChildren(visit.entity, transform);
+    }
+}
+
 std::optional<physics::BodyId> PhysicsSync::bodyOf(EntityId entity) const {
     const auto it = bodies_.find(entity);
     if (it == bodies_.end()) {
@@ -290,7 +335,8 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             adapter.setLinearVelocity(body,
                                       Vec2{velocity->xMetersPerSecond, velocity->yMetersPerSecond});
         }
-        PhysicsSync::Tracked tracked{body, desc.type, {}, {}, true};
+        PhysicsSync::Tracked tracked{
+            body, desc.type, {}, {}, true, transform.position, transform.rotationRadians};
         for (const ColliderKind kind : colliderKinds) {
             if (const std::optional<ShapeDesc> shape =
                     colliderShape(ctx, e, kind, transform.scale)) {
@@ -364,17 +410,18 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
 
     // Pending writes (srs.fr.3.11, 3.22, 3.55), then marks cleared; children's static and
     // kinematic bodies follow their parent (srs.fr.3.39). Only entities with a body.
-    for (const auto& [id, tracked] : bodies) {
+    for (auto& [id, tracked] : bodies) {
         const Entity e = *ctx.find(id);
         const bool positionWritten = ctx.hasPendingWrite<PositionComponent>(e);
         const bool followsParent =
             tracked.type != BodyType::Dynamic && parentOf(ctx, e).has_value();
         if (positionWritten || followsParent) {
             const WorldTransform world = worldTransformOf(ctx, e);
-            const physics::BodyState body = adapter.bodyState(tracked.body);
-            if (positionWritten || body.positionMeters != world.position ||
-                std::abs(body.angleRadians - world.rotationRadians) > 1e-4f) {
+            if (positionWritten || tracked.positionMeters != world.position ||
+                tracked.angleRadians != world.rotationRadians) {
                 adapter.setTransform(tracked.body, world.position, world.rotationRadians);
+                tracked.positionMeters = world.position;
+                tracked.angleRadians = world.rotationRadians;
             }
             ctx.clearPendingWrite<PositionComponent>(e);
         }
@@ -425,26 +472,66 @@ void PhysicsSyncOutSystem::update(SystemContext& ctx) {
         return; // no physics world (US-3.21)
     }
     physics::IPhysicsAdapter& adapter = *sync_.adapter_;
-    for (const auto& [id, tracked] : sync_.bodies_) {
-        if (tracked.type == BodyType::Static || !tracked.enabled) {
-            continue; // physics never moves a static or disabled body (srs.fr.2.117, 3.18)
-        }
+    // The bodies that physics may have moved: never a static or a disabled one (srs.fr.2.117,
+    // 3.18). A destroyed entity's body goes in the next synchronization-in.
+    struct Moved {
+        Entity entity;
+        PhysicsSync::Tracked* tracked;
+        physics::BodyState body;
+        WorldTransform parent; // before anything is written
+        int depth;             // 0 for a root
+    };
+    std::vector<Moved> moved;
+    for (auto& [id, tracked] : sync_.bodies_) {
         const std::optional<Entity> e = ctx.find(id);
-        if (!e) {
-            continue; // destroyed this tick; its body goes in the next synchronization-in
+        if (tracked.type == BodyType::Static || !tracked.enabled || !e) {
+            continue;
         }
-        const physics::BodyState body = adapter.bodyState(tracked.body);
-        const auto* position = ctx.tryGet<const PositionComponent>(*e);
-        if (position != nullptr && !ctx.hasPendingWrite<PositionComponent>(*e)) {
-            ctx.writeUntracked(*e, localFromWorld(worldTransformOf(ctx, parentOf(ctx, *e)),
-                                                  body.positionMeters, body.angleRadians,
-                                                  Vec2{position->scaleX, position->scaleY}));
+        const std::optional<Entity> parent = parentOf(ctx, *e);
+        int depth = 0;
+        for (std::optional<Entity> above = parent; above; above = parentOf(ctx, *above)) {
+            ++depth;
         }
-        // srs.fr.3.13: a kinematic body's Velocity is the ECS's own (srs.fr.3.19).
-        if (tracked.type == BodyType::Dynamic && ctx.has<const VelocityComponent>(*e) &&
-            !ctx.hasPendingWrite<VelocityComponent>(*e)) {
-            ctx.writeUntracked(*e, VelocityComponent{body.linearVelocityMetersPerSecond.x,
-                                                     body.linearVelocityMetersPerSecond.y});
+        moved.push_back(Moved{*e, &tracked, adapter.bodyState(tracked.body),
+                              worldTransformOf(ctx, parent), depth});
+    }
+    const auto writePosition = [&ctx](const Moved& m, const WorldTransform& parent) {
+        // A kinematic body that stands still keeps its Position to the last bit.
+        if (m.tracked->type == BodyType::Kinematic &&
+            m.body.linearVelocityMetersPerSecond == Vec2{} &&
+            m.body.angularVelocityRadiansPerSecond == 0.0f) {
+            return;
+        }
+        m.tracked->positionMeters = m.body.positionMeters;
+        m.tracked->angleRadians = m.body.angleRadians;
+        const auto* position = ctx.tryGet<const PositionComponent>(m.entity);
+        if (position != nullptr && !ctx.hasPendingWrite<PositionComponent>(m.entity)) {
+            ctx.writeUntracked(m.entity,
+                               localFromWorld(parent, m.body.positionMeters, m.body.angleRadians,
+                                              Vec2{position->scaleX, position->scaleY}));
+        }
+    };
+    // Kinematic bodies first, each relative to where its parent was during the step: then the
+    // entity goes along when its parent moves too, and the next synchronization-in brings its body
+    // after it (srs.fr.3.22, 3.39, 3.50).
+    for (const Moved& m : moved) {
+        if (m.tracked->type == BodyType::Kinematic) {
+            writePosition(m, m.parent); // its Velocity is the ECS's own (srs.fr.3.13, 3.19)
+        }
+    }
+    // Then the dynamic ones, each after its ancestors: they don't follow them (srs.fr.3.51).
+    std::stable_sort(moved.begin(), moved.end(),
+                     [](const Moved& a, const Moved& b) { return a.depth < b.depth; });
+    for (const Moved& m : moved) {
+        if (m.tracked->type != BodyType::Dynamic) {
+            continue;
+        }
+        writePosition(m,
+                      m.depth == 0 ? worldOrigin : worldTransformOf(ctx, parentOf(ctx, m.entity)));
+        if (ctx.has<const VelocityComponent>(m.entity) &&
+            !ctx.hasPendingWrite<VelocityComponent>(m.entity)) {
+            ctx.writeUntracked(m.entity, VelocityComponent{m.body.linearVelocityMetersPerSecond.x,
+                                                           m.body.linearVelocityMetersPerSecond.y});
         }
     }
 
