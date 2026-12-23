@@ -4,6 +4,7 @@
 #include <iterator>
 #include <utility>
 
+#include "engine/game/layer_collisions_json.hpp"
 #include "engine/game/rendering_json.hpp"
 #include <nlohmann/json.hpp>
 
@@ -23,6 +24,7 @@ std::string gameManifestText(const GameManifest& manifest) {
         {"scenes", manifest.scenes},
         {"development", manifest.development},
         {"rendering", renderingToJson(manifest.rendering)},
+        {"nonCollidingLayers", layerCollisionsToJson(manifest.layerCollisions)},
     };
     if (!manifest.scripts.empty()) {
         json["scripts"] = manifest.scripts;
@@ -67,6 +69,9 @@ GameManifestResult parseGameManifest(const std::string& text) {
     }
     if (json.contains("rendering")) {
         result.manifest.rendering = renderingFromJson(json["rendering"]);
+    }
+    if (const auto it = json.find("nonCollidingLayers"); it != json.end()) {
+        result.manifest.layerCollisions = layerCollisionsFromJson(*it);
     }
     if (const auto it = json.find("scripts"); it != json.end()) {
         const std::string scripts = it->is_string() ? it->get<std::string>() : std::string();
