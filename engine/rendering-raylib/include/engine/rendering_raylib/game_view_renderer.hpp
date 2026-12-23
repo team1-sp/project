@@ -25,6 +25,10 @@ public:
     GameViewRenderer(const GameViewRenderer&) = delete;
     GameViewRenderer& operator=(const GameViewRenderer&) = delete;
 
+    // Lets the game's camera tell a follow target that was destroyed from none (srs.fr.4.28);
+    // `world` is the World it draws. Call once.
+    void observe(World& world);
+
     // Draws the World into an image of `widthPixels` × `heightPixels` (each at least 1) through
     // the active camera, following its target or not (srs.fr.4.26). The image is recreated when
     // the size changes. Returns the sprites drawn, the Stats overlay's draw calls (srs.fr.20.7).

@@ -497,6 +497,7 @@ int main(int argc, char** argv) {
         engine::rendering_raylib::SpriteRendererOptions options;
         options.settings = rendering;
         gameRenderer.emplace(world, spriteAssets, sceneOrder, &console, options);
+        gameRenderer->observe(world);
         // The Scene view (US-19.1) draws the same sprites; it logs nothing, so a missing image
         // is reported once, by the Game view.
         sceneRenderer.emplace(world, spriteAssets, sceneOrder, nullptr, options);

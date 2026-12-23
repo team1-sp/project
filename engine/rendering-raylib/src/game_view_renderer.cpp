@@ -21,6 +21,10 @@ GameViewRenderer::GameViewRenderer(const World& world, const rendering::ISpriteA
 
 GameViewRenderer::~GameViewRenderer() = default;
 
+void GameViewRenderer::observe(World& world) {
+    sprites_.observe(world);
+}
+
 int GameViewRenderer::render(int widthPixels, int heightPixels, rendering::CameraFollow follow) {
     const int width = std::max(widthPixels, 1);
     const int height = std::max(heightPixels, 1);
