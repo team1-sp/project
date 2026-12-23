@@ -4,21 +4,6 @@
 
 ---
 
-### HND-263.1 — US-4.6: the view stays where the camera last followed
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #263 (US-4.6) on `feat/us-4.6-retained-follow-position`, stacked on US-4.5, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.4.27: the view doesn't jump back to the authored start when the target goes away.
-- **Result:** Done, awaiting review. 1240/1240 tests pass on Linux, 0 warnings.
-- **Files changed:** engine/rendering (game_camera, camera_view).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1240/1240 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-4.7 (a target that was destroyed).
-- **Traps:** the Engine empties the reference when the target is destroyed, so a destroyed target still looks like no target until US-4.7. What is retained is the view after its bounds were applied.
-- **Records:** HND-263.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:01 to 21:04 UTC.
-
 ### HND-264.1 — US-4.7: a destroyed follow target counts as lost
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** Snapping rounds in double, because a tiny grid step overflows the quotient in float.
 - **Records:** HND-362.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:26 to 21:30 UTC.
+
+### HND-274.1 — US-7.1: prove that a headless run matches a windowed one
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #274 (US-7.1) on `feat/us-7.1-headless-simulation`, stacked on US-19.3, in a cloud copy. The issue belongs to Işık Dönger; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** make sure that a headless run behaves exactly like a windowed run (srs.fr.7.1 to 7.6)
+- **Result:** The parts already existed: headless mode in the game loop, the seeded PCG32 generator, input sources, physics and telemetry. What was missing was proof that they work together, so this adds an integration test: a small game with recorded input, physics, random numbers and telemetry runs headless twice and windowed once, and every position, velocity and event is equal at every tick.
+- **Files changed:** `tests/integration/headless_run_test.cpp`, `docs/testing/headless-testing.md`, `sandbox/src/main.cpp` (comment)
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1286/1286 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-7.2 (run limits and report).
+- **Traps:** The windowed run uses a stand-in window, so the test needs no display.
+- **Records:** HND-274.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:33 to 21:35 UTC.
