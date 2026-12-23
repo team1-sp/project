@@ -234,6 +234,10 @@ private:
                      std::size_t field, const engine::FieldValue& value, const std::string& key);
     // srs.fr.22.23: a drag that started on a label or a picker; ends as one undo step.
     void beginFieldDrag(const EntityHeader& header, engine::TypeId type, const std::string& key);
+    // Stores `value` live during the drag; endFieldDrag() makes the last one that was accepted the
+    // undo step.
+    void dragFieldTo(const EntityHeader& header, engine::TypeId type, std::size_t field,
+                     const engine::FieldValue& value);
     void endFieldDrag(const engine::ComponentTypeInfo& type, std::size_t field);
     void flashField(const std::string& key, std::string problem);
     [[nodiscard]] bool flashing(const std::string& key) const;
@@ -377,6 +381,7 @@ private:
     std::array<char, 128> typingText_{};
     std::optional<FieldDrag> fieldDrag_;
     std::string dragKey_;
+    std::optional<engine::FieldValue> dragValue_; // the last value the drag stored
     struct FieldFlash {
         double until = 0.0;
         std::string problem;
