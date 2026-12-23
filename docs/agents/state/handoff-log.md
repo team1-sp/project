@@ -4,21 +4,6 @@
 
 ---
 
-### HND-255.1 — US-3.16: runtime physics properties
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #255 (US-3.16) on `feat/us-3.16-runtime-physics-properties`, stacked on US-3.12, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.57: a physics property changed in a run reaches the body in the next synchronization-in.
-- **Result:** Done, awaiting review. 1175/1175 tests pass on Linux, 0 warnings.
-- **Files changed:** engine/physics (`setBodyProperties`, `setShapeMaterial`), engine/physics-box2d, engine/physics-sync (one loop per step of srs.fr.3.58), tests.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1175/1175 (8 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.17 (order and dropped writes), US-3.18 (layer at runtime).
-- **Traps:** `Tracked::shapeDescs` keeps the old friction and restitution until step 5, so step 3 only sees geometry.
-- **Records:** HND-255.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:21 to 20:25 UTC.
-
 ### HND-256.1 — US-3.17: synchronization-in order
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** the Event Bus panel (US-36.8) and the Semantic Graph read the same schema; neither is built yet.
 - **Records:** HND-273.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:43 to 20:44 UTC.
+
+### HND-219.1 — US-2.10: layer collision matrix, tag and layer queries, deleting tags and layers
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #219 (US-2.10) on `feat/us-2.10-tags-and-layers`, stacked on US-6.4, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.2.54 to 2.58: the project says which layers collide, queries filter by tag and layer, and deleting a tag or layer leaves no entity with a wrong one.
+- **Result:** Done as an engine and Editor part without a window, awaiting review; the tabs that use it are US-36.7. 1222/1222 tests pass on Linux, 0 warnings. The user chose that deleting a tag closes the gap in the numbers.
+- **Files changed:** engine/ecs (query.hpp, World, SystemContext), engine/physics (layer_collisions.hpp), engine/game (layer_collisions_json, game_manifest), engine/scene (label_removal), editor (project_labels, project_paths, undo_history, build_controller, main), player.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1222/1222 (18 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-2.16 (default tags).
+- **Traps:** a script that writes a tag as a number (`TagId{4}`) isn't updated when an earlier tag is deleted. `ProjectLabels` refuses during Play mode and when any scene file can't be read. A query with a tag or layer filter needs EntityInfoComponent declared. `with`, `without` and `includeDisabled` of the query design aren't built.
+- **Records:** HND-219.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:45 to 20:53 UTC.

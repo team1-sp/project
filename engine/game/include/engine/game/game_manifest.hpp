@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/physics/layer_collisions.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 
 namespace engine::game {
@@ -29,6 +30,8 @@ struct GameManifest {
     bool development = false;
     // The project's Rendering settings (US-4.2).
     rendering::RenderingSettings rendering;
+    // Which layers collide (srs.fr.2.56).
+    physics::LayerCollisions layerCollisions = physics::everyLayerCollides();
     // The project's scripts library (US-2.7, DEC-200.4): its file name next to the game's
     // executable, which the player loads at start; empty when the project has no scripts.
     std::string scripts;
