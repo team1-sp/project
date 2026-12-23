@@ -6,6 +6,7 @@
 
 #include "engine/game/layer_collisions_json.hpp"
 #include "engine/game/rendering_json.hpp"
+#include "engine/game/system_order_json.hpp"
 #include <nlohmann/json.hpp>
 
 namespace engine::game {
@@ -26,6 +27,9 @@ std::string gameManifestText(const GameManifest& manifest) {
         {"rendering", renderingToJson(manifest.rendering)},
         {"nonCollidingLayers", layerCollisionsToJson(manifest.layerCollisions)},
     };
+    if (!manifest.systemOrder.empty()) {
+        json["systemOrder"] = manifest.systemOrder;
+    }
     if (!manifest.scripts.empty()) {
         json["scripts"] = manifest.scripts;
     }
@@ -72,6 +76,9 @@ GameManifestResult parseGameManifest(const std::string& text) {
     }
     if (const auto it = json.find("nonCollidingLayers"); it != json.end()) {
         result.manifest.layerCollisions = layerCollisionsFromJson(*it);
+    }
+    if (const auto it = json.find("systemOrder"); it != json.end()) {
+        result.manifest.systemOrder = systemOrderFromJson(*it);
     }
     if (const auto it = json.find("scripts"); it != json.end()) {
         const std::string scripts = it->is_string() ? it->get<std::string>() : std::string();

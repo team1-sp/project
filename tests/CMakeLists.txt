@@ -102,6 +102,7 @@ add_executable(engine_tests
     unit/editor/console_model_test.cpp
     unit/editor/question_consent_test.cpp
     unit/editor/status_bar_test.cpp
+    unit/editor/systems_panel_test.cpp
     unit/bridge/agent_bridge_test.cpp
     unit/assistant/chat_store_test.cpp
     unit/assistant/read_only_assistant_test.cpp

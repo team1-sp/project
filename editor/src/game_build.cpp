@@ -104,6 +104,7 @@ BuildPlan planGameBuild(const ProjectPaths& paths, const GameBuildRequest& reque
     manifest.development = request.settings.development;
     manifest.rendering = request.rendering;
     manifest.layerCollisions = request.layerCollisions;
+    manifest.systemOrder = request.systemOrder;
     manifest.scripts = scriptsName;
     plan.files.push_back(BuildFile{data / engine::game::gameManifestFileName, std::nullopt,
                                    engine::game::gameManifestText(manifest)});

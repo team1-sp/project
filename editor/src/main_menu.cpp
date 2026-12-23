@@ -357,8 +357,8 @@ Menu aiMenu(IEditorActions& actions) {
 
 // D-08.
 Menu windowMenu(IEditorActions& actions) {
-    constexpr std::array<Key, panelCount> panelKeys = {Key::Digit1, Key::Digit2, Key::Digit3,
-                                                       Key::Digit4, Key::Digit5, Key::Digit6};
+    constexpr std::array<Key, generalPanelCount> panelKeys = {
+        Key::Digit1, Key::Digit2, Key::Digit3, Key::Digit4, Key::Digit5, Key::Digit6};
     std::vector<MenuEntry> general;
     for (std::size_t i = 0; i < panelKeys.size(); ++i) {
         const auto panel = static_cast<Panel>(i);
@@ -370,12 +370,19 @@ Menu windowMenu(IEditorActions& actions) {
         general.push_back(std::move(entry));
     }
 
+    MenuEntry systems;
+    systems.command.label = panelName(Panel::Systems);
+    systems.command.enabled = always;
+    systems.command.run = [&actions] { actions.showPanel(Panel::Systems); };
+    std::vector<MenuEntry> analysis =
+        notBuiltList({"Telemetry", "Headless Runs", "Bug Report", "Event Bus"});
+    analysis.insert(analysis.begin(), std::move(systems));
+
     return Menu{
         "Window",
         {
             submenu("General", std::move(general)),
-            submenu("Analysis", notBuiltList({"Systems", "Telemetry", "Headless Runs", "Bug Report",
-                                              "Event Bus"})),
+            submenu("Analysis", std::move(analysis)),
             submenu("AI", notBuiltList({"Assistant", "Semantic Graph"})),
             submenu("Layouts", notBuiltList({"Default", "AI", "Debug", "Save Layout...", "Reset"}),
                     true),
@@ -433,6 +440,8 @@ const char* panelName(Panel panel) {
         return "Project";
     case Panel::Console:
         return "Console";
+    case Panel::Systems:
+        return "Systems";
     }
     return "?";
 }
