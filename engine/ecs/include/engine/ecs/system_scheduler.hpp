@@ -110,6 +110,15 @@ public:
     // every system once and the rules allow an order from it; otherwise the last valid order
     // stays.
     OrderResult setManualOrder(std::span<const SystemId> order);
+    // The order Reset Order restores (srs.fr.25.6): by tick phase; in a phase the systems without
+    // a group, then group by group in the order the groups were defined; in each of these the
+    // built-in systems before the project's, both in ascending ordinal order of their names. The
+    // before/after rules still apply to it when it becomes the manual order.
+    [[nodiscard]] std::vector<SystemId> defaultOrder() const;
+    // Makes a manual order saved by name the manual order; no names give the default order. A name
+    // no system has is ignored, and a system the names leave out, such as a new script's, follows
+    // the system before it in the default order.
+    OrderResult setSavedOrder(std::span<const std::string> names);
 
     // Runs one tick phase (srs.fr.2.14): every system of the phase that runs, in order, once;
     // then the dispatch of the events queued so far, whose handlers run in this phase

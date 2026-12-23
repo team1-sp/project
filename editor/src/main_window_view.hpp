@@ -39,6 +39,7 @@
 #include "editor/scene_view_marks.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
+#include "editor/systems_panel.hpp"
 #include "editor/undo_history.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 
@@ -85,6 +86,8 @@ public:
     void setUndoHistory(UndoHistory* history) { history_ = history; }
     // Play mode of the open project's scenes (US-17.2); null while no project is open.
     void setPlayMode(PlayMode* play) { play_ = play; }
+    // The Systems panel (US-25.1); empty without a project.
+    void setSystems(SystemsController* systems) { systems_ = systems; }
     // Build Settings and Build of the open project (US-28.1); null while no project is open.
     void setBuild(BuildController* build);
     // The Editor's selection, which the Hierarchy changes (US-18.2); null in views without one.
@@ -218,6 +221,11 @@ private:
     void drawConsolePanel();
     // The Hierarchy panel (C-02): search box and entity tree (US-18.1).
     void drawHierarchyPanel();
+    // The Systems panel (C-09, US-25.1). drawSystemRow() returns the system dropped on the row.
+    void drawSystemsPanel();
+    std::optional<engine::SystemId> drawSystemRow(const SystemRow& row);
+    void drawSystemDetails();
+    void drawResetOrderDialog();
     // The two first steps of a scene without entities (B-06, srs.fr.14.32 to 14.34).
     void drawEmptyHierarchy();
     // US-18.4: drag and drop of the last drawn row (`textX` is where its name starts), applied
@@ -247,7 +255,7 @@ private:
     // US-22.2: a component's foldout header with its checkbox, (i) popover and ⋮ menu (E-04),
     // and the dialog that names the components a removal takes with it (F-02).
     void drawComponentFoldout(const EntityHeader& header, const SharedComponent& component);
-    void drawComponentInfo(engine::TypeId type);
+    void drawComponentInfo();
     void drawComponentMenu(const EntityHeader& header, const SharedComponent& component);
     void requestRemoveComponent(const EntityHeader& header, const SharedComponent& component);
     // US-22.3: the fields of a component foldout, one row each (srs.fr.22.22 to 22.33).
@@ -430,6 +438,8 @@ private:
         engine::Vec2 at{}; // where the dialog opens, on the screen
     };
     std::optional<EntityPick> entityPick_;
+    SystemsController* systems_ = nullptr;
+    std::string selectedSystem_; // by name, which a scripts reload keeps
     std::array<char, 65> entityPickSearch_{};
     bool pickMouseWasDown_ = false;
     bool pickClickHeld_ = false;

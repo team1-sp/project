@@ -13,6 +13,7 @@
 
 #include "engine/game/layer_collisions_json.hpp"
 #include "engine/game/rendering_json.hpp"
+#include "engine/game/system_order_json.hpp"
 #include "engine/scene/editor_ids.hpp"
 #include <nlohmann/json.hpp>
 
@@ -215,6 +216,9 @@ ProjectMetadataResult readProjectMetadata(const std::filesystem::path& file) {
         result.metadata.tagsAndLayers.collisions =
             engine::game::layerCollisionsFromJson(json["nonCollidingLayers"]);
     }
+    if (json.contains("systemOrder")) {
+        result.metadata.systemOrder = engine::game::systemOrderFromJson(json["systemOrder"]);
+    }
     return result;
 }
 
@@ -241,6 +245,11 @@ std::string writeProjectMetadata(const std::filesystem::path& file,
     json["layers"] = metadata.tagsAndLayers.layers;
     json["nonCollidingLayers"] =
         engine::game::layerCollisionsToJson(metadata.tagsAndLayers.collisions);
+    if (metadata.systemOrder.empty()) {
+        json.erase("systemOrder");
+    } else {
+        json["systemOrder"] = metadata.systemOrder;
+    }
     return writeFileAtomically(file, json.dump(2) + "\n");
 }
 

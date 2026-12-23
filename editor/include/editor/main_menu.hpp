@@ -20,9 +20,13 @@ enum class Panel {
     Inspector,
     Project,
     Console,
+    // Window > Analysis
+    Systems,
 };
 
-inline constexpr int panelCount = 6;
+inline constexpr int panelCount = 7;
+// The panels of Window > General, from Scene to Console.
+inline constexpr int generalPanelCount = 6;
 
 // The panel's name as its tab and the Window menu show it: "Scene", "Game", ...
 [[nodiscard]] const char* panelName(Panel panel);

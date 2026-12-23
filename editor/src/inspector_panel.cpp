@@ -142,7 +142,7 @@ void MainWindowView::drawComponentFoldout(const EntityHeader& header,
         ImGui::OpenPopup("##ComponentInfo");
     }
     ImGui::SetItemTooltip("About this component");
-    drawComponentInfo(component.type);
+    drawComponentInfo();
     ImGui::SameLine();
 
     // srs.fr.22.13: the component menu (E-04).
@@ -907,7 +907,7 @@ void MainWindowView::drawFieldValue(const EntityHeader& header,
     }
 }
 
-void MainWindowView::drawComponentInfo(engine::TypeId /*type*/) {
+void MainWindowView::drawComponentInfo() {
     if (!componentInfo_) {
         return;
     }
