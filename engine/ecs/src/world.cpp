@@ -582,6 +582,11 @@ void World::clearReferences() {
             if (target != noEntity &&
                 std::binary_search(destroyed_.begin(), destroyed_.end(), target)) {
                 std::memcpy(reference, &none, sizeof none);
+                for (IWorldObserver* observer : observers_) {
+                    observer->onReferenceCleared(components.entityAt(pos),
+                                                 types_->components()[field.typeIndex].id,
+                                                 field.offset, target);
+                }
             }
         }
     }
