@@ -31,6 +31,9 @@ public:
     virtual std::optional<BodyId> findBody(EntityId entity) const = 0;
     // Changes how the body moves; a dynamic body gets its mass set again (srs.fr.3.8, 3.46).
     virtual void setBodyType(BodyId body, BodyType type) = 0;
+    // srs.fr.3.57: a new mass, gravity scale, linear damping and fixed rotation from `desc`, whose
+    // other fields are ignored. The mass data of a dynamic body is set again (srs.fr.3.46).
+    virtual void setBodyProperties(BodyId body, const BodyDesc& desc) = 0;
     // srs.fr.2.117, 3.32: a disabled body keeps its shapes, position and velocity, but takes part
     // in no step and no query until it is enabled again. Its touching pairs go at once, without an
     // End event (srs.fr.3.56). Changes made while it is disabled show when it is enabled again;
@@ -44,6 +47,8 @@ public:
     // srs.fr.3.25: a new size, offset, friction or restitution for a shape of the same type and
     // is-sensor value; a type or is-sensor change needs removeShape and addShape instead.
     virtual void updateShape(ShapeId shape, const ShapeDesc& desc) = 0;
+    // srs.fr.3.57: a new friction and restitution alone; the shape keeps its contacts.
+    virtual void setShapeMaterial(ShapeId shape, float friction, float restitution) = 0;
 
     // Changes from the ECS, applied before the next step
     virtual void setTransform(BodyId body, Vec2 positionMeters, float angleRadians) = 0;
