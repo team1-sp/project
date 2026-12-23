@@ -9,6 +9,9 @@ project(aegis VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# A project's scripts library links the engine's static libraries (US-2.7, DEC-200.3), so they
+# must be position-independent code on Linux.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # The headless preset turns raylib off, so nothing that needs a window is built (R-6).
 option(ENGINE_WITH_RAYLIB "Build the raylib renderer and the targets that open a window" ON)
@@ -29,6 +32,10 @@ add_subdirectory(assistant)
 
 # The editor and the sandbox open a window, so the headless preset builds neither (R-4, R-6).
 # editor/ is always added for its window-free logic, editor_core, which the tests use.
+# The Aegis player, which a built game runs (DEC-109.1), comes first so the editor can depend on it.
+if(ENGINE_WITH_RAYLIB)
+    add_subdirectory(player)
+endif()
 add_subdirectory(editor)
 if(ENGINE_WITH_RAYLIB)
     add_subdirectory(sandbox)

@@ -19,7 +19,7 @@ Tests are C++ with GoogleTest, run through CTest (DEC-023, PB-003). This file de
 | Adapter | Entity↔body mapping, write-back, collision translation, raycast, fixed step | `tests/adapter/` | every change touching physics |
 | Integration (headless) | Several systems in the loop for N frames | `tests/integration/` | every change |
 | Scenario | Demo game + scripted/agent input; expects events or detected bugs | `tests/scenarios/` | before review, nightly if CI exists |
-| Equivalence | Same input stream in normal vs headless → identical state/events (ip.fr.7.3) | `tests/integration/` | before review of loop/render changes |
+| Equivalence | Same input stream in windowed vs headless → identical state/events (ip.fr.7.3) | `tests/integration/` | before review of loop/render changes |
 | Performance | ip.nfr.1.1–1.4 | `tests/benchmarks/` | on request, before sprint review |
 | AI evaluation | Assistant answers vs injected-bug ground truth | `tests/scenarios/ai/` | when AI layer exists |
 

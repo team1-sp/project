@@ -6,7 +6,7 @@
 
 namespace engine {
 
-// The tick phases of srs.fr.1.12, in the order every simulation tick runs them, in normal and
+// The tick phases of srs.fr.1.12, in the order every simulation tick runs them, in windowed and
 // in headless mode alike. The game loop owns this order: Application::runOneTick() calls
 // ISimulation::runPhase() once for each phase, in this order, and nothing else runs a phase.
 // The ECS places systems in these phases (design/ecs-api-design.md §8).
@@ -17,7 +17,7 @@ enum class TickPhase : std::uint8_t {
     GameplayInput,
     // (3) The PhysicsSyncIn system pushes component changes to the physics bodies (srs.fr.3.63).
     PhysicsSyncIn,
-    // (4) The physics world steps by 1/60 s; this phase holds no systems (srs.fr.2.48).
+    // (4) The physics world steps by 1/60 s; this phase holds no systems (srs.fr.2.49).
     PhysicsStep,
     // (5) The PhysicsSyncOut system writes bodies back and publishes collision events.
     PhysicsSyncOut,

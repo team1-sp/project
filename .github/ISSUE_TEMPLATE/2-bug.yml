@@ -30,7 +30,7 @@ body:
     id: mode
     attributes:
       label: Run mode
-      options: [Normal (window), Headless, Both, Not applicable]
+      options: [Windowed, Headless, Both, Not applicable]
   - type: dropdown
     id: severity
     attributes:

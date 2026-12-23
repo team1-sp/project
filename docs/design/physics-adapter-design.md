@@ -19,25 +19,32 @@ Written in PB-025. The interface is `engine::physics::IPhysicsAdapter` in the `e
 | --- | --- |
 | `engine/core/include/engine/core/vec2.hpp` | `engine::Vec2` (x, y) |
 | `engine/core/include/engine/core/entity_id.hpp` | `engine::EntityId`, `noEntity`, as in `ecs-api-design.md` §4; in `core` so the ECS reuses it |
-| `engine/physics/include/engine/physics/body_desc.hpp` | `BodyType` (Static, Kinematic, Dynamic), `ShapeType` (Box, Circle), `BodyDesc` (fields mirror `RigidBodyComponent` and the collider components of `ecs-design.md`) |
-| `engine/physics/include/engine/physics/physics_types.hpp` | `BodyId`, `noBody`, `BodyState`, `ContactPhase`, `CollisionEvent`, `RaycastHit` |
+| `engine/physics/include/engine/physics/body_desc.hpp` | `BodyType` (Static, Kinematic, Dynamic), `BodyDesc` (the body only; fields mirror `RigidBodyComponent`), `ShapeType` (Box, Circle, Polygon), `ShapeDesc` (one collider shape; mirrors the collider components), `maxPolygonVertices` (8) |
+| `engine/physics/include/engine/physics/physics_types.hpp` | `BodyId`, `noBody`, `ShapeId`, `noShape`, `BodyState`, `ContactPhase`, `CollisionEvent`, `RaycastHit` |
 | `engine/physics/include/engine/physics/physics_adapter.hpp` | `IPhysicsAdapter` |
+| `engine/physics-box2d/include/engine/physics_box2d/box2d_physics_adapter.hpp` | `Box2DPhysicsAdapter`, `Box2DPhysicsConfig` (gravity, sub-steps): the implementation with Box2D v3.1.1 (US-3.1); Box2D stays in its `.cpp` |
 
 | Function | Purpose | Notes |
 | --- | --- | --- |
-| `createBody(EntityId, const BodyDesc&) → BodyId` | Create body + collider from ECS data | Registers the entity↔body mapping; a second body for the same entity is a programming error |
+| `createBody(EntityId, const BodyDesc&) → BodyId` | Create a body, without shapes (DEC-53.1) | Registers the entity↔body mapping; a second body for the same entity is an error |
 | `destroyBody(BodyId)` | Remove body | Must be called when the entity is destroyed (E-001) |
 | `findBody(EntityId) → optional<BodyId>` | Entity → body lookup | For PhysicsSyncIn |
+| `setBodyType(BodyId, BodyType)` | Change static / kinematic / dynamic | Mass is set again for a dynamic body (srs.fr.3.8, 3.46) |
+| `addShape(BodyId, const ShapeDesc&) → ShapeId` | Add one collider shape (box, circle or convex polygon of 3 to 8 vertices) | One per collider component; a dynamic body keeps its RigidBody mass (srs.fr.3.33, 3.46) |
+| `removeShape(ShapeId)` | Remove one shape | Mass is set again, as for `addShape` |
+| `updateShape(ShapeId, const ShapeDesc&)` | New size, offset, friction or restitution for a shape of the same type and is-sensor value (srs.fr.3.25) | A type, is-sensor or layer change is a `removeShape` plus `addShape`, done by PhysicsSyncIn |
 | `setTransform(BodyId, Vec2, angle)` | Teleport | Sync direction ECS→physics |
 | `setLinearVelocity(BodyId, Vec2)` | Set velocity | |
 | `applyForce(BodyId, Vec2)` | Continuous push for this step | Newtons |
 | `applyImpulse(BodyId, Vec2)` | Instant velocity change | Newton-seconds |
 | `step(dtSeconds)` | Advance simulation | Called with fixed `dt = 1/60` (R-5) |
 | `bodyState(BodyId) → BodyState` | Position, angle, linear and angular velocity after the step | For PhysicsSyncOut write-back |
-| `collisionEvents() → span<const CollisionEvent>` | Begin/end contacts of the last step, as **entity** IDs | Sorted by (`entityA`, `entityB`), `entityA` the smaller; valid until the next step (ip.fr.3.6) |
-| `raycast(origin, direction, maxDistance) → optional<RaycastHit>` | First entity hit (ip.fr.3.7) | Returns `EntityId`, point, normal |
+| `collisionEvents() → span<const CollisionEvent>` | Entity pairs that started or stopped touching in the last step, contacts and sensor overlaps separately, with the collider pairs added or removed as a bit set (srs.fr.3.15, 3.16, 3.53; DEC-55.1) | Sorted by (`entityA`, `entityB`, `sensor`, `phase`), `entityA` the smaller; valid until the next step |
+| `raycast(origin, direction, maxDistance, layers = all, includeSensors = false) → optional<RaycastHit>` | Nearest collider hit (srs.fr.3.17) | Returns `EntityId`, point, normal, distance; ties go to the lower `EntityId`; a start inside a collider is a hit at distance 0; gameplay uses it through `PhysicsQueries` (DEC-55.1) |
 
-All values are meters, kilograms, seconds and radians, y up (DEC-036). No exceptions cross the interface; misuse is reported loudly by the implementation (coding standards rule 9). Contract tests with a fake adapter: `tests/unit/physics/physics_adapter_test.cpp`.
+All values are meters, kilograms, seconds and radians, y up (DEC-036). No exceptions cross the interface; misuse (an unknown id, a second body for an entity, an invalid shape) is logged as an error and the call ignored, or `noBody` / `noShape` returned. Contract tests with a fake adapter: `tests/unit/physics/physics_adapter_test.cpp`; Box2D tests: `tests/unit/physics-box2d/box2d_physics_adapter_test.cpp`.
+
+**Mass (srs.fr.3.46).** Box2D computes the mass data from the shapes; the adapter then sets the RigidBody mass, keeps the computed centre and scales the rotational inertia by the mass ratio. A dynamic body without shapes gets its centre at the body origin and inertia 0.
 
 **Boundary (R-3).** `engine::physics` never links Box2D. `tools/check_includes.py` (CI `format` job) fails a PR that includes Box2D outside `engine/physics-box2d/` or raylib outside `engine/rendering-raylib/`, anywhere in `engine/` or `editor/`. `sandbox/` is not checked because of the PB-008 spike (DEC-037).
 
@@ -69,7 +76,7 @@ All values are meters, kilograms, seconds and radians, y up (DEC-036). No except
 - The adapter never makes gameplay decisions (R-7).
 - The adapter does not know about rendering.
 - Deterministic: same inputs → same collision order. Sort events by (frame, bodyA, bodyB) before returning.
-- In headless mode the adapter is identical to normal mode.
+- In headless mode the adapter is identical to windowed mode.
 
 ## 6. Tests (see `testing/test-checklists.md`)
 
@@ -79,11 +86,43 @@ Dynamic body falls under gravity · static body does not move · collider produc
 
 | Tick phase | Who | What |
 | --- | --- | --- |
-| PhysicsSyncIn | `PhysicsSyncIn` system | In the order of srs.fr.3.61: destroy bodies of entities destroyed or disabled earlier (reported by the adapter's `IWorldObserver`); create bodies for new entities with a collider, ascending `EntityId`; apply shape, body-type and material changes, the Unlockable sensor rule (srs.fr.6.10); apply pending Position and Velocity writes, then forces and impulses; clear the pending marks it applied |
+| PhysicsSyncIn | `PhysicsSyncIn` system | In the order of srs.fr.3.61: destroy bodies of entities destroyed or disabled earlier (reported by the adapter's `IWorldObserver`); create bodies for new entities with a collider, ascending `EntityId`; apply shape, body-type and material changes, the Unlockable sensor rule (srs.fr.12.8); apply pending Position and Velocity writes, then forces and impulses; clear the pending marks it applied |
 | PhysicsStep | game loop, through `ISimulation::runPhase(PhysicsStep)` (DEC-059) | `adapter.step(1/60)`; no systems run |
 | PhysicsSyncOut | `PhysicsSyncOut` system | Write position, rotation and velocity of dynamic bodies back to the ECS without marking them pending, skipping components with a pending write; publish one `CollisionEvent` per begin/end contact, sorted by (`EntityId` a, `EntityId` b) |
 
 Both systems declare their reads, writes and publishes (`ecs-api-design.md` §8, §10), so the Semantic Graph shows every physics read and write. Each World gets its own adapter instance, passed to the two systems' factories.
+
+**Code (US-3.1).** The systems live in `engine/physics-sync` (target `engine::physics_sync`, links the ECS and the interface, never Box2D; DEC-53.1). `PhysicsSync` is the World's `IWorldObserver` and remembers, per entity, its `BodyId` and one `ShapeId` per collider kind; `PhysicsSyncInSystem` takes it in its constructor. Set-up for one World:
+
+```cpp
+Box2DPhysicsAdapter physics;            // engine::physics_box2d
+PhysicsSync sync{physics};              // outlives the World and the simulation
+EcsSimulation simulation{world};
+connectPhysics(world, simulation, sync, physics);  // observer, both systems, PhysicsStep
+```
+
+`connectPhysics` registers the observer, adds `PhysicsSyncInSystem` and `PhysicsSyncOutSystem`, and makes the PhysicsStep phase call `adapter.step(1/60)` through `EcsSimulation::setPhysicsStep` (srs.fr.3.23). Gravity is `Box2DPhysicsConfig::gravityMetersPerSecondSquared` until the project's Physics settings exist (srs.fr.3.9, EP-27).
+
+**PhysicsSyncIn** (US-3.1, US-3.2) does steps 1 to 4 of srs.fr.3.58 for bodies and shapes: it destroys the bodies of destroyed entities, creates a body (typed by the RigidBody, static without one, at the entity's world transform, with its Velocity) with one shape per collider for each new entity with a collider, in ascending `EntityId`, adds and removes shapes as colliders come and go, destroys the body with the last collider and makes it static when the RigidBody is removed (srs.fr.3.2, 3.8). Then it applies pending writes: a Position write moves the body to the entity's new world transform, a Velocity write sets the velocity of a kinematic or dynamic body (ignored for a static one, srs.fr.3.18), and both marks are cleared (srs.fr.3.11, 3.22). Static and kinematic bodies of child entities follow their parent's world transform (srs.fr.3.39).
+
+**PhysicsSyncOut** (US-3.2) writes each kinematic and dynamic body's world position and rotation to its Position, converted to the local transform under its parent (srs.fr.3.12, 3.37; `localFromWorld` in `engine/ecs/transform.hpp`, the inverse of srs.fr.3.49), and each dynamic body's velocity to its Velocity (srs.fr.3.13), with `writeUntracked`; a component with a pending write keeps its value (srs.fr.3.48). Then it publishes the adapter's events as `Collision` events (`engine/ecs/physics_components.hpp`), skipping entities destroyed since the step (srs.fr.2.115).
+
+**Touching sets (US-3.3).** Each shape carries its collider kind (`ShapeDesc::colliderKind`) and layer. The adapter keeps, per entity pair and separately for contacts and sensors, the set of touching collider pairs (kind on the lower entity, kind on the higher one; srs.fr.3.62). After each step it applies Box2D's end notifications, then its begin notifications, each sorted, and publishes Begin when a set goes from empty to not empty and End when it goes back (srs.fr.3.53). Removing a shape or destroying a body removes its pairs at once, without an End event (srs.fr.3.56); notifications for shapes destroyed since the last step are still associated, then forgotten. A shape's Box2D category bit is its layer, which raycasts filter on; the layer collision matrix (srs.fr.3.24) is not applied yet.
+
+**Raycasts (US-3.3).** `PhysicsQueries` (in `engine/physics-sync`) gives gameplay systems the adapter's `raycast` and nothing else (DEC-55.1). The adapter first looks for colliders that contain the start point (distance 0), then casts the ray, keeps every hit and returns the nearest, ties to the lower `EntityId`; sensors only when asked.
+
+**Ownership and settings (US-3.4).** `Box2DPhysicsConfig` carries the sub-step count (1 to 8, srs.fr.27.8) and the layer collision matrix (`layerCollisions`, srs.fr.2.56; a pair collides only when both entries allow it); a shape's Box2D mask is its layer's row (srs.fr.3.24). They come from the project's Physics settings once those exist (EP-27); until then the defaults apply (4 sub-steps, every pair collides, srs.fr.27.43). PhysicsSyncIn compares each collider with the `ShapeDesc` it last gave the adapter: a size, offset or material change is an `updateShape`, an is-sensor or layer change a recreation (srs.fr.3.25). Gameplay pushes bodies through `PhysicsCommands` (`applyForce`, `applyImpulse`; DEC-56.1), which PhysicsSyncIn applies after the pending writes in the order issued; pushes on static or kinematic bodies and Velocity writes to static bodies are dropped with one Info message per entity (srs.fr.3.59). The adapter publishes against the last published state of each entity pair, so pairs it removes and re-adds itself, as in a recreation, publish nothing (srs.fr.3.32, 3.56).
+
+**Runs (US-3.21).** `PhysicsRuntime` (in `engine/physics-sync`) owns the physics world of one game run: Editor Play mode or a built game (DEC-465.1). It is connected to the World once (its `PhysicsSync` observes the World, PhysicsSyncIn and PhysicsSyncOut are added, the PhysicsStep phase steps the run's adapter) and makes a new adapter through its factory at `start()`; `stop()` detaches the `PhysicsSync`, which forgets every body, destroyed entity and queued push, and destroys the adapter with every body and shape (srs.fr.3.64 to 3.67). Outside a run the two systems and the step do nothing. `PlayMode` starts it after the Play snapshot and `beginRun()`, and stops it first thing on Stop, before runtime entities are destroyed and the snapshot is restored (srs.fr.3.66). The Aegis player starts it after the start scene is loaded and stops it when the game closes. A script reload adds the two systems again after `World::reset()` (`addGameSystems`). Both make a `Box2DPhysicsAdapter` with the default `Box2DPhysicsConfig` until the Physics tab (US-27.2) puts the project's Physics settings in `aegis.project` and `game.json` (srs.fr.27.43, DEC-465.2).
+
+```cpp
+PhysicsRuntime physics([] { return std::make_unique<Box2DPhysicsAdapter>(); }); // outlives the World
+physics.connect(world, simulation);   // once: observer, both systems, PhysicsStep
+physics.start();                      // Play / game start: a new physics world
+physics.stop();                       // Stop / game close: the world and its bodies go
+```
+
+Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled entities and components (srs.fr.3.29 to 3.31), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), world scale applied to shapes (srs.fr.3.40, 3.60).
 
 ## 8. Visualising physics (optional aid)
 
@@ -94,3 +133,8 @@ Both systems declare their reads, writes and publishes (`ecs-api-design.md` §8,
 | Date | Change | By |
 | --- | --- | --- |
 | 2026-11-10 | Interface written in C++: files, final function list with `BodyId` and `findBody`, include check (PB-025) | Zeynep Ertürk + claude (PB-025 session) |
+| 2026-11-26 | Bodies and shapes are created separately (DEC-53.1): `ShapeDesc`, `addShape`, `removeShape`, polygon shapes, `setBodyType`; `Box2DPhysicsAdapter`; PhysicsSyncIn in `engine/physics-sync` (US-3.1) | Zeynep Ertürk + claude (US-3.1 session) |
+| 2026-11-26 | PhysicsSyncIn applies pending writes and follows parents; PhysicsSyncOut; `connectPhysics` wires the PhysicsStep (US-3.2) | Zeynep Ertürk + claude (US-3.2 session) |
+| 2026-12-13 | Collision events with collider pairs, sensor events, touching sets; raycast with layers, sensors, ties, inside start; `PhysicsQueries` (US-3.3, DEC-55.1) | Zeynep Ertürk + claude (US-3.3 session) |
+| 2026-12-13 | `updateShape`; sub-steps and layer collision matrix in `Box2DPhysicsConfig`; `PhysicsCommands`; runtime collider changes; published-state rule (US-3.4, DEC-56.1) | Zeynep Ertürk + claude (US-3.4 session) |
+| 2026-12-13 | `PhysicsRuntime`: physics world per run, created by Play and the Aegis player, destroyed by Stop and at close; `PhysicsSync` attach/detach (US-3.21, DEC-465.1, DEC-465.2) | Işık Dönger + claude (US-3.21 session) |

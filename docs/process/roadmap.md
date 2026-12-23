@@ -1,6 +1,8 @@
 # Roadmap — Phases and Exit Criteria
 
-Source: Senior Project Guide §7 (phases 1–9) and Initial Plan §4.1 (WBS narrative) — course documents, used as input; the decision log is the truth. **2D only (DEC-016): no phase contains 3D work.** Phases 10+ are the AI-native parts planned for the second semester. Dates live in ClickUp (Gantt) — not here. Live status: `agents/state/plan.md`.
+> **Audience: humans.** Agents skip this file unless a human asks or they trace something back ([reading tiers](../agents/README.md#reading-tiers-dec-1521), DEC-152.1).
+
+Source: Senior Project Guide §7 (phases 1–9) and Initial Plan §4.1 (WBS narrative) — course documents, used as input; the decision log is the truth. **2D only (DEC-016): no phase contains 3D work.** Phases 10+ are the AI-native parts planned for the second semester. Dates and live status live on the [GitHub project](https://github.com/orgs/team1-sp/projects/3) and in `agents/state/current-status.md` — not here.
 
 Principle: **working 2D engine prototype first**, then the AI-native layers; automated testing, telemetry and the semantic graph are core, not optional.
 
@@ -16,7 +18,7 @@ Principle: **working 2D engine prototype first**, then the AI-native layers; aut
 | 5 | Physics Adapter integration | Physics world, bodies, colliders, entity↔body mapping, write-back | Player falls, lands on ground, does not pass through; physics checklist green | ip.fr.3.1–3.5 |
 | 6 | Collision events | Adapter → `CollisionEvent`; gameplay responds | Collision with wall produces event with correct entity IDs | ip.fr.3.6, 6.2 |
 | 7 | Physics–rendering sync | Body position → `PositionComponent` → RenderSystem → sprite | Sprite always at the body's position (test compares render data) | ip.fr.3.5, 4.1–4.3 |
-| 8 | Headless mode + telemetry | Run without rendering; record state/events/timings; export | Headless run completes; results identical to normal mode for same inputs; telemetry file produced; overhead ≤ 10% | ip.fr.7.*, 8.*, ip.nfr.1.2–1.3 |
+| 8 | Headless mode + telemetry | Run without rendering; record state/events/timings; export | Headless run completes; results identical to windowed mode for same inputs; telemetry file produced; overhead ≤ 10% | ip.fr.7.*, 8.*, ip.nfr.1.2–1.3 |
 | 9 | Demo game with deliberate bugs | Game `[UNDECIDED]` — the team has not chosen it (Q-016); it will have injectable bugs | Game chosen and recorded in the decision log; each flag reproduces its bug; scenarios exist | ip.fr.12.* |
 | 10 | Semantic Architecture Layer | Build graph from telemetry; query API | Acceptance sketch in `semantic-layer.md` §5 passes | ip.fr.10.*, ip.nfr.1.4 |
 | 11 | Automated Playtest Agent + bug detection | Agent plays headless; detects 4 bug classes | Each injected bug detected with class/frame/entities; no false positives on clean build | ip.fr.9.*, 5.2, 7.2, 7.5 |

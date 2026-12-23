@@ -1,0 +1,32 @@
+{
+  "format": "aegis-scene",
+  "version": 1,
+  "highestId": 2,
+  "entities": [
+    {
+      "id": 1,
+      "name": "Main Camera",
+      "enabled": true,
+      "tag": 0,
+      "layer": 0,
+      "parent": 0,
+      "components": [
+        { "type": "Position", "fields": { "x": 0.0, "y": 0.0 } },
+        { "type": "Camera", "enabled": true, "fields": { "zoom": 1.0 } }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Patroller",
+      "enabled": true,
+      "tag": 0,
+      "layer": 0,
+      "parent": 0,
+      "components": [
+        { "type": "Position", "fields": { "x": 0.0, "y": 0.0, "scaleX": 2.0, "scaleY": 2.0 } },
+        { "type": "Sprite", "enabled": true, "fields": { "tint": 998438655 } },
+        { "type": "EdgePatrol", "enabled": true, "fields": { "speed": 4.0, "direction": 1.0, "halfViewWidth": 20.0, "margin": 0.5 } }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Box2D v3.1.1 Research Notes (PB-008)
 
+> **Audience: humans.** Agents skip this file unless a human asks or they trace something back ([reading tiers](../agents/README.md#reading-tiers-dec-1521), DEC-152.1).
+
 Status: **spike findings** for ClickUp PB-008 (Box2D v3 + raylib falling-box prototype). The units convention in section 3 is `Accepted` (DEC-036); everything else is a summary of how the pinned library behaves, checked against the v3.1.1 headers and the spike `[VERIFIED 2026-11-01]`. Code: `sandbox/src/falling_box_scene.cpp` (Box2D) and `sandbox/src/box2d_raylib.cpp` (raylib); tests: `tests/unit/sandbox/`.
 
 Box2D is pinned at **v3.1.1** (DEC-020). box2d.org tracks the newest release, so check anything you read there against the pinned headers in `build/<preset>/_deps/box2d-src/include/box2d/` or the pinned docs in `_deps/box2d-src/docs/` (E-018).
@@ -95,6 +97,7 @@ for (int i = 0; i < events.beginCount; ++i) {
 | --- | --- | --- |
 | Contact events off by default (v3.1.1) | No begin events at all. Turning the flag off in the spike makes `BoxLands_ContactEventNamesGroundAndBox` fail. | Set `enableContactEvents` on the dynamic shapes (E-026) |
 | Defs not started from `b2Default*Def()` | A zero-initialised def fails Box2D's validity assert in debug builds; in release the assert is compiled out and the body silently gets zero friction, zero density and no gravity | Always `b2DefaultWorldDef()` / `BodyDef()` / `ShapeDef()`, then change fields (E-028) |
+| `b2Rot_GetAngle` is approximate | It uses `b2Atan2`, a fast approximation: an angle read back can be about 0.002 rad off the one set (0.3 came back as 0.3015) | Compare angles with a tolerance; keep the angle the ECS wrote instead of reading it back when nothing moved the body |
 | Rotation sign | Box2D angles are counter-clockwise in y up; raylib's `rotation` turns clockwise on a y-down screen. Passing the angle unchanged mirrors every rotation | Negate when converting to degrees (E-027) |
 | `DrawRectanglePro` origin | `rec.x, rec.y` is where `origin` is placed, and the rotation is around `origin`. With `origin = {0, 0}`, a body drawn at its centre position appears shifted and rotates around a corner | Use `origin = {w/2, h/2}` so `rec.x, rec.y` is the body centre (E-027) |
 | Half extents | `b2MakeBox(halfWidth, halfHeight)`; passing full sizes doubles the body | Name variables `half...` or divide by 2 at the call |

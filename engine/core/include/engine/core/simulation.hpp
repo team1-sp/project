@@ -22,10 +22,10 @@ struct TickContext {
 // system, the Physics Adapter, event dispatch and telemetry recording. Keyboard input collection,
 // camera follow, rendering, presentation and Editor panels run per render frame and are not part
 // of it. An implementation must not depend on a window, on rendering or on wall-clock time, so
-// that headless and normal mode give the same results (R-6).
+// that headless and windowed mode give the same results (R-6).
 //
 // The game loop runs one tick as the seven tick phases of srs.fr.1.12: it calls runPhase() once
-// for each phase of `tickPhases`, in that order, with the same context, in normal and headless
+// for each phase of `tickPhases`, in that order, with the same context, in windowed and headless
 // mode alike. The ECS fills this seam: runPhase() becomes SystemScheduler::runPhase() (systems,
 // then event dispatch, then command playback), and PhysicsStep steps the Physics Adapter by
 // 1/60 s (DEC-041).

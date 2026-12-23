@@ -1,8 +1,72 @@
 #include "engine/rendering_raylib/raylib_window.hpp"
 
+#include <array>
+#include <cstddef>
+#include <vector>
+
 #include <raylib.h>
 
 namespace engine::rendering_raylib {
+
+namespace {
+
+// raylib's key code of each engine::Key, in the order of the enum.
+constexpr auto raylibKeys = std::to_array<int>({
+    KEY_A,
+    KEY_B,
+    KEY_C,
+    KEY_D,
+    KEY_E,
+    KEY_F,
+    KEY_G,
+    KEY_H,
+    KEY_I,
+    KEY_J,
+    KEY_K,
+    KEY_L,
+    KEY_M,
+    KEY_N,
+    KEY_O,
+    KEY_P,
+    KEY_Q,
+    KEY_R,
+    KEY_S,
+    KEY_T,
+    KEY_U,
+    KEY_V,
+    KEY_W,
+    KEY_X,
+    KEY_Y,
+    KEY_Z,
+    KEY_ZERO,
+    KEY_ONE,
+    KEY_TWO,
+    KEY_THREE,
+    KEY_FOUR,
+    KEY_FIVE,
+    KEY_SIX,
+    KEY_SEVEN,
+    KEY_EIGHT,
+    KEY_NINE,
+    KEY_SPACE,
+    KEY_ENTER,
+    KEY_TAB,
+    KEY_BACKSPACE,
+    KEY_ESCAPE,
+    KEY_UP,
+    KEY_DOWN,
+    KEY_LEFT,
+    KEY_RIGHT,
+    KEY_LEFT_SHIFT,
+    KEY_RIGHT_SHIFT,
+    KEY_LEFT_CONTROL,
+    KEY_RIGHT_CONTROL,
+    KEY_LEFT_ALT,
+    KEY_RIGHT_ALT,
+});
+static_assert(raylibKeys.size() == keyCount, "one entry per engine::Key");
+
+} // namespace
 
 std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     if (IsWindowReady()) {
@@ -13,7 +77,27 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     if (config.fullscreen) {
         SetConfigFlags(FLAG_FULLSCREEN_MODE);
     }
-    InitWindow(config.widthPixels, config.heightPixels, config.title.c_str());
+    if (config.vsync) {
+        SetConfigFlags(FLAG_VSYNC_HINT);
+    }
+    if (config.resizable) {
+        SetConfigFlags(FLAG_WINDOW_RESIZABLE);
+    }
+#if defined(__APPLE__)
+    // Without this flag macOS draws the window at its size in points and stretches the image to
+    // the pixels of a Retina display, so everything looks blurred. Only macOS needs it: there,
+    // window sizes and the mouse stay in points, so saved placements keep their meaning.
+    SetConfigFlags(FLAG_WINDOW_HIGHDPI);
+#endif
+    // A window with a saved placement opens hidden, so it does not flash at the centre of the
+    // primary monitor before it moves (DEC-201.4).
+    const bool placed = config.placement.has_value() && !config.fullscreen;
+    if (placed) {
+        SetConfigFlags(FLAG_WINDOW_HIDDEN);
+    }
+    const int openWidth = placed ? config.placement->normal.width : config.widthPixels;
+    const int openHeight = placed ? config.placement->normal.height : config.heightPixels;
+    InitWindow(openWidth, openHeight, config.title.c_str());
     // InitWindow reports a failure only through this flag. CloseWindow must not run for a window
     // that never became ready, so the object is created only after the check.
     if (!IsWindowReady()) {
@@ -22,9 +106,17 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     if (!config.escapeClosesWindow) {
         SetExitKey(KEY_NULL);
     }
+    if (config.resizable && (config.minWidthPixels > 0 || config.minHeightPixels > 0)) {
+        SetWindowMinSize(config.minWidthPixels, config.minHeightPixels);
+    }
+    if (placed) {
+        place(*config.placement, config.minWidthPixels, config.minHeightPixels);
+    }
 
-    const double targetFrameSeconds =
-        config.targetFramesPerSecond > 0 ? 1.0 / config.targetFramesPerSecond : 0.0;
+    // With VSync the swap waits for the monitor, so Target FPS is ignored (srs.fr.4.10).
+    const double targetFrameSeconds = !config.vsync && config.targetFramesPerSecond > 0
+                                          ? 1.0 / config.targetFramesPerSecond
+                                          : 0.0;
     // Not make_unique: the constructor is private.
     return std::unique_ptr<IWindow>(new RaylibWindow(targetFrameSeconds));
 }
@@ -46,10 +138,63 @@ void RaylibWindow::setTitle(const std::string& title) {
     SetWindowTitle(title.c_str());
 }
 
+bool RaylibWindow::toggleBorderlessFullscreen() {
+    const FullscreenSwitchSteps steps = fullscreen_.toggle(IsWindowMaximized());
+    // RestoreWindow() and MaximizeWindow() act only on a resizable window; on another one the
+    // switch still works, from and back to the window's size.
+    if (steps.restoreFirst) {
+        RestoreWindow();
+    }
+    if (steps.switchBorderless) {
+        ToggleBorderlessWindowed();
+    }
+    if (steps.maximizeAfter) {
+        MaximizeWindow();
+    }
+    return true;
+}
+
+std::optional<WindowState> RaylibWindow::state() const {
+    WindowState state;
+    const Vector2 position = GetWindowPosition();
+    state.current = WindowRect{static_cast<int>(position.x), static_cast<int>(position.y),
+                               GetScreenWidth(), GetScreenHeight()};
+    state.fullscreen = fullscreen_.fullscreen();
+    state.maximized = state.fullscreen ? fullscreen_.returnsMaximized() : IsWindowMaximized();
+    state.minimized = IsWindowMinimized();
+    return state;
+}
+
+void RaylibWindow::place(const WindowPlacement& placement, int minWidth, int minHeight) {
+    std::vector<MonitorArea> monitors;
+    const int count = GetMonitorCount();
+    for (int i = 0; i < count; ++i) {
+        const Vector2 position = GetMonitorPosition(i);
+        monitors.push_back(MonitorArea{static_cast<int>(position.x), static_cast<int>(position.y),
+                                       GetMonitorWidth(i), GetMonitorHeight(i)});
+    }
+    const WindowRect rect = fitOnMonitors(placement.normal, monitors, minWidth, minHeight);
+    SetWindowSize(rect.width, rect.height);
+    SetWindowPosition(rect.x, rect.y);
+    ClearWindowState(FLAG_WINDOW_HIDDEN);
+    // After showing it: the window keeps `rect` as the size the Restore button returns to.
+    if (placement.maximized) {
+        MaximizeWindow();
+    }
+}
+
 void RaylibWindow::collectInput() {
     // raylib is built with SUPPORT_CUSTOM_FRAME_CONTROL (DEC-051), so EndDrawing() polls nothing
     // and this is the only place input is collected.
     PollInputEvents();
+    keyEvents_.clear();
+    for (std::size_t i = 0; i < keyCount; ++i) {
+        const bool down = IsKeyDown(raylibKeys[i]);
+        if (down != keyDown_[i]) {
+            keyDown_[i] = down;
+            keyEvents_.push_back(KeyEvent{static_cast<Key>(i), down});
+        }
+    }
 }
 
 void RaylibWindow::beginFrame() {

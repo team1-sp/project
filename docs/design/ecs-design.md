@@ -8,17 +8,17 @@ Words: a **tick** is one fixed simulation step of 1/60 s that runs the seven tic
 
 | Capability | Requirement | Where designed |
 | --- | --- | --- |
-| Create / destroy entities at runtime; a never-reused 64-bit `EntityId` plus a generation-checked runtime handle | ip.fr.2.1, srs.fr.2.1–2.2, 2.107 | API §4 |
+| Create / destroy entities at runtime; a never-reused 64-bit `EntityId` plus a generation-checked runtime handle | ip.fr.2.1, srs.fr.2.1–2.2, 2.104 | API §4 |
 | Add / remove / get / modify components; plain data only (R-8) | ip.fr.2.2 | API §5–6 |
 | Systems run once per tick in their tick phase, in a defined, repeatable order | ip.fr.2.3, srs.fr.2.14 | API §8 |
 | Queries by component combination, ascending `EntityId` | ip.fr.2.4, rule 6 | API §7 |
 | Declared reads, writes, publishes, subscribes, entity creation/destruction, enable changes and random use, checked in every build | ip.fr.10.*, DEC-018 | API §8, §10 |
 | Introspection and a `Schema` (types, fields, units, descriptions, systems, derived readBy/writtenBy) written to telemetry | ip.fr.10.*, Q-013 | API §11–12 |
-| Deferred structural changes through a `CommandBuffer`, applied at the end of each tick phase | srs.fr.2.119, E-003 | API §9 |
-| Typed events pushed to subscribed systems at the end of the publishing phase | srs.fr.2.45–2.47 | Event bus |
+| Deferred structural changes through a `CommandBuffer`, applied at the end of each tick phase | srs.fr.2.117, E-003 | API §9 |
+| Typed events pushed to subscribed systems at the end of the publishing phase | srs.fr.2.46–2.47 | Event bus |
 | Several independent Worlds per process | ADR-002 | API §5, §16 |
 
-## 2. Phase 1 components (DEC-042, srs.fr.22.34–22.45)
+## 2. Phase 1 components (DEC-042, srs.fr.22.34–22.46)
 
 Units follow [../components.md](../components.md) (DEC-036): meters, seconds, kilograms, radians, y up. The Inspector may show degrees; components store radians. Every component has `static constexpr std::string_view typeName` and a registered description per field (API §11). "Phase 1" is the slice built this semester (DEC-043, API §17).
 
@@ -31,18 +31,24 @@ Units follow [../components.md](../components.md) (DEC-036): meters, seconds, ki
 | `RigidBodyComponent` (`RigidBody`) | `bodyType` (Static, Kinematic, Dynamic), `massKilograms`, `gravityScale`, `linearDamping`, `fixedRotation` | unmanaged | spawn code | PhysicsSyncIn |
 | `BoxColliderComponent` (`BoxCollider`) | `widthMeters`, `heightMeters`, `offsetXMeters`, `offsetYMeters`, `friction`, `restitution`, `isSensor` | unmanaged | spawn code | PhysicsSyncIn |
 | `CircleColliderComponent` (`CircleCollider`) | `radiusMeters`, `offsetXMeters`, `offsetYMeters`, `friction`, `restitution`, `isSensor` | unmanaged | spawn code | PhysicsSyncIn |
-| `SpriteComponent` (`Sprite`) | `sprite` (`AssetId`), `tint` (RGBA `uint32`), `orderInLayer`, `flipX`, `flipY` | unmanaged | spawn code | renderer |
+| `PolygonColliderComponent` (`PolygonCollider`) | `vertexCount` (3 to 8), `vertex0` … `vertex7`, `offsetXMeters`, `offsetYMeters`, `friction`, `restitution`, `isSensor` | unmanaged | spawn code | PhysicsSyncIn |
+| `SpriteComponent` (`Sprite`) | `sprite` (`AssetId`), `tint` (RGBA `uint32`, red in the highest byte), `orderInLayer`, `flipX`, `flipY`, `lockedStateSprite`, `unlockedStateSprite` (`AssetId`, srs.fr.22.36) | unmanaged | spawn code | renderer |
 | `PlayerInputComponent` (`PlayerInput`) | `inputMap` (`AssetId`, empty = project map), `speedMetersPerSecond` | unmanaged | spawn code | PlayerMovement, Collect, Unlock, Objective |
 | `InventoryComponent` (`Inventory`) | `items` (`FixedArray<AssetId, 8>`) | unmanaged in Phase 1 | Collect | Unlock, telemetry |
 | `CollectibleComponent` (`Collectible`) | `itemId` (`AssetId`) | unmanaged | spawn code | Collect |
-| `UnlockableComponent` (`Unlockable`) | `requiredItem` (`AssetId`), `interactionRangeMeters`, `isUnlocked`, `lockedSprite`, `unlockedSprite` | unmanaged | Unlock | PhysicsSyncIn (sensor rule, srs.fr.6.10), renderer |
+| `UnlockableComponent` (`Unlockable`) | `requiredItem` (`AssetId`), `interactionRangeMeters`, `isUnlocked`, `lockedSprite`, `unlockedSprite` | unmanaged | Unlock | PhysicsSyncIn (sensor rule, srs.fr.12.8), renderer |
+| `CameraComponent` (`Camera`) | `zoom`, `followTarget` (`EntityId`, `noEntity` = none), `hasBounds`, `boundsMin`, `boundsMax` (`Vec2`, meters; srs.fr.22.46) | unmanaged | spawn code, Editor | renderer (view transform, srs.fr.4.25) |
 | `ObjectiveComponent` (`Objective`) | none | empty, but a component (not a tag), so it can get its own enabled flag later | spawn code | Objective |
 | `InputStateComponent` (`InputState`, singleton, runtime only) | per action `pressed`, `released`, `held` bits for MoveUp, MoveDown, MoveLeft, MoveRight, Interact; `moveX`, `moveY` (movement vector, srs.fr.5.19) | unmanaged | InputApplication | PlayerMovement, Unlock, agent bridge |
 
 - Required components (srs.fr.3.36): colliders and RigidBody need Position; RigidBody needs Velocity and a collider; PlayerInput needs Position, Velocity and Inventory; Collectible, Unlockable and Objective need Position. Phase 1 spawn code adds them explicitly; automatic adding (srs.fr.3.37) comes with the Editor.
 - The player is the enabled entity with a `PlayerInputComponent`, lowest `EntityId` first (srs.fr.9.22). There is no separate player tag.
-- `Obstacle` is a tag value (`EntityInfo.tag`) from the project's tag list (srs.fr.2.53), not a tag component.
-- Later: Polygon collider, hierarchy, state sprites, managed components, component enabled flags.
+- `Obstacle` is a tag value (`EntityInfo.tag`) from the project's tag list (srs.fr.2.54), not a tag component.
+- The physics components are in `engine/ecs/physics_components.hpp`, registered by `registerPhysicsComponents` (US-3.1). `RigidBody` defaults to Dynamic, 1 kg; the polygon defaults to a 1 m square, and its vertices are separate `Vec2` fields until the ECS has an array field type.
+- Sprite and Unlockable are in `engine/ecs/render_components.hpp`, registered by `registerRenderComponents` (US-4.1, DEC-58.1). The state-sprite list of srs.fr.22.36 is one field per state (Locked, Unlocked) until the ECS has an array field type; the renderer uses it only for an entity with an enabled Unlockable (srs.fr.4.4). US-12.2 adds the Unlock system.
+- Camera is in the same file (US-4.2, DEC-59.1). Its bounds are `hasBounds` plus two corners, as the ECS has no optional field; the camera entity's Position is the authored start of the view. The view transform itself is never stored in the ECS (srs.fr.4.25).
+- Collectible and Objective are in `engine/ecs/gameplay_components.hpp`, registered by `registerGameplayComponents` (US-21.1, DEC-96.1), so the Editor's Entity ▸ Demo items can create them before US-12.2 adds their systems. Inventory, which needs an array field, comes with US-12.2.
+- Later: managed components. The hierarchy and the entity and component enabled flags are built with US-2.1 and US-2.2 (DEC-46.3).
 
 ### Velocity and position authority (DEC-040)
 
@@ -64,22 +70,26 @@ Each tick runs the phases of srs.fr.1.12 in order. In each phase: systems run in
 | 6 | GameplayRules | `Unlock` | `InputState`, `Position`, `PlayerInput`, `Inventory` | `Unlockable` | publishes `Unlocked`, `UnlockFailed` (srs.fr.6.3, 6.4, 6.8) |
 | 7 | TelemetryRecording | (later: `AgentObservation`, API §16) | — | — | — |
 
+`InputApplication` and `PlayerMovement` are built (US-6.2, `engine/ecs/input_systems.hpp`, added with `addInputSystems()`); `InputState` keeps the actions as three bit sets, `pressed`, `held` and `released`, with `moveX` and `moveY`, and `PlayerInput` speed defaults to 5 m/s. Only engine systems may read the tick's raw input (`ctx.tickInput()`); gameplay systems read `InputState` (srs.fr.6.5).
+
 `Collect` and `Objective` are declared in phase GameplayRules, but their handlers run at the dispatch point of PhysicsSyncOut, where `Collision` is published. The schema exports this as `runsIn` (D-22). The physics systems are the only simulation code that calls the Physics Adapter (DEC-041); see [physics-adapter-design.md](physics-adapter-design.md) §7.
 
 Guidelines:
 - A system never calls another system. Communication is components plus events (R-2).
 - A system declares everything it touches in `describe()`; an undeclared access stops the run (API §10).
 - Systems hold no static mutable state; each World creates its own instances (D-23).
+- **Gameplay systems** (srs.fr.6.1 to 6.4, US-6.1, DEC-63.1) are the only place gameplay logic runs. The game's project scripts register them with `SystemScheduler::addGameplay()`, which accepts only a system of a group in the GameplayInput or GameplayRules phase and refuses untracked writes; engine code registers its own systems, such as `PhysicsSyncIn` and `PhysicsSyncOut`, with `add()`. Gameplay decisions, such as unlocking or reaching an objective, are made only there, never by the Physics Adapter, the renderer or the Editor (srs.fr.6.2). Gameplay state lives in components or data assets (srs.fr.6.3), and randomness comes only from `ctx.random()` (srs.fr.6.4). The schema marks each system `gameplay`.
+- **Reacting to physics** (srs.fr.6.7, 6.8, US-6.3): a gameplay system learns about contacts only from `Collision` events (published by PhysicsSyncOut) and raycasts (`PhysicsQueries`), and changes physics only by writing components, such as Velocity or a collider's is-sensor field; the write is applied in the next PhysicsSyncIn. Project scripts compile against the scripts SDK, which holds only the core and the ECS, so the Physics Adapter is out of their reach; `PhysicsQueries` and `PhysicsCommands` are not in the SDK yet either. Disabling an entity does not yet disable its body: that is US-3.6 (#245). Tests: `tests/unit/physics-sync/gameplay_physics_test.cpp`, `SampleScriptsTest.ScriptsSdk_OffersNoPhysicsToProjectScripts`.
 
 ## 4. Events (DEC-042)
 
-Events are **pushed**, not read later in the tick. A system or the PhysicsSyncOut system publishes a typed event; at the end of the tick phase in which it was published, the bus calls every subscribed system's handler in system run order (srs.fr.2.46). A handler's own events wait for the next dispatch point. Every event carries a sequence number, its publication tick and phase. Details: [ecs-event-bus-design.md](ecs-event-bus-design.md).
+Events are **pushed**, not read later in the tick. A system or the PhysicsSyncOut system publishes a typed event; at the end of the tick phase in which it was published, the bus calls every subscribed system's handler in system run order (srs.fr.2.47). A handler's own events wait for the next dispatch point. Every event carries a sequence number, its publication tick and phase. Built in US-2.8 (DEC-50.1). Details: [ecs-event-bus-design.md](ecs-event-bus-design.md).
 
 | Event | Published by | Payload (fields are `EntityId` or `AssetId` unless stated) |
 | --- | --- | --- |
 | `Collision` | PhysicsSyncOut | `a`, `b`, `kind` (Begin, End) |
 | `ItemCollected` | Collect | `collector`, `item`, `itemId` |
-| `Unlocked` | Unlock | `player`, `unlockable`, `requiredItem`, `inventory` (`FixedArray<AssetId, 8>`, srs.fr.2.84) |
+| `Unlocked` | Unlock | `player`, `unlockable`, `requiredItem`, `inventory` (`FixedArray<AssetId, 8>`, srs.fr.2.85) |
 | `UnlockFailed` | Unlock | same fields as `Unlocked` |
 | `ObjectiveReached` | Objective | `player`, `objective` |
 
@@ -93,12 +103,12 @@ Events are **pushed**, not read later in the tick. A system or the PhysicsSyncOu
 
 - **Fixed step:** systems read `ctx.fixedDeltaSeconds()` (1/60 s, R-5). Nothing reads wall-clock time.
 - **Randomness:** one gameplay generator, PCG32 seeded with the run's seed (srs.fr.7.5). Systems reach it with `ctx.random()` and must declare `usesRandom()`. Draws happen in system run order, so the same seed gives the same sequence.
-- **`AssetId`:** 64-bit FNV-1a of the asset name (as for `TypeId`); the registry keeps the name so telemetry and the schema show it. **`TagId`:** index into the project's tag list; Phase 1 list: `Untagged`, `Obstacle`.
+- **`AssetId`:** 64-bit FNV-1a of the asset name (as for `TypeId`); the registry keeps the name so telemetry and the schema show it. **`TagId`:** index into the project's tag list, kept in `aegis.project`; a new project's list: `Untagged`, `Obstacle`, `Player` (DEC-98.1).
 - **Errors:** precondition and access violations throw `engine::RunError` with the message, tick, system and `EntityId`. Only the game loop catches it: it logs the message and tick, goes to Error Pause in the Editor, and exits with a non-zero code headless (srs.fr.1.11). These checks are on in every build. Recoverable problems (a skipped command at playback) are logged warnings. Exceptions never cross the Physics Adapter boundary.
 
 ## 7. Scenes and the World (DEC-042)
 
-In Phase 1 a scene is C++ spawn code: `buildTestScene(World&)` creates the player, walls, door (Unlockable), key (Collectible) and goal (Objective) with explicit Editor-range `EntityId`s (1 … 2³² − 1), so runs are reproducible and IDs are stable in telemetry. One World holds one loaded scene. The `.scene` file format, scene loading and ID collisions (srs.fr.2.19–2.21, 2.66) wait for the Editor.
+In Phase 1 a scene is C++ spawn code: `buildTestScene(World&)` creates the player, walls, door (Unlockable), key (Collectible) and goal (Objective) with explicit Editor-range `EntityId`s (1 … 2³² − 1), so runs are reproducible and IDs are stable in telemetry. One World holds one loaded scene. Scenes are saved to and loaded from `.scene` files by `engine/scene` ([scene-file-format.md](scene-file-format.md), US-2.4, DEC-49.1); an ID that a loaded entity already uses gets a new one on load (srs.fr.2.65, US-2.12, DEC-51.1).
 
 ## 8. LLM-instructive metadata (DEC-018, Q-013 answered for Phase 1)
 
@@ -113,3 +123,12 @@ Phase 1 items of [ecs-api-design.md](ecs-api-design.md) §15 and [ecs-event-bus-
 | Date | Change | By |
 | --- | --- | --- |
 | 2026-11-05 | Rewritten to the PB-010 design and DEC-040 … DEC-043: ticks, pushed events, SRS component set, Phase 1 systems, time/RNG/ids/errors, scenes as spawn code, Q-013 for Phase 1 | claude (PR #28 review) |
+| 2026-11-23 | Hierarchy and enabled flags join Phase 1 (DEC-46.3); entity SRS numbers follow the final SRS | claude-code (US-2.1) |
+| 2026-11-30 | `InputApplication`, `PlayerMovement`, `InputState` and `PlayerInput` built (US-6.2) | claude-code (US-6.2) |
+| 2026-11-30 | Gameplay systems registered with `addGameplay()` (US-6.1, DEC-63.1) | claude-code (US-6.1) |
+| 2026-11-30 | Stable IDs on load and copy (US-2.12, DEC-51.1) | claude-code (US-2.12) |
+| 2026-11-30 | Event bus and reference clearing built (US-2.8, DEC-50.1) | claude-code (US-2.8) |
+| 2026-11-30 | Scenes load from and save to `.scene` files (US-2.4, DEC-49.1) | claude-code (US-2.4) |
+| 2026-12-01 | Camera component added (US-4.2, DEC-59.1) | claude-code (US-4.2) |
+| 2026-11-26 | Polygon collider added; physics components live in `physics_components.hpp` (US-3.1) | Zeynep Ertürk + claude (US-3.1 session) |
+| 2026-12-13 | Reacting to physics: Collision events in, component writes out (US-6.3) | Zeynep Ertürk + claude (US-6.3 session) |

@@ -3,7 +3,7 @@
 Headless mode runs the **complete simulation without a window and without invoking any rendering function** (ip.fr.7.1). It is the foundation of automated tests, the Automated Playtest Agent and telemetry capture.
 
 ```
-Normal  : Input → ECS → Physics → Gameplay → Telemetry → Rendering → Window
+Windowed  : Input → ECS → Physics → Gameplay → Telemetry → Rendering → Window
 Headless: Agent/Script input → ECS → Physics → Gameplay → Telemetry → Bug detection → Test report
 ```
 
@@ -14,7 +14,7 @@ Headless: Agent/Script input → ECS → Physics → Gameplay → Telemetry → 
 | ip.fr.1.4 | Mode chosen at startup |
 | ip.fr.7.1 | No window, no render calls |
 | ip.fr.7.2 | Accept a stream of input actions from the agent |
-| ip.fr.7.3 | Identical results to normal mode for identical inputs |
+| ip.fr.7.3 | Identical results to windowed mode for identical inputs |
 | ip.fr.7.4 | Limit by max frames or terminate on goal/failure event |
 | ip.fr.7.5 | Produce a test report (outcome, frames, detected bugs) |
 | ip.nfr.1.2 | ≥ 600 simulation steps/s on the demo game (reference hardware) |
@@ -42,10 +42,10 @@ assert result.events contains DoorOpenedEvent at frame 121
 assert result.bugs is empty
 ```
 
-## 4. Equivalence test (normal vs headless)
+## 4. Equivalence test (windowed vs headless)
 
 1. Run scenario S with input stream I in headless mode → record state hash per frame and events.
-2. Run the same S/I in normal mode (rendering on; whether Raylib can run with a hidden window on the team's machines/CI is open — ask).
+2. Run the same S/I in windowed mode (rendering on; whether Raylib can run with a hidden window on the team's machines/CI is open — ask).
 3. Compare per-frame state hashes and event lists. Any difference is a bug in R-6 (something depends on rendering/time).
 
 ## 5. Reading the report
@@ -57,7 +57,7 @@ The report must contain: outcome, frames executed, seed, mode, list of detected 
 | Symptom | Likely cause |
 | --- | --- |
 | Crash at startup in headless | something initialises the graphics framework unconditionally |
-| Different results than normal mode | simulation reads time or render state; unordered iteration; physics stepped with variable dt |
+| Different results than windowed mode | simulation reads time or render state; unordered iteration; physics stepped with variable dt |
 | Run never terminates | missing termination rule; goal unreachable (bug or genuine) |
 | Too slow (< 600 steps/s) | telemetry allocation, per-frame logging, debug asserts in hot loop, physics debug draw enabled |
 

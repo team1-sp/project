@@ -1,9 +1,12 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
 #include "editor/command.hpp"
+#include "editor/entity_creation.hpp"
+#include "editor/transform_gizmo.hpp"
 
 namespace editor {
 
@@ -31,8 +34,72 @@ public:
 
     // File > Exit: applies the unsaved-changes check, then closes the Editor (srs.fr.15.15).
     virtual void exit() = 0;
+    // The File menu's scene commands (US-15.1). New and Open need an open project; Save and
+    // Save As need a loaded scene. Without a project they are unavailable, which is the default.
+    [[nodiscard]] virtual bool canOpenScenes() const { return false; }
+    virtual void newScene() {}
+    virtual void openScene() {}
+    // File > Open Recent: asset names, most recent first (srs.fr.15.4).
+    [[nodiscard]] virtual std::vector<std::string> recentScenes() const { return {}; }
+    virtual void openRecentScene(const std::string& /*name*/) {}
+    [[nodiscard]] virtual bool canSaveScene() const { return false; }
+    virtual void saveScene() {}
+    virtual void saveSceneAs() {}
+    // File > Build Settings... and Build and Run (US-15.2, srs.fr.15.13, 15.14). Build Settings
+    // needs an open project; Build and Run at least one scene in the build.
+    [[nodiscard]] virtual bool canOpenBuildSettings() const { return false; }
+    virtual void openBuildSettings() {}
+    [[nodiscard]] virtual bool canBuildAndRun() const { return false; }
+    virtual void buildAndRun() {}
+    // Edit > Undo and Redo (US-16.1). The labels name the change (srs.fr.16.4).
+    [[nodiscard]] virtual bool canUndo() const { return false; }
+    [[nodiscard]] virtual std::string undoLabel() const { return "Undo"; }
+    virtual void undo() {}
+    [[nodiscard]] virtual bool canRedo() const { return false; }
+    [[nodiscard]] virtual std::string redoLabel() const { return "Redo"; }
+    virtual void redo() {}
+    // Run > Play, Pause and Step and the toolbar's buttons (US-17.2, srs.fr.17.16).
+    [[nodiscard]] virtual bool canPlay() const { return false; }
+    [[nodiscard]] virtual bool isPlaying() const { return false; }
+    virtual void play() {}
+    [[nodiscard]] virtual bool isPaused() const { return false; }
+    virtual void pause() {}
+    [[nodiscard]] virtual bool canStep() const { return false; }
+    virtual void step() {}
+    // The toolbar's transform tools and their Pivot/Center, Local/Global and Grid snap options
+    // (US-17.1, srs.fr.17.1 to 17.8). They need a loaded scene, in Edit and Play mode (DEC-84.5).
+    [[nodiscard]] virtual bool canUseTransformTools() const { return false; }
+    [[nodiscard]] virtual TransformToolState transformTools() const { return {}; }
+    virtual void chooseTransformTool(TransformTool /*tool*/) {}
+    virtual void toggleGizmoOrigin() {}
+    virtual void toggleGizmoAxes() {}
+    virtual void toggleGridSnap() {}
+    // Entity > Create Empty, 2D Object and Demo (US-21.1). They need a loaded scene.
+    [[nodiscard]] virtual bool canCreateEntity() const { return false; }
+    virtual void createEntity(NewEntityKind /*kind*/) {}
+    // The Component menu (US-22.5): enabled only while one or more entities are selected
+    // (srs.fr.22.53). A component can be chosen when its type is registered; choosing it adds it to
+    // every selected entity that lacks it (srs.fr.22.54). Search... opens the Add Component picker
+    // (srs.fr.22.55).
+    [[nodiscard]] virtual bool canUseComponentMenu() const { return false; }
+    [[nodiscard]] virtual bool canAddComponent(const std::string& /*typeName*/) const {
+        return false;
+    }
+    virtual void addComponent(const std::string& /*typeName*/) {}
+    virtual void openComponentPicker() {}
     // Opens the panel, or brings it to the front if it is open (srs.fr.14.22).
     virtual void showPanel(Panel panel) = 0;
+    virtual void openAssistant() = 0;
+    virtual void toggleAssistant() = 0;
+    [[nodiscard]] virtual bool canAskAboutSelection() const = 0;
+    virtual void askAboutSelection() = 0;
+    [[nodiscard]] virtual bool canDiagnoseLastRun() const = 0;
+    virtual void diagnoseLastRun() = 0;
+    // Opens Project Settings at AI and Privacy, with project-backed controls when available.
+    virtual void openAiPrivacySettings() = 0;
+    // Edit > Preferences... (srs.fr.14.46): the Editor's per-user preferences (DEC-201.5).
+    [[nodiscard]] virtual bool canOpenPreferences() const { return false; }
+    virtual void openPreferences() {}
 };
 
 // One line of a menu: a command, or a submenu of further entries.
@@ -42,6 +109,9 @@ struct MenuEntry {
     // as File > Open Recent with no recent scene, is disabled.
     bool isSubmenu = false;
     std::vector<MenuEntry> submenu;
+    // For a submenu whose entries change, such as File > Open Recent: called each time the
+    // submenu is drawn, in place of `submenu`.
+    std::function<std::vector<MenuEntry>()> submenuSource;
     // Draws a separator line above the entry.
     bool separatorBefore = false;
 };
@@ -50,6 +120,11 @@ struct MenuEntry {
 struct Menu {
     std::string title;
     std::vector<MenuEntry> entries;
+    // The condition under which the menu opens; empty: always. A disabled menu's title is drawn
+    // in muted text (srs.fr.14.5).
+    std::function<bool()> enabled;
+
+    [[nodiscard]] bool isEnabled() const { return !enabled || enabled(); }
 };
 
 // The menu bar: File, Edit, Assets, Entity, Component, Run, AI, Window and Help, with the items of
@@ -57,9 +132,15 @@ struct Menu {
 // `actions` must outlive the menus.
 [[nodiscard]] std::vector<Menu> buildMainMenu(IEditorActions& actions);
 
-// The toolbar buttons of C-01, left to right: the five transform tools, the Pivot, Global and Snap
-// toggles, Play, Pause and Step, and AI Assistant. None of their features are built yet, so all
-// of them are disabled (srs.fr.14.5); they come with the Scene view, Play mode and AI stories.
-[[nodiscard]] std::vector<Command> buildToolbar();
+// The Entity menu's creation items (srs.fr.21.1 to 21.7): Create Empty (Ctrl+Shift+N), then the
+// 2D Object and Demo submenus. The Entity menu and the Hierarchy's + button (srs.fr.18.17) show
+// them. `actions` must outlive the entries.
+[[nodiscard]] std::vector<MenuEntry> buildCreateEntityEntries(IEditorActions& actions);
+
+// The toolbar buttons of C-01, left to right: the five transform tools (Q, W, E, R, T), the
+// Pivot/Center (Z), Global/Local (X) and Snap (Ctrl+G, DEC-84.6) toggles, Play, Pause and Step, and
+// AI Assistant. The toggles' labels name the current option (srs.fr.17.6, 17.7). Play, Pause and
+// Step are the Run menu's commands (srs.fr.17.16).
+[[nodiscard]] std::vector<Command> buildToolbar(IEditorActions& actions);
 
 } // namespace editor

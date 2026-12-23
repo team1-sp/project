@@ -1,419 +1,144 @@
 # Handoff Log
 
-**Append-only. Newest entry at the bottom.** Never edit or delete earlier entries; add a correcting entry instead. Template: [../templates/handoff.md](../templates/handoff.md). Read the last ~5 entries at session start.
+**Append-only. Newest entry at the bottom.** Never edit earlier entries; add a correcting entry instead. The one exception is the one-time effort backfill: adding the **Effort:** line to an earlier entry ([../playbooks/record-effort.md](../playbooks/record-effort.md), DEC-204.1). Template: [../templates/handoff.md](../templates/handoff.md). Read the last ~5 entries at session start. This file keeps only the newest entries: older ones are moved, unchanged, to [../../history/handoff-archive/](../../history/handoff-archive/) by `tools/rotate_handoffs.py` (DEC-152.1), which you run when `tools/check_ids.py` says the file holds more than 15 entries.
 
 ---
 
-### HND-001 — Docs scaffold created
-- **Date:** 2026-10-12
-- **Agent:** claude-code/sonnet-5.5/012r
-- **Task:** TASK-000
-- **Goal:** Create developer docs and the agent coordination system under `project/docs/`.
-- **Result:** Done, awaiting human review.
-- **Files changed:** entire `project/docs/` tree (new).
-- **Verified:** Directory listing after write. Cross-checked terminology and flow against the Senior Project Guide, the Project Context Prompt and Initial Plan §2 (requirements IDs). No code exists, so nothing was built or run.
-- **Not verified:** Whether the team agrees with every `Accepted` decision in the decision log (they were extracted from the guide and Initial Plan, not formally voted). Status of the shader benchmark implementations.
-- **Repo state:** No code. `project/` contains README, .gitignore, docs.
-- **Next:** (1) Humans review `decision-log.md` DEC-001…DEC-009 and change anything wrong; (2) answer Q-001…Q-004 in `open-questions.md`; (3) finish TASK-001 benchmark; (4) an agent may then prepare decision briefs (TASK-002…004).
-- **Traps:** Technology choices are intentionally `[TBD]`. Do not start engine code before TASK-005.
+### HND-120.1 — US-33.4: AI service state and per-question consent
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5 (US-33.4 session)
+- **Work:** #120 (US-33.4), branch `feat/us-33.4-service-state-and-consent` from `main`
+- **Goal:** srs.fr.33.21 to 33.27: the service state, no sending while offline, and the AI Data Consent dialog (F-11).
+- **Result:** Done, awaiting review. `ConsentingQuestionSender` is the only way from the chat to the service; it assembles the context once, asks per category, removes denied data and sends that same context (DEC-120.1). Also fixed, from US-33.2: a long context chip pushed its ✕ and the + button out of the panel; chips are now shortened to fit and wrap to the next row.
+- **Files changed:** `assistant/.../grounded/data_consent.{hpp,cpp}` (new) and the grounded pipeline, `editor/question_consent.{hpp,cpp}` and `consent_dialog.{hpp,cpp}` (new), AI settings, chat services and panel, the bridge's failure kind, tests, docs below.
+- **Verified (macOS, `macos-debug` with `AEGIS_WITH_GRPC_BRIDGE=ON` and `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds; `ctest` 1028/1028. Ten rules broken one at a time each fail a test. By hand in the Editor against a fake gRPC service: checked and connected on open; a `door.cpp` Console error opens the source code dialog; Enter answers nothing; Esc sends nothing and keeps the question; Deny sends the question without the message and shows the note; Allow Once sends it and asks again next time, listing the earlier messages; Always Allow turns on only source code; a stopped service gives the toast, the grey dot and a blocked Send.
+- **Not verified:** Windows and Linux (CI); the real Python service; the telemetry dialog by hand (no Editor source gives telemetry without a run), only in tests.
+- **Next:** 1. review DEC-120.1. 2. Request preview and Show what was sent can use the same assembled context.
+- **Traps:** a synthetic click that presses and releases within one frame is missed by the Editor: hold the button about 0.15 s. The boot files are at the 60 KB budget: two index titles were shortened.
+- **Records:** DEC-120.1, HND-120.1.
+- **Effort:** agent 0.4 h; total 0.4 h; human 0.0 h (total − agent); tokens 12.29M (input 108, output 0.10M, cache write 0.83M, cache read 11.36M); measured (session_effort.py)
 
----
+### HND-120.2 — US-33.4: fix the macOS CI build (-Wdangling-gsl)
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5 (project thread "Fix macOS build error on PR 471"), for Işık Dönger
+- **Work:** #120 (US-33.4), PR #471, branch `feat/us-33.4-service-state-and-consent`
+- **Goal:** make the `build (macos-latest, macos-debug)` job pass.
+- **Result:** Done. The runner's Apple clang failed `question_consent_test.cpp:330` with `-Werror,-Wdangling-gsl`: a `const std::string&` bound to `.text` of an element reached through the `std::span` returned by `settledMessages()`. Clang treats the temporary span as an owner, so it warns; the reference was not really dangling, but the test now copies the string.
+- **Files changed:** `tests/unit/editor/question_consent_test.cpp`, this log.
+- **Verified:** CI on the PR (macOS job log read; fix is one line).
+- **Not verified:** local macOS build (cloud Linux session).
+- **Traps:** a local macOS clang can pass where the runner's newer Apple clang flags `-Wdangling-gsl`; copy instead of binding a reference into a temporary `std::span`.
+- **Records:** HND-120.2.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-14T14:52 (request) to 14:58 UTC (push).
 
-### HND-002 — Feedback round: roles, stack decision, decision-authority protocol
-- **Date:** 2026-10-13
-- **Agent:** claude-code/sonnet-5.5/012r
-- **Task:** TASK-009
-- **Goal:** Apply the project manager's four corrections: (1) Işık Dönger is Project Manager; (2) full names; (3) stack decided: C++, Box2D, Raylib, 2D only with 3D possible later; (4) humans decide, uncertainty always surfaced, decision log is the single truth, course docs not authoritative.
-- **Result:** Done.
-- **Files changed:** `AGENT-PROTOCOL.md` (rewritten), new `playbooks/record-decision.md`, `templates/decision-entry.md`, `rules.md`, `communication-protocol.md`, `model-compatibility.md`, `agents/README.md`, `decision-log.md` (DEC-013…017; DEC-006, DEC-012 superseded), `tech-stack.md` (rewritten), state files, coding standards, repo structure, environment setup, common errors, engine layer, glossary, physics adapter, headless testing, benchmark protocol, roadmap, test strategy, development process, documentation rules, README. The user had already edited `README.md` and `process/development-process.md` for names/roles; their versions were used as the base.
-- **Verified:** relative links checked by script; grep for old terms (C#, MonoGame, BEPUphysics, "Arda K.", "Zeynep" alone) leaves mentions only in history/decision entries. No code exists; nothing built.
-- **Not verified:** that the whole team agrees with the stack (Q-010); rationale for each choice (not given).
-- **Next:** humans answer Q-007, Q-008, Q-009, Q-012 → record + propagate → TASK-005.
-- **Traps:** Raylib needs a window/GL context for loading textures — keep it out of headless mode. Box2D v2.4 and v3 have different APIs (Q-008). The Initial Plan still says "C++ or C#" etc.; it is not authoritative and was not edited.
-- **Records:** DEC-013…017, Q-007…Q-010, Q-012, TASK-009.
+### HND-472.1 — #472: demo AI service with scripted answers and the Windows gRPC preset
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5 (project thread "Plan AI assistant demo for Increment 1"), for Işık Dönger
+- **Work:** #472, branch `feat/472-demo-ai-service`, stacked on #471 (US-33.4)
+- **Goal:** let the Editor's AI Assistant answer in the Increment 1 presentation on Windows: a localhost service that speaks the AgentBridge contract, and a Windows preset that builds the Editor with the gRPC bridge.
+- **Result:** Done, awaiting review. `aegis_ai_services.demo_service` (health check SERVING, `ListModels` = one model "Demo (scripted answers)", `Answer` streams the first keyword-matched answer from `demo_answers.json` or a fallback, `Exchange` UNIMPLEMENTED; binds 127.0.0.1 only). `bridge_protocol.py` generates the Python code from `proto/agent_bridge.proto` at start-up with grpcio-tools (nothing generated committed). `windows-debug-ai` configure/build preset: windows-debug + `AEGIS_WITH_GRPC_BRIDGE=ON` + vcpkg toolchain from `$env{VCPKG_ROOT}`. No language model is called.
+- **Files changed:** `ai-services/pyproject.toml` (grpcio, grpcio-health-checking, grpcio-tools 1.86.0; package data), `ai-services/src/aegis_ai_services/{bridge_protocol.py,demo_service.py,demo_answers.json}`, `ai-services/tests/test_demo_service.py` (8), `ai-services/README.md`, `README.md`, `CMakePresets.json`.
+- **Verified (Linux):** Python 3.12 venv: `ruff check`, `ruff format --check`, `pytest` 9/9 (tests start the service and call it over gRPC). Editor built on Linux with raylib, `AEGIS_WITH_GRPC_BRIDGE=ON`, `ENGINE_WARNINGS_AS_ERRORS=ON` against apt gRPC 1.51: no warnings. Hand test under Xvfb with the service on 127.0.0.1:50051 and the project's `ai-privacy.settings` pointing at it: status bar "AI service: connected", green dot in the panel, "How do I move the player with a script?" got the scripted answer streamed after US-11.1's no-context note. `CMakePresets.json` parses.
+- **Not verified:** the `windows-debug-ai` preset on Windows (vcpkg gRPC + MSVC; nobody has built `engine_bridge_grpc` with MSVC in this repo); macOS; Test Connection and the model picker clicked by hand (the settings file was written directly).
+- **Next:** 1. Işık: on the presentation PC run the README steps (vcpkg once, `windows-debug-ai`), Test Connection, ask the chosen questions. 2. Edit `demo_answers.json` for the final demo questions. 3. Follow-up: a real model behind the same service (for example a local Ollama model).
+- **Traps:** VS's bundled vcpkg may refuse classic-mode `vcpkg install`; the README uses a standalone clone. Keywords are matched as substrings ("move" also matches "remove"). The Editor sends the request with no Semantic Graph (Increment 2), so the grounded assistant always prefixes a "context does not contain the information" note.
+- **Records:** HND-472.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-14T15:11 (request) to 15:20 UTC (PR #473 opened).
 
----
+### HND-475.1 — #475: sharp windows on macOS Retina displays
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5, for Arda Sarıtaş
+- **Work:** #475, branch `fix/475-blurred-window-on-macos-retina`, on Arda's computer
+- **Goal:** the Editor and the sandbox programs render at the full resolution of a Retina display.
+- **Result:** Done, awaiting review. `RaylibWindow::open()` sets `FLAG_WINDOW_HIGHDPI` on macOS. Other platforms are unchanged.
+- **Files changed:** `engine/rendering-raylib/src/raylib_window.cpp`, `history/problems/` (engine.md, README).
+- **Verified:** macOS (M2 Pro, Apple Clang, `macos-debug`): build, `ctest` 1028/1028, clang-format 19.1.7. By hand: see PRB-475.1.
+- **Not verified:** moving the window between a Retina and a normal monitor; Play mode; the maximized state; Windows and Linux (CI; the new line is not compiled there).
+- **Next:** 1. Review. 2. Windows with display scaling above 100 % is a separate question (PRB-475.1, Solution).
+- **Traps:** the Scene view and the Game view's Free Aspect work in physical pixels (srs.fr.20.2), so on a Retina display 100 % now shows twice as much of the world in each direction, with entities half as large as before. `box2d_raylib_spike` opens its own window and is still blurred. macOS takes F11 for Show Desktop; Ctrl+F11 reaches the Editor.
+- **Records:** PRB-475.1, HND-475.1.
+- **Effort:** agent 0.4 h; total 0.4 h; human 0.0 h (total − agent); tokens 6.05M (input 78, output 0.02M, cache write 0.24M, cache read 5.79M); measured (session_effort.py)
 
-### HND-003 — Round-2 answers recorded and propagated
-- **Date:** 2026-10-13
-- **Agent:** claude-code/sonnet-5.5/012r
-- **Task:** TASK-011
-- **Goal:** Record Işık Dönger's answers to Q-012, Q-009, Q-007, Q-008, Q-003, Q-010 and update every document (record-decision playbook).
-- **Result:** Done; two items intentionally open.
-- **Decided / recorded:** DEC-018 custom ECS; DEC-019 C++20, dev Windows+macOS, Windows-only target; DEC-020 Box2D v3.1.1; amendments on DEC-013/014/015. DEC-021 (Raylib v6.0) left `Proposed` — the human wrote "still open". Q-009 recorded as deferred. New Q-013.
-- **Files changed:** decision log + entry template (Amendments field), record-decision playbook, tech-stack, coding-standards, repository-structure, physics-adapter-design, ecs-design, semantic-layer, common-errors, environment-setup, test-strategy, benchmark-protocol, roadmap, state files.
-- **Not verified:** Box2D v3.1.1 / Raylib v6.0 API details (from memory, `[ASSUMPTION]`); team agreement on DEC-013/014/016.
-- **Next:** human answers rest of Q-007 and Q-013; Q-009 when ready → TASK-005, TASK-010.
-- **Traps:** Box2D v3 is a C API with ids; most tutorials are v2.4. Do not start the skeleton: build system deferred.
-- **Records:** DEC-018…021, Q-013, TASK-010, TASK-011.
+### HND-477.1 — #477: the AI Assistant chat scrolls to the answer, and Enter empties the box
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5, for Arda Sarıtaş
+- **Work:** #477, branch `fix/477-assistant-chat-scroll-and-enter`, on Arda's computer
+- **Goal:** the sent question and its answer are visible without scrolling, and Enter leaves an empty message box.
+- **Result:** Done, awaiting review. `ChatAutoScroll` (window-free) decides when the list scrolls to its end: a question was sent, another chat was opened, or the list was at its end. The message box reloads the draft when the model changes it (PRB-477.1).
+- **Files changed:** `editor/` (`chat_auto_scroll.*` new, `assistant_chat_panel.*`, `CMakeLists.txt`: the panel is now the library `editor_assistant_panel`, so tests can use it), `tests/unit/editor/{chat_auto_scroll,assistant_chat_panel}_test.cpp` (new), `history/problems/` (editor.md, README).
+- **Verified:** macOS (Apple Clang, `macos-debug` with the gRPC bridge): build, `ctest` 1036/1036 (8 new), clang-format 19.1.7. By hand with the demo service, before the Enter fix and sending with the button: the list follows the answer, stays when scrolled up, and goes down on the next question.
+- **Not verified:** by hand: Enter in the Editor, opening a chat from History. Windows and Linux (CI).
+- **Next:** 1. Review. 2. Hand test: send two questions with Enter.
+- **Traps:** the panel shows an answer only when it is complete, so an answer taller than the panel is shown from its end.
+- **Records:** PRB-477.1, HND-477.1.
+- **Effort:** agent 0.3 h; total 0.4 h; human 0.1 h (total − agent); tokens 8.40M (input 62, output 0.02M, cache write 0.08M, cache read 8.29M); measured (session_effort.py)
 
----
+### HND-479.1 — #479: the AI Assistant offers Graph only when the Semantic Graph has data
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5, for Arda Sarıtaş
+- **Work:** #479, branch `fix/479-graph-context-without-graph`, on Arda's computer
+- **Goal:** the user cannot attach an empty graph and think that the assistant sees the scene.
+- **Result:** Done, awaiting review. `EditorContextItemProvider` takes the `SemanticGraphQuery` and returns no Graph item when the graph has no node for the current selection (or no node at all without one), so the + menu disables Graph like the other types with nothing to attach.
+- **Files changed:** `editor/` (`assistant_chat_services.*`, `main.cpp`), `tests/unit/editor/assistant_chat_context_test.cpp`.
+- **Verified:** macOS (Apple Clang, `macos-debug` with the gRPC bridge): build, `ctest` 1029/1029 (1 new), clang-format 19.1.7.
+- **Not verified:** the menu by hand in the Editor. Windows and Linux (CI).
+- **Next:** 1. Review. 2. EP-10 passes its real graph to `EditorContextItemProvider` in `main.cpp` instead of `no_project::EmptyGraph`; Graph is then enabled without another change.
+- **Traps:** the + menu asks for each type every frame while it is open, so `neighbourhood()` with `maxNodes` 1 has to be cheap in the real graph. A Selection chip is still attachable and reports its entity as "not in the Semantic Graph".
+- **Records:** HND-479.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens 4.02M (input 30, output 8363, cache write 0.03M, cache read 3.98M); measured (session_effort.py)
 
-### HND-004 — Correction: C++20/platforms are proposals, not decisions
-- **Date:** 2026-10-13
-- **Agent:** claude-code/sonnet-5.5/012r
-- **Task:** TASK-011 (follow-up)
-- **What happened:** In HND-003 I recorded DEC-019 (C++20, platforms) as Accepted, reading "still open" as applying only to Raylib. Işık Dönger clarified that "still open" covered the whole Q-007 answer. DEC-019 is now Proposed (with an Amendment describing my error); docs that assumed C++20/platforms were reverted to "proposed".
-- **Also recorded:** the team agrees on C++, Box2D and 2D-only (amendments on DEC-013, DEC-014, DEC-016).
-- **Lesson:** when an answer contains a hedge, confirm its scope before recording `Accepted` (record-decision.md: "If you are not sure the human decided, ask once more").
-- **Records:** DEC-013, DEC-014, DEC-016, DEC-019, DEC-021, Q-007.
+### HND-481.1 — #481: Windows Release Editor can connect to the AI service
+- **Date:** 2026-12-18
+- **Agent:** claude-code/opus-5.5, for Işık Dönger
+- **Work:** #481, branch `fix/481-windows-release-ai-preset`, in a cloud copy
+- **Goal:** a Release Editor on Windows reaches the demo AI service, and a build without the AI connection says so instead of "Service not reachable".
+- **Result:** Done, awaiting review. Cause: `windows-release` never turned on `AEGIS_WITH_GRPC_BRIDGE` (only `windows-debug-ai` did), so the Editor had no bridge and Test Connection always failed, whatever ran on 127.0.0.1. New `windows-release-ai` configure/build preset (windows-release + bridge + vcpkg). Without the bridge, Test Connection and the model list now say "This Editor build has no AI connection: build it with an -ai preset (windows-release-ai)".
+- **Files changed:** `CMakePresets.json`, `editor/src/ai_privacy_settings.cpp` (only `failureText`; the no-bridge failure keeps its message, so the `std::async` request lambdas are not touched), `tests/unit/editor/ai_privacy_settings_test.cpp` (1 new test), `README.md`, `ai-services/README.md`.
+- **Verified:** Linux (GCC, `headless`): build, `AiPrivacySettings*` 20/20 (1 new), clang-format 19.1.7, presets JSON parses.
+- **Not verified:** `windows-release-ai` on Windows (vcpkg gRPC + MSVC Release); the message by hand in the Editor.
+- **Next:** 1. Review. 2. Işık: `cmake --preset windows-release-ai`, build, Test Connection against the running demo service.
+- **Traps:** the service address in AI and Privacy must match the service's `--port` (default 50051).
+- **Records:** HND-481.1.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (no transcript in the cloud copy); estimated from thread timestamps 17:06–17:10 UTC
 
-### HND-005 — Platforms decided (DEC-029)
-- **Date:** 2026-10-15
-- **Agent:** claude-code/sonnet-5.5/012r
-- **Recorded:** DEC-029 Accepted: develop on Windows and macOS (Windows priority); games built for Windows only; other platforms/builds delayed. DEC-019 now covers only C++20 (still Proposed). Q-007 narrowed to C++ standard, Raylib version, compilers.
-- **Updated:** decision log, tech-stack, coding-standards, environment-setup, current-status, plan, task-board, open-questions.
-- **Not decided:** my reading that the engine must build and run on macOS (marked `[ASSUMPTION]` in DEC-029). I did not turn my earlier suggestions (platform layer, single tick function) into rules — only the human's words were recorded.
-- **Next:** human answers Q-007 rest, Q-013; Q-009 when ready.
+### HND-484.1 — #484: the AI Assistant reads the selected entity's components
+- **Date:** 2026-12-21
+- **Agent:** claude-code/opus-5.5, for Işık Dönger
+- **Work:** #484, branch `fix/484-assistant-reads-selection`, in a cloud copy
+- **Goal:** in the Increment 1 demo, a Selection chip lets the assistant answer from the selected entity's real component values, for example a player with a Static body.
+- **Result:** Done, awaiting review. `editor::SelectionGraph` (DEC-484.1) reads the selected entities from the open World; the context document carries one `  component ...` line per component and the answer opens with what the entity has. The demo service matches answers on context text (`context`, `without`, `{name}`); selection answers for a moving platform (no MovingPlatform script, script disabled, Static body), a falling Dynamic body (Gravity Scale 1, no collider), Gravity Scale 0, a Static or body-less player.
+- **Files changed:** `assistant/` (`evidence_records.hpp`, `answer_format.cpp`, `citations.cpp`, `diagnosis.cpp`), `editor/` (`selection_graph.*` new, `no_project_assistant.hpp`, `main.cpp`, `CMakeLists.txt`), `tests/unit/editor/selection_graph_test.cpp` (new), `ai-services/` (`demo_service.py`, `demo_answers.json`, tests, README), decision log + index.
+- **Verified:** Linux (GCC, `headless`): build, `engine_tests` 1017/1017, `SelectionGraph*` 4/4; `ai-services` pytest 14/14, ruff; clang-format 19.1.7.
+- **Not verified:** `editor/src/main.cpp` (not built in `headless`); Windows `windows-release-ai` build and the chip by hand.
+- **Next:** 1. Review. 2. Hand test: select Player with Body Type Static, attach Selection, ask "Why doesn't my player move?". 3. EP-10 replaces `SelectionGraph` in `main.cpp`.
+- **Traps:** answers match on the Editor's line text (`bodyType=Static`, `gravityScale=0 ` with the space); changing `componentLine()` formatting breaks them.
+- **Records:** DEC-484.1, HND-484.1.
+- **Effort:** agent 0.6 h; total 0.7 h; human 0.1 h (total − agent: card answer, scenario list); tokens not available (no transcript in the cloud copy); estimated from thread timestamps 13:24–14:05 UTC
 
-### HND-006 — macOS requirement confirmed; compilers decided
-- **Date:** 2026-10-15
-- **Agent:** claude-code/sonnet-5.5/012r
-- **Recorded:** Amendment on DEC-029 (two team members use macOS; engine application and development tool must run on macOS — assumption confirmed). DEC-030 Accepted: compilers are whatever each platform needs; none pinned. Q-007 narrowed to C++ standard and Raylib version.
-- **Updated:** decision log, tech-stack, coding-standards, environment-setup, roadmap, current-status, plan, task-board, open-questions.
-- **Not verified:** which compiler runs on each OS (the human did not name one); what "development tool" means precisely (read as the engine's editor/dev tooling).
-- **Next:** human answers C++20 and Raylib v6.0 (Q-007), Q-013, Q-009 when ready.
-
-### HND-007 — C++20 and Raylib v6.0 accepted
-- **Date:** 2026-10-15
-- **Agent:** claude-code/sonnet-5.5/012r
-- **Recorded:** DEC-019 (C++20) and DEC-021 (Raylib v6.0) Accepted on Işık Dönger's "all decisions are decided". Q-007 closed. I read "all decisions" as covering these two open proposals only.
-- **Not covered / still open:** Q-009 (deferred by the human), Q-013 (LLM-instructive metadata), TASK-008 (world units), Q-002/005/006; DEC-010 and DEC-011 are still Proposed (I did not treat the statement as accepting them).
-- **Not verified:** that a Raylib v6.0 release exists and fits our API assumptions — check before pinning (TASK-005).
-- **Next:** TASK-005 still blocked by Q-009.
-
-### HND-008 — Raylib v6.0 verified; priority is GitHub repository setup
-- **Date:** 2026-10-15
-- **Agent:** claude-code/sonnet-5.5/012r
-- **Verified:** Raylib 6.0 exists (GitHub release tag `6.0`, latest; 5.5 before it). DEC-021 amended; `[ASSUMPTION]` replaced by `[VERIFIED]`. API changes to check at TASK-005: High-DPI flag, fullscreen, skeletal animation. 6.0 also has a software renderer and a headless Memory backend — noted for headless mode, not decided.
-- **Recorded:** Q-009, Q-013, DEC-010, DEC-011 deferred by the human ("too early") — do not raise. New Q-014 (11 repo-setup items) and TASK-012; TASK-010 deferred.
-- **Next:** human answers Q-014 → TASK-012.
-
-### HND-009 — Reconciled local docs with GitHub main
-- **Date:** 2026-10-16
-- **Agent:** claude-code/sonnet-5.5/012r
-- **Task:** TASK-013
-- **Found:** `team1-sp/project` main (`69670b0`) had moved on from the docs commit `95cb8d9`: another agent session (0171) and the team added the repo foundation, CI, CODEOWNERS and decisions DEC-022…028 on 2026-10-15. My local, uncommitted edits (platforms, compilers, C++20/Raylib accepted, deferrals, Q-014) collided: five files carried merge-conflict markers, and my DEC-022/DEC-023 reused IDs already taken on main.
-- **Done:** three-way merge (base `95cb8d9`, upstream `69670b0`, mine). My platform and compiler decisions are now DEC-029 and DEC-030 (amendments say so). Upstream DEC-022…028 kept as written; DEC-023 got an amendment. DEC-019 and DEC-021 are Accepted. Q-009 and Q-006 follow upstream (answered). Q-014 reduced to its leftovers; new Q-015 (TASK vs PB ids). State files updated: TASK-005 is Ready, TASK-012 Done.
-- **Not verified:** that the macOS requirement (DEC-029) is covered by the CI workflow and presets — the layout lists Windows presets only. Whether the repo should stay public (Q-014).
-- **Next:** human reviews, commits the merged docs on a `docs/` branch and opens a PR (DEC-025, DEC-027); answers Q-014, Q-015. Then TASK-005.
-
----
-
-### HND-010 — CMake build skeleton (PB-002)
-- **Date:** 2026-10-24
-- **Agent:** claude-code (PB-002 session)
-- **Task:** TASK-005 (ClickUp PB-002)
-- **Goal:** C++20 CMake project with engine, editor, demo and tests targets; raylib and Box2D fetched at pinned versions; Windows and macOS presets plus headless.
-- **Result:** Done, in review on `ci/pb-002-ci-create-the-cmake-build-skeleton`; not pushed by the agent (DEC-025).
-- **Files changed:** `CMakeLists.txt`, `CMakePresets.json`, `cmake/*`, `engine/{core,physics-box2d,rendering-raylib}/*`, `editor/*`, `games/demo-maze/*`, `tests/*`, `.github/workflows/ci.yml` (new `build` job in `ci-ok`), `README.md`, `guidelines/repository-structure.md`, `troubleshooting/environment-setup.md`, decision log (DEC-033 raylib 6.2, DEC-034 name Aegis, DEC-035 PR title format; amendments on DEC-021, DEC-023), `tools/start_task.py` and `CONTRIBUTING.md`/`git-workflow.md`/PR template for DEC-035, tech-stack, coding-standards, common-errors, roadmap, state files.
-- **Verified (Linux, GCC 13.3, CMake 3.28):** `cmake --workflow --preset headless` builds and 2/2 tests pass; same with `-DENGINE_WARNINGS_AS_ERRORS=ON` on GCC and Clang, no warnings; full build with raylib, `demo-maze --frames 30` under Xvfb printed engine 0.1.0, box2d 3.1.1, raylib 6.2.0 and exited 0 (rerun after the move to 6.2); clang-format 19.1.7 `--dry-run -Werror` clean.
-- **Verified by the human (Windows):** Işık Dönger ran `cmake --workflow --preset windows-debug` (Visual Studio 2026, MSVC 19.51, CMake 4.4.3) and `demo-maze.exe` showed its window.
-- **Verified by a teammate (macOS, 2026-10-27):** `cmake --workflow --preset macos-debug` built and passed 2/2 tests; `demo-maze` opened its window. The Apple linker prints a harmless `ignoring duplicate libraries: libengine_core.a` warning.
-- **Not verified:** the CI workflow on GitHub (not yet seen running).
-- **Next:** (1) human pushes the branch and marks the draft PR ready; (2) fix whatever the Windows/macOS CI jobs report; (3) each member runs `cmake --workflow --preset windows-debug` or `macos-debug` (PB-002.6) and confirms the compilers in `environment-setup.md` §3; (4) TASK-006.
-- **Traps:** the Windows presets use the default (Visual Studio, multi-config) generator, so build and test presets pass `configuration`; executables land in `.../Debug/`. Box2D's samples and tests are skipped automatically because it is not the top-level project. The CMake project is `aegis` (DEC-034); namespaces and target names stay `engine` until someone decides otherwise.
-
----
-
-### HND-011 — Demo game marked undecided; demo-maze removed
-- **Date:** 2026-10-27
-- **Agent:** claude-code (demo-undecided session)
-- **Task:** GitHub issue #10 (no ClickUp task); branch to be renamed `fix/10-fix-demo-game-documentation`
-- **Goal:** The team never agreed on the maze demo. Remove `games/demo-maze/` and its docs, and mark the demo game undecided.
-- **Result:** Done, in review as PR #12. `games/demo-maze/` and `design/demo-game-spec.md` deleted. The raylib smoke window now runs from a new `sandbox/` app (same code, new name), so the Windows/macOS builds still prove raylib links. New Q-016 (which demo game). Status, plan and roadmap say the demo is undecided.
-- **Files changed:** `CMakeLists.txt`, `sandbox/*` (new), `games/demo-maze/*` (deleted), `docs/design/demo-game-spec.md` (deleted), `docs/README.md`, `guidelines/repository-structure.md`, `troubleshooting/environment-setup.md`, `agents/state/{current-status,plan,open-questions,handoff-log}.md`, `process/roadmap.md`.
-- **Also:** branch names tightened to the active ruleset: only `fix/` may use a bare issue number (`tools/check_pr.py`, `git-workflow.md`, `CONTRIBUTING.md`).
-- **Not changed on purpose:** door/key/goal examples in architecture, design, testing and troubleshooting docs (e.g. `DoorOpenedEvent`, `B-DOOR-NO-KEY`) are general examples, not the demo spec. Earlier history entries (HND-010, task board) keep the old name.
-- **Not verified:** the full Windows/macOS build after the rename (CI `build` job will run it).
-- **Next:** team answers Q-016; then a decision entry, a spec under `design/` and `games/<name>/`.
-
----
-
-### HND-012 — How-to-add-a-test guide (PB-003)
-- **Date:** 2026-10-27
-- **Agent:** claude-code (PB-003 session)
-- **Task:** ClickUp PB-003 (TASK-014), branch `ci/pb-003-integrate-googletest-and-ctest`
-- **Goal:** GoogleTest + CTest integrated, a passing sample test, how-to-add-a-test documented.
-- **Result:** In review. PB-002 had already delivered PB-003.1 (GoogleTest v1.17.0 via FetchContent, `enable_testing()`, `gtest_discover_tests`, tests link the engine libraries, CI runs `ctest`). This task adds `tests/README.md` (where tests go, naming, registering a file, running all or one test). Işık Dönger chose to use the existing `version_test.cpp` as the sample instead of a dummy `sample_test.cpp` (2026-10-27). Unit tests live in `tests/unit/<folder>/`, not `tests/core/` as the ClickUp text said; test names follow `coding-standards.md`, not ClickUp's `ClassName_Behavior`.
-- **Files changed:** `tests/README.md` (new), `docs/testing/test-strategy.md` (framework no longer "not chosen"), `docs/troubleshooting/environment-setup.md` (link), `agents/state/{task-board,current-status,handoff-log}.md`.
-- **Verified (Linux, GCC 13, CMake 3.28):** `cmake --workflow --preset headless` builds, 2/2 tests pass; `ctest --preset headless -R Box2d` runs 1 test; `engine_tests --gtest_filter=EngineVersion.*` runs 1 test.
-- **Not verified:** the Windows `engine_tests.exe` path in `tests/README.md` (`build\windows-debug\tests\Debug\`) is inferred from the multi-config generator, not run.
-- **Next:** human commits, pushes and marks the draft PR ready; then TASK-006 (window + game loop).
-- **Traps:** branches named like `ci(pb-003)-…` (parentheses, from the PR title) fail the branch rule; use the branch the Issue start workflow creates.
-
----
-
-### HND-013 — CI with GitHub Actions (PB-004)
-- **Date:** 2026-10-27
-- **Agent:** claude-code (PB-004 session)
-- **Task:** ClickUp PB-004 (TASK-015), branch `ci/pb-004-set-up-ci-with-github-actions`, issue #15
-- **Goal:** Every PR is built and tested automatically; formatting checked; Python runs ruff + pytest; checks required before merge.
-- **Result:** In review. PB-004.1 (build + `ctest` on windows-latest, plus macOS and headless) came with PB-002, PB-004.3 (clang-format 19 check) with PB-005, and PB-004.5 (`ci-ok` required on `main`) with the "Protect Main" ruleset (DEC-032). New: the `build` job caches `build/<preset>/_deps` without the `*-build` folders, keyed on OS, preset and the hash of `cmake/Dependencies.cmake` (PB-004.2); a `python` job runs `ruff check` and `pytest` in each of `ai-services/` and `semantic/` that has a `pyproject.toml`, and is part of `ci-ok` (PB-004.4). `main-guard.yml` comment updated (protection is on now); Q-014 items 1 (protection part) and 5 marked answered.
-- **Files changed:** `.github/workflows/ci.yml`, `.github/workflows/main-guard.yml`, `agents/state/{task-board,current-status,open-questions,handoff-log}.md`.
-- **Verified (Linux, CMake 3.28):** with `_deps` kept but `*-build`, `CMakeCache.txt` and `CMakeFiles` deleted, `cmake --preset headless` re-configures in 1.1 s instead of 5.6 s without cloning, then builds and passes 2/2 tests. The `python` step, run locally with bash `-eo pipefail`, passes a sample `ai-services/` package (ruff clean, 1 test) and prints "nothing to check" without one. YAML parses.
-- **Not verified:** the cache on real runners (first run fills it; the second PR run should show a cache hit and a shorter Windows configure). Python 3.12 is an assumption until PB-006 picks the version; PB-006 may change the install line (e.g. a `dev` extra).
-- **Next:** human pushes and marks the PR ready; PB-006 adds `ai-services/pyproject.toml` with ruff and pytest settings, and the `python` job starts checking it.
-- **Traps:** a pull request that changes no C++/CMake file skips `build` (and its cache). `pytest` exits with code 5 when it finds no tests, which fails the job; PB-006 needs at least one test.
-
----
-
-### HND-014 — Box2D + raylib falling-box spike (PB-008)
-- **Date:** 2026-11-01
-- **Agent:** claude (PB-008 session), working with Zeynep Ertürk
-- **Task:** TASK-016 (ClickUp PB-008); TASK-008 closed by DEC-036
-- **Goal:** Ground + falling box simulated by Box2D and drawn by raylib; units decided; findings for the team.
-- **Result:** Done, ready for review. Box2D code in `sandbox/src/falling_box_scene.{hpp,cpp}` (header uses only our types), raylib code in `sandbox/src/box2d_raylib.cpp`, conversion in `sandbox/src/world_to_screen.hpp`. Fixed 1/60 s step with 4 substeps driven by a frame-time accumulator. Zeynep decided the units (DEC-036) and chose a separate spike target over splitting it into the engine targets (DEC-037, `Proposed` until Işık confirms; Q-017).
-- **Files changed:** `sandbox/CMakeLists.txt`, `sandbox/src/{falling_box_scene.hpp,falling_box_scene.cpp,world_to_screen.hpp,box2d_raylib.cpp}`, `tests/CMakeLists.txt`, `tests/unit/sandbox/*` (new), `docs/research/box2d.md` (new), `docs/components.md` (new), `docs/README.md`, `docs/guidelines/{coding-standards,documentation-rules}.md`, `docs/design/{physics-adapter-design,ecs-design}.md`, `docs/troubleshooting/common-errors.md`, `docs/history/decision-log.md`, `docs/agents/state/{task-board,current-status,open-questions,handoff-log}.md`.
-- **Verified (Linux, GCC 13, CMake 3.28, `ENGINE_WARNINGS_AS_ERRORS=ON`, raylib on):** builds with no warnings; `ctest` 9/9 pass; with `enableContactEvents` removed, `BoxLands_ContactEventNamesGroundAndBox` fails (so the flag is needed); `cmake --workflow --preset headless` builds and passes 2/2 (sandbox not built there); clang-format 19.1.7 `--dry-run -Werror` clean; `box2d_raylib_spike --frames 330` under Xvfb exits 0 and shows the box landing and resting at y = 1.50 m, asleep, with 1 contact.
-- **Verified by Zeynep Ertürk (macOS):** `cmake --workflow --preset macos-debug` passes 9/9; the spike window works.
-- **Verified on Windows (claude, on Işık Dönger's machine):** the first CI runs failed to build `engine_tests` because `falling_box_scene_test.cpp` used `std::minmax` without `<algorithm>`; fixed in `0b2a5c9`. With Visual Studio 2026 and `ENGINE_WARNINGS_AS_ERRORS=ON`, the `windows-debug` preset builds with no errors and `ctest` passes 9/9. At that commit the `build (windows-latest, windows-debug)` CI job and `ci-ok` pass. `box2d_raylib_spike.exe` is built in `sandbox\Debug\`, the path given in `research/box2d.md` section 7.
-- **Not verified:** the spike window on Windows (the exe was built but not run).
-- **Next:** Işık answers Q-017; then the Physics Adapter design can use `research/box2d.md` section 8.
-- **Traps:** contact events are off by default in v3.1.1 (E-026). The ClickUp text names `docs/components.md`, which did not exist; Zeynep chose to create it (units and axes only; the component list stays in `design/ecs-design.md`). The spike target is only built when raylib is on, so its tests do not run in the headless preset.
-- **Records:** DEC-036 (Accepted), DEC-037 (Proposed), Q-017, E-026…E-028.
-
----
-
-### HND-015 — Python `ai-services` project skeleton (PB-006)
-- **Date:** 2026-11-04
-- **Agent:** codex/gpt-5/pb006
-- **Task:** TASK-017 (ClickUp PB-006), GitHub issue #20
-- **Goal:** Create a ready Python project structure so RL, graph and assistant work can begin without setup friction.
-- **Result:** Ready for review. Arda selected Python 3.12 (DEC-039). Added an isolated `ai-services/` src-layout package, `.python-version`, package metadata, pinned setuptools/Ruff/pytest versions, Ruff and pytest settings, environment instructions and a package-metadata smoke test. Python CI now installs each package's pinned `dev` extra.
-- **Files changed:** `ai-services/{.python-version,pyproject.toml,README.md,src/aegis_ai_services/__init__.py,tests/test_package.py}`, `.github/workflows/ci.yml`, and decision/state/environment/repository documentation.
-- **Verified (macOS):** Python 3.12.13 fresh virtual environment; editable install with pinned tools succeeds; `python -m ruff check ai-services` passes; `python -m pytest` passes 1/1; `python -m pip check` reports no broken requirements; repository docs links pass.
-- **Not verified:** GitHub Actions execution and Windows-local setup commands; CI uses the same Python 3.12 install and test flow.
-- **Next:** Arda reviews the diff and creates the PR; CI should run the Python and docs jobs. Future AI capabilities remain separate tasks, and the engine-facing protocol is still deferred.
-- **Traps:** Run the package checks from `ai-services/` after installing `.[dev]`. Python 3.13+ is intentionally rejected by package metadata. A fresh dependency install needs PyPI access (PRB-003).
-- **Records:** DEC-039, Q-018 answered, PRB-003.
-
----
-
-### HND-016 — C++/Python bridge research and decision (PB-065)
-- **Date:** 2026-11-04
-- **Agent:** claude (PR #23 review), on top of the PB-065 work by Codex
-- **Task:** ClickUp PB-065, GitHub issue #22, PR #23
-- **Result:** Işık Dönger accepted DEC-038 ("I accept dec-38"): the engine-to-Python bridge is gRPC/protobuf behind `engine::bridge::AgentBridge`. DEC-011 is superseded by DEC-038 and DEC-039. ADR-002, tech-stack, research docs and state files updated to match.
-- **Next:** a production bridge task (pinned gRPC/protobuf, `.proto` contract, Windows build check). End-to-end RL benchmark before revisiting the transport.
-- **Traps:** gRPC on Windows has not been built yet. The benchmark harness under `benchmarks/bridge/` is research code, not the production bridge.
-- **Records:** DEC-038 accepted, DEC-011 superseded, DEC-039 and PRB-003 renumbered during the merge, PRB-002.
-
----
-
-### HND-017 — Record the user-supplied LLM provider decision
-- **Date:** 2026-11-06
-- **Agent:** claude (use cases thread)
-- **Task:** related to ClickUp PB-068 (does not complete it)
-- **Result:** Işık Dönger decided that Aegis builds no model of its own, users supply their own provider account and API key, and only free-tier or local use is guaranteed. Recorded as DEC-045, with matching updates to `architecture/tech-stack.md` and `architecture/ai-assistant-layer.md`.
-- **Next:** PB-068 picks which free-tier and local providers to support and test. The SRS changes (Sections 4 and 5) are handled in the course docs repo by the SRS-A review.
-- **Traps:** The rationale was not given; ask before citing one.
-- **Records:** DEC-045.
-
----
-
-### HND-018 — Application window and game loop (PB-011)
-- **Date:** 2026-11-10
-- **Agent:** claude-code (PB-011 session), working with Arda Karabulut
-- **Task:** TASK-006 (ClickUp PB-011)
-- **Goal:** The engine opens a window and runs an update/draw loop; closing it exits with code 0 and no leaks.
-- **Result:** Done, ready for review. `engine/core`: `Application` (`init`, `run`, `shutdown`), `IWindow` + `WindowConfig` + `WindowFactory`, `ISimulation`, `IFrameRenderer`, `enableLeakReportAtExit()`. `engine/rendering-raylib`: `RaylibWindow` (the only caller of `InitWindow`, `WindowShouldClose`, `CloseWindow`) and `StatusTextRenderer`; `smoke_window.*` became `raylib_info.*` and `runSmokeWindow` is gone. `sandbox` runs on `Application` with `--headless` and `--max-ticks N`. Arda chose the structure (DEC-046, `Proposed` until Işık confirms; Q-019).
-- **Files changed:** `engine/core/{CMakeLists.txt,include/engine/core/{application,window,simulation,frame_renderer,leak_check}.hpp,src/{application,leak_check}.cpp}`, `engine/rendering-raylib/{CMakeLists.txt,include/engine/rendering_raylib/{raylib_info,raylib_window,status_text_renderer}.hpp,src/{raylib_info,raylib_window,status_text_renderer}.cpp}`, `sandbox/{CMakeLists.txt,src/main.cpp}`, `tests/{CMakeLists.txt,unit/core/application_test.cpp}`, `docs/architecture/engine-layer.md`, `docs/troubleshooting/{environment-setup,common-errors}.md`, `docs/history/decision-log.md`, `docs/agents/state/{task-board,current-status,open-questions,handoff-log}.md`.
-- **Verified (Windows 11, Visual Studio Build Tools 2022, MSVC 19.44, CMake 4.2, `ENGINE_WARNINGS_AS_ERRORS=ON`):** `cmake --build --preset windows-debug` with no warnings; `ctest --preset windows-debug` 24/24 (13 new `ApplicationTest` tests and `Sandbox.HeadlessRun_ExitsCleanly`); `headless` preset builds without raylib, 16/16; clang-format 19.1.7 `--dry-run -Werror` clean. `sandbox.exe --max-ticks 120` opened the window, printed `ticks executed: 120`, exit code 0, standard error empty (no leak report). `sandbox.exe --headless` ran 10 000 ticks without any raylib start-up line, exit code 0. Mutations: a deliberate `new int[16]` gave "Detected memory leaks! ... 64 bytes long" and failed the sandbox test; moving the tick after present failed 2 `ApplicationTest` tests.
-- **Not verified:** macOS and Linux builds (CI will run them after a push); closing the window by hand with the close button or Escape (the runs above ended through `--max-ticks`; the close path is covered by the fake-window tests).
-- **Repo state:** builds, tests pass; committed on `feat/pb-011-feat-open-app-win-n-run-main-loop`, the branch the Issue start workflow made for issue #34 (created from ClickUp). The workflow could not open the draft PR ("GitHub Actions is not permitted to create or approve pull requests", HTTP 403), so the PR is opened by hand.
-- **Next:** 1. Draft PR with `Closes #34`; CI then builds on Windows, macOS and Linux. 2. Işık answers Q-019. 3. PB-012 replaces the one-tick-per-frame loop with the fixed-timestep accumulator.
-- **Traps:** `RaylibWindow::shouldClose()` is also true after Escape (raylib's default exit key). `Application` holds references to the simulation and the renderer; both must outlive it. A headless run needs `maxTicks`, or `init` refuses it. CTest ignores the exit code when `PASS_REGULAR_EXPRESSION` is set, so the sandbox test uses only `FAIL_REGULAR_EXPRESSION`. `engine/rendering-raylib` is Zeynep Ertürk's area: ask her to look at the window wrapper too.
-- **Records:** DEC-046 (Proposed), Q-019, E-029, E-030.
-
----
-
-### HND-019 — Fixed 1/60 s timestep loop (PB-012)
-- **Date:** 2026-11-10
-- **Agent:** claude-code (PB-012 session), working with Arda Karabulut
-- **Task:** TASK-006 (ClickUp PB-012), on top of HND-018
-- **Goal:** The simulation advances in fixed 1/60 s ticks whatever the render frame rate is.
-- **Result:** Done, ready for review. `engine/core`: `tick.hpp` (`Tick`, `ticksPerSecond`, `fixedDeltaSeconds`, `simulatedSeconds()`), `FrameClock` (PB-012.1), `FixedTimestep` (PB-012.2), the tick counter in `Application` and `ISimulation::runTick(Tick)` (PB-012.3), unit tests (PB-012.4). The loop rules follow srs.fr.1.2 to 1.6 and are recorded as DEC-047 (`Proposed`, Q-020).
-- **Files changed:** `engine/core/{CMakeLists.txt,include/engine/core/{application,simulation,tick,frame_clock,fixed_timestep}.hpp,src/{application,frame_clock,fixed_timestep}.cpp}`, `sandbox/src/main.cpp`, `tests/{CMakeLists.txt,unit/core/{application_test,fixed_timestep_test,frame_clock_test}.cpp,unit/core/even_frame_times.hpp}`, `docs/architecture/engine-layer.md`, `docs/troubleshooting/{environment-setup,common-errors}.md`, `docs/testing/test-checklists.md`, `docs/history/decision-log.md`, `docs/agents/state/{task-board,current-status,open-questions,handoff-log}.md`.
-- **Verified (Windows 11, MSVC 19.44, CMake 4.2, `ENGINE_WARNINGS_AS_ERRORS=ON`):** `windows-debug` builds with no warnings, `ctest` 49/49; `headless` preset 41/41; clang-format 19.1.7 clean. `sandbox.exe --max-ticks 300 --fps N` for N = 30, 60, 144 and 0: 300 ticks (5.00 s simulated) took 5.00, 5.01, 5.00 and 5.00 s of real time in 151, 301, 702 and 15 396 render frames; exit code 0 and an empty standard error each time. Mutations: `unitsPerTick` set to 1 000 000 020 (a tick of 16 666 667 ns) failed 7 tests; incrementing the counter before `runTick` failed 7 tests.
-- **Not verified:** macOS and Linux builds (CI after a push). The slow-simulation warning in a real window (covered by `FixedTimestep` tests; dragging the window should trigger it).
-- **Repo state:** builds, tests pass; committed on `feat/pb-012-feat-implement-fixed-timestep-1-60-s` (issue #36), which merges the PB-011 branch first, so its PR's base is the PB-011 branch and the diff shows only PB-012 (Işık asked for the PR before PB-011 is merged).
-- **Next:** 1. Merge PB-011 (#35) first. Then switch this PR's base to `main`; Işık resolves the conflicts that the squash merge of #35 causes, taking the PB-012 side in files both tasks touch. 2. Işık answers Q-020. 3. Later tasks: `RunError` in the loop (srs.fr.1.11), pause and step (srs.fr.1.16 to 1.18), headless run settings (srs.fr.7.x), a logger for the warning.
-- **Traps:** 1/60 s is not a whole number of nanoseconds, so tests use frame times such as 50 ms (exactly 3 ticks) or `evenFrameTimes()`. The first render frame of a run always runs 0 ticks. `FrameClock` is read once per render frame by `Application`; a second reading in the same frame would steal time from the accumulator, so the sandbox keeps its own `FrameClock` for the read-out. Ticks beyond 5 per frame are dropped, so a debugger break or a dragged window loses simulated time by design.
-- **Records:** DEC-047 (Proposed), Q-020, E-031; E-007 updated.
-
-### HND-020 — Accept DEC-046 and DEC-047; the editor hosts the application (PB-122)
-- **Date:** 2026-11-11
-- **Agent:** claude (PB-122 thread), working with Işık Dönger
-- **Task:** TASK-018 (ClickUp PB-122); closes TASK-006
-- **Goal:** Record Işık's acceptance of the PB-011 and PB-012 decisions, and make the editor the application that opens the main window.
-- **Result:** DEC-046 and DEC-047 `Accepted` (Q-019, Q-020 answered). DEC-048 records that the editor hosts `Application`, `sandbox` is a test host and games never host the engine. `editor/` now runs `Application` with `RaylibWindow`; it is no longer built in the `headless` preset. Rule S-6 no longer lists editor tooling as out of scope.
-- **Verified (Linux, GCC 13.3, CMake 3.28, `ENGINE_WARNINGS_AS_ERRORS=ON`):** `headless` preset builds, `ctest` 41/41, no `editor` target; a Debug build with raylib builds with no warnings, `ctest` 49/49; `editor --max-ticks 120` under Xvfb opened a 1280 x 720 window, closed it and exited with code 0, nothing on stderr; `editor --bogus` exits with code 2. clang-format 19.1.7 clean.
-- **Not verified:** Windows and macOS (CI after a push); closing the window by hand.
-- **Repo state:** builds, tests pass; committed on `feat/pb-122-make-the-editor-host-the-application-and` (issue #38).
-- **Next:** PB-110 (editor shell with dockable panels) builds on this window. The Issue start workflow failed to open the draft PR ("GitHub Actions is not permitted to create or approve pull requests"): the repository setting under Settings > Actions > General needs turning on.
-- **Records:** DEC-046, DEC-047 (accepted), DEC-048, Q-019, Q-020.
-
----
-
----
-
-### HND-021 — Physics adapter interface (PB-025)
-- **Date:** 2026-11-10
-- **Agent:** claude (PB-025 session), working with Zeynep Ertürk
-- **Task:** TASK-019 (ClickUp PB-025)
-- **Result:** Ready for review. `engine/physics/` (INTERFACE target `engine::physics`, links only `engine::core`): `body_desc.hpp`, `physics_types.hpp`, `physics_adapter.hpp`. `engine/core`: `vec2.hpp`, `entity_id.hpp` (copied from `ecs-api-design.md` §4 so the ECS reuses it). `tools/check_includes.py` added to the CI `format` job. `physics-adapter-design.md` §2 rewritten to the real interface.
-- **Decided by Zeynep:** name `IPhysicsAdapter` (not the ClickUp `IPhysicsWorld`); bodies addressed by `BodyId` as the design doc says, plus `findBody(EntityId)`; `Vec2` and `EntityId` live in `engine/core`.
-- **Verified (Linux, GCC 13, `ENGINE_WARNINGS_AS_ERRORS=ON`, raylib on):** builds with no warnings; `ctest` 14/14; clang-format 19.1.7 clean; `check_includes.py` reports 0, and reports 1 when a Box2D include is added to `body_desc.hpp`.
-- **Not verified:** Windows and macOS builds (CI covers them); the headless preset.
-- **Next:** PB-026 implements `Box2DPhysicsAdapter` in `engine/physics-box2d/` (also needs PB-012, the fixed-timestep loop).
-- **Traps:** `BodyId` is 64-bit on purpose so the Box2D implementation can pack a `b2BodyId` into it. Collision events and raycasts return `EntityId`, not `BodyId`.
-- **Records:** DEC-049 (Accepted by Işık Dönger on 2026-11-11 during review of PR #33).
-
----
-
-### HND-022 — Render frame phase order (US-1.1)
-- **Date:** 2026-11-12
-- **Agent:** claude (US-1.1 thread), working with Işık Dönger
-- **Task:** US-1.1 (#41), srs.fr.1.1 to 1.6
-- **Result:** srs.fr.1.2 to 1.6 were already met by PB-011/PB-012. The gap was srs.fr.1.1: input was polled at the end of the previous frame inside raylib's `EndDrawing()`. `IWindow` now has `collectInput()`, `beginFrame()`, `presentFrame()` (was `endFrame()`); `Application` calls collect input, ticks, render, present. raylib is built with `SUPPORT_CUSTOM_FRAME_CONTROL=1`, so `RaylibWindow` polls, swaps and caps the frame rate itself. The PB-008 spike was adapted the same way.
-- **Verified (Windows 11, MSVC, `windows-debug` preset):** builds with no new warnings; `ctest` 53/53; `editor --max-ticks 120` opened the window, ran 120 ticks in about 2 s (frame cap works) and exited with code 0; `box2d_raylib_spike --frames 120` exited with code 0. clang-format 19.1.7 clean.
-- **Not verified:** macOS and headless Linux (CI after push); typing in the window, since nothing reads input yet.
-- **Next:** US-1.3 (tick phases, srs.fr.1.12 to 1.15) and US-1.4 (pause).
-- **Traps:** with custom frame control raylib's `GetFrameTime()` and `GetFPS()` stay 0; measure time with `FrameClock` or `GetTime()`. Raylib code outside `RaylibWindow` must call `PollInputEvents()` and `SwapScreenBuffer()` itself.
-- **Records:** DEC-051 (Accepted by Işık Dönger on 2026-11-12).
-
----
-
-### HND-023 — Decision statuses, commit approval, PR opening and merge conflicts (ci/131)
-- **Date:** 2026-11-12
-- **Agent:** claude (ci/131 thread), working with Işık Dönger
-- **Task:** branch `ci/131-update-agent-and-github-workflow`
-- **Result:** Ready for review. A decision is `Proposed` only while it waits for an answer in the conversation; a decision a PR carries is written `Accepted`, listed under "Decisions for review" in the PR template and approved in the review (DEC-052). Agents ask before committing, not before pushing (DEC-053). `tools/open_pr.py` opens the filled draft PR and the PR fill workflow is gone (DEC-054). Merge-conflict rules in `git-workflow.md` §4, `tools/check_ids.py` in the `docs` CI job, and the `Conflict flag` workflow with the `needs-sync` label (DEC-055).
-- **Verified (Windows 11, Python 3):** `check_ids.py` passes on the repo and fails on a copy with a duplicated DEC id; `open_pr.py --help` runs; the GraphQL query of `flag_conflicts.py` returns the open PRs (read only); `check_md_links.py` passes.
-- **Not verified:** `open_pr.py` creating a real PR and `conflict-flag.yml` labelling a real PR (both need a push; try them on this branch's PR).
-- **Next:** someone with admin rights checks that the label-sync workflow created `needs-sync` after the merge.
-- **Traps:** a PR opened by a workflow with `GITHUB_TOKEN` triggers no other workflows; that is one reason no workflow opens PRs.
-- **Records:** DEC-052, DEC-053, DEC-054, DEC-055 (all Accepted by Işık Dönger in the conversation on 2026-11-12, except the conflict flag of DEC-055, approved in the review); DEC-025 superseded; DEC-050 amended.
-
----
-
-### HND-024 — Windowed and headless runs (US-1.2)
-- **Date:** 2026-11-15
-- **Agent:** claude (US-1.2 thread), working with Işık Dönger
-- **Task:** US-1.2 (#42), srs.fr.1.7 to 1.11
-- **Result:** srs.fr.1.7 and 1.10 were already met. Added `engine::RunError` and its handling in `Application` (message and tick to stderr, run stops at that tick, exit code 1, outcome `Error`; srs.fr.1.11), `Application::outcome()` with `RunOutcome`, `parseRunOptions()` for `--headless`, `--max-ticks`, `--seed`, `--input-recording` (srs.fr.1.8, 7.33), and `WindowConfig::fullscreen` (srs.fr.1.9). The sandbox uses the parser and has `--fullscreen` and `--fail-at-tick N`. DEC-057 lists the choices.
-- **Verified (Linux, GCC 13, Debug, warnings as errors):** full build with raylib, `ctest` 78/78; `headless` preset 66/66; sandbox headless with no `--max-ticks` ran 10 000 ticks; `--fail-at-tick 41` printed `error: tick 41: ...` and exited 1; invalid `--seed` and `--input-recording` exited 2 with no tick; normal mode under Xvfb ran 120 ticks in 2 s and a run error at tick 30 stopped it; `--fullscreen` opened under Xvfb. clang-format 19.1.7 clean.
-- **Not verified:** Windows 11 and macOS (CI after push); fullscreen on a real display.
-- **Next:** Editor parts in their stories: mode switch (US-17.3), Error Pause in Play mode (US-17.2, US-24.1), Rendering settings (US-27.4); the built game reads `parseRunOptions()` (US-28.x).
-- **Traps:** raylib keeps configuration flags after `CloseWindow()`, so a second window in the same process would still open fullscreen. Only `Application` may catch `RunError` (DEC-042).
-- **Records:** DEC-057 (Accepted in the PR, for review).
-
----
-
-### HND-025 — The same tick phases in normal and headless mode (US-1.3)
-- **Date:** 2026-11-16
-- **Agent:** claude (US-1.3 thread), working with Işık Dönger
-- **Task:** US-1.3 (#43), srs.fr.1.12 to 1.15
-- **Result:** `TickPhase` and `tickPhases` in `engine/core/tick_phase.hpp`. `ISimulation::runTick(tick)` is now `runPhase(phase, TickContext)`, and `Application::runOneTick()`, used by both run modes, calls it for the seven phases in order. Before phase 1 it takes the tick's transitions from the run's `IInputSource` and applies them to the run's `InputActionState` (srs.fr.5.6, 5.7). `KeyboardQueue` (srs.fr.5.5) is the default source in normal mode, `NoInputSource` in headless mode; `ApplicationConfig::inputSource` sets another and the keyboard is then ignored. A phase that throws `RunError` ends its tick. The sandbox prints `tick phases run: N`. DEC-059 lists the choices. srs.fr.1.15 was already met by US-1.1; a test now checks that the renderer only sees completed ticks.
-- **Verified (Linux, GCC 13, Debug, warnings as errors):** full build with raylib, `ctest` 104/104; `headless` preset 91/91; sandbox headless 600 ticks printed `tick phases run: 4200`; sandbox normal mode under Xvfb ran 120 ticks (840 phases) in 2 s; editor under Xvfb ran 60 ticks and exited 0. clang-format 19.1.7 clean.
-- **Not verified:** Windows 11 and macOS (CI after push); real key presses, since nothing turns keys into actions yet.
-- **Next:** US-5.1 pushes key transitions into `Application::keyboardQueue()`; the ECS scheduler implements `runPhase()`; recording playback (US-5.4) and the agent become `IInputSource`s.
-- **Traps:** `TickContext::input` is a reference to the loop's state and is valid only during the phase call. A scripted input source must answer by tick number, not by call count, so that normal and headless runs read it the same way.
-- **Records:** DEC-059 (Accepted in the PR, for review).
-
----
-
-### HND-026 — Pause, resume and step (US-1.4)
-- **Date:** 2026-11-16
-- **Agent:** claude (US-1.4 thread), working with Işık Dönger
-- **Task:** US-1.4 (#44), srs.fr.1.16 to 1.18
-- **Result:** `Application::requestPause()`, `resume()`, `requestStep()` and `isPaused()`. A pause takes effect at the next tick boundary, also from inside a tick; the frame's unstarted ticks are dropped and the part of a tick is kept. While paused the timestep gets no time; `resume()` takes the paused part of the next frame time off with the new `FrameClock::sinceFrameStart()`, so no paused time is simulated and no slow-simulation warning follows. Each step runs one tick in the next render frame without the accumulator. Headless runs cannot pause. DEC-060 lists the choices.
-- **Verified (Linux, GCC 13, Debug, warnings as errors):** `headless` preset build, `ctest` 102/102 (11 new tests). clang-format 19.1.7 clean.
-- **Not verified:** Windows 11 and macOS (CI after push); the editor build with raylib (CI); a real Pause button, since Play mode is US-17.2.
-- **Next:** US-17.2 wires Pause, Step and the toolbar counter to these calls; US-24.1 calls `requestPause()` from the tick that logs the first error.
-- **Traps:** call the pause functions on the loop's thread only. `resume()` must be called when the user resumes, not deferred to the next frame, or the time until that frame counts as paused.
-- **Records:** DEC-060 (Accepted in the PR, for review).
-
-
----
-
-### HND-027 — Where agents work, and epics that close themselves (ci/136)
-- **Date:** 2026-11-16
-- **Agent:** claude (ci/136 thread), working with Işık Dönger
-- **Task:** no issue (PR #136, `no-issue` label)
-- **Result:** DEC-061: agents do code and repository docs work in their own cloud copy by default and use a member's computer only when the files, tools or signed-in accounts exist only there or the member asks; the cloud fallback for `tools/open_pr.py` is written down (git-workflow §1, AGENT-PROTOCOL 5a and 23a, rules P-12, CONTRIBUTING). DEC-062: `.github/workflows/epic-close.yml` runs `tools/close_epics.py` on closed, reopened and edited issues: it closes an epic once all its sub-issues are closed and no later stories are left, and otherwise labels it `increment-done` while only later stories are left; run by hand it checks every open epic, with a dry run option.
-- **Verified:** `tools/close_epics.py` with `DRY_RUN=true` against the live repository: the sweep checked 35 open epics and would close none (none has all sub-issues closed); the issue mode found EP-01 (#40, already closed) as the parent of #44 and EP-02 (#45) as the parent of #46 with 6 open sub-issues. `check_ids.py` and `check_md_links.py` pass.
-- **Not verified:** a real close by the workflow; that happens when the last open sub-issue of an epic closes after the merge.
-- **Next:** EP-01 (#40) was closed by hand with US-1.5 still in its later stories; reopen it if the team wants it to carry `increment-done`.
-- **Traps:** a close made with the workflow's own token starts no other workflow run, so the script walks up the parent chain itself.
-- **Records:** DEC-061, DEC-062 (Accepted in the PR, for review).
-
----
-
-### HND-028 — Editor main window (US-14.1)
-- **Date:** 2026-11-16
-- **Agent:** claude (US-14.1 thread), working with Işık Dönger
-- **Task:** US-14.1 (#77), srs.fr.14.1 to 14.6
-- **Result:** The editor draws its main window with Dear ImGui v1.93.0-docking through rlImGui (`engine::rendering_raylib::ImGuiRenderer`): the menu bar with File, Edit, Assets, Entity, Component, Run, AI, Window and Help (items of D-01 to D-09, unbuilt ones disabled), the C-01 toolbar (all disabled for now), the Default layout (Hierarchy left, Scene and Game centre, Inspector right, Project and Console bottom) and a status bar. `editor_core` has the window-free menu model, `shortcutText()` (Ctrl/Cmd) and `EditorSession` (title, unsaved items, `confirmClose()`). `Application` got `confirmClose`, `requestClose()`, `setWindowTitle()`; `WindowConfig::escapeClosesWindow`; `IFrameRenderer::releaseGraphics()`. DEC-063 lists the choices.
-- **Verified (Linux, GCC 13, Debug, warnings as errors, raylib on):** build, `ctest` 130/130 (14 new or changed tests). The editor under Xvfb: the layout of srs.fr.14.1, File and Window menus with muted disabled items, Ctrl+6 brings Console to the front, Escape does not close, File > Exit ends the run with exit code 0, title "Aegis Editor 0.1". clang-format 19.1.7 clean, `check_includes.py` passes.
-- **Not verified:** Windows 11 and macOS (CI after push); Cmd shortcuts on a real Mac; the title with a real project (no Project Hub yet).
-- **Next:** US-15.x adds F-01 and reads `EditorSession::isUnsavedChangesDialogRequested()`; the Project Hub calls `openProject()`; the docking and layout stories build on the dock space in `MainWindowView`.
-- **Traps:** rlImGui must be shut down before the window closes, which `Application::shutdown()` does through `releaseGraphics()`. Dear ImGui docks the panels during the first frame, so bringing tabs to the front works from the second frame on. The default font has ASCII and Latin-1 only.
-- **Theme (same PR):** the editor now uses Inter and JetBrains Mono (embedded from `editor/assets/fonts`), the Figma palette and Font Awesome toolbar icons (DEC-064); `figma-vs-editor.png` in the thread compares it with B-02.
-- **Records:** DEC-063, DEC-064 (Accepted in the PR, for review).
-
----
-
-### HND-029 — Editor status bar (US-14.2)
-- **Date:** 2026-11-17
-- **Agent:** claude (US-14.2 thread), working with Işık Dönger
-- **Task:** US-14.2 (#78), srs.fr.14.7 to 14.11
-- **Result:** `editor/include/editor/status_bar.hpp`: `EditorStatus` and `buildStatusBar()` build the status bar's items (message, debug flags, REC, mode, FPS, entities, AI service) with their colours, dots and click commands. `MainWindowView` draws them in the B-01 style; clicking the message opens the Console. DEC-066 lists the choices.
-- **Verified (Linux, GCC 13, Debug, warnings as errors, raylib on):** build, `ctest` 139/139 (9 new tests). The editor under Xvfb with every field filled in by a temporary local patch (not committed): all items in the design's order and colours, hover highlight and tooltip on the message, clicking it brings Console to the front.
-- **Not verified:** Windows 11 and macOS (CI after push).
-- **Next:** US-24.1 sets `lastConsoleMessage`; US-17.2 sets `mode`; the scene stories set `entityCount`; US-33.5 sets the AI state and enables the AI item's click (F-04 at AI and Privacy); EP-30 enables REC's click; the debug flag story fills `activeDebugFlags`.
-- **Traps:** `EditorStatus` is read every render frame; set it from the Editor's thread only.
-- **Records:** DEC-066 (Accepted in the PR, for review).
-
----
-
-### HND-030 — Read-only assistant and configured AI service (US-11.2)
-- **Date:** 2026-11-22
-- **Agent:** codex/gpt-5/us112
-- **Task:** US-11.2 (#72), srs.fr.11.8 to 11.12
-- **Result:** Added the window-free `aegis::assistant` core with only a const Semantic Graph view and text output. Configured requests stream through the existing AgentBridge abstraction; the optional production implementation contains gRPC/protobuf. Cancellation is idempotent before, during and after streaming. `AEGIS_CHAT 1` stores questions, complete/stopped/partial answers, citations and per-message transmitted-data categories beneath the injected user-local project path, using validated bounded parsing and safe replacement. Suggestions are marked manual text and cannot execute engine or project operations. #71, #119 and #121 remain out of scope.
-- **Verified:** warnings-as-errors builds and full CTest suites pass for headless (138/138), macOS Debug (152/152) and optional gRPC headless (138/138). clang-format 19.1.7, include policy, ID consistency, documentation links and `git diff --check` pass. Tests use fakes and require no AI service or network.
-- **Not verified:** a live configured AI service, intentionally excluded from unit tests; Windows compiler/CI until the PR runs.
-- **Next:** review DEC-067 and the PR; later stories supply Semantic Graph data (#71), chat UI (#119) and provider/settings UI (#121).
-- **Traps:** never give the assistant an engine world, project writer or shared-settings path. Preserve streaming cancellation in AgentBridge instead of adding a second transport. Do not overwrite a corrupt or unsupported chat file.
-- **Records:** DEC-067 (Accepted in the PR, for review); PRB-005 (AppleClang warning from generated protobuf headers).
-
----
-
-### HND-031 — Console log filtering, search and inspection (US-24.1)
-- **Date:** 2026-11-22
-- **Agent:** codex/gpt-5/104-console
-- **Task:** TASK-021, GitHub #104, srs.fr.24.1 to 24.11
-- **Result:** Canonical `engine::LogEntry`/`ILogSink`; owning, window-free `ConsoleModel`; ImGui toolbar/tab counts, Clear/Clear on Play, full-field Collapse, filters, case-insensitive search, detail pane; tick-boundary Error Pause; external editor and entity navigation seams; status integration. Draft PR #142 is open.
-- **Files changed:** `engine/core` logging/Application, `editor` core/view/main, focused tests/CMake, Console architecture/testing docs and agent records.
-- **Verified:** after merging PR #141, headless 150/150 and macOS 163/163 locally; clang-format, include, ID, documentation-link and diff checks pass. The pre-merge GitHub CI passed Windows, macOS and Ubuntu builds plus formatting, docs, static and benchmark checks. Editor window launched and initialized raylib/OpenGL successfully before the merge.
-- **Not verified:** visual interaction could not be automated because the computer-use harness could not bind the standalone non-bundle raylib process.
-- **Next:** merge current `origin/main`, renumber collided records, rerun verification, push the approved merge resolution, and review PR #142.
-- **Traps:** #85 must call `onPlayStarted()`/`onPlayStopped()` at its Play transitions. Collapse includes tick, stack, source and entity, so same text at different ticks stays separate. `AEGIS_CODE_EDITOR` overrides the default `code` executable.
-- **Records:** DEC-068 (Accepted in the PR, for review); PRB-003 occurrence.
-
----
-
-### HND-032 — RL-based automated game-testing literature review and AI-bridge context (PB-062)
+### HND-24.1 — RL-based automated game-testing literature review and AI-bridge context (PB-062)
 - **Date:** 2026-11-04, updated 2026-11-22
 - **Agent:** codex/gpt-5/pb062 (review); claude, PR #25 thread (merges with main and section 6)
-- **Task:** TASK-022 (ClickUp PB-062), GitHub issue #24, PR #25
+- **Work:** #24 (PB-062), PR #25
 - **Goal:** Summarize the three required RL game-testing papers, review modl.ai and comparable tools, and derive implications for Aegis. Then answer Işık Dönger's review: how context from the AI-bridge layer improves autonomous testing.
 - **Result:** Ready for review. `research/rl-testing-lit.md` covers Bergdahl et al. (2020), Gordillo et al. (2021) and Zheng et al. (2019/Wuji); compares five tools; maps agent/oracle approaches to the four bug classes; proposes a goal-seeking plus curiosity PPO kernel with scripted/random baselines and deterministic oracles. New section 6 defines six bridge context tiers (C0 opaque observation to C5 snapshot/seed control), maps each to testing uses with literature evidence ([9]-[17]), lists `[PROPOSED]` bridge-contract additions (schema handshake, action mask, event stream, episode control, graph query) and a context-ablation experiment.
-- **Merge note:** main was merged in twice on 2026-11-22. The PR's ids collided first with PB-006 (TASK-017/HND-015), then with US-24.1 (TASK-021/HND-031); main's numbers were kept each time, so this work is now TASK-022 and HND-032.
-- **Files changed:** `docs/research/rl-testing-lit.md` (new), `docs/README.md`, `docs/agents/state/{task-board,current-status,handoff-log}.md`.
+- **Merge note:** `main` was merged in several times. This entry was HND-015, then HND-032; `main` used those numbers, so it now carries the issue number (DEC-148.1). The task board it also updated is retired (DEC-149.1).
+- **Files changed:** `docs/research/rl-testing-lit.md` (new), `docs/README.md`, `docs/agents/state/handoff-log.md`.
 - **Verified:** `python3 tools/check_md_links.py docs` reports 0 broken links; `tools/check_ids.py` passes. Section 6 citations were checked against publisher/arXiv listings on 2026-11-22.
 - **Not verified:** Vendor claims were not tested hands-on. No proposal was implemented or benchmarked. [12]-[14] are recent preprints or single-team results.
 - **Next:** Team reviews; any `[PROPOSED]` bridge-contract change needs its own decision entry. The demo game (Q-016) must be chosen before scenario-specific bounds, goals or rewards can be fixed.
 - **Traps:** RL exploration does not itself prove a bug; logical rules need explicit oracles. Failure to reach a goal is evidence, not proof of unreachability. LLMs explain candidates; they are not oracles.
+- **Effort:** agent 1.3 h; total 1.3 h; human not separable; tokens not available; estimated from commit times (2026-11-04 19:29 to 19:56 and 2026-11-22 14:41 to 15:33 UTC), so both figures are the whole span
+
+### HND-24.2 — SpannerCG and graph-context research for the Semantic Graph (PR #25)
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6, for Işık Dönger, in a cloud copy
+- **Work:** #24 (PB-062), PR #25
+- **Goal:** add the SpannerCG research to PR #25 as another research note (asked by Işık Dönger, 2026-12-23).
+- **Result:** Done, awaiting review. `research/code-graph-context.md` says what SpannerCG is, reviews related research (Talk like a Graph, GraphToken, CodexGraph, LocAgent, KLPEG), compares it with EP-10 and lists what it means for Aegis. Findings only: no decision, requirement or code changed. Also merged `main` (conflicts only in state files: `main`'s `current-status.md` kept, retired `task-board.md` removed, this PR's handoff entry renumbered).
+- **Files changed:** `docs/research/code-graph-context.md` (new), `docs/research/rl-testing-lit.md` (change table), `docs/README.md`, this log.
+- **Verified:** the package README and the cited parts of [3] and [4] were read directly; Google's post through an extracted summary with quotes; [5] to [7] from their abstracts. `check_md_links.py`, `check_ids.py`, `check_boot.py`, `check_requirements.py` pass.
+- **Not verified:** Google's savings claims (no method published); SpannerCG was not installed. No build or unit tests: only Markdown differs from `main`.
+- **Next:** 1. Review and merge PR #25. 2. After the merge the temporary `pb-` branch pattern can go.
+- **Traps:** the percentages in [3] come from 2023 models and small synthetic graphs; do not quote them as results for Aegis.
+- **Records:** HND-24.1 (renumbered), HND-24.2.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens not available (session_effort.py finds no transcript in the cloud copy); estimated from thread timestamps 00:50 to 01:00 UTC, research answer included

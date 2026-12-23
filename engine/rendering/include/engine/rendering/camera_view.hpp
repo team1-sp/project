@@ -1,0 +1,64 @@
+#pragma once
+
+#include <optional>
+
+#include "engine/core/vec2.hpp"
+#include "engine/ecs/entity.hpp"
+#include "engine/rendering/scene_order.hpp"
+
+namespace engine {
+
+class World;
+
+} // namespace engine
+
+namespace engine::rendering {
+
+// The view transform of srs.fr.4.25: the world point at the centre of the screen and the zoom.
+// The renderer keeps it outside the ECS; the default is the view of srs.fr.4.15, centred on world
+// position (0, 0) at zoom 1.
+struct ViewTransform {
+    Vec2 centerMeters{};
+    float zoom = 1.0f;
+
+    friend bool operator==(const ViewTransform&, const ViewTransform&) = default;
+};
+
+// Whether the active camera follows its target. Runs follow (srs.fr.4.7); the Game view in Edit
+// mode shows the authored view with bounds and without follow (srs.fr.4.26).
+enum class CameraFollow { On, Off };
+
+// srs.fr.4.12: the first enabled Camera component on an enabled entity, searching the active
+// scene, then the persistent entities, then the other loaded scenes in load order, each in
+// Hierarchy order. Nothing when no camera is eligible (srs.fr.4.15). Called every render frame,
+// so a disabled or destroyed camera is replaced in the next frame (srs.fr.4.14).
+[[nodiscard]] std::optional<Entity> findActiveCamera(const World& world,
+                                                     const SceneOrder& sceneOrder);
+
+// The world size a screen of `viewportPixels` shows at `zoom` (32 px/m at zoom 1, DEC-036).
+[[nodiscard]] Vec2 visibleSizeMeters(Vec2 viewportPixels, float zoom);
+
+// srs.fr.4.8: `center` moved so that an area of `visibleMeters` around it stays inside the
+// rectangle from `boundsMin` to `boundsMax`; along an axis where the area is larger than the
+// bounds, the view is centred on the bounds.
+[[nodiscard]] Vec2 clampToBounds(Vec2 center, Vec2 visibleMeters, Vec2 boundsMin, Vec2 boundsMax);
+
+// srs.fr.4.25: the view of `camera` (an entity with a Camera component) on a screen of
+// `viewportPixels`. It starts at the camera entity's world position, moves to the follow target's
+// world position when `follow` is On and the target is an enabled entity (srs.fr.4.7), then is
+// clamped to the bounds (srs.fr.4.8). A zoom that is not above 0 counts as 1. A follow target that
+// is set but missing or disabled leaves the view at the camera's position; US-4.6 and US-4.7 add
+// the retained position and the warning of srs.fr.4.16.
+[[nodiscard]] ViewTransform cameraView(const World& world, Entity camera, Vec2 viewportPixels,
+                                       CameraFollow follow);
+
+// The view a render frame draws through (srs.fr.4.6): the active camera's, or the default view
+// when no camera is eligible (srs.fr.4.15).
+struct ActiveView {
+    ViewTransform view;
+    std::optional<Entity> camera;
+};
+[[nodiscard]] ActiveView activeView(const World& world, const SceneOrder& sceneOrder,
+                                    Vec2 viewportPixels, CameraFollow follow);
+
+} // namespace engine::rendering

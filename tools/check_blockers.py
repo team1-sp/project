@@ -3,7 +3,9 @@
 Runs as the `dependencies` job of .github/workflows/ci.yml, which feeds `ci-ok`, so the main
 ruleset blocks the merge. The issue is the one the branch names (tools/issue_ref.py), or else
 the first `Closes #<n>` in the PR body. After a blocker closes, re-run the job (or push) to
-clear it. Rules: docs/guidelines/git-workflow.md
+clear it. A PR stacked on another PR's branch only warns (DEC-196.2): its blockers are usually
+the stories below it, which close as the stack merges, and the check runs again when GitHub
+retargets it to main. Rules: docs/guidelines/git-workflow.md
 """
 import json
 import os
@@ -26,7 +28,10 @@ def gh(*args):
 def main():
     repo = os.environ["GITHUB_REPOSITORY"]
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
-        pr = json.load(f)["pull_request"]
+        event = json.load(f)
+    pr = event["pull_request"]
+    default_branch = event["repository"]["default_branch"]
+    stacked = pr["base"]["ref"] != default_branch
     issue = find_issue(gh, repo, pr["head"]["ref"])
     number = issue["number"] if issue else None
     if number is None:
@@ -36,10 +41,14 @@ def main():
         print("No linked issue, so there are no dependencies to check.")
         return 0
     blockers = open_blockers(gh, repo, number)
+    level = "warning" if stacked else "error"
     for b in blockers:
-        print(f"::error::#{number} is blocked by #{b['number']} ({b['title']}), which is still open.")
+        print(f"::{level}::#{number} is blocked by #{b['number']} ({b['title']}), which is still open.")
     if not blockers:
         print(f"#{number} has no open blockers.")
+    elif stacked:
+        print(f"Stacked on {pr['base']['ref']}: checked again once this PR targets {default_branch}.")
+        return 0
     return 1 if blockers else 0
 
 

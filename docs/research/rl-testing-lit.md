@@ -505,3 +505,4 @@ proximal trajectories,” *IEEE Trans. Games*, vol. 16, no. 1, pp. 113-126,
 | --- | --- | --- |
 | 2026-11-04 | Created for PB-062: three-paper review, industry comparison and proposed Aegis implications | codex/gpt-5/pb062 |
 | 2026-11-22 | Section 6 added after the PR #25 review: how AI-bridge (`AgentBridge`) context improves autonomous testing, context tiers, `[PROPOSED]` contract additions and an ablation plan; section 5 note updated for DEC-038; references [9]-[17] | claude (PR #25 thread) |
+| 2026-12-23 | Related note added: [code-graph-context.md](code-graph-context.md) (SpannerCG, graph-as-text research, KLPEG results for tier C4) | claude (PR #25, for Işık Dönger) |

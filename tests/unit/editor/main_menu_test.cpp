@@ -1,6 +1,10 @@
 // Editor main window tests (US-14.1; srs.fr.14.2 to 14.6). They use the window-free menu model
 // and session, so they need neither raylib nor Dear ImGui.
+#include <functional>
+#include <map>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -21,11 +25,62 @@ using editor::Shortcut;
 class RecordingActions final : public editor::IEditorActions {
 public:
     void exit() override { calls.push_back("exit"); }
+    [[nodiscard]] bool canOpenScenes() const override { return projectOpen; }
+    void newScene() override { calls.push_back("new scene"); }
+    void openScene() override { calls.push_back("open scene"); }
+    [[nodiscard]] std::vector<std::string> recentScenes() const override { return recent; }
+    void openRecentScene(const std::string& name) override { calls.push_back("recent " + name); }
+    [[nodiscard]] bool canSaveScene() const override { return sceneLoaded; }
+    void saveScene() override { calls.push_back("save"); }
+    void saveSceneAs() override { calls.push_back("save as"); }
+    [[nodiscard]] bool canUndo() const override { return !undoName.empty(); }
+    [[nodiscard]] std::string undoLabel() const override { return "Undo " + undoName; }
+    void undo() override { calls.push_back("undo"); }
+    [[nodiscard]] bool canRedo() const override { return false; }
+    void redo() override { calls.push_back("redo"); }
+    [[nodiscard]] bool canCreateEntity() const override { return sceneLoaded; }
+    void createEntity(editor::NewEntityKind kind) override {
+        calls.push_back(std::string("create ") + editor::menuLabel(kind));
+    }
     void showPanel(Panel panel) override {
         calls.push_back(std::string("show ") + editor::panelName(panel));
     }
+    void openAssistant() override { calls.push_back("open assistant"); }
+    void toggleAssistant() override {
+        assistantOpen = !assistantOpen;
+        calls.push_back("toggle assistant");
+    }
+    [[nodiscard]] bool canAskAboutSelection() const override { return selectionAvailable; }
+    void askAboutSelection() override { calls.push_back("ask selection"); }
+    [[nodiscard]] bool canDiagnoseLastRun() const override { return runAvailable; }
+    void diagnoseLastRun() override { calls.push_back("diagnose run"); }
+    void openAiPrivacySettings() override { calls.push_back("open AI settings"); }
+    [[nodiscard]] bool canOpenPreferences() const override { return preferencesAvailable; }
+    void openPreferences() override { calls.push_back("open preferences"); }
+    [[nodiscard]] bool canUseTransformTools() const override { return sceneLoaded; }
+    [[nodiscard]] editor::TransformToolState transformTools() const override { return tools; }
+    void chooseTransformTool(editor::TransformTool tool) override { tools.tool = tool; }
+    void toggleGizmoOrigin() override { tools.origin = editor::toggled(tools.origin); }
+    void toggleGizmoAxes() override { tools.axes = editor::toggled(tools.axes); }
+    void toggleGridSnap() override { tools.snap = !tools.snap; }
+    [[nodiscard]] bool canUseComponentMenu() const override { return entitySelected; }
+    [[nodiscard]] bool canAddComponent(const std::string& typeName) const override {
+        return entitySelected && typeName != "AudioSource" && typeName != "Inventory";
+    }
+    void addComponent(const std::string& typeName) override { calls.push_back("add " + typeName); }
+    void openComponentPicker() override { calls.push_back("open picker"); }
 
     std::vector<std::string> calls;
+    editor::TransformToolState tools;
+    std::vector<std::string> recent;
+    std::string undoName;
+    bool projectOpen = false;
+    bool sceneLoaded = false;
+    bool selectionAvailable = false;
+    bool runAvailable = false;
+    bool assistantOpen = false;
+    bool preferencesAvailable = false;
+    bool entitySelected = false;
 };
 
 const Menu& menuTitled(const std::vector<Menu>& menus, const char* title) {
@@ -77,8 +132,8 @@ TEST(MainMenuTest, MenuBar_HoldsTheNineMenusInOrder) {
                                                 "Run", "AI", "Window", "Help"}));
 }
 
-// srs.fr.14.5: only the items whose feature is built are enabled: File > Exit and the six
-// panels of Window > General. Every other item is disabled.
+// srs.fr.14.5: only implemented items are enabled. Selection and run commands stay disabled
+// until their corresponding state exists.
 TEST(MainMenuTest, ItemsNotBuiltYet_AreDisabled) {
     RecordingActions actions;
     const std::vector<Menu> menus = editor::buildMainMenu(actions);
@@ -94,7 +149,9 @@ TEST(MainMenuTest, ItemsNotBuiltYet_AreDisabled) {
         }
     }
 
-    EXPECT_EQ(enabled, (std::vector<std::string>{"File > Exit", "Window > Scene", "Window > Game",
+    EXPECT_EQ(enabled, (std::vector<std::string>{"File > Exit", "Edit > Project Settings...",
+                                                 "AI > Open Assistant", "AI > AI Settings...",
+                                                 "Window > Scene", "Window > Game",
                                                  "Window > Hierarchy", "Window > Inspector",
                                                  "Window > Project", "Window > Console"}));
 }
@@ -111,6 +168,69 @@ TEST(MainMenuTest, EnabledItems_CallTheirActions) {
     entryLabelled(general.submenu, "Scene").command.run();
 
     EXPECT_EQ(actions.calls, (std::vector<std::string>{"exit", "show Console", "show Scene"}));
+}
+
+TEST(MainMenuTest, AiContextCommandsFollowSelectionAndRunAvailability) {
+    RecordingActions actions;
+    std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const Menu& ai = menuTitled(menus, "AI");
+    const editor::Command& ask = entryLabelled(ai.entries, "Ask about Selection").command;
+    const editor::Command& diagnose = entryLabelled(ai.entries, "Diagnose Last Run").command;
+
+    EXPECT_FALSE(ask.isEnabled());
+    EXPECT_FALSE(diagnose.isEnabled());
+
+    actions.selectionAvailable = true;
+    actions.runAvailable = true;
+    EXPECT_TRUE(ask.isEnabled());
+    EXPECT_TRUE(diagnose.isEnabled());
+    ask.run();
+    diagnose.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"ask selection", "diagnose run"}));
+}
+
+TEST(MainMenuTest, AiOpenAndSettingsCommandsCallTheirEditorActions) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const Menu& ai = menuTitled(menus, "AI");
+
+    entryLabelled(ai.entries, "Open Assistant").command.run();
+    entryLabelled(ai.entries, "AI Settings...").command.run();
+
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"open assistant", "open AI settings"}));
+}
+
+TEST(MainMenuTest, ProjectAndAiSettingsUseTheSameAvailableAction) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+
+    const editor::Command& projectSettings =
+        entryLabelled(menuTitled(menus, "Edit").entries, "Project Settings...").command;
+    const editor::Command& aiSettings =
+        entryLabelled(menuTitled(menus, "AI").entries, "AI Settings...").command;
+    ASSERT_TRUE(projectSettings.isEnabled());
+    ASSERT_TRUE(aiSettings.isEnabled());
+    projectSettings.run();
+    aiSettings.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"open AI settings", "open AI settings"}));
+}
+
+// srs.fr.14.46 (was srs.fr.14.46), DEC-201.5, DEC-84.8: Edit > Preferences... on Ctrl+Shift+E opens
+// Preferences once the Editor keeps them.
+TEST(MainMenuTest, Preferences_OnCtrlShiftEFollowsItsAction) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const editor::Command& preferences =
+        entryLabelled(menuTitled(menus, "Edit").entries, "Preferences...").command;
+
+    EXPECT_FALSE(preferences.isEnabled());
+    ASSERT_TRUE(preferences.shortcut.has_value());
+    EXPECT_EQ(editor::shortcutText(*preferences.shortcut, Platform::Windows), "Ctrl+Shift+E");
+
+    actions.preferencesAvailable = true;
+    ASSERT_TRUE(preferences.isEnabled());
+    preferences.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"open preferences"}));
 }
 
 // srs.fr.14.22, 14.23: Window > General lists the panels in order, on Ctrl+1 to Ctrl+6.
@@ -139,15 +259,149 @@ TEST(MainMenuTest, OpenRecentWithoutRecentScenes_IsEmptySubmenu) {
 
     EXPECT_TRUE(openRecent.isSubmenu);
     EXPECT_TRUE(openRecent.submenu.empty());
+    ASSERT_TRUE(openRecent.submenuSource);
+    EXPECT_TRUE(openRecent.submenuSource().empty());
 }
 
-// srs.fr.14.5: the toolbar's features are not built yet, so every control is disabled.
-TEST(MainMenuTest, Toolbar_AllControlsDisabled) {
-    const std::vector<editor::Command> toolbar = editor::buildToolbar();
+// srs.fr.15.4: Open Recent lists the recent scenes in order, and each opens its scene.
+TEST(MainMenuTest, OpenRecentWithRecentScenes_ListsAndOpensThem) {
+    RecordingActions actions;
+    actions.recent = {"Assets/B.scene", "Assets/A.scene"};
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const MenuEntry& openRecent = entryLabelled(menuTitled(menus, "File").entries, "Open Recent");
+
+    const std::vector<MenuEntry> entries = openRecent.submenuSource();
+    ASSERT_EQ(entries.size(), 2U);
+    EXPECT_EQ(entries[0].command.label, "Assets/B.scene");
+    entries[1].command.run();
+    EXPECT_EQ(actions.calls, std::vector<std::string>{"recent Assets/A.scene"});
+}
+
+// US-15.1: New Scene and Open Scene need a project; Save and Save As need a loaded scene.
+TEST(MainMenuTest, SceneCommands_FollowProjectAndScene) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<MenuEntry>& file = menuTitled(menus, "File").entries;
+    const editor::Command& newScene = entryLabelled(file, "New Scene").command;
+    const editor::Command& save = entryLabelled(file, "Save").command;
+    const editor::Command& saveAs = entryLabelled(file, "Save As...").command;
+    const editor::Command& open = entryLabelled(file, "Open Scene...").command;
+
+    EXPECT_FALSE(newScene.isEnabled());
+    EXPECT_FALSE(open.isEnabled());
+    EXPECT_FALSE(save.isEnabled());
+    actions.projectOpen = true;
+    EXPECT_TRUE(newScene.isEnabled());
+    EXPECT_TRUE(open.isEnabled());
+    EXPECT_FALSE(save.isEnabled());
+    actions.sceneLoaded = true;
+    EXPECT_TRUE(save.isEnabled());
+    EXPECT_TRUE(saveAs.isEnabled());
+
+    newScene.run();
+    open.run();
+    save.run();
+    saveAs.run();
+    EXPECT_EQ(actions.calls,
+              (std::vector<std::string>{"new scene", "open scene", "save", "save as"}));
+    EXPECT_EQ(editor::shortcutText(*newScene.shortcut, Platform::Windows), "Ctrl+N");
+    EXPECT_EQ(editor::shortcutText(*saveAs.shortcut, Platform::Windows), "Ctrl+Shift+S");
+}
+
+// srs.fr.14.5: with no scene to play, only the AI Assistant toolbar control is enabled.
+TEST(MainMenuTest, Toolbar_OnlyAssistantIsEnabled) {
+    RecordingActions actions;
+    const std::vector<editor::Command> toolbar = editor::buildToolbar(actions);
 
     ASSERT_FALSE(toolbar.empty());
-    for (const editor::Command& command : toolbar) {
-        EXPECT_FALSE(command.isEnabled()) << command.label;
+    for (std::size_t i = 0; i + 1 < toolbar.size(); ++i) {
+        EXPECT_FALSE(toolbar[i].isEnabled()) << toolbar[i].label;
+    }
+    EXPECT_TRUE(toolbar.back().isEnabled());
+    EXPECT_EQ(editor::shortcutText(*toolbar.back().shortcut, Platform::Windows), "Ctrl+Shift+A");
+}
+
+// srs.fr.17.1 to 17.5: each tool button, and its key, chooses its tool once a scene is loaded
+// (DEC-84.5).
+TEST(MainMenuTest, Toolbar_ToolButtonsChooseTheirToolWithASceneLoaded) {
+    RecordingActions actions;
+    const std::vector<editor::Command> toolbar = editor::buildToolbar(actions);
+    ASSERT_EQ(toolbar.size(), 12U);
+    actions.sceneLoaded = true;
+
+    const std::vector<std::pair<editor::TransformTool, const char*>> tools = {
+        {editor::TransformTool::Hand, "Q"},   {editor::TransformTool::Move, "W"},
+        {editor::TransformTool::Rotate, "E"}, {editor::TransformTool::Scale, "R"},
+        {editor::TransformTool::Rect, "T"},
+    };
+    for (std::size_t i = 0; i < tools.size(); ++i) {
+        EXPECT_TRUE(toolbar[i].isEnabled()) << toolbar[i].label;
+        EXPECT_EQ(editor::shortcutText(*toolbar[i].shortcut, Platform::Windows), tools[i].second);
+        toolbar[i].run();
+        EXPECT_EQ(actions.tools.tool, tools[i].first) << toolbar[i].label;
+    }
+}
+
+// srs.fr.17.6 to 17.8: the toggles flip their option, and Pivot/Center and Global/Local flip
+// their label.
+TEST(MainMenuTest, Toolbar_TogglesFlipTheOptionAndTheLabel) {
+    RecordingActions actions;
+    const std::vector<editor::Command> toolbar = editor::buildToolbar(actions);
+    actions.sceneLoaded = true;
+    const editor::Command& origin = toolbar[5];
+    const editor::Command& axes = toolbar[6];
+    const editor::Command& snap = toolbar[7];
+
+    EXPECT_EQ(origin.shownLabel(), "Pivot");
+    EXPECT_EQ(editor::shortcutText(*origin.shortcut, Platform::Windows), "Z");
+    origin.run();
+    EXPECT_EQ(actions.tools.origin, editor::GizmoOrigin::Center);
+    EXPECT_EQ(origin.shownLabel(), "Center");
+    EXPECT_EQ(origin.label, "Pivot"); // the stable name stays
+    origin.run();
+    EXPECT_EQ(origin.shownLabel(), "Pivot");
+
+    EXPECT_EQ(axes.shownLabel(), "Global");
+    EXPECT_EQ(editor::shortcutText(*axes.shortcut, Platform::Windows), "X");
+    axes.run();
+    EXPECT_EQ(actions.tools.axes, editor::GizmoAxes::Local);
+    EXPECT_EQ(axes.shownLabel(), "Local");
+
+    EXPECT_EQ(editor::shortcutText(*snap.shortcut, Platform::Windows), "Ctrl+G"); // DEC-84.6
+    snap.run();
+    EXPECT_TRUE(actions.tools.snap);
+    snap.run();
+    EXPECT_FALSE(actions.tools.snap);
+}
+
+// DEC-84.6: no two different commands share a shortcut, so Snap's Ctrl+G takes no other
+// command's keys. The Run menu and the toolbar share Play, Pause and Step, the same commands.
+TEST(MainMenuTest, Shortcuts_BelongToOneCommandEach) {
+    RecordingActions actions;
+    std::map<std::string, std::set<std::string>> labelsByShortcut;
+    std::function<void(const std::vector<MenuEntry>&)> collect = [&](const std::vector<MenuEntry>&
+                                                                         entries) {
+        for (const MenuEntry& entry : entries) {
+            if (entry.command.shortcut) {
+                labelsByShortcut[editor::shortcutText(*entry.command.shortcut, Platform::Windows)]
+                    .insert(entry.command.label);
+            }
+            collect(entry.submenu);
+        }
+    };
+    for (const Menu& menu : editor::buildMainMenu(actions)) {
+        collect(menu.entries);
+    }
+    for (const editor::Command& command : editor::buildToolbar(actions)) {
+        if (command.shortcut) {
+            labelsByShortcut[editor::shortcutText(*command.shortcut, Platform::Windows)].insert(
+                command.label);
+        }
+    }
+    ASSERT_EQ(labelsByShortcut.count("Ctrl+G"), 1U);
+    EXPECT_EQ(labelsByShortcut["Ctrl+G"], std::set<std::string>{"Snap"});
+    for (const auto& [shortcut, labels] : labelsByShortcut) {
+        EXPECT_EQ(labels.size(), 1U) << shortcut;
     }
 }
 
@@ -218,4 +472,211 @@ TEST(EditorSessionTest, ConfirmCloseWithUnsavedItems_KeepsOpenAndRequestsDialog)
 
     session.clearUnsavedChangesDialogRequest();
     EXPECT_FALSE(session.isUnsavedChangesDialogRequested());
+}
+
+namespace {
+
+// srs.fr.16.2 to 16.4: Edit > Undo names the change it reverts and is enabled only with a step.
+TEST(MainMenuTest, Undo_NamesTheChangeAndFollowsTheHistory) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<MenuEntry>& edit = menuTitled(menus, "Edit").entries;
+    const editor::Command& undo = entryLabelled(edit, "Undo").command;
+    const editor::Command& redo = entryLabelled(edit, "Redo").command;
+
+    EXPECT_FALSE(undo.isEnabled());
+    EXPECT_EQ(redo.shownLabel(), "Redo");
+    actions.undoName = "Move Player";
+    EXPECT_TRUE(undo.isEnabled());
+    EXPECT_EQ(undo.shownLabel(), "Undo Move Player");
+    EXPECT_EQ(editor::shortcutText(*undo.shortcut, Platform::Windows), "Ctrl+Z");
+    EXPECT_EQ(editor::shortcutText(*redo.shortcut, Platform::Windows), "Ctrl+Y");
+    undo.run();
+    EXPECT_EQ(actions.calls, std::vector<std::string>{"undo"});
+}
+
+} // namespace
+
+namespace {
+
+class PlayActions final : public editor::IEditorActions {
+public:
+    void exit() override {}
+    void showPanel(Panel /*panel*/) override {}
+    void openAssistant() override {}
+    void toggleAssistant() override {}
+    [[nodiscard]] bool canAskAboutSelection() const override { return false; }
+    void askAboutSelection() override {}
+    [[nodiscard]] bool canDiagnoseLastRun() const override { return false; }
+    void diagnoseLastRun() override {}
+    void openAiPrivacySettings() override {}
+    [[nodiscard]] bool canPlay() const override { return true; }
+    [[nodiscard]] bool isPlaying() const override { return playing; }
+    void play() override { calls.push_back("play"); }
+    [[nodiscard]] bool canStep() const override { return paused; }
+    void pause() override { calls.push_back("pause"); }
+    void step() override { calls.push_back("step"); }
+
+    bool playing = false;
+    bool paused = false;
+    std::vector<std::string> calls;
+};
+
+// srs.fr.17.16: Run > Play, Pause and Step behave like the toolbar's buttons.
+TEST(MainMenuTest, RunMenuAndToolbar_PlayPauseStepCallTheSameActions) {
+    PlayActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<editor::Command> toolbar = editor::buildToolbar(actions);
+    const std::vector<MenuEntry>& run = menuTitled(menus, "Run").entries;
+    const editor::Command& play = entryLabelled(run, "Play").command;
+    const editor::Command& pause = entryLabelled(run, "Pause").command;
+    const editor::Command& step = entryLabelled(run, "Step").command;
+
+    EXPECT_TRUE(play.isEnabled());
+    EXPECT_FALSE(pause.isEnabled());
+    EXPECT_FALSE(step.isEnabled());
+    EXPECT_TRUE(toolbar[8].isEnabled());
+    actions.playing = true;
+    actions.paused = true;
+    EXPECT_TRUE(pause.isEnabled());
+    EXPECT_TRUE(toolbar[10].isEnabled());
+
+    play.run();
+    toolbar[8].run();
+    pause.run();
+    toolbar[10].run();
+    step.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"play", "play", "pause", "step", "step"}));
+    EXPECT_EQ(editor::shortcutText(*step.shortcut, Platform::Windows), "Ctrl+Alt+P");
+}
+
+} // namespace
+
+// US-21.1: the Entity menu's creation items need a loaded scene and create their entity;
+// Create Empty is on Ctrl+Shift+N (srs.fr.21.1 to 21.7).
+TEST(MainMenuTest, EntityCreateItems_FollowSceneAndCreate) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const Menu& entity = menuTitled(menus, "Entity");
+    const editor::Command& empty = entryLabelled(entity.entries, "Create Empty").command;
+    const MenuEntry& twoD = entryLabelled(entity.entries, "2D Object");
+    const MenuEntry& demo = entryLabelled(entity.entries, "Demo");
+
+    EXPECT_EQ(editor::shortcutText(*empty.shortcut, Platform::Windows), "Ctrl+Shift+N");
+    EXPECT_FALSE(empty.isEnabled());
+    actions.sceneLoaded = true;
+    EXPECT_TRUE(empty.isEnabled());
+
+    std::vector<std::string> labels;
+    for (const MenuEntry* sub : {&twoD, &demo}) {
+        for (const MenuEntry& item : sub->submenu) {
+            labels.push_back(item.command.label);
+            EXPECT_TRUE(item.command.isEnabled()) << item.command.label;
+        }
+    }
+    EXPECT_EQ(labels,
+              (std::vector<std::string>{"Sprite", "Box", "Circle", "Polygon", "Camera", "Player",
+                                        "Obstacle", "Collectible", "Unlockable", "Objective"}));
+    empty.run();
+    entryLabelled(twoD.submenu, "Circle").command.run();
+    entryLabelled(demo.submenu, "Objective").command.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"create Create Empty", "create Circle",
+                                                       "create Objective"}));
+}
+
+// US-15.2: File > Build Settings... and Build and Run (srs.fr.15.13, 15.14).
+namespace {
+
+class BuildActions final : public editor::IEditorActions {
+public:
+    void exit() override {}
+    [[nodiscard]] bool canOpenBuildSettings() const override { return projectOpen; }
+    void openBuildSettings() override { calls.push_back("build settings"); }
+    [[nodiscard]] bool canBuildAndRun() const override { return sceneInBuild; }
+    void buildAndRun() override { calls.push_back("build and run"); }
+    void showPanel(Panel /*panel*/) override {}
+    void openAssistant() override {}
+    void toggleAssistant() override {}
+    [[nodiscard]] bool canAskAboutSelection() const override { return false; }
+    void askAboutSelection() override {}
+    [[nodiscard]] bool canDiagnoseLastRun() const override { return false; }
+    void diagnoseLastRun() override {}
+    void openAiPrivacySettings() override {}
+
+    std::vector<std::string> calls;
+    bool projectOpen = false;
+    bool sceneInBuild = false;
+};
+
+} // namespace
+
+TEST(MainMenuTest, BuildCommands_FollowProjectAndBuildSettings) {
+    BuildActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<MenuEntry>& file = menuTitled(menus, "File").entries;
+    const editor::Command& settings = entryLabelled(file, "Build Settings...").command;
+    const editor::Command& buildAndRun = entryLabelled(file, "Build and Run").command;
+
+    EXPECT_FALSE(settings.isEnabled());
+    EXPECT_FALSE(buildAndRun.isEnabled());
+    actions.projectOpen = true;
+    EXPECT_TRUE(settings.isEnabled());
+    EXPECT_FALSE(buildAndRun.isEnabled()); // no scene in the build yet
+    actions.sceneInBuild = true;
+    EXPECT_TRUE(buildAndRun.isEnabled());
+
+    settings.run();
+    buildAndRun.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"build settings", "build and run"}));
+    EXPECT_EQ(editor::shortcutText(*settings.shortcut, Platform::Windows), "Ctrl+Shift+B");
+    EXPECT_EQ(editor::shortcutText(*buildAndRun.shortcut, Platform::Windows), "Ctrl+B");
+    EXPECT_EQ(editor::shortcutText(*buildAndRun.shortcut, Platform::MacOS), "Cmd+B");
+}
+
+// srs.fr.22.53 to 22.55: the Component menu lists the six categories and Search..., opens only
+// with an entity selected, adds the chosen component and opens the picker.
+TEST(MainMenuTest, ComponentMenu_ListsCategoriesAndFollowsTheSelection) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const Menu& component = menuTitled(menus, "Component");
+
+    std::vector<std::string> labels;
+    for (const MenuEntry& entry : component.entries) {
+        labels.push_back(entry.command.label);
+    }
+    EXPECT_EQ(labels, (std::vector<std::string>{"Core", "Rendering", "Audio", "Physics", "Input",
+                                                "Gameplay", "Search..."}));
+    const auto itemsOf = [&component](const char* category) {
+        std::vector<std::string> items;
+        for (const MenuEntry& entry : entryLabelled(component.entries, category).submenu) {
+            items.push_back(entry.command.label);
+        }
+        return items;
+    };
+    // Tag and layer are entity properties, not components.
+    EXPECT_EQ(itemsOf("Core"), (std::vector<std::string>{"Position", "Velocity"}));
+    EXPECT_EQ(itemsOf("Rendering"), (std::vector<std::string>{"Sprite", "Camera"}));
+    EXPECT_EQ(itemsOf("Audio"), (std::vector<std::string>{"Audio Source"}));
+    EXPECT_EQ(itemsOf("Physics"),
+              (std::vector<std::string>{"RigidBody", "Box Collider", "Circle Collider",
+                                        "Polygon Collider"}));
+    EXPECT_EQ(itemsOf("Input"), (std::vector<std::string>{"Player Input"}));
+    EXPECT_EQ(itemsOf("Gameplay"),
+              (std::vector<std::string>{"Inventory", "Collectible", "Unlockable", "Objective"}));
+
+    const MenuEntry& box =
+        entryLabelled(entryLabelled(component.entries, "Physics").submenu, "Box Collider");
+    const MenuEntry& search = entryLabelled(component.entries, "Search...");
+    EXPECT_FALSE(component.isEnabled());
+    EXPECT_FALSE(box.command.isEnabled());
+    EXPECT_FALSE(search.command.isEnabled());
+
+    actions.entitySelected = true;
+    EXPECT_TRUE(component.isEnabled());
+    EXPECT_TRUE(box.command.isEnabled());
+    EXPECT_FALSE(entryLabelled(entryLabelled(component.entries, "Audio").submenu, "Audio Source")
+                     .command.isEnabled());
+    box.command.run();
+    search.command.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"add BoxCollider", "open picker"}));
 }

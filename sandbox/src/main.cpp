@@ -6,7 +6,7 @@
 //                [--fullscreen] [--fail-at-tick N]
 //   --headless          run ticks without a window; stops after 10 000 ticks unless --max-ticks
 //                       is given
-//   --max-ticks N       stop after N ticks (1 to 1 000 000); without it, normal mode runs until
+//   --max-ticks N       stop after N ticks (1 to 1 000 000); without it, windowed mode runs until
 //                       the window is closed
 //   --seed S            the run's seed (0 to 4 294 967 295, default 0); nothing draws random
 //                       numbers yet
@@ -109,8 +109,11 @@ bool parseOptions(const std::vector<std::string_view>& args, SandboxOptions& opt
         const std::string_view option = args[i];
         std::uint64_t value = 0;
         if (option == "--fps") {
-            if (i + 1 >= args.size() ||
-                !parseWholeNumber(args[++i], 0, largestFramesPerSecond, value)) {
+            const bool hasValue = i + 1 < args.size();
+            if (hasValue) {
+                ++i;
+            }
+            if (!hasValue || !parseWholeNumber(args[i], 0, largestFramesPerSecond, value)) {
                 std::fprintf(stderr, "error: --fps needs a whole number from 0 to 1000\n");
                 return false;
             }
@@ -118,8 +121,11 @@ bool parseOptions(const std::vector<std::string_view>& args, SandboxOptions& opt
         } else if (option == "--fullscreen") {
             options.fullscreen = true;
         } else if (option == "--fail-at-tick") {
-            if (i + 1 >= args.size() ||
-                !parseWholeNumber(args[++i], 0, engine::largestMaxTicks, value)) {
+            const bool hasValue = i + 1 < args.size();
+            if (hasValue) {
+                ++i;
+            }
+            if (!hasValue || !parseWholeNumber(args[i], 0, engine::largestMaxTicks, value)) {
                 std::fprintf(stderr,
                              "error: --fail-at-tick needs a whole number from 0 to 1000000\n");
                 return false;
@@ -185,7 +191,7 @@ int main(int argc, char** argv) {
     printVersion("box2d", engine::physics_box2d::linkedBox2dVersion());
     printVersion("raylib", engine::rendering_raylib::linkedRaylibVersion());
 
-    std::printf("mode: %s, seed: %lu\n", config.headless ? "headless" : "normal",
+    std::printf("mode: %s, seed: %lu\n", config.headless ? "headless" : "windowed",
                 static_cast<unsigned long>(options.run.seed));
 
     TickCountingSimulation simulation(options.failAtTick);

@@ -19,7 +19,7 @@ bool parse(const Args& args, engine::RunOptions& options, std::string& error) {
 
 } // namespace
 
-TEST(RunOptions, NoOptions_NormalModeWithNoTickLimitSeedZeroAndNoRecording) {
+TEST(RunOptions, NoOptions_WindowedModeWithNoTickLimitSeedZeroAndNoRecording) {
     engine::RunOptions options;
     std::string error;
 

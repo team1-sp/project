@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <span>
 
+#include "engine/core/vec2.hpp"
+
 namespace engine {
 
 // The input actions of Phase 1 (DEC-042 item 4, srs.fr.5.2). A project's Input Map, which can
@@ -54,5 +56,10 @@ private:
     std::array<bool, inputActionCount> released_{};
     std::array<bool, inputActionCount> held_{};
 };
+
+// The movement vector of srs.fr.5.23: (Right - Left, Up - Down), each term 1 when its action is
+// held and 0 otherwise, so opposite actions cancel; normalised to length 1 when both components
+// are non-zero, so diagonal speed equals straight speed.
+[[nodiscard]] Vec2 movementVector(const InputActionState& state);
 
 } // namespace engine

@@ -9,7 +9,7 @@ The backlog is the [GitHub project](https://github.com/orgs/team1-sp/projects/3)
 1. Create the branch for your issue, from **Development → Create a branch** on the issue (edit the suggested name) or by pushing it. Name it after the story: `<type>/us-<x.y>-<short-description>`, for example `feat/us-15.2-build-settings-file-menu`. For an issue that is not a story (a bug, a chore), use its number: `fix/142-door-opens-without-key`. A docs, ci or chore change that needs no issue uses the number of its own PR instead: `ci/131-update-agent-workflow` gives PR #131 titled `ci(#131): Update agent workflow`, with the `no-issue` label. Types: `feat`, `fix`, `test`, `refactor`, `docs`, `ci`, `chore`, `research`. Lowercase, words joined with `-`; one branch per story. The `branch-names` ruleset rejects other names.
 2. The **Issue start** workflow reacts at once. If the story is still blocked by open issues, it only comments which ones and leaves the card alone. Otherwise it moves the card to **In progress** on the project, assigns you if nobody is assigned, and comments the checkout command on the issue.
 3. Commit and push, then run `python tools/open_pr.py` on the branch. It opens a draft PR (with the `no-issue` label instead when the branch number has no issue) with `Closes #<issue>`, the issue's labels, milestone and assignees, and a title like `feat(US-1.1): Run every simulation tick in a fixed phase order` (DEC-054). GitHub needs at least one commit before a PR can exist. No workflow creates branches, commits or pull requests for you.
-4. Keep the branch in step with `main`: merge `origin/main` into it (no rebase) before each push and before asking for review, and whenever the PR gets the `needs-sync` label. Rules for resolving conflicts: [git-workflow.md §4](docs/guidelines/git-workflow.md#4-merge-conflicts) (DEC-055).
+4. Keep the branch in step with `main`: merge `origin/main` into it (no rebase) before each push and before asking for review, and whenever the PR gets the `needs-sync` label. Rules for resolving conflicts: [git-workflow.md §4](docs/guidelines/git-workflow.md#4-merge-conflicts) (DEC-055). New log entries carry your issue number, or your PR number for no-issue work: `DEC-80.1`, `HND-80.2` (DEC-148.1), so parallel branches never pick the same id; `merge=union` in `.gitattributes` lets a local merge keep both sides of the append-only logs. Run `git config core.hooksPath .githooks` once per clone, so a commit or merge that leaves a duplicate or malformed id stops on your machine instead of in CI.
 
 ## Pull requests
 
@@ -18,8 +18,8 @@ The backlog is the [GitHub project](https://github.com/orgs/team1-sp/projects/3)
 - Keep PRs under about 400 changed lines.
 - Fill in the PR template, including how you verified the change.
 - Mark the PR **ready for review** when CI is green. Reviewers come from [.github/CODEOWNERS](.github/CODEOWNERS).
-- One approval from Işık Dönger or the advisor, Leyla Sezer (the code owners) is needed; area teammates are welcome to review too, but their approval does not count. Işık's own PRs need no approval. Reviews happen within 1 working day; comments are labelled `blocker`, `should`, `nit` or `question`, and only `blocker` holds up approval.
-- The author squash-merges. The issue closes and its card moves to **Done** on the project by itself. When the last open sub-issue of an epic closes, the `Epic close` workflow closes the epic too, or labels it `increment-done` if its "Later stories" list still has stories (DEC-062).
+- One approval from Işık Dönger (the only code owner, DEC-151.1) is needed; area teammates are welcome to review too, but their approval does not count. Işık's own PRs need no approval. Reviews happen within 1 working day; comments are labelled `blocker`, `should`, `nit` or `question`, and only `blocker` holds up approval.
+- The author squash-merges, or uses **Create a merge commit** when other PRs are stacked on the PR (the `has-stacked-prs` label; DEC-158.1, [git-workflow.md](docs/guidelines/git-workflow.md) §4). The issue closes and its card moves to **Done** on the project by itself. When the last open sub-issue of an epic closes, the `Epic close` workflow closes the epic too, or labels it `increment-done` if its "Later stories" list still has stories (DEC-062).
 
 ## Code style and Definition of Done
 
@@ -28,8 +28,8 @@ The backlog is the [GitHub project](https://github.com/orgs/team1-sp/projects/3)
 
 ## Rules for `main`
 
-- No direct pushes, no force pushes. Every change goes through a squash-merged PR with an approval and a green `ci-ok` check.
-- A ruleset on `main` enforces this (DEC-032): PR required, one code-owner approval, squash merge only, `ci-ok` must pass, no force pushes or deletion. Repository admins may bypass it only through a PR, which is how Işık merges his own PRs without review. The **Main guard** workflow still marks any commit that reached `main` without a merged PR.
+- No direct pushes, no force pushes. Every change goes through a merged PR (squash, or a merge commit for a PR with others stacked on it) with an approval and a green `ci-ok` check.
+- A ruleset on `main` enforces this (DEC-032): PR required, one code-owner approval, squash or merge-commit merges only, `ci-ok` must pass, no force pushes or deletion. Repository admins may bypass it only through a PR, which is how Işık merges his own PRs without review. The **Main guard** workflow still marks any commit that reached `main` without a merged PR.
 
 ## AI agents
 

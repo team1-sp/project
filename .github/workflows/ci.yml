@@ -12,12 +12,14 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  pull-requests: read
+# Each job states its own token permissions (least privilege); the workflow grants none.
+permissions: {}
 
 jobs:
   changes:
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     outputs:
       docs: ${{ steps.filter.outputs.docs }}
@@ -25,17 +27,46 @@ jobs:
       build: ${{ steps.filter.outputs.build }}
       bridge: ${{ steps.filter.outputs.bridge }}
       python: ${{ steps.filter.outputs.python }}
+      build-matrix: ${{ steps.platforms.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Quick checks while stacked (DEC-196.2): a PR whose base is another PR's branch builds
+      # only `headless`. Windows and macOS run once it targets main: GitHub retargets it when the
+      # PR below merges (an `edited` or `synchronize` event), which starts a full run.
+      - id: platforms
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          full='[{"os":"windows-latest","preset":"windows-debug"},{"os":"macos-latest","preset":"macos-debug"},{"os":"ubuntu-latest","preset":"headless"}]'
+          quick='[{"os":"ubuntu-latest","preset":"headless"}]'
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            echo "::notice::Stacked on $BASE_REF: Windows and macOS builds run once this PR targets $DEFAULT_BRANCH."
+            echo "matrix={\"include\":$quick}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":$full}" >> "$GITHUB_OUTPUT"
+          fi
       - id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
             docs:
               - '**/*.md'
+              - 'tools/check_ids.py'
+              - 'tools/check_boot.py'
+              - 'tools/check_md_links.py'
+              - 'tools/rotate_handoffs.py'
+              - 'tools/check_requirements.py'
+              - 'tools/renumber_requirements.py'
+              - 'tools/apply_requirement_changes.py'
+              - 'tools/sync_stories.py'
+              - 'tools/check_includes.py'
+              - 'tools/tests/**'
+              - '**/*.{c,cpp,h,hpp,py,proto}'
             cpp:
               - '**/*.{c,cc,cpp,cxx,h,hh,hpp,hxx,inl}'
               - '.clang-format'
+              - 'tools/check_includes.py'
             build:
               - '**/*.{c,cc,cpp,cxx,h,hh,hpp,hxx,inl,in}'
               - '**/CMakeLists.txt'
@@ -59,13 +90,16 @@ jobs:
 
   pr-hygiene:
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Branch name and linked issue
         run: python3 tools/check_pr.py
       - name: Conventional Commit PR title
-        uses: amannn/action-semantic-pull-request@2252a14e810aa9b85c2d560bd7070c802206ecf6 # v6.1.2
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -100,28 +134,50 @@ jobs:
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # HEAD^1 of the PR merge commit is the base branch
       - name: Relative links point to existing files
         run: python3 tools/check_md_links.py .
-      - name: Record ids are unique (DEC-055)
-        run: python3 tools/check_ids.py .
+      - name: Requirements keep the format the docs repository reads (DEC-152.2)
+        run: python3 tools/check_requirements.py .
+      - name: Requirement ids run without gaps and every reference resolves (DEC-152.3)
+        run: python3 tools/renumber_requirements.py --check .
+      - name: Pending requirement changes apply cleanly and every RC- id is defined (DEC-153.1)
+        run: python3 tools/apply_requirement_changes.py --check .
+      - name: Story change, renumber, sync and include-check tools work on a copy (DEC-195.2, DEC-195.3, DEC-205.2)
+        run: python3 -m unittest discover -s tools/tests
+      - name: Agent boot files stay under their size budget (DEC-152.1)
+        run: python3 tools/check_boot.py .
+      - name: Record ids are unique and new ones use the PR's number (DEC-055, DEC-148.1)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 tools/check_ids.py . --base HEAD^1
+          else
+            python3 tools/check_ids.py .
+          fi
 
   format:
     needs: changes
     if: needs.changes.outputs.cpp == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install clang-format 19 (DEC-031)
-        run: python3 -m pip install --user clang-format==19.1.7
+        run: |
+          python3 -m pip install --user --only-binary=:all: clang-format==19.1.7
       - name: C++ files match .clang-format
         run: |
           git ls-files -z -- '*.c' '*.cc' '*.cpp' '*.cxx' '*.h' '*.hh' '*.hpp' '*.hxx' '*.inl' \
             ':!:third_party/**' ':!:external/**' \
             | xargs -0 -r "$HOME/.local/bin/clang-format" --dry-run -Werror
-      - name: Box2D and raylib stay in their adapter targets (R-3, R-4)
+      - name: Box2D and raylib stay in their adapter targets; engine includes no Editor or Assistant header (R-1, R-3, R-4)
         run: python3 tools/check_includes.py .
 
   build:
@@ -132,14 +188,9 @@ jobs:
     if: needs.changes.outputs.build == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            preset: windows-debug
-          - os: macos-latest
-            preset: macos-debug
-          - os: ubuntu-latest
-            preset: headless
+      matrix: ${{ fromJSON(needs.changes.outputs.build-matrix) }}
+    permissions:
+      contents: read
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -154,10 +205,88 @@ jobs:
             build/${{ matrix.preset }}/_deps
             !build/${{ matrix.preset }}/_deps/*-build
           key: deps-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+      # Compiler cache (DEC-173.1, DEC-196.3): ccache keeps compiled objects between runs, so a
+      # change rebuilds only the files it touches (our code and the dependencies). Each run
+      # restores the newest cache of its OS and preset (a PR also sees main's) and saves a new
+      # one under its commit. On Windows the Visual Studio generator stays: msbuild runs a copy of
+      # ccache.exe named cl.exe (CLToolExe/CLToolPath), and objects carry their own debug info
+      # (/Z7), which ccache can store; a shared PDB (/Zi) cannot be cached.
+      - name: Install ccache
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+          CCACHE_WINDOWS_ZIP: https://github.com/ccache/ccache/releases/download/v4.11.3/ccache-4.11.3-windows-x86_64.zip
+          CCACHE_WINDOWS_SHA256: bfd031cad091b7db7e68c3303be542b0f7fee7a3e716d76ec6f7e6c7ef4b3526
+        run: |
+          case "$RUNNER_OS" in
+            macOS) brew install ccache ;;
+            Windows)
+              curl --proto '=https' --tlsv1.2 -sSfL -o "$RUNNER_TEMP/ccache.zip" "$CCACHE_WINDOWS_ZIP"
+              echo "$CCACHE_WINDOWS_SHA256  $RUNNER_TEMP/ccache.zip" | sha256sum -c -
+              # Git Bash has no unzip; Windows' own tar.exe (bsdtar) reads zip files.
+              mkdir -p "$RUNNER_TEMP/ccache-zip" "$RUNNER_TEMP/ccache"
+              /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP/ccache.zip" -C "$RUNNER_TEMP/ccache-zip"
+              cp "$RUNNER_TEMP"/ccache-zip/*/ccache.exe "$RUNNER_TEMP/ccache/ccache.exe"
+              cp "$RUNNER_TEMP/ccache/ccache.exe" "$RUNNER_TEMP/ccache/cl.exe"
+              cygpath -w "$RUNNER_TEMP/ccache" >> "$GITHUB_PATH"
+              echo "CCACHE_TOOL_DIR=$(cygpath -w "$RUNNER_TEMP/ccache")" >> "$GITHUB_ENV"
+              ;;
+            *)
+              sudo apt-get update
+              sudo apt-get install --yes ccache
+              ;;
+          esac
+          {
+            echo "CCACHE_DIR=${{ github.workspace }}/.ccache"
+            echo "CCACHE_BASEDIR=${{ github.workspace }}"
+            echo "CCACHE_MAXSIZE=500M"
+            echo "CCACHE_COMPRESS=1"
+          } >> "$GITHUB_ENV"
+      - name: Restore compiler cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ matrix.preset }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-${{ matrix.preset }}-
+      # MSYS_NO_PATHCONV keeps Git Bash from rewriting MSVC switches such as /Z7 into paths.
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DENGINE_WARNINGS_AS_ERRORS=ON
+        shell: bash
+        env:
+          MSYS_NO_PATHCONV: '1'
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            # UseMultiToolTask compiles a project's files in parallel without /MP, which would
+            # hand ccache several files in one call (uncacheable).
+            cache=("-DCMAKE_VS_GLOBALS=CLToolExe=cl.exe;CLToolPath=$CCACHE_TOOL_DIR;TrackFileAccess=false;UseMultiToolTask=true"
+                   -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded)
+          else
+            cache=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+          fi
+          cmake --preset ${{ matrix.preset }} -DENGINE_WARNINGS_AS_ERRORS=ON "${cache[@]}"
+      # One compile per core (DEC-196.1). A bare `--parallel` lets make start every file at once:
+      # on the 3-core, 7 GB macOS runner a cold editor build started 77 compilers in two seconds
+      # and swapped for 15 minutes. On Windows, msbuild runs one project per core.
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }} --parallel
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS) jobs=$(sysctl -n hw.ncpu) ;;
+            Windows) jobs=$NUMBER_OF_PROCESSORS ;;
+            *) jobs=$(nproc) ;;
+          esac
+          cmake --build --preset ${{ matrix.preset }} --parallel "$jobs"
+      - name: Compiler cache statistics
+        if: always()
+        shell: bash
+        run: ccache --show-stats
+      # Saved before the tests, and also when the build fails, so the next push reuses what compiled.
+      - name: Save compiler cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ matrix.preset }}-${{ github.sha }}
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
@@ -166,12 +295,17 @@ jobs:
     # pyproject.toml is checked with its own pinned development tools and settings.
     needs: changes
     if: needs.changes.outputs.python == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+          # Reuse downloaded packages between runs (DEC-173.1); a pyproject change gives a new key.
+          cache: pip
+          cache-dependency-path: '*/pyproject.toml'
       - name: ruff and pytest
         run: |
           found=0
@@ -192,20 +326,39 @@ jobs:
     needs: changes
     if: needs.changes.outputs.bridge == 'true'
     # Pinned so the apt gRPC/protobuf/FlatBuffers versions only change when we bump this line.
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: benchmarks/bridge/python/pyproject.toml
       - name: Install optional benchmark dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes cppzmq-dev flatbuffers-compiler libflatbuffers-dev libgrpc++-dev libprotobuf-dev libzmq3-dev protobuf-compiler protobuf-compiler-grpc
+          sudo apt-get install --yes ccache cppzmq-dev flatbuffers-compiler libflatbuffers-dev libgrpc++-dev libprotobuf-dev libzmq3-dev protobuf-compiler protobuf-compiler-grpc
           python -m pip install -e "benchmarks/bridge/python[dev]"
+          {
+            echo "CCACHE_DIR=${{ github.workspace }}/.ccache"
+            echo "CCACHE_BASEDIR=${{ github.workspace }}"
+            echo "CCACHE_MAXSIZE=300M"
+            echo "CCACHE_COMPRESS=1"
+          } >> "$GITHUB_ENV"
+      # Same compiler cache as the build job (DEC-173.1).
+      - name: Restore compiler cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-bridge-${{ github.sha }}
+          restore-keys: ccache-bridge-
       - name: Configure and build bridge benchmarks
         run: |
           cmake -S . -B build/bridge-ci \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_BUILD_TYPE=Release \
             -DENGINE_WITH_RAYLIB=OFF \
             -DENGINE_BUILD_TESTS=ON \
@@ -213,18 +366,26 @@ jobs:
             -DAEGIS_WITH_GRPC_BRIDGE=ON \
             -DAEGIS_BUILD_BRIDGE_BENCHMARKS=ON \
             -DAEGIS_BRIDGE_PYTHON_EXECUTABLE="$(command -v python)"
-          cmake --build build/bridge-ci --parallel
+          cmake --build build/bridge-ci --parallel "$(nproc)"
+      - name: Save compiler cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-bridge-${{ github.sha }}
       - name: Test bridge request/reply and concurrency
         run: ctest --test-dir build/bridge-ci --output-on-failure
 
   secrets:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Scan the change for secrets
-        uses: trufflesecurity/trufflehog@ea68ca03c865c5f324e86e849ced20ed3cf9dbbb # v3.99.8
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
           extra_args: --results=verified,unknown
 
@@ -232,6 +393,7 @@ jobs:
     # Skipped when a newer push cancels this run, so superseded runs don't report a failure.
     if: ${{ always() && !cancelled() }}
     needs: [changes, pr-hygiene, dependencies, docs, format, build, python, bridge-benchmark, secrets]
+    permissions: {}
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs passed or were skipped
