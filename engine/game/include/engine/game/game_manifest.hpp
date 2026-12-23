@@ -32,6 +32,8 @@ struct GameManifest {
     rendering::RenderingSettings rendering;
     // Which layers collide (srs.fr.2.56).
     physics::LayerCollisions layerCollisions = physics::everyLayerCollides();
+    // The project's manual system order by name (srs.fr.25.3); empty for the default order.
+    std::vector<std::string> systemOrder;
     // The project's scripts library (US-2.7, DEC-200.4): its file name next to the game's
     // executable, which the player loads at start; empty when the project has no scripts.
     std::string scripts;
