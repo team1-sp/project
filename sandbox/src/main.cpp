@@ -10,7 +10,7 @@
 //                       the window is closed
 //   --seed S            the run's seed (0 to 4 294 967 295, default 0); nothing draws random
 //                       numbers yet
-//   --input-recording F accepted by the parser, but refused: playback is not built yet
+//   --input-recording F play the input recording F (srs.fr.5.13)
 //   --fps N             cap the render frame rate at N frames per second (0 to 1000, 0 = no cap;
 //                       default 60). The simulation runs at 60 ticks per second whatever N is.
 //   --fullscreen        open the window fullscreen
