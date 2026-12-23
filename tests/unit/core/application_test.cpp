@@ -1277,6 +1277,35 @@ TEST_F(ApplicationTest, KeysOfARenderFrame_ReachTheNextTickAsInputActions) {
     EXPECT_EQ(up.released, (std::vector<bool>{false, true, false}));
 }
 
+// srs.fr.5.5, 5.6: a key tapped within one render frame reaches exactly one tick, also when the
+// frame that saw it runs none; down, up, down leaves the action held. 10 ms is 0.6 of a tick.
+TEST_F(ApplicationTest, KeysTappedWithinAFrame_ReachExactlyOneTick) {
+    engine::Application app(simulation_, renderer_, windowFactory({10ms, 10ms, 10ms, 20ms}),
+                            timeSource());
+    keysOfFrame = [](std::size_t frame) -> std::vector<engine::KeyEvent> {
+        if (frame == 0) {
+            return {{engine::Key::E, true},
+                    {engine::Key::E, false},
+                    {engine::Key::W, true},
+                    {engine::Key::W, false},
+                    {engine::Key::W, true}};
+        }
+        return {};
+    };
+    ASSERT_TRUE(app.init(engine::ApplicationConfig{}));
+
+    ASSERT_EQ(app.run(), 0);
+
+    const ActionTrace tapped = traceOf(simulation_.phases, InputAction::Interact);
+    EXPECT_EQ(tapped.pressed, (std::vector<bool>{true, false, false}));
+    EXPECT_EQ(tapped.released, (std::vector<bool>{true, false, false}));
+    EXPECT_EQ(tapped.held, (std::vector<bool>{false, false, false}));
+    const ActionTrace kept = traceOf(simulation_.phases, InputAction::MoveUp);
+    EXPECT_EQ(kept.pressed, (std::vector<bool>{true, false, false}));
+    EXPECT_EQ(kept.released, (std::vector<bool>{true, false, false}));
+    EXPECT_EQ(kept.held, (std::vector<bool>{true, true, true}));
+}
+
 // srs.fr.5.1, 5.22: keys are translated with the Input Map the host chose.
 TEST_F(ApplicationTest, KeysUseTheInputMapOfTheRun) {
     engine::Application app(simulation_, renderer_, windowFactory({20ms}), timeSource());
