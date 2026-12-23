@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -20,6 +21,7 @@
 #include <imgui_internal.h>
 
 #include "dialog_input.hpp"
+#include "editor/entity_reference.hpp"
 #include "editor/field_editing.hpp"
 #include "editor/inspector.hpp"
 #include "engine/ecs/built_in_components.hpp"
@@ -564,6 +566,180 @@ void MainWindowView::drawAssetField(const EntityHeader& header,
     ImGui::SetItemTooltip("Clear");
 }
 
+void MainWindowView::drawEntityField(const EntityHeader& header,
+                                     const engine::ComponentTypeInfo& type, std::size_t field,
+                                     const std::string& key) {
+    const engine::World& world = std::as_const(*scenes_).world();
+    const std::optional<engine::FieldValue> shared =
+        sharedFieldValue(world, header.ids, type.id, field);
+    const engine::EntityId current =
+        shared ? std::get<engine::EntityId>(*shared) : engine::noEntity;
+    const bool isSet = world.find(current).has_value();
+    const std::string label = shared ? entityReferenceText(world, current) : std::string("—");
+    const float side = ImGui::GetFrameHeight();
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float width = ImGui::GetContentRegionAvail().x - 2.0F * (side + gap);
+
+    // srs.fr.36.36: the referenced entity's name and ID.
+    if (!isSet && current != engine::noEntity) {
+        ImGui::PushStyleColor(ImGuiCol_Text, themeColor::warningText);
+    }
+    ImGui::Button((label + "##Entity").c_str(), ImVec2(std::max(width, 40.0F), 0.0F));
+    if (!isSet && current != engine::noEntity) {
+        ImGui::PopStyleColor();
+    }
+    // srs.fr.36.40.
+    if (isSet && selection_ != nullptr && ImGui::IsItemHovered() &&
+        ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+        selection_->navigateTo(current);
+        hierarchy_.reveal(world, current);
+    }
+    ImGui::SetItemTooltip(
+        "%s\n%s", label.c_str(), // the button cuts a long name off
+        isSet ? "Double-click to select the entity, or drop another from the Hierarchy here"
+              : "Drop an entity from the Hierarchy here");
+    // srs.fr.36.37.
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(entityPayload)) {
+            engine::EntityId id = engine::noEntity;
+            std::memcpy(&id, payload->Data,
+                        std::min(sizeof id, static_cast<std::size_t>(payload->DataSize)));
+            setEntityReference(header, type, field, id, key);
+        }
+        ImGui::EndDragDropTarget();
+    }
+    ImGui::SameLine();
+    // srs.fr.36.38.
+    if (ImGui::Button(ICON_FA_CROSSHAIRS "##PickEntity", ImVec2(side, 0.0F))) {
+        const ImVec2 below(ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y);
+        entityPick_ =
+            EntityPick{header.ids, type.id, field, key, current, engine::Vec2{below.x, below.y}};
+        entityPickSearch_.fill('\0');
+    }
+    ImGui::SetItemTooltip("Pick an entity");
+    ImGui::SameLine();
+    if (ImGui::Button(ICON_FA_XMARK "##ClearEntity", ImVec2(side, 0.0F))) {
+        setEntityReference(header, type, field, engine::noEntity, key);
+    }
+    ImGui::SetItemTooltip("Clear");
+}
+
+void MainWindowView::setEntityReference(const EntityHeader& header,
+                                        const engine::ComponentTypeInfo& type, std::size_t field,
+                                        engine::EntityId target, const std::string& key) {
+    const std::string problem =
+        referenceProblem(std::as_const(*scenes_).world(), header.ids, target);
+    if (problem.empty()) {
+        commitField(header, type, field, engine::FieldValue{target}, key);
+    } else if (toasts_ != nullptr) {
+        toasts_->push({ToastKind::Error, problem, {}});
+    }
+}
+
+bool MainWindowView::pickEntity(engine::EntityId target) {
+    if (!entityPick_) {
+        return false;
+    }
+    const EntityPick pick = *std::exchange(entityPick_, std::nullopt);
+    const engine::World& world = std::as_const(*scenes_).world();
+    const std::optional<EntityHeader> header = buildEntityHeader(world, pick.ids);
+    const engine::ComponentTypeInfo* type = world.types().find(pick.type);
+    if (header && type != nullptr) {
+        setEntityReference(*header, *type, pick.field, target, pick.key);
+    }
+    return true;
+}
+
+void MainWindowView::drawPickEntityDialog() {
+    if (!entityPick_) {
+        return;
+    }
+    // The field goes away with its scene, entities or component; then nothing is left to set.
+    const engine::World* world =
+        scenes_ != nullptr && scenes_->hasScene() ? &std::as_const(*scenes_).world() : nullptr;
+    const bool fieldExists =
+        world != nullptr && world->types().find(entityPick_->type) != nullptr &&
+        std::all_of(entityPick_->ids.begin(), entityPick_->ids.end(), [&](engine::EntityId id) {
+            const std::optional<engine::Entity> e = world->find(id);
+            return e && world->component(*e, entityPick_->type) != nullptr;
+        });
+    if (!fieldExists) {
+        entityPick_.reset();
+        return;
+    }
+    const float font = ImGui::GetFontSize();
+    // Beside the field's button, so that most of the Scene view stays free to click.
+    const ImVec2 size(font * 26.0F, font * 24.0F);
+    const ImGuiViewport& viewport = *ImGui::GetMainViewport();
+    const float lowest = viewport.WorkPos.y + viewport.WorkSize.y - size.y;
+    ImGui::SetNextWindowPos(ImVec2(entityPick_->at.x, std::min(entityPick_->at.y, lowest)),
+                            ImGuiCond_Appearing, ImVec2(1.0F, 0.0F));
+    ImGui::SetNextWindowSize(size, ImGuiCond_Appearing);
+    // Not modal: a click on an entity in the Scene view or the Hierarchy also chooses it
+    // (srs.fr.36.39).
+    bool open = true;
+    std::optional<engine::EntityId> chosen;
+    if (ImGui::Begin("Pick Entity", &open,
+                     ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse |
+                         ImGuiWindowFlags_NoSavedSettings)) {
+        const engine::ComponentTypeInfo& type = *world->types().find(entityPick_->type);
+        ImGui::TextDisabled("%s, %s", componentLabel(type.name).c_str(),
+                            fieldLabel(type.fields[entityPick_->field].name).c_str());
+        if (ImGui::IsWindowAppearing()) {
+            ImGui::SetKeyboardFocusHere();
+        }
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        const bool searched =
+            ImGui::InputTextWithHint("##PickSearch", "Search by name or ID",
+                                     entityPickSearch_.data(), entityPickSearch_.size());
+        const std::vector<EntityChoice> choices = entityChoices(
+            *world, scenes_->sceneEntities(), entityPick_->ids, entityPickSearch_.data());
+        if (searched && !choices.empty()) {
+            entityPick_->highlighted = choices.front().id; // what Enter chooses is in the list
+        }
+        const float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetTextLineHeight() * 2.5F;
+        const auto row = [&](const std::string& text, engine::EntityId id) {
+            ImGui::PushID(static_cast<int>(static_cast<std::uint64_t>(id)));
+            if (ImGui::Selectable(text.c_str(), entityPick_->highlighted == id,
+                                  ImGuiSelectableFlags_AllowDoubleClick)) {
+                entityPick_->highlighted = id;
+                if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+                    chosen = id;
+                }
+            }
+            ImGui::PopID();
+        };
+        if (ImGui::BeginChild("##Entities", ImVec2(0.0F, -footer), ImGuiChildFlags_Borders)) {
+            row("None", engine::noEntity);
+            for (const EntityChoice& choice : choices) {
+                row(choice.text, choice.id);
+            }
+            if (choices.empty()) {
+                ImGui::TextDisabled("No matching entities");
+            }
+        }
+        ImGui::EndChild();
+        ImGui::TextWrapped("You can also click an entity in the Scene view or Hierarchy.");
+        const DialogAnswer keys = dialogAnswer(
+            DialogRule::General, ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)
+                                     ? dialogInput()
+                                     : DialogInput{});
+        if (ImGui::Button("Cancel") || keys == DialogAnswer::Cancel) {
+            open = false;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Select") || keys == DialogAnswer::Primary) {
+            chosen = entityPick_->highlighted;
+        }
+    }
+    ImGui::End();
+    if (chosen) {
+        (void)pickEntity(*chosen);
+    } else if (!open) {
+        entityPick_.reset();
+    }
+}
+
 void MainWindowView::drawColorField(const EntityHeader& header,
                                     const engine::ComponentTypeInfo& type, std::size_t field,
                                     const std::string& key) {
@@ -696,38 +872,9 @@ void MainWindowView::drawFieldValue(const EntityHeader& header,
     case engine::FieldType::AssetRef:
         drawAssetField(header, type, row.field, key);
         return;
-    case engine::FieldType::EntityRef: {
-        // The Hierarchy's entity drag assigns it; ✕ clears it.
-        std::string name = "—";
-        if (shared) {
-            const engine::EntityId id = std::get<engine::EntityId>(*shared);
-            name = "None";
-            if (const std::optional<engine::Entity> target = world.find(id)) {
-                name = std::string(world.get<engine::NameComponent>(*target).name.view());
-            } else if (id != engine::noEntity) {
-                name = "Missing entity";
-            }
-        }
-        const float clear = ImGui::GetFrameHeight();
-        ImGui::Button((name + "##Entity").c_str(), ImVec2(ImGui::GetContentRegionAvail().x - clear -
-                                                              ImGui::GetStyle().ItemSpacing.x,
-                                                          0.0F));
-        ImGui::SetItemTooltip("Drop an entity from the Hierarchy here");
-        if (ImGui::BeginDragDropTarget()) {
-            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(entityPayload)) {
-                engine::EntityId id = engine::noEntity;
-                std::memcpy(&id, payload->Data,
-                            std::min(sizeof id, static_cast<std::size_t>(payload->DataSize)));
-                commitField(header, type, row.field, engine::FieldValue{id}, key);
-            }
-            ImGui::EndDragDropTarget();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(ICON_FA_XMARK "##ClearEntity", ImVec2(clear, 0.0F))) {
-            commitField(header, type, row.field, engine::FieldValue{engine::noEntity}, key);
-        }
+    case engine::FieldType::EntityRef:
+        drawEntityField(header, type, row.field, key);
         return;
-    }
     case engine::FieldType::FixedString: {
         std::array<char, 256> text{};
         if (shared) {
