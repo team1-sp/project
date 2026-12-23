@@ -611,4 +611,16 @@ void World::warn(std::string message, EntityId id) {
     logSink_->write(std::move(entry));
 }
 
+void World::logError(std::string message, Tick tick) {
+    if (logSink_ == nullptr) {
+        std::cerr << "error: " << message << '\n';
+        return;
+    }
+    LogEntry entry;
+    entry.severity = LogSeverity::Error;
+    entry.message = std::move(message);
+    entry.tick = tick;
+    logSink_->write(std::move(entry));
+}
+
 } // namespace engine
