@@ -83,6 +83,11 @@ void MainWindowView::drawInspectorPanel() {
             drawComponentFoldout(*header, component);
         }
         drawAddComponentButton(*header);
+    } else if (selection_->selectedEntities().empty()) {
+        // srs.fr.14.36.
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("Select an entity or asset to see its properties");
+        ImGui::PopStyleColor();
     }
     drawAddTagDialog();
     drawRemoveComponentDialog();
