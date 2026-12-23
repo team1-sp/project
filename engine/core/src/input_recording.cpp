@@ -37,6 +37,10 @@ std::string display(const std::filesystem::path& path) {
 
 } // namespace
 
+std::string buildNameOf(const InputRecordingHeader& header) {
+    return header.build.empty() ? versionText() : header.build;
+}
+
 std::filesystem::path inputRecordingPath(const std::filesystem::path& runsFolder,
                                          std::uint64_t runNumber) {
     return runsFolder / ("run-" + std::to_string(runNumber) + ".input");
@@ -58,7 +62,7 @@ std::optional<std::string> InputRecorder::open(const std::filesystem::path& path
     }
     std::string text =
         "aegis-input-recording " + std::to_string(inputRecordingFormatVersion) + "\n";
-    text += "build " + oneLine(header.build.empty() ? versionText() : header.build) + "\n";
+    text += "build " + oneLine(buildNameOf(header)) + "\n";
     text += "scene " + oneLine(header.scene) + "\n";
     text += "seed " + std::to_string(header.seed) + "\n";
     text += "source " + oneLine(header.source) + "\n";
