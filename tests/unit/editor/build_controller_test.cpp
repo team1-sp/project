@@ -23,8 +23,8 @@ protected:
     }
 
     void makeController() {
-        controller_.emplace(*paths_, metadata_.name, metadata_.rendering, player_, *scenes_,
-                            session_, folders_, launcher_, toasts_);
+        controller_.emplace(*paths_, metadata_, player_, *scenes_, session_, folders_, launcher_,
+                            toasts_);
     }
 
     // Level1 saved and in the list, the output folder set: ready to build.

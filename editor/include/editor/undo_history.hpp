@@ -8,6 +8,7 @@
 
 #include "editor/scene_state.hpp"
 #include "engine/scene/editor_ids.hpp"
+#include "engine/scene/label_removal.hpp"
 
 namespace engine {
 class World;
@@ -42,6 +43,9 @@ public:
     // srs.fr.16.5: New Scene, Open Scene and Open Recent clear the history; Save As remaps it to
     // the new entity IDs (srs.fr.16.21). Connect it to SceneWorkspace::onSceneReplaced().
     void sceneReplaced(const std::vector<engine::EntityIdChange>& remap);
+    // A tag or layer was deleted from the project (srs.fr.2.58): every step follows, so undoing
+    // an older step gives no entity a tag that is gone.
+    void labelRemoved(const engine::LabelRemoval& removal);
     void clear();
 
     [[nodiscard]] std::size_t undoCount() const { return undo_.size(); }
