@@ -4,21 +4,6 @@
 
 ---
 
-### HND-273.1 — US-6.4: gameplay event types of project scripts
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #273 (US-6.4) on `feat/us-6.4-gameplay-events`, stacked on US-2.23, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.6.9: a game's own event types work like the engine's.
-- **Result:** Done as far as panels exist, awaiting review. 1204/1204 tests pass on Linux, 0 warnings. US-2.7 and US-2.8 already allowed it; this adds a scripts library with an event type and a test through the schema, a handler and telemetry.
-- **Files changed:** tests (scripting/events.cpp, game_types_test).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1204/1204 (1 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-2.10 (tags and layers; the user chose that deleting a tag closes the gap).
-- **Traps:** the Event Bus panel (US-36.8) and the Semantic Graph read the same schema; neither is built yet.
-- **Records:** HND-273.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:43 to 20:44 UTC.
-
 ### HND-219.1 — US-2.10: layer collision matrix, tag and layer queries, deleting tags and layers
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** The Rect tool resizes the last selected entity alone (DEC-84.1), also when its parent is selected.
 - **Records:** HND-358.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:10 to 21:11 UTC.
+
+### HND-267.1 — US-5.4: read and play input recordings
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #267 (US-5.4) on `feat/us-5.4-play-input-recordings`, stacked on US-17.6, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** a recorded session replays exactly, windowed and headless (srs.fr.5.11 to 5.15)
+- **Result:** `readInputRecording` reads a recording that the Engine or a person wrote and refuses an invalid one naming the line. `RecordedInputSource` plays it as the run's input source. `playbackWarnings` names a different build, scene or seed. The sandbox's `--input-recording` now works.
+- **Files changed:** `engine/core/{input_playback.hpp,.cpp}`, `input_recording`, `sandbox/src/main.cpp`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1261/1261 (9 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-5.5 releases held actions at the end of the recording; US-5.8 plays Incomplete ones. The hosts (US-7.x, US-29.x) put the warnings in the run's report and pass the file's hash.
+- **Traps:** The recording's `source` line needs the content hash of srs.fr.7.18; `playedRecordingSource` takes it from the host, because the report's hash belongs to US-7.4.
+- **Records:** HND-267.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:12 to 21:14 UTC.
