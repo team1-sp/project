@@ -48,6 +48,7 @@
 #include "editor/script_host.hpp"
 #include "editor/scripts_build.hpp"
 #include "editor/status_bar.hpp"
+#include "editor/systems_panel.hpp"
 #include "editor/undo_history.hpp"
 #include "engine/core/application.hpp"
 #include "engine/core/executable_path.hpp"
@@ -445,6 +446,7 @@ int main(int argc, char** argv) {
     std::optional<editor::PlayMode> playMode;
     editor::SystemProcessLauncher processes;
     std::optional<editor::BuildController> build;
+    std::optional<editor::SystemsController> systems; // the Systems panel (US-25.1)
     if (project) {
         fileDialogs.emplace();
         scenes.emplace(world, project->editorIds, project->paths, *fileDialogs,
@@ -470,10 +472,14 @@ int main(int argc, char** argv) {
                        ? layout.library
                        : std::filesystem::path();
         });
+        systems.emplace(world, project->metadata, project->paths.projectFile(), console);
+        systems->apply();
         // srs.fr.2.41: a reload keeps the open scene and never happens during Play mode.
         scripts->setApplyTypes(
-            [&world, &scenes, &console, &physics](const engine::scripting::GameTypes& t) {
-                return editor::applyScriptTypes(world, *scenes, t, console, &physics);
+            [&world, &scenes, &console, &physics, &systems](const engine::scripting::GameTypes& t) {
+                const bool applied = editor::applyScriptTypes(world, *scenes, t, console, &physics);
+                systems->apply();
+                return applied;
             });
         scripts->setIsPlaying([&playMode] { return playMode && playMode->isPlaying(); });
         scripts->requestBuild();
@@ -524,6 +530,7 @@ int main(int argc, char** argv) {
     mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);
+    mainWindow.setSystems(systems ? &*systems : nullptr);
     mainWindow.setSelection(&selection);
     mainWindow.setSceneViewMarks(&sceneViewMarks);
     mainWindow.setBuild(build ? &*build : nullptr);
