@@ -4,21 +4,6 @@
 
 ---
 
-### HND-274.1 — US-7.1: prove that a headless run matches a windowed one
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #274 (US-7.1) on `feat/us-7.1-headless-simulation`, stacked on US-19.3, in a cloud copy. The issue belongs to Işık Dönger; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** make sure that a headless run behaves exactly like a windowed run (srs.fr.7.1 to 7.6)
-- **Result:** The parts already existed: headless mode in the game loop, the seeded PCG32 generator, input sources, physics and telemetry. What was missing was proof that they work together, so this adds an integration test: a small game with recorded input, physics, random numbers and telemetry runs headless twice and windowed once, and every position, velocity and event is equal at every tick.
-- **Files changed:** `tests/integration/headless_run_test.cpp`, `docs/testing/headless-testing.md`, `sandbox/src/main.cpp` (comment)
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1286/1286 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-7.2 (run limits and report).
-- **Traps:** The windowed run uses a stand-in window, so the test needs no display.
-- **Records:** HND-274.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:33 to 21:35 UTC.
-
 ### HND-427.1 — US-35.2: confirm a deletion that breaks references
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** The list is a copy taken on Refresh, when the tab appears and after a scripts reload or scene change; "Defined in" is found by searching the Scripts files for the component's `typeName`, because the registry does not keep the file.
 - **Records:** HND-381.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T22:08 to 22:12 UTC.
+
+### HND-379.1 — US-25.2: per render frame row in the Systems panel
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #379 (US-25.2) on `feat/us-25.2-render-frame-row`, stacked on US-26.1, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** Show that rendering and presentation run per render frame, outside the tick order (srs.fr.25.7).
+- **Result:** Below the tick phases the Systems panel shows a read-only Per render frame row with a lock and no handle or checkbox. Reset Order never touches it, because it is no system of the scheduler.
+- **Files changed:** `editor/src/systems_panel_view.cpp`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1319/1319 (0 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-25.3, the tooltip on the engine systems.
+- **Traps:** The row is fixed text and shows no time; the design draws one (2.12), but srs.fr.25.7 asks for none.
+- **Records:** HND-379.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T22:12 to 22:13 UTC.
