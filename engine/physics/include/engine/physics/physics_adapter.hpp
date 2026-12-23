@@ -31,6 +31,11 @@ public:
     virtual std::optional<BodyId> findBody(EntityId entity) const = 0;
     // Changes how the body moves; a dynamic body gets its mass set again (srs.fr.3.8, 3.46).
     virtual void setBodyType(BodyId body, BodyType type) = 0;
+    // srs.fr.2.117, 3.32: a disabled body keeps its shapes, position and velocity, but takes part
+    // in no step and no query until it is enabled again. Its touching pairs go at once, without an
+    // End event (srs.fr.3.56). Changes made while it is disabled show when it is enabled again;
+    // forces and impulses on it are ignored. A new body is enabled.
+    virtual void setBodyEnabled(BodyId body, bool enabled) = 0;
 
     // Shapes. After a shape of a dynamic body is added or removed, the body keeps the mass of
     // its BodyDesc (srs.fr.3.33, srs.fr.3.46).

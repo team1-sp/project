@@ -22,8 +22,8 @@ public:
     virtual void onEntityCreated(Entity /*e*/, EntityId /*id*/) {}
 
     // Called for every destroyed entity, descendants included, before any of their components
-    // are removed, so an observer can still read them. The Physics Adapter disables the body now
-    // and destroys it in the next synchronization-in (srs.fr.2.117, 3.58).
+    // are removed, so an observer can still read them. Its physics body is destroyed
+    // in the next synchronization-in (srs.fr.2.117, 3.58).
     virtual void onEntityDestroyed(Entity /*e*/, EntityId /*id*/) {}
 
     // Called when an entity's enabled flag changes (srs.fr.2.117: at once). Not called for

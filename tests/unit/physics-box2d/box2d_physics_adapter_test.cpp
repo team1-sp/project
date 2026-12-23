@@ -318,6 +318,79 @@ TEST(Box2DPhysicsAdapter, CrateFallingThroughSensor_BeginsAndEndsASensorOverlap)
     EXPECT_LT(physics.bodyState(body).positionMeters.y, -2.0f); // the sensor pushed nothing
 }
 
+// --- US-2.26: disabled bodies (srs.fr.2.117, 3.29, 3.32) ---
+
+TEST(Box2DPhysicsAdapter, DisabledBody_StandsStillAndGoesOnWithItsVelocityWhenEnabled) {
+    Box2DPhysicsAdapter physics;
+    BodyDesc desc = dynamicAt({0.0f, 5.0f}, 2.5f);
+    desc.gravityScale = 0.0f;
+    const BodyId body = physics.createBody(crate, desc);
+    physics.addShape(body, box(1.0f, 1.0f));
+    physics.setLinearVelocity(body, Vec2{3.0f, 0.0f});
+    physics.setBodyEnabled(body, false);
+    physics.setBodyEnabled(body, false); // a repeated call changes nothing
+    stepFor(physics, 60);
+    EXPECT_EQ(physics.bodyState(body).positionMeters, (Vec2{0.0f, 5.0f}));
+    EXPECT_EQ(physics.bodyState(body).linearVelocityMetersPerSecond, (Vec2{3.0f, 0.0f}));
+
+    physics.setBodyEnabled(body, true);
+    stepFor(physics, 60);
+    EXPECT_NEAR(physics.bodyState(body).positionMeters.x, 3.0f, 1e-3f);
+    EXPECT_FLOAT_EQ(physics.bodyMassKilograms(body), 2.5f);
+}
+
+TEST(Box2DPhysicsAdapter, DisabledBody_TakesPositionAndVelocityChanges) {
+    Box2DPhysicsAdapter physics;
+    BodyDesc desc = dynamicAt({0.0f, 0.0f});
+    desc.gravityScale = 0.0f;
+    const BodyId body = physics.createBody(crate, desc);
+    physics.addShape(body, box(1.0f, 1.0f));
+    physics.setBodyEnabled(body, false);
+    physics.setTransform(body, Vec2{7.0f, 1.0f}, 0.0f);
+    physics.setLinearVelocity(body, Vec2{0.0f, 2.0f});
+    EXPECT_EQ(physics.bodyState(body).positionMeters, (Vec2{7.0f, 1.0f}));
+
+    physics.setBodyEnabled(body, true);
+    EXPECT_EQ(physics.bodyState(body).linearVelocityMetersPerSecond, (Vec2{0.0f, 2.0f}));
+}
+
+TEST(Box2DPhysicsAdapter, DisablingATouchedFloor_PublishesNoEndAndLetsTheCrateFall) {
+    FloorAndCrate scene(1.0f);
+    ASSERT_EQ(eventsDuring(scene.physics, 90).size(), 1u); // landed
+
+    scene.physics.setBodyEnabled(scene.floor, false);
+    EXPECT_TRUE(eventsDuring(scene.physics, 60).empty());
+    EXPECT_LT(scene.physics.bodyState(scene.body).positionMeters.y, 0.0f);
+    EXPECT_EQ(scene.physics.raycast({5.0f, 5.0f}, {0.0f, -1.0f}, 20.0f), std::nullopt);
+}
+
+TEST(Box2DPhysicsAdapter, DisablingABodyInASensor_PublishesNoEnd) {
+    Box2DPhysicsAdapter physics;
+    ShapeDesc zone = box(20.0f, 20.0f);
+    zone.isSensor = true;
+    const BodyId sensor = physics.createBody(ground, BodyDesc{});
+    physics.addShape(sensor, zone);
+    const BodyId body = physics.createBody(crate, dynamicAt({0.0f, 2.0f}));
+    physics.addShape(body, box(1.0f, 1.0f));
+    ASSERT_EQ(eventsDuring(physics, 5).size(), 1u);
+
+    physics.setBodyEnabled(body, false);
+    EXPECT_TRUE(eventsDuring(physics, 5).empty());
+    physics.setBodyEnabled(body, true);
+    ASSERT_EQ(eventsDuring(physics, 5).size(), 1u); // touching again after a break
+    physics.setBodyEnabled(sensor, false);
+    EXPECT_TRUE(eventsDuring(physics, 5).empty());
+}
+
+TEST(Box2DPhysicsAdapter, SetBodyEnabledOnADestroyedBody_LogsAnError) {
+    LogCollector log;
+    Box2DPhysicsAdapter physics({}, &log);
+    const BodyId body = physics.createBody(crate, BodyDesc{});
+    physics.destroyBody(body);
+    physics.setBodyEnabled(body, false);
+    EXPECT_EQ(log.entries.size(), 1u);
+}
+
 // --- US-3.3: raycasts (srs.fr.3.17) ---
 
 namespace {

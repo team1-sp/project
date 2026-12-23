@@ -30,6 +30,7 @@ Written in PB-025. The interface is `engine::physics::IPhysicsAdapter` in the `e
 | `destroyBody(BodyId)` | Remove body | Must be called when the entity is destroyed (E-001) |
 | `findBody(EntityId) → optional<BodyId>` | Entity → body lookup | For PhysicsSyncIn |
 | `setBodyType(BodyId, BodyType)` | Change static / kinematic / dynamic | Mass is set again for a dynamic body (srs.fr.3.8, 3.46) |
+| `setBodyEnabled(BodyId, bool)` | Take the body out of the simulation, or put it back (US-2.26) | Keeps shapes, position and velocity; its touching pairs go without an End event (srs.fr.3.32, 3.56) |
 | `addShape(BodyId, const ShapeDesc&) → ShapeId` | Add one collider shape (box, circle or convex polygon of 3 to 8 vertices) | One per collider component; a dynamic body keeps its RigidBody mass (srs.fr.3.33, 3.46) |
 | `removeShape(ShapeId)` | Remove one shape | Mass is set again, as for `addShape` |
 | `updateShape(ShapeId, const ShapeDesc&)` | New size, offset, friction or restitution for a shape of the same type and is-sensor value (srs.fr.3.25) | A type, is-sensor or layer change is a `removeShape` plus `addShape`, done by PhysicsSyncIn |
@@ -122,7 +123,9 @@ physics.start();                      // Play / game start: a new physics world
 physics.stop();                       // Stop / game close: the world and its bodies go
 ```
 
-Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled entities and components (srs.fr.3.29 to 3.31), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), world scale applied to shapes (srs.fr.3.40, 3.60).
+**Destroyed and disabled entities (US-2.26).** Step 1 of PhysicsSyncIn destroys the bodies of entities destroyed since the last synchronization-in and disables the bodies of entities whose enabled flag is off now (srs.fr.2.117); step 8 enables the bodies of entities enabled again, with their old position and velocity (srs.fr.3.29). Until then the body still takes part in the steps, so a handler in the PhysicsSyncOut dispatch that destroys or disables an entity does not lose the other collision events of that step (srs.fr.2.118). Box2D forgets the velocity of a disabled body, so the adapter keeps it. A disabled body takes a Position write; a Velocity write, force or impulse on it is dropped with the Info message of srs.fr.3.59. An entity that is disabled before it ever had a body gets one when it is enabled.
+
+Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled colliders and RigidBodies (srs.fr.3.30, 3.31), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), world scale applied to shapes (srs.fr.3.40, 3.60).
 
 ## 8. Visualising physics (optional aid)
 
@@ -138,3 +141,4 @@ Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled entities and
 | 2026-12-13 | Collision events with collider pairs, sensor events, touching sets; raycast with layers, sensors, ties, inside start; `PhysicsQueries` (US-3.3, DEC-55.1) | Zeynep Ertürk + claude (US-3.3 session) |
 | 2026-12-13 | `updateShape`; sub-steps and layer collision matrix in `Box2DPhysicsConfig`; `PhysicsCommands`; runtime collider changes; published-state rule (US-3.4, DEC-56.1) | Zeynep Ertürk + claude (US-3.4 session) |
 | 2026-12-13 | `PhysicsRuntime`: physics world per run, created by Play and the Aegis player, destroyed by Stop and at close; `PhysicsSync` attach/detach (US-3.21, DEC-465.1, DEC-465.2) | Işık Dönger + claude (US-3.21 session) |
+| 2026-12-23 | `setBodyEnabled`; bodies of disabled entities are disabled in PhysicsSyncIn and enabled again (US-2.26) | Işık Dönger + claude (US-2.26 session) |

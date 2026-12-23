@@ -73,6 +73,13 @@ struct Box2DPhysicsAdapter::World {
         EntityId entity;
         BodyType type;
         float massKilograms;
+        // Box2D drops the velocity of a disabled body, so it is kept here until the body is
+        // enabled again (srs.fr.3.29).
+        struct Velocity {
+            b2Vec2 linear;
+            float angular;
+        };
+        std::optional<Velocity> whileDisabled;
     };
 
     b2WorldId id{};
@@ -105,8 +112,9 @@ struct Box2DPhysicsAdapter::World {
     // emptied itself leaves its pair here, so re-added pairs publish nothing (srs.fr.3.32, 3.56).
     std::set<PairKey> published;
 
-    // srs.fr.3.56: a shape the adapter removes takes its pairs with it, with no End event.
-    void forgetShape(ShapeId shape) {
+    // srs.fr.3.56: a shape the adapter removes or disables takes its pairs with it, with no End
+    // event.
+    void forgetPairs(ShapeId shape) {
         const auto it = colliders.find(shape);
         if (it == colliders.end()) {
             return;
@@ -120,6 +128,11 @@ struct Box2DPhysicsAdapter::World {
             });
             pair = pair->second.empty() ? touching.erase(pair) : std::next(pair);
         }
+    }
+
+    // The same for a shape that is destroyed.
+    void forgetShape(ShapeId shape) {
+        forgetPairs(shape);
         destroyedShapes.push_back(shape);
     }
 
@@ -223,7 +236,7 @@ BodyId Box2DPhysicsAdapter::createBody(EntityId entity, const BodyDesc& desc) {
     const BodyId body = toBodyId(b2CreateBody(world_->id, &def));
 
     world_->bodyOfEntity.emplace(entity, body);
-    world_->bodies.emplace(body, World::Body{entity, desc.type, mass});
+    world_->bodies.emplace(body, World::Body{entity, desc.type, mass, std::nullopt});
     world_->applyMass(body);
     return body;
 }
@@ -259,6 +272,33 @@ void Box2DPhysicsAdapter::setBodyType(BodyId body, BodyType type) {
     world_->bodies.at(body).type = type;
     b2Body_SetType(toB2(body), toB2(type));
     world_->applyMass(body);
+}
+
+void Box2DPhysicsAdapter::setBodyEnabled(BodyId body, bool enabled) {
+    if (world_->find(body, "setBodyEnabled") == nullptr) {
+        return;
+    }
+    std::optional<World::Body::Velocity>& kept = world_->bodies.at(body).whileDisabled;
+    if (enabled != kept.has_value()) {
+        return; // already so
+    }
+    const b2BodyId b2Body = toB2(body);
+    if (enabled) {
+        b2Body_Enable(b2Body);
+        b2Body_SetLinearVelocity(b2Body, kept->linear);
+        b2Body_SetAngularVelocity(b2Body, kept->angular);
+        kept.reset();
+        world_->applyMass(body); // srs.fr.3.57
+        return;
+    }
+    kept =
+        World::Body::Velocity{b2Body_GetLinearVelocity(b2Body), b2Body_GetAngularVelocity(b2Body)};
+    for (const auto& [shape, owner] : world_->shapes) {
+        if (owner == body) {
+            world_->forgetPairs(shape);
+        }
+    }
+    b2Body_Disable(b2Body);
 }
 
 namespace {
@@ -410,9 +450,14 @@ void Box2DPhysicsAdapter::setTransform(BodyId body, Vec2 positionMeters, float a
 }
 
 void Box2DPhysicsAdapter::setLinearVelocity(BodyId body, Vec2 velocityMetersPerSecond) {
-    if (world_->find(body, "setLinearVelocity") != nullptr) {
-        b2Body_SetLinearVelocity(toB2(body), toB2(velocityMetersPerSecond));
+    if (world_->find(body, "setLinearVelocity") == nullptr) {
+        return;
     }
+    if (auto& kept = world_->bodies.at(body).whileDisabled) {
+        kept->linear = toB2(velocityMetersPerSecond);
+        return;
+    }
+    b2Body_SetLinearVelocity(toB2(body), toB2(velocityMetersPerSecond));
 }
 
 void Box2DPhysicsAdapter::applyForce(BodyId body, Vec2 forceNewtons) {
@@ -541,10 +586,16 @@ void Box2DPhysicsAdapter::step(float dtSeconds) {
 }
 
 BodyState Box2DPhysicsAdapter::bodyState(BodyId body) const {
-    if (world_->find(body, "bodyState") == nullptr) {
+    const World::Body* record = world_->find(body, "bodyState");
+    if (record == nullptr) {
         return BodyState{};
     }
     const b2BodyId b2Body = toB2(body);
+    if (record->whileDisabled) {
+        return BodyState{fromB2(b2Body_GetPosition(b2Body)),
+                         b2Rot_GetAngle(b2Body_GetRotation(b2Body)),
+                         fromB2(record->whileDisabled->linear), record->whileDisabled->angular};
+    }
     return BodyState{fromB2(b2Body_GetPosition(b2Body)), b2Rot_GetAngle(b2Body_GetRotation(b2Body)),
                      fromB2(b2Body_GetLinearVelocity(b2Body)), b2Body_GetAngularVelocity(b2Body)};
 }

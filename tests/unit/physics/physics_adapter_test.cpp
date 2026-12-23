@@ -34,6 +34,7 @@ public:
     }
     // at() throws for a destroyed body; the result itself is not needed.
     void setBodyType(BodyId body, BodyType) override { static_cast<void>(bodies_.at(body)); }
+    void setBodyEnabled(BodyId body, bool) override { static_cast<void>(bodies_.at(body)); }
     ShapeId addShape(BodyId body, const ShapeDesc&) override {
         static_cast<void>(bodies_.at(body)); // throws for a destroyed body
         return ShapeId{nextShape_++};
