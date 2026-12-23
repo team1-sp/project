@@ -39,6 +39,7 @@ inline constexpr unsigned int statusBarBorder = 0xFF1A1A1A; // #1a1a1a: line abo
 inline constexpr unsigned int statusText = 0xFFA8A8A8;      // #a8a8a8
 inline constexpr unsigned int statusHover = 0xFF3A3A3A; // #3a3a3a: a clickable item under the mouse
 inline constexpr unsigned int warningText = 0xFF3CB0E0; // #e0b03c: active debug flags
+inline constexpr unsigned int errorText = 0xFF4747EB;   // #eb4747: error badges
 inline constexpr unsigned int onlineDot = 0xFF3CCB6B;   // #6bcb3c: AI service connected
 inline constexpr unsigned int offlineDot = 0xFF6A6A6A;  // #6a6a6a: AI service offline
 inline constexpr unsigned int recordingDot = 0xFF4A4AE0; // #e04a4a: telemetry recording

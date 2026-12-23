@@ -8,11 +8,14 @@
 #include <utility>
 
 #include "editor/entity_navigation.hpp"
+#include "editor/entity_problems.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/component_pool.hpp"
+#include "engine/ecs/render_components.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/ecs/world_transform.hpp"
+#include "engine/rendering/camera_view.hpp"
 
 namespace editor {
 
@@ -121,10 +124,18 @@ HierarchyRow rowOf(const engine::World& world, engine::Entity e, int depth) {
     row.enabled = world.isEnabled(e);
     row.hasChildren = world.get<engine::HierarchyComponent>(e).childCount > 0;
     row.approximated = engine::isShapeApproximated(world, e);
+    row.problems = entityProblems(world, e);
     return row;
 }
 
 } // namespace
+
+engine::EntityId cameraTarget(const engine::World& world,
+                              const engine::rendering::SceneOrder& sceneOrder) {
+    const std::optional<engine::Entity> camera =
+        engine::rendering::findActiveCamera(world, sceneOrder);
+    return camera ? world.get<engine::CameraComponent>(*camera).followTarget : engine::noEntity;
+}
 
 std::vector<TextRange> findMatches(std::string_view name, std::string_view text) {
     std::vector<TextRange> matches;

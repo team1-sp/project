@@ -1001,6 +1001,11 @@ void MainWindowView::drawEntityHeader(const EntityHeader& header) {
         ImGui::TextDisabled("ID %s", mixedValue);
     }
 
+    for (const std::string& problem : header.problems) { // srs.fr.18.15
+        ImGui::PushStyleColor(ImGuiCol_Text, themeColor::errorText);
+        ImGui::TextWrapped(ICON_FA_CIRCLE_EXCLAMATION " %s", problem.c_str());
+        ImGui::PopStyleColor();
+    }
     // srs.fr.3.43
     if (header.approximated) {
         ImGui::PushStyleColor(ImGuiCol_Text, themeColor::warningText);
