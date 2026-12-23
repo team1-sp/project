@@ -1,9 +1,6 @@
 // The order in which synchronization-in applies the changes of one tick (US-3.17; srs.fr.3.58,
 // 3.59).
-#include <cstdint>
-#include <map>
 #include <optional>
-#include <span>
 #include <string>
 #include <vector>
 
@@ -13,128 +10,21 @@
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/physics_components.hpp"
-#include "engine/physics/physics_adapter.hpp"
 #include "physics_game.hpp"
+#include "recording_adapter.hpp"
 
 namespace {
 
 using engine::BoxColliderComponent;
 using engine::CircleColliderComponent;
 using engine::Entity;
-using engine::EntityId;
 using engine::PositionComponent;
 using engine::RigidBodyComponent;
 using engine::RigidBodyType;
 using engine::Vec2;
 using engine::VelocityComponent;
-using namespace engine::physics;
-
-// Passes every call on to Box2D and writes down the changes, "<step> <entity id>".
-class RecordingAdapter final : public IPhysicsAdapter {
-public:
-    std::vector<std::string> calls;
-
-    BodyId createBody(EntityId entity, const BodyDesc& desc) override {
-        const BodyId body = box2d_.createBody(entity, desc);
-        entities_[body] = entity;
-        note("create", body);
-        return body;
-    }
-    void destroyBody(BodyId body) override {
-        note("destroy", body);
-        box2d_.destroyBody(body);
-    }
-    std::optional<BodyId> findBody(EntityId entity) const override {
-        return box2d_.findBody(entity);
-    }
-    void setBodyType(BodyId body, BodyType type) override {
-        note("type", body);
-        box2d_.setBodyType(body, type);
-    }
-    void setBodyProperties(BodyId body, const BodyDesc& desc) override {
-        note("properties", body);
-        box2d_.setBodyProperties(body, desc);
-    }
-    void setBodyEnabled(BodyId body, bool enabled) override {
-        note(enabled ? "enable" : "disable", body);
-        box2d_.setBodyEnabled(body, enabled);
-    }
-    ShapeId addShape(BodyId body, const ShapeDesc& desc) override {
-        note("add shape", body);
-        const ShapeId shape = box2d_.addShape(body, desc);
-        bodies_[shape] = body;
-        return shape;
-    }
-    void removeShape(ShapeId shape) override {
-        note("remove shape", bodies_.at(shape));
-        box2d_.removeShape(shape);
-    }
-    void updateShape(ShapeId shape, const ShapeDesc& desc) override {
-        note("resize", bodies_.at(shape));
-        box2d_.updateShape(shape, desc);
-    }
-    void setShapeMaterial(ShapeId shape, float friction, float restitution) override {
-        note("material", bodies_.at(shape));
-        box2d_.setShapeMaterial(shape, friction, restitution);
-    }
-    void setShapeLayer(ShapeId shape, std::uint8_t layer) override {
-        note("layer", bodies_.at(shape));
-        box2d_.setShapeLayer(shape, layer);
-    }
-    void setTransform(BodyId body, Vec2 position, float angle) override {
-        note("move", body);
-        box2d_.setTransform(body, position, angle);
-    }
-    void setLinearVelocity(BodyId body, Vec2 velocity) override {
-        note("velocity", body);
-        box2d_.setLinearVelocity(body, velocity);
-    }
-    void applyForce(BodyId body, Vec2 force) override {
-        note("force", body);
-        box2d_.applyForce(body, force);
-    }
-    void applyImpulse(BodyId body, Vec2 impulse) override {
-        note("impulse", body);
-        box2d_.applyImpulse(body, impulse);
-    }
-    void step(float dt) override { box2d_.step(dt); }
-    BodyState bodyState(BodyId body) const override { return box2d_.bodyState(body); }
-    std::span<const CollisionEvent> collisionEvents() const override {
-        return box2d_.collisionEvents();
-    }
-    std::optional<RaycastHit> raycast(Vec2 origin, Vec2 direction, float distance, LayerMask layers,
-                                      bool sensors) const override {
-        return box2d_.raycast(origin, direction, distance, layers, sensors);
-    }
-
-private:
-    void note(const char* step, BodyId body) {
-        const auto id = static_cast<std::uint64_t>(entities_.at(body)) -
-                        static_cast<std::uint64_t>(engine::firstRuntimeEntityId);
-        calls.push_back(std::string(step) + " " + std::to_string(id));
-    }
-
-    engine::physics_box2d::Box2DPhysicsAdapter box2d_;
-    std::map<BodyId, EntityId> entities_;
-    std::map<ShapeId, BodyId> bodies_;
-};
-
-// The game of physics_game.hpp on a recording adapter. Entities get the ids 0, 1, 2 and so on.
-struct RecordedGame {
-    RecordedGame() { sync.attach(adapter); }
-
-    void tick() {
-        const engine::InputActionState input;
-        for (const engine::TickPhase phase : engine::tickPhases) {
-            game.simulation.runPhase(phase, engine::TickContext{game.tickNumber, input});
-        }
-        ++game.tickNumber;
-    }
-
-    RecordingAdapter adapter;
-    engine::physics_sync::testing::Game game{0.0f};
-    engine::physics_sync::PhysicsSync& sync = game.sync;
-};
+using engine::physics_sync::testing::RecordedGame;
+using engine::physics_sync::testing::RecordingAdapter;
 
 } // namespace
 
