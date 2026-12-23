@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <vector>
 
 #include "engine/core/vec2.hpp"
 #include "engine/ecs/entity.hpp"
@@ -34,6 +35,9 @@ enum class CameraFollow { On, Off };
 // so a disabled or destroyed camera is replaced in the next frame (srs.fr.4.14).
 [[nodiscard]] std::optional<Entity> findActiveCamera(const World& world,
                                                      const SceneOrder& sceneOrder);
+// Every eligible camera in that order: the active camera first, then those that are not used
+// (srs.fr.4.13).
+[[nodiscard]] std::vector<Entity> eligibleCameras(const World& world, const SceneOrder& sceneOrder);
 
 // The world size a screen of `viewportPixels` shows at `zoom` (32 px/m at zoom 1, DEC-036).
 [[nodiscard]] Vec2 visibleSizeMeters(Vec2 viewportPixels, float zoom);
@@ -43,22 +47,17 @@ enum class CameraFollow { On, Off };
 // bounds, the view is centred on the bounds.
 [[nodiscard]] Vec2 clampToBounds(Vec2 center, Vec2 visibleMeters, Vec2 boundsMin, Vec2 boundsMax);
 
+// Whether `camera` (an entity with a Camera component) names a follow target that is disabled or
+// not in the World (srs.fr.4.16).
+[[nodiscard]] bool hasLostFollowTarget(const World& world, Entity camera);
+
 // srs.fr.4.25: the view of `camera` (an entity with a Camera component) on a screen of
 // `viewportPixels`. It starts at the camera entity's world position, moves to the follow target's
 // world position when `follow` is On and the target is an enabled entity (srs.fr.4.7), then is
 // clamped to the bounds (srs.fr.4.8). A zoom that is not above 0 counts as 1. A follow target that
-// is set but missing or disabled leaves the view at the camera's position; US-4.6 and US-4.7 add
-// the retained position and the warning of srs.fr.4.16.
+// is set but missing or disabled leaves the view at the camera's position; GameCamera logs it
+// (srs.fr.4.16).
 [[nodiscard]] ViewTransform cameraView(const World& world, Entity camera, Vec2 viewportPixels,
                                        CameraFollow follow);
-
-// The view a render frame draws through (srs.fr.4.6): the active camera's, or the default view
-// when no camera is eligible (srs.fr.4.15).
-struct ActiveView {
-    ViewTransform view;
-    std::optional<Entity> camera;
-};
-[[nodiscard]] ActiveView activeView(const World& world, const SceneOrder& sceneOrder,
-                                    Vec2 viewportPixels, CameraFollow follow);
 
 } // namespace engine::rendering

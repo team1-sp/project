@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <limits>
+#include <utility>
 
 #include "engine/ecs/render_components.hpp"
 #include "engine/ecs/world.hpp"
@@ -30,24 +30,28 @@ float clampAxis(float center, float visible, float low, float high) {
 
 } // namespace
 
-std::optional<Entity> findActiveCamera(const World& world, const SceneOrder& sceneOrder) {
-    std::optional<Entity> best;
-    std::size_t bestSlot = std::numeric_limits<std::size_t>::max();
-    std::size_t bestIndex = std::numeric_limits<std::size_t>::max();
+std::vector<Entity> eligibleCameras(const World& world, const SceneOrder& sceneOrder) {
+    std::vector<OrderedEntity> cameras;
     forEachInHierarchyOrder(world, sceneOrder, [&](const OrderedEntity& visit) {
-        const Entity e = visit.entity;
-        if (!world.has<CameraComponent>(e) || !world.isEnabled(e) ||
-            !world.isComponentEnabled<CameraComponent>(e)) {
-            return;
-        }
-        if (visit.sceneSlot < bestSlot ||
-            (visit.sceneSlot == bestSlot && visit.hierarchyIndex < bestIndex)) {
-            best = e;
-            bestSlot = visit.sceneSlot;
-            bestIndex = visit.hierarchyIndex;
+        if (world.has<CameraComponent>(visit.entity) && world.isEnabled(visit.entity) &&
+            world.isComponentEnabled<CameraComponent>(visit.entity)) {
+            cameras.push_back(visit);
         }
     });
-    return best;
+    std::sort(cameras.begin(), cameras.end(), [](const OrderedEntity& a, const OrderedEntity& b) {
+        return std::pair(a.sceneSlot, a.hierarchyIndex) < std::pair(b.sceneSlot, b.hierarchyIndex);
+    });
+    std::vector<Entity> entities;
+    entities.reserve(cameras.size());
+    for (const OrderedEntity& camera : cameras) {
+        entities.push_back(camera.entity);
+    }
+    return entities;
+}
+
+std::optional<Entity> findActiveCamera(const World& world, const SceneOrder& sceneOrder) {
+    const std::vector<Entity> cameras = eligibleCameras(world, sceneOrder);
+    return cameras.empty() ? std::nullopt : std::optional(cameras.front());
 }
 
 Vec2 visibleSizeMeters(Vec2 viewportPixels, float zoom) {
@@ -60,15 +64,22 @@ Vec2 clampToBounds(Vec2 center, Vec2 visibleMeters, Vec2 boundsMin, Vec2 boundsM
                 clampAxis(center.y, visibleMeters.y, boundsMin.y, boundsMax.y)};
 }
 
+bool hasLostFollowTarget(const World& world, Entity camera) {
+    const EntityId wanted = world.get<CameraComponent>(camera).followTarget;
+    if (wanted == noEntity) {
+        return false;
+    }
+    const std::optional<Entity> target = world.find(wanted);
+    return !target || !world.isEnabled(*target);
+}
+
 ViewTransform cameraView(const World& world, Entity camera, Vec2 viewportPixels,
                          CameraFollow follow) {
     const CameraComponent& settings = world.get<CameraComponent>(camera);
     ViewTransform view{worldTransformOf(world, camera).position, usableZoom(settings.zoom)};
-    if (follow == CameraFollow::On && settings.followTarget != noEntity) {
-        const std::optional<Entity> target = world.find(settings.followTarget);
-        if (target && world.isEnabled(*target)) {
-            view.centerMeters = worldTransformOf(world, *target).position;
-        }
+    if (follow == CameraFollow::On && settings.followTarget != noEntity &&
+        !hasLostFollowTarget(world, camera)) {
+        view.centerMeters = worldTransformOf(world, *world.find(settings.followTarget)).position;
     }
     if (settings.hasBounds) {
         view.centerMeters =
@@ -76,15 +87,6 @@ ViewTransform cameraView(const World& world, Entity camera, Vec2 viewportPixels,
                           settings.boundsMin, settings.boundsMax);
     }
     return view;
-}
-
-ActiveView activeView(const World& world, const SceneOrder& sceneOrder, Vec2 viewportPixels,
-                      CameraFollow follow) {
-    const std::optional<Entity> camera = findActiveCamera(world, sceneOrder);
-    if (!camera) {
-        return ActiveView{};
-    }
-    return ActiveView{cameraView(world, *camera, viewportPixels, follow), camera};
 }
 
 } // namespace engine::rendering

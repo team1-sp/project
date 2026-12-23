@@ -439,6 +439,7 @@ void World::beginRun(std::uint64_t seed) {
     entities_.resetRuntimeIds();
     random_.reseed(seed);
     events_.beginRun();
+    ++runCount_;
 }
 
 void World::checkNotQuerying(std::string_view operation) const {
