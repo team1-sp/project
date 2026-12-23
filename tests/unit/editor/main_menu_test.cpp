@@ -50,6 +50,14 @@ public:
     [[nodiscard]] bool canMoveSprite() const override { return entitySelected; }
     [[nodiscard]] bool canDeleteSelection() const override { return entitySelected; }
     void deleteSelection() override { calls.push_back("delete"); }
+    [[nodiscard]] bool canRenameSelection() const override { return entitySelected; }
+    void renameSelection() override { calls.push_back("rename"); }
+    [[nodiscard]] bool canSelectAll() const override { return entitySelected; }
+    void selectAll() override { calls.push_back("select all"); }
+    [[nodiscard]] bool canFrameSelection() const override { return entitySelected; }
+    void frameSelection() override { calls.push_back("frame"); }
+    [[nodiscard]] bool canFind() const override { return entitySelected; }
+    void find() override { calls.push_back("find"); }
     void moveSelectedSprite(editor::SpriteEnd end) override {
         calls.push_back(end == editor::SpriteEnd::Front ? "to front" : "to back");
     }
@@ -720,14 +728,19 @@ TEST(MainMenuTest, EntityMenu_ArrangesTheSelectedEntity) {
     EXPECT_EQ(target.command.disabledReason(), "No enabled camera");
 }
 
-// srs.fr.16.10: Edit > Delete and Del work while entities are selected.
-TEST(MainMenuTest, EditMenu_DeletesTheSelection) {
+// srs.fr.16.10, 16.12, 16.14 to 16.16: Delete to Find follow what the Editor can do.
+TEST(MainMenuTest, EditMenu_WorksOnTheSelection) {
     RecordingActions actions;
     const std::vector<Menu> menus = editor::buildMainMenu(actions);
-    const MenuEntry& remove = entryLabelled(menuTitled(menus, "Edit").entries, "Delete");
-    EXPECT_FALSE(remove.command.isEnabled());
-    actions.entitySelected = true;
-    ASSERT_TRUE(remove.command.isEnabled());
-    remove.command.run();
-    EXPECT_EQ(actions.calls, std::vector<std::string>{"delete"});
+    const std::vector<MenuEntry>& entries = menuTitled(menus, "Edit").entries;
+    for (const char* label : {"Delete", "Rename", "Select All", "Frame Selected", "Find"}) {
+        const MenuEntry& entry = entryLabelled(entries, label);
+        actions.entitySelected = false;
+        EXPECT_FALSE(entry.command.isEnabled()) << label;
+        actions.entitySelected = true;
+        ASSERT_TRUE(entry.command.isEnabled()) << label;
+        entry.command.run();
+    }
+    EXPECT_EQ(actions.calls,
+              (std::vector<std::string>{"delete", "rename", "select all", "frame", "find"}));
 }
