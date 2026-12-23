@@ -146,6 +146,7 @@ void BuildController::runBuild(bool run) {
     request.settings = settings_;
     request.rendering = project_.rendering;
     request.layerCollisions = project_.tagsAndLayers.collisions;
+    request.systemOrder = project_.systemOrder;
     if (scriptsLibrary_) {
         request.scriptsLibrary = scriptsLibrary_();
     }
