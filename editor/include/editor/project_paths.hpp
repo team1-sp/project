@@ -72,6 +72,14 @@ struct TagsAndLayers {
 // is 1 to 64 bytes, has no leading or trailing space and is not already in the list, whatever
 // its letter case.
 [[nodiscard]] std::string tagNameProblem(const TagsAndLayers& labels, std::string_view name);
+// Why the layer slot `layer` cannot be named `name`, or empty when it can: the slot is Default,
+// which cannot be renamed (srs.fr.2.81), or the name breaks the rules of a tag name among the
+// other layers.
+[[nodiscard]] std::string layerNameProblem(const TagsAndLayers& labels, std::size_t layer,
+                                           std::string_view name);
+// Untagged and Obstacle, and the layer Default, cannot be deleted (srs.fr.2.81).
+[[nodiscard]] bool isBuiltInTag(engine::TagId tag);
+[[nodiscard]] bool isBuiltInLayer(std::size_t layer);
 
 // What `aegis.project` holds.
 struct ProjectMetadata {
