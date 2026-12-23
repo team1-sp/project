@@ -35,6 +35,7 @@ SpriteRenderer::SpriteRenderer(const World& world, const rendering::ISpriteAsset
     , assets_(assets)
     , sceneOrder_(sceneOrder)
     , log_(log)
+    , camera_(log)
     , options_(options)
     , textures_(std::make_unique<Textures>()) {
 }
@@ -49,12 +50,7 @@ void SpriteRenderer::renderFrame() {
 
 int SpriteRenderer::drawWorld(Vec2 screen, rendering::CameraFollow follow) {
     ClearBackground(colorOf(options_.settings.clearColor)); // srs.fr.4.9
-    const rendering::ActiveView active = rendering::activeView(world_, sceneOrder_, screen, follow);
-    if (!active.camera && !warnedNoCamera_ && log_ != nullptr) {
-        warnedNoCamera_ = true; // once per run (srs.fr.4.15)
-        log_->write(LogEntry{LogSeverity::Warning, "No active camera", {}, {}, {}, {}});
-    }
-    return drawSprites(screen, active.view);
+    return drawSprites(screen, camera_.frame(world_, sceneOrder_, screen, follow).view);
 }
 
 std::optional<Vec2> SpriteRenderer::imagePixels(AssetId sprite) const {
