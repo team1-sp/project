@@ -173,24 +173,17 @@ void MainWindowView::draw() {
     if (toggleFullscreen_ && ImGui::IsKeyPressed(ImGuiKey_F11, false)) {
         toggleFullscreen_();
     }
+    ShortcutFocus focus;
+    focus.dialogOpen = ImGui::GetTopMostPopupModal() != nullptr;
+    focus.menuOpen = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup);
+    focus.gameHasKeyboard = gameView_ != nullptr && gameView_->keyboardCaptured();
     for (const Menu& menu : menus_) {
-        runShortcuts(menu.entries);
+        runShortcuts(menu.entries, focus);
     }
     for (const Command& command : toolbar_) {
         // Play, Pause and Step are the Run menu's commands; their shortcuts run there.
-        if (command.label == "Play" || command.label == "Pause" || command.label == "Step") {
-            continue;
-        }
-        const std::optional<Shortcut> shortcut = command.shortcutOn(platform_);
-        // DEC-84.5: while the game has the keyboard (srs.fr.20.8), the transform tools' plain
-        // keys (Q, W, E, R, T, Z, X) are the game's, as srs.fr.14.41 asks.
-        if (shortcut && !shortcut->ctrl && !shortcut->alt && gameView_ != nullptr &&
-            gameView_->keyboardCaptured()) {
-            continue;
-        }
-        if (shortcut && command.isEnabled() &&
-            ImGui::Shortcut(keyChord(*shortcut), ImGuiInputFlags_RouteGlobal)) {
-            command.run();
+        if (command.label != "Play" && command.label != "Pause" && command.label != "Step") {
+            runShortcut(command, focus);
         }
     }
     drawMenuBar();
@@ -539,6 +532,10 @@ void MainWindowView::drawUnsavedChangesDialog() {
         // After EndPopup: the answer may open a file dialog or close the Editor.
         scenes_->answerUnsavedPrompt(*choice);
     }
+}
+
+bool MainWindowView::isEntityPanelActive() const {
+    return activePanel_ == Panel::Hierarchy || activePanel_ == Panel::Scene;
 }
 
 bool MainWindowView::canDeleteSelection() const {
@@ -1084,21 +1081,18 @@ void MainWindowView::updateTitle() {
     }
 }
 
-void MainWindowView::runShortcuts(const std::vector<MenuEntry>& entries) {
+void MainWindowView::runShortcuts(const std::vector<MenuEntry>& entries,
+                                  const ShortcutFocus& focus) {
     for (const MenuEntry& entry : entries) {
-        runShortcuts(entry.submenu);
-        const std::optional<Shortcut> shortcut = entry.command.shortcutOn(platform_);
-        // Plain keys (Del, F2, F) are the game's while it has the keyboard (srs.fr.14.41), and do
-        // nothing to the scene behind an open dialog.
-        if (shortcut && !shortcut->ctrl && !shortcut->alt &&
-            ((gameView_ != nullptr && gameView_->keyboardCaptured()) ||
-             ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup))) {
-            continue;
-        }
-        if (shortcut && entry.command.isEnabled() &&
-            ImGui::Shortcut(keyChord(*shortcut), ImGuiInputFlags_RouteGlobal)) {
-            entry.command.run();
-        }
+        runShortcuts(entry.submenu, focus);
+        runShortcut(entry.command, focus);
+    }
+}
+
+void MainWindowView::runShortcut(const Command& command, const ShortcutFocus& focus) {
+    if (shortcutActs(command, platform_, focus) &&
+        ImGui::Shortcut(keyChord(*command.shortcutOn(platform_)), ImGuiInputFlags_RouteGlobal)) {
+        command.run();
     }
 }
 

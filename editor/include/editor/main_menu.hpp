@@ -86,6 +86,9 @@ public:
     virtual void setSelectedAsCameraTarget() {}
     [[nodiscard]] virtual bool canMoveSprite() const { return false; }
     virtual void moveSelectedSprite(SpriteEnd /*end*/) {}
+    // srs.fr.14.39: the Hierarchy or the Scene view has the focus, so the Edit menu's shortcuts act
+    // on entities.
+    [[nodiscard]] virtual bool isEntityPanelActive() const { return false; }
     // Edit > Delete (srs.fr.16.10) on the selected entities. The Editor asks first when something
     // that stays refers to one of them (srs.fr.16.11).
     [[nodiscard]] virtual bool canDeleteSelection() const { return false; }

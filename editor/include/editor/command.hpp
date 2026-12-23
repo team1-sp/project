@@ -56,6 +56,10 @@ struct Command {
     std::function<std::string()> labelSource;
     // For a command that says why it is disabled: the tooltip to show then, or an empty string.
     std::function<std::string()> disabledReason;
+    // For a command whose shortcut acts on the panel that has the focus (srs.fr.14.39): whether
+    // that is a panel it can act on. Menus and buttons don't ask. Empty: the shortcut acts in every
+    // panel.
+    std::function<bool()> actsOnFocusedPanel;
 
     // True when the command can be chosen now. A disabled command is drawn in muted text and
     // with no hover effect (srs.fr.14.5).
@@ -65,5 +69,20 @@ struct Command {
     // The shortcut on `platform`, if the command has one there.
     [[nodiscard]] std::optional<Shortcut> shortcutOn(Platform platform) const;
 };
+
+// Where the keyboard is when a shortcut is pressed. Text fields aren't here: Dear ImGui gives them
+// plain keys and Ctrl+Z, Y, X, C, V and A before any shortcut (srs.fr.14.37, 14.38).
+struct ShortcutFocus {
+    bool dialogOpen = false;      // a modal dialog
+    bool menuOpen = false;        // a menu or another popup
+    bool gameHasKeyboard = false; // the Game view captures it in Play mode (srs.fr.20.8)
+};
+
+// Whether `command`'s shortcut acts now on `platform`: it has one, it is enabled, and
+//   no modal dialog is open (srs.fr.14.40),
+//   a key without Ctrl, Alt or Cmd is not the game's (srs.fr.14.41) and no menu is open,
+//   the focused panel is one the command acts on (srs.fr.14.39).
+[[nodiscard]] bool shortcutActs(const Command& command, Platform platform,
+                                const ShortcutFocus& focus);
 
 } // namespace editor
