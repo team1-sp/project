@@ -99,6 +99,33 @@ TEST(SystemOrder, ManualOrder_IsKeptWhereTheRulesAllow) {
     EXPECT_FALSE(world.systems().setManualOrder(incomplete).accepted);
 }
 
+// srs.fr.25.6: the default order goes by group, then built-in before project systems, then name.
+TEST(SystemOrder, DefaultOrder_IsByGroupOriginAndName) {
+    World world{ecs_test::types()};
+    world.systems().defineGroup("Second", rules, "Defined first.");
+    world.systems().defineGroup("First", rules, "Defined second.");
+    world.systems().addGameplay(ruled("Zed", {}, {}, "First"));
+    world.systems().addGameplay(ruled("Alpha", {}, {}, "First"));
+    world.systems().add(ruled("Engine", {}, {}, "First"));
+    world.systems().addGameplay(ruled("Beta", {}, {}, "Second"));
+    world.systems().add(ruled("Loose", {}, {}));
+
+    EXPECT_TRUE(world.systems().setSavedOrder({}).accepted);
+    EXPECT_EQ(namesInOrder(world, rules),
+              (std::vector<std::string>{"Loose", "Beta", "Engine", "Alpha", "Zed"}));
+}
+
+// srs.fr.25.3: a saved order skips systems that are gone; a new system goes to its default place.
+TEST(SystemOrder, SavedOrder_FitsChangedSystems) {
+    World world{ecs_test::types()};
+    for (const char* name : {"D", "C", "B", "A"}) {
+        world.systems().add(ruled(name, {}, {}));
+    }
+    const std::vector<std::string> saved = {"D", "Gone", "B", "D", "A"}; // C is new
+    EXPECT_TRUE(world.systems().setSavedOrder(saved).accepted);
+    EXPECT_EQ(namesInOrder(world, rules), (std::vector<std::string>{"D", "B", "C", "A"}));
+}
+
 // srs.fr.2.52: a cycle is refused, the last valid order stays and the cycle is named.
 TEST(SystemOrder, Cycle_IsRefusedAndTheLastValidOrderStays) {
     World world{ecs_test::types()};
