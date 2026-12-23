@@ -123,6 +123,8 @@ physics.start();                      // Play / game start: a new physics world
 physics.stop();                       // Stop / game close: the world and its bodies go
 ```
 
+**When motion takes effect (US-3.5).** A Position or Velocity write or a push made before PhysicsSyncIn, by a system or an event handler of the first two phases, acts in the same tick's step; one made after it stays pending and acts in the next tick's (srs.fr.3.27). A kinematic body keeps a written Velocity until the next write (srs.fr.3.28). `tests/unit/physics-sync/motion_timing_test.cpp` checks every phase.
+
 **Destroyed and disabled entities (US-2.26).** Step 1 of PhysicsSyncIn destroys the bodies of entities destroyed since the last synchronization-in and disables the bodies of entities whose enabled flag is off now (srs.fr.2.117); step 8 enables the bodies of entities enabled again, with their old position and velocity (srs.fr.3.29). Until then the body still takes part in the steps, so a handler in the PhysicsSyncOut dispatch that destroys or disables an entity does not lose the other collision events of that step (srs.fr.2.118). Box2D forgets the velocity of a disabled body, so the adapter keeps it. A disabled body takes a Position write; a Velocity write, force or impulse on it is dropped with the Info message of srs.fr.3.59. An entity that is disabled before it ever had a body gets one when it is enabled.
 
 Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled colliders and RigidBodies (srs.fr.3.30, 3.31), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), world scale applied to shapes (srs.fr.3.40, 3.60).
