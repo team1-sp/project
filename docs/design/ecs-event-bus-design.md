@@ -123,7 +123,7 @@ private:
 ```
 
 - `ctx.publish(event)` returns the `EventSeq`, stamps the current tick and phase, and notifies the observers immediately (2.79).
-- `ctx.subscribe<E>(&S::handler)` binds to the calling system's instance; `S` must be that system's class. It returns a `SubscriptionId`; `ctx.unsubscribe(id)` removes it. Both may be called at any time; during a dispatch they take effect after it (2.114). US-2.8 builds `subscribe` without `unsubscribe`, so it returns nothing yet (DEC-50.1).
+- `ctx.subscribe<E>(&S::handler)` binds to the calling system's instance; `S` must be that system's class. It returns a `SubscriptionId`; `ctx.unsubscribe(id)` removes it. Both may be called at any time; during a dispatch they take effect after it (2.114). Ending a subscription that has ended already, or another system's, stops the run (`RunError`).
 - A handler runs at the dispatch point of the phase **where the event was published**, not in the subscriber's own phase. Its timing is added to the subscriber's per-tick time (srs.fr.2.17). Its writes happen in that phase too, so the schema exports each subscription with the phases it actually runs in (`runsIn`, main document §12, D-22). For `CollectSystem` above that is `PhysicsSyncOut`, not `GameplayRules`.
 - Engine modules that are not systems publish directly on the bus: `world.events().publish(PublisherId::engine(name), event)`. They declare what they publish and in which phase once, at registration: `types.enginePublisher(name, phase).publishes<E>()`. Phase 1 has none: `Collision` comes from the `PhysicsSyncOut` system. An undeclared engine publish stops the run like a system's (E-3), and the declaration feeds `runsIn`.
 
@@ -228,6 +228,8 @@ Following the main document §17 (about 20 % of the project is built this semest
 **Built in US-8.1 (DEC-287.1):** `IEventObserver` with `onPublished(info, payload)` and `onDispatched(info, tick)`, called for an event just before its delivery, also when nobody subscribes. `EventBus::addObserver` and `removeObserver`.
 
 **Built in US-2.15:** the limit of 10,000 dispatched events per tick (§6), `IEventObserver::onDropped` with `DropReason::Limit`, the one error per tick, and the final status of an event in the telemetry recording. Run-end drops are US-2.21.
+
+**Built in US-2.25:** `SubscriptionId` and `ctx.unsubscribe(id)`. A subscription ended during a dispatch still receives the rest of that dispatch, also when the running handler ends its own.
 
 ## 12. Test checklist
 
