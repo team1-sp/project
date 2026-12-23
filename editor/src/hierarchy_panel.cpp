@@ -238,6 +238,7 @@ HierarchyView HierarchyPanelModel::build(const engine::World& world,
                                          std::string_view sceneName) const {
     HierarchyView view;
     view.sceneName = std::string(sceneName);
+    view.sceneIsEmpty = rootsOf(world).empty();
     const Query query = parseQuery(search_);
     view.searching = query.kind != Query::Kind::None;
     view.hint = query.hint;
