@@ -95,6 +95,19 @@ protected:
 } // namespace
 
 // srs.fr.18.1: the scene name is the root; rows are the entities in Hierarchy order, nested.
+TEST_F(HierarchyPanelTest, SceneWithoutEntities_IsEmpty_WhateverTheSearch) {
+    HierarchyPanelModel panel;
+    EXPECT_TRUE(panel.build(world_, "Level1").sceneIsEmpty);
+    panel.setSearch("sword");
+    EXPECT_TRUE(panel.build(world_, "Level1").sceneIsEmpty);
+
+    buildScene();
+    const HierarchyView view = panel.build(world_, "Level1");
+    EXPECT_FALSE(view.sceneIsEmpty);
+    panel.setSearch("nothing has this name");
+    EXPECT_FALSE(panel.build(world_, "Level1").sceneIsEmpty); // no match is not an empty scene
+}
+
 TEST_F(HierarchyPanelTest, Build_Scene_ShowsTreeInHierarchyOrderUnderTheSceneName) {
     buildScene();
 
