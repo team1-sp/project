@@ -42,6 +42,10 @@ SpriteRenderer::SpriteRenderer(const World& world, const rendering::ISpriteAsset
 
 SpriteRenderer::~SpriteRenderer() = default;
 
+void SpriteRenderer::observe(World& world) {
+    camera_.observe(world);
+}
+
 void SpriteRenderer::renderFrame() {
     (void)drawWorld(
         Vec2{static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight())},

@@ -51,6 +51,10 @@ public:
     SpriteRenderer(const SpriteRenderer&) = delete;
     SpriteRenderer& operator=(const SpriteRenderer&) = delete;
 
+    // Lets the game's camera tell a follow target that was destroyed from none (srs.fr.4.28);
+    // `world` is the World it draws. Call once.
+    void observe(World& world);
+
     // Clears and draws the World on the whole window.
     void renderFrame() override;
     void releaseGraphics() override;
