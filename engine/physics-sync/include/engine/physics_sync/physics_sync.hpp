@@ -112,7 +112,8 @@ private:
 // destroys
 //     the body with the last collider, makes it static when the RigidBody is removed (srs.fr.3.8)
 //     and while it is disabled (srs.fr.3.31);
-// (5) gives shapes a new friction and restitution, (6, 7) bodies a new gravity scale, linear
+// (5) gives shapes a new friction, restitution and layer (srs.fr.3.61), (6, 7) bodies a new gravity
+// scale, linear
 //     damping, fixed rotation and mass (srs.fr.3.57), disabled bodies too;
 // (8) enables the bodies of entities and colliders enabled again;
 // (9 to 11) applies pending writes and pushes (srs.fr.3.11, 3.22): a Position write moves the body
