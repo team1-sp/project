@@ -12,7 +12,9 @@
 #include <variant>
 
 #include "editor/inspector.hpp"
+#include "engine/ecs/core_components.hpp"
 #include "engine/ecs/physics_components.hpp"
+#include "engine/ecs/transform.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
 
@@ -166,6 +168,12 @@ std::optional<std::string> checkFieldValue(const engine::ComponentTypeInfo& type
     if (const std::optional<double> number = numberOf(value)) {
         if (!std::isfinite(*number)) {
             return name + " must be a finite number";
+        }
+        // srs.fr.3.44: a scale may be negative, which mirrors, but not smaller than 0.001.
+        if (type.id == engine::typeIdOf<engine::PositionComponent>() &&
+            (field.name == "scaleX" || field.name == "scaleY") &&
+            !engine::isValidScale(static_cast<float>(*number))) {
+            return name + " must be at least 0.001 from 0";
         }
         if (const std::optional<Range> range = rangeOf(type, field, component)) {
             if (*number < range->min || *number > range->max) {

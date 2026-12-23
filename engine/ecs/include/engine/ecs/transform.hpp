@@ -18,6 +18,17 @@ struct WorldTransform {
 // The transform a root entity's Position is relative to (srs.fr.3.49).
 inline constexpr WorldTransform worldOrigin{};
 
+// srs.fr.3.44: the smallest absolute value of a scale on an axis. Fields that hold a scale reject
+// a smaller one, so no world scale is 0 and localFromWorld() always has an answer.
+inline constexpr float minScale = 0.001f;
+[[nodiscard]] inline bool isValidScale(float scale) {
+    return std::isfinite(scale) && std::abs(scale) >= minScale;
+}
+// The nearest valid scale to a finite one, keeping its sign.
+[[nodiscard]] inline float limitedScale(float scale) {
+    return isValidScale(scale) ? scale : std::copysign(minScale, scale);
+}
+
 // Whether exactly one axis of a scale is negative: such a parent mirrors its children, which
 // turns their rotation the other way (srs.fr.3.49).
 [[nodiscard]] inline bool mirrors(Vec2 scale) {

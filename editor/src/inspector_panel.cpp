@@ -991,6 +991,13 @@ void MainWindowView::drawEntityHeader(const EntityHeader& header) {
         ImGui::TextDisabled("ID %s", mixedValue);
     }
 
+    // srs.fr.3.43
+    if (header.approximated) {
+        ImGui::PushStyleColor(ImGuiCol_Text, themeColor::warningText);
+        ImGui::TextWrapped(ICON_FA_TRIANGLE_EXCLAMATION " %s", approximatedShapeText);
+        ImGui::PopStyleColor();
+    }
+
     // srs.fr.22.5 to 22.7: Tag ▾ and Layer ▾ side by side.
     const float half = (ImGui::GetContentRegionAvail().x - style.ItemSpacing.x) / 2.0F;
     ImGui::SetNextItemWidth(half);
