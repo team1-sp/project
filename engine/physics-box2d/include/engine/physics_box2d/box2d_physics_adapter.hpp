@@ -41,11 +41,13 @@ public:
     void destroyBody(physics::BodyId body) override;
     std::optional<physics::BodyId> findBody(EntityId entity) const override;
     void setBodyType(physics::BodyId body, physics::BodyType type) override;
+    void setBodyProperties(physics::BodyId body, const physics::BodyDesc& desc) override;
     void setBodyEnabled(physics::BodyId body, bool enabled) override;
 
     physics::ShapeId addShape(physics::BodyId body, const physics::ShapeDesc& desc) override;
     void removeShape(physics::ShapeId shape) override;
     void updateShape(physics::ShapeId shape, const physics::ShapeDesc& desc) override;
+    void setShapeMaterial(physics::ShapeId shape, float friction, float restitution) override;
 
     void setTransform(physics::BodyId body, Vec2 positionMeters, float angleRadians) override;
     void setLinearVelocity(physics::BodyId body, Vec2 velocityMetersPerSecond) override;

@@ -136,6 +136,11 @@ ShapeDesc shapeDescOf(const PolygonColliderComponent& polygon, Vec2 scale) {
     return desc;
 }
 
+bool sameProperties(const BodyDesc& a, const BodyDesc& b) {
+    return a.massKilograms == b.massKilograms && a.gravityScale == b.gravityScale &&
+           a.linearDamping == b.linearDamping && a.fixedRotation == b.fixedRotation;
+}
+
 // The collider of kind `kind` on the entity as a shape, if it has an enabled one: a disabled
 // collider has no shape (srs.fr.3.30).
 std::optional<ShapeDesc> colliderShapeOfKind(SystemContext& ctx, Entity e, ColliderKind kind,
@@ -336,7 +341,7 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
                                       Vec2{velocity->xMetersPerSecond, velocity->yMetersPerSecond});
         }
         PhysicsSync::Tracked tracked{
-            body, desc.type, {}, {}, true, transform.position, transform.rotationRadians};
+            body, desc.type, desc, {}, {}, true, transform.position, transform.rotationRadians};
         for (const ColliderKind kind : colliderKinds) {
             if (const std::optional<ShapeDesc> shape =
                     colliderShape(ctx, e, kind, transform.scale)) {
@@ -348,8 +353,16 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
         bodies.emplace(id, tracked);
     }
 
-    // (3) Colliders and RigidBodies added, removed, enabled or disabled on entities that already
-    // had a body (srs.fr.3.8, 3.30, 3.31; 3.58 steps 3 and 4).
+    // The bodies that were there before (2), still with a collider, for steps 3 to 7. New bodies
+    // are up to date.
+    struct Existing {
+        Entity entity;
+        PhysicsSync::Tracked* tracked;
+    };
+    std::vector<Existing> existing;
+
+    // (3) Colliders added, removed, enabled, disabled, resized or recreated (srs.fr.3.8, 3.25,
+    // 3.30, 3.60).
     for (auto it = bodies.begin(); it != bodies.end();) {
         const EntityId id = it->first;
         PhysicsSync::Tracked& tracked = it->second;
@@ -368,36 +381,73 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             const auto slot = static_cast<std::size_t>(kind);
             auto& shapeId = tracked.shapes[slot];
             ShapeDesc& applied = tracked.shapeDescs[slot];
-            const std::optional<ShapeDesc> shape = colliderShape(ctx, *e, kind, scale);
+            std::optional<ShapeDesc> shape = colliderShape(ctx, *e, kind, scale);
             if (shape && !shapeId) {
                 shapeId = adapter.addShape(tracked.body, *shape);
                 applied = *shape;
             } else if (!shape && shapeId) {
                 adapter.removeShape(*shapeId);
                 shapeId.reset();
-            } else if (shape && shapeId && *shape != applied) {
-                // srs.fr.3.25: same kind and is-sensor value: update in place; otherwise
-                // recreate (the adapter drops the old pairs silently, srs.fr.3.56).
-                if (shape->isSensor == applied.isSensor && shape->layer == applied.layer) {
-                    adapter.updateShape(*shapeId, *shape);
-                } else {
-                    adapter.removeShape(*shapeId);
-                    shapeId = adapter.addShape(tracked.body, *shape);
-                }
+            } else if (shape && shapeId &&
+                       (shape->isSensor != applied.isSensor || shape->layer != applied.layer)) {
+                // srs.fr.3.25: recreate (the adapter drops the old pairs silently, srs.fr.3.56).
+                adapter.removeShape(*shapeId);
+                shapeId = adapter.addShape(tracked.body, *shape);
                 applied = *shape;
+            } else if (shape && shapeId) {
+                shape->friction = applied.friction; // these two wait for (5)
+                shape->restitution = applied.restitution;
+                if (*shape != applied) {
+                    adapter.updateShape(*shapeId, *shape);
+                    applied = *shape;
+                }
             }
         }
-        if (const BodyType type = bodyTypeOf(ctx, *e); type != tracked.type) {
+        existing.push_back(Existing{*e, &tracked});
+        ++it;
+    }
+
+    // (4) Body types, also of a RigidBody added, removed, enabled or disabled (srs.fr.3.8, 3.31).
+    for (const auto& [e, body] : existing) {
+        PhysicsSync::Tracked& tracked = *body;
+        if (const BodyType type = bodyTypeOf(ctx, e); type != tracked.type) {
             adapter.setBodyType(tracked.body, type);
             tracked.type = type;
             // srs.fr.3.19, 3.28: a kinematic body moves at its Velocity, also after it was static.
-            if (const auto* velocity = ctx.tryGet<const VelocityComponent>(*e);
+            if (const auto* velocity = ctx.tryGet<const VelocityComponent>(e);
                 velocity != nullptr && type == BodyType::Kinematic) {
                 adapter.setLinearVelocity(
                     tracked.body, Vec2{velocity->xMetersPerSecond, velocity->yMetersPerSecond});
             }
         }
-        ++it;
+    }
+
+    // (5) Friction and restitution (srs.fr.3.57); a shape made in (3) has them already.
+    for (const auto& [e, tracked] : existing) {
+        for (const ColliderKind kind : colliderKinds) {
+            const auto slot = static_cast<std::size_t>(kind);
+            ShapeDesc& applied = tracked->shapeDescs[slot];
+            const std::optional<ShapeDesc> shape = colliderShapeOfKind(ctx, e, kind, Vec2{1, 1});
+            if (shape && tracked->shapes[slot] &&
+                (shape->friction != applied.friction ||
+                 shape->restitution != applied.restitution)) {
+                adapter.setShapeMaterial(*tracked->shapes[slot], shape->friction,
+                                         shape->restitution);
+                applied.friction = shape->friction;
+                applied.restitution = shape->restitution;
+            }
+        }
+    }
+
+    // (6, 7) Gravity scale, linear damping, fixed rotation and mass (srs.fr.3.57). The adapter
+    // sets the mass data of a dynamic body again here and in every step above that changes them
+    // (srs.fr.3.46).
+    for (const auto& [e, tracked] : existing) {
+        const BodyDesc desc = bodyDescOf(ctx, e, worldOrigin);
+        if (!sameProperties(desc, tracked->properties)) {
+            adapter.setBodyProperties(tracked->body, desc);
+            tracked->properties = desc;
+        }
     }
 
     // (8) Bodies of entities and colliders enabled again.
@@ -408,8 +458,8 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
         }
     }
 
-    // Pending writes (srs.fr.3.11, 3.22, 3.55), then marks cleared; children's static and
-    // kinematic bodies follow their parent (srs.fr.3.39). Only entities with a body.
+    // (9) Pending Position writes, and static and kinematic bodies that follow their parent
+    // (srs.fr.3.11, 3.22, 3.39, 3.55). Only entities with a body.
     for (auto& [id, tracked] : bodies) {
         const Entity e = *ctx.find(id);
         const bool positionWritten = ctx.hasPendingWrite<PositionComponent>(e);
@@ -425,6 +475,11 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             }
             ctx.clearPendingWrite<PositionComponent>(e);
         }
+    }
+
+    // (10) Pending Velocity writes.
+    for (const auto& [id, tracked] : bodies) {
+        const Entity e = *ctx.find(id);
         if (ctx.hasPendingWrite<VelocityComponent>(e)) {
             if (!tracked.enabled) { // srs.fr.3.59
                 sync_.dropped(id, "a Velocity write to a disabled body");
@@ -439,7 +494,7 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
         }
     }
 
-    // Forces and impulses, in the order gameplay issued them; they add up (srs.fr.3.21).
+    // (11) Forces and impulses, in the order gameplay issued them; they add up (srs.fr.3.21).
     for (const PhysicsSync::Command& command : sync_.commands_) {
         const auto it = bodies.find(command.entity);
         if (it == bodies.end()) {
