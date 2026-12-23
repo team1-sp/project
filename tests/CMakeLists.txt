@@ -99,6 +99,7 @@ add_executable(engine_tests
     unit/editor/assistant_chat_test.cpp
     unit/editor/chat_auto_scroll_test.cpp
     unit/editor/assistant_entry_points_test.cpp
+    unit/editor/components_panel_test.cpp
     unit/editor/console_model_test.cpp
     unit/editor/question_consent_test.cpp
     unit/editor/status_bar_test.cpp
