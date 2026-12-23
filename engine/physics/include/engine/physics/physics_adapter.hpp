@@ -49,6 +49,10 @@ public:
     virtual void updateShape(ShapeId shape, const ShapeDesc& desc) = 0;
     // srs.fr.3.57: a new friction and restitution alone; the shape keeps its contacts.
     virtual void setShapeMaterial(ShapeId shape, float friction, float restitution) = 0;
+    // srs.fr.3.61: the shape collides by the rules of another layer from the next step. Its
+    // touching pairs that the new layer doesn't allow go at once, without an End event
+    // (srs.fr.3.56).
+    virtual void setShapeLayer(ShapeId shape, std::uint8_t layer) = 0;
 
     // Changes from the ECS, applied before the next step
     virtual void setTransform(BodyId body, Vec2 positionMeters, float angleRadians) = 0;
