@@ -83,6 +83,7 @@ add_executable(engine_tests
     unit/editor/scene_overlays_test.cpp
     unit/editor/scene_view_marks_test.cpp
     unit/editor/scene_view_test.cpp
+    unit/editor/toast_test.cpp
     unit/editor/transform_gizmo_test.cpp
     unit/editor/scene_workspace_test.cpp
     unit/editor/script_host_test.cpp
