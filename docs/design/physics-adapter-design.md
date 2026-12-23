@@ -131,7 +131,9 @@ physics.stop();                       // Stop / game close: the world and its bo
 
 **Disabled components (US-3.6).** A disabled collider has no shape until it is enabled again, then one made from its current values. A body whose colliders are all disabled is disabled in step 1, before its shapes go, so it keeps its velocity (srs.fr.3.30). A disabled RigidBody makes the body static; enabled again, the body gets its type and mass back, a kinematic one also its Velocity (srs.fr.3.31, 3.19), and a dynamic one starts at rest. None of these changes publishes a collision event (srs.fr.3.32).
 
-Not yet: runtime RigidBody property changes other than the body type (srs.fr.3.57), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), dynamic descendants of a rescaled ancestor (srs.fr.3.60).
+**Moving ancestors (US-3.12).** A Position write on an entity with children is noted when it is marked. When the system, handler, playback or edit that made it is over, `World::settleMoves()` tells the observers (`onAncestorMoved`), and `PhysicsSync` gives every dynamic entity below a new local Position, unmarked, so its world position and rotation stay (srs.fr.3.51). So the next system already sees them unmoved; the writing system itself still reads the old local value. A pending Position write on the child is kept. PhysicsSyncOut writes kinematic bodies first, relative to where their parent was during the step, so a child goes along when its parent moves; then dynamic ones, parents before children. The next PhysicsSyncIn compares each static and kinematic child body with its ECS world transform and moves it there: that comparison is the ancestor-change mark of srs.fr.3.50, never a pending write. `Tracked` keeps where each body is, so ECS and body are separate states (srs.fr.3.52). The adapter converts angles with `sin`, `cos` and `atan2`: Box2D's approximations would turn a followed body away over time.
+
+Not yet: runtime RigidBody property changes other than the body type (srs.fr.3.57).
 
 ## 8. Visualising physics (optional aid)
 

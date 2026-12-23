@@ -275,8 +275,7 @@ TEST(Box2DPhysicsAdapter, FixedRotation_TiltedCrateDoesNotTurnOnLanding) {
     FloorAndCrate scene(3.0f, tilted);
     stepFor(scene.physics, 120);
 
-    // b2Rot_GetAngle is an approximation (about 0.002 rad off); a turning crate lands flat (0).
-    EXPECT_NEAR(scene.physics.bodyState(scene.body).angleRadians, 0.3f, 0.01f);
+    EXPECT_NEAR(scene.physics.bodyState(scene.body).angleRadians, 0.3f, 1e-5f);
 }
 
 TEST(Box2DPhysicsAdapter, Landing_ReportsOneBeginEventWithBothEntities) {
