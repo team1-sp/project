@@ -32,6 +32,7 @@
 #include "editor/process_launcher.hpp"
 #include "editor/question_consent.hpp"
 #include "editor/scene_edit_controller.hpp"
+#include "editor/scene_overlays.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/scene_view_camera.hpp"
 #include "editor/scene_view_marks.hpp"
@@ -270,6 +271,8 @@ private:
     // The Scene view (C-03, US-19.1): the canvas with its grid, sprites, collider outlines and
     // camera bounds, pan and zoom, the zoom percentage and the cursor's world coordinates.
     void drawSceneViewPanel();
+    // srs.fr.19.13, 19.14: Grid, the grid step field and Gizmos ▾ in the canvas's top-left corner.
+    void drawOverlayControls(engine::Vec2 origin);
     // US-19.2: selection and gizmo drags on the canvas (in Edit mode only, DEC-92.2), then the
     // selection box and the gizmo drawn over it; `origin` is the canvas's top-left corner on the
     // screen and `fb` the framebuffer scale, from screen to canvas pixels.
@@ -355,6 +358,10 @@ private:
     SceneViewModel sceneView_{sceneCamera_};
     // The transform tool options (DEC-92.1), set by the toolbar and its keys (US-17.1).
     TransformToolState transformTools_;
+    // srs.fr.19.13, 19.14: the overlay's choices and the text in its grid step field.
+    SceneOverlays overlays_;
+    std::array<char, 32> gridStepText_{};
+    bool editingGridStep_ = false;
     SceneEditController sceneEdit_;
     // srs.fr.22.32: Edit Collider's handle drags and where its handles are on the canvas.
     ColliderEditController colliderEdit_;
