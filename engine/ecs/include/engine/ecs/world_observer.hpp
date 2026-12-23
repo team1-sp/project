@@ -6,11 +6,13 @@
 
 namespace engine {
 
+class World;
+
 // Engine-internal code that must hear about entity changes it does not make itself: the owner of
 // something outside the World, such as the Physics Adapter's bodies, or a recorder such as
 // telemetry (design/ecs-api-design.md §9). Observers take the role of Unity's cleanup components:
-// they are told before an entity disappears. They must not change the World from these calls.
-// World::requester() says who asked for the change.
+// they are told before an entity disappears. They must not change the World from these calls,
+// except from onAncestorMoved(). World::requester() says who asked for the change.
 class IWorldObserver {
 public:
     virtual ~IWorldObserver() = default;
@@ -35,6 +37,13 @@ public:
     // destroyed entity loses (onEntityDestroyed covers those).
     virtual void onComponentAdded(Entity /*e*/, TypeId /*type*/) {}
     virtual void onComponentRemoved(Entity /*e*/, TypeId /*type*/) {}
+
+    // Called after the Position of an entity with children was written, once the system, event
+    // handler, playback or edit that wrote it is over (World::settleMoves()): the world transforms
+    // of its descendants changed with it (srs.fr.3.50). The physics synchronization writes the
+    // Position of the dynamic bodies among them here, so that they stay where they are
+    // (srs.fr.3.51). Nothing may be created, destroyed, added or removed.
+    virtual void onAncestorMoved(World& /*world*/, Entity /*ancestor*/) {}
 };
 
 } // namespace engine
