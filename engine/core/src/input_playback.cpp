@@ -34,6 +34,10 @@ public:
         return line;
     }
     [[nodiscard]] std::size_t number() const { return number_; }
+    // The text of the lines not handed out yet; keepOnly() drops what follows its first `size`
+    // characters.
+    [[nodiscard]] std::string_view rest() const { return rest_; }
+    void keepOnly(std::size_t size) { rest_ = rest_.substr(0, size); }
 
 private:
     std::string_view rest_;
@@ -72,6 +76,15 @@ std::optional<InputAction> actionNamed(std::string_view name) {
     return std::nullopt;
 }
 
+// The number of a marker line "executed <n>"; nothing when `line` is no such line.
+std::optional<Tick> markerOf(std::string_view line) {
+    if (takeWord(line) != "executed") {
+        return std::nullopt;
+    }
+    const std::optional<std::uint64_t> executed = wholeNumber(takeWord(line));
+    return takeWord(line).empty() ? executed : std::nullopt;
+}
+
 std::string inQuotes(std::string_view text) {
     return "\"" + std::string(text) + "\"";
 }
@@ -83,7 +96,13 @@ public:
 
     InputRecordingResult parse() {
         InputRecording recording;
-        if (readHeader(recording) && readEntries(recording)) {
+        if (!readHeader(recording)) {
+            return {std::nullopt, std::move(problem_)};
+        }
+        if (recording.incomplete) {
+            keepCommittedPrefix(recording);
+        }
+        if (readEntries(recording)) {
             return {std::move(recording), {}};
         }
         return {std::nullopt, std::move(problem_)};
@@ -147,13 +166,34 @@ private:
             return false;
         }
         const std::string_view complete = withoutTrailingSpaces(value);
-        if (complete == "no") {
-            return fail("the recording is Incomplete: its run had no normal end");
-        }
-        if (complete != "yes") {
+        if (complete != "yes" && complete != "no") {
             return fail("\"complete\" needs yes or no");
         }
+        recording.incomplete = complete == "no";
         return readValue("entries", value);
+    }
+
+    // srs.fr.5.27: what an interrupted run had committed ends with its last marker. A last line
+    // without its line end was only partly written and counts neither as a marker nor as an entry.
+    void keepCommittedPrefix(InputRecording& recording) {
+        const std::string_view text = lines_.rest();
+        std::size_t committed = 0;
+        recording.length = 0;
+        for (std::size_t at = 0, end = 0; (end = text.find('\n', at)) != std::string_view::npos;
+             at = end + 1) {
+            std::string_view line = text.substr(at, end - at);
+            if (line.ends_with('\r')) {
+                line.remove_suffix(1);
+            }
+            if (const std::optional<Tick> executed = markerOf(line)) {
+                recording.length = *executed;
+                recording.ignoredEntries = 0;
+                committed = end + 1;
+            } else if (!takeWord(line).empty()) {
+                ++recording.ignoredEntries;
+            }
+        }
+        lines_.keepOnly(committed);
     }
 
     bool readEntries(InputRecording& recording) {
@@ -164,7 +204,7 @@ private:
                 continue; // a blank line
             }
             if (first == "executed") {
-                if (!wholeNumber(takeWord(rest)) || !takeWord(rest).empty()) {
+                if (!markerOf(*line)) {
                     return fail("\"executed\" needs a number of ticks");
                 }
                 continue;
@@ -180,6 +220,9 @@ private:
         const std::optional<std::uint64_t> tick = wholeNumber(tickText);
         if (!tick) {
             return fail("expected a tick number instead of " + inQuotes(tickText));
+        }
+        if (recording.incomplete && *tick >= recording.length) {
+            return true; // srs.fr.5.27: not in the committed prefix
         }
         if (!recording.entries.empty() && *tick <= recording.entries.back().tick) {
             return fail("tick " + std::to_string(*tick) + " comes after tick " +
@@ -261,8 +304,9 @@ InputRecordingResult readInputRecording(const std::filesystem::path& path) {
     return result;
 }
 
-std::vector<std::string> playbackWarnings(const InputRecordingHeader& recorded,
+std::vector<std::string> playbackWarnings(const InputRecording& recording,
                                           const InputRecordingHeader& run) {
+    const InputRecordingHeader& recorded = recording.header;
     std::vector<std::string> warnings;
     const auto compare = [&warnings](const char* what, const std::string& recordedValue,
                                      const std::string& runValue) {
@@ -275,6 +319,12 @@ std::vector<std::string> playbackWarnings(const InputRecordingHeader& recorded,
     compare("build", recorded.build, buildNameOf(run));
     compare("scene", recorded.scene, run.scene);
     compare("seed", std::to_string(recorded.seed), std::to_string(run.seed));
+    if (recording.incomplete) {
+        warnings.push_back("The input recording is Incomplete: it plays up to tick " +
+                           std::to_string(recording.length) + ", and " +
+                           std::to_string(recording.ignoredEntries) +
+                           " entries after its last marker are ignored");
+    }
     return warnings;
 }
 
