@@ -224,8 +224,10 @@ TEST_F(ProjectLabelsTest, DeleteTag_ComponentOfAnUnknownType_IsKeptWithAWarning)
     EXPECT_NE(build_test::readText(asset("Level1.scene")).find("\"seeks\": 4"), std::string::npos);
 }
 
-TEST_F(ProjectLabelsTest, DeleteTag_UntaggedOrNotInTheList_IsRefused) {
-    EXPECT_FALSE(labels_->deleteTag(engine::untaggedTag).succeeded());
+// srs.fr.2.81: Player is an ordinary tag; Untagged and Obstacle stay in every project.
+TEST_F(ProjectLabelsTest, DeleteTag_UntaggedObstacleOrNotInTheList_IsRefused) {
+    EXPECT_NE(labels_->deleteTag(engine::untaggedTag).error.find("Untagged"), std::string::npos);
+    EXPECT_NE(labels_->deleteTag(engine::obstacleTag).error.find("Obstacle"), std::string::npos);
     EXPECT_FALSE(labels_->deleteTag(TagId{5}).succeeded());
     EXPECT_EQ(metadata_.tagsAndLayers.tags.size(), 5u);
 }
@@ -268,6 +270,43 @@ TEST_F(ProjectLabelsTest, DeleteLayer_DefaultOrUnnamedSlot_IsRefused) {
     EXPECT_FALSE(labels_->deleteLayer(0).succeeded());
     EXPECT_FALSE(labels_->deleteLayer(9).succeeded());
     EXPECT_FALSE(labels_->deleteLayer(32).succeeded());
+}
+
+TEST_F(ProjectLabelsTest, DeleteTag_Player_IsAllowed) {
+    ASSERT_TRUE(labels_->deleteTag(player).succeeded());
+    EXPECT_EQ(metadata_.tagsAndLayers.tags,
+              (std::vector<std::string>{"Untagged", "Obstacle", "Enemy", "Coin"}));
+}
+
+// srs.fr.2.81: Default cannot be renamed; the other slots take any free name.
+TEST(LayerNameTest, DefaultAndUnusableNames_AreRefused) {
+    editor::TagsAndLayers labels;
+    labels.layers.at(5) = "Water";
+    EXPECT_NE(editor::layerNameProblem(labels, 0, "Ground"), "");
+    EXPECT_NE(editor::layerNameProblem(labels, 32, "Ground"), "");
+    EXPECT_NE(editor::layerNameProblem(labels, 6, ""), "");
+    EXPECT_NE(editor::layerNameProblem(labels, 6, "default"), "");
+    EXPECT_NE(editor::layerNameProblem(labels, 6, "WATER"), "");
+    EXPECT_EQ(editor::layerNameProblem(labels, 6, "Ground"), "");
+    EXPECT_EQ(editor::layerNameProblem(labels, 5, "water"), "");
+}
+
+// srs.fr.2.81: checks that rely on tags find Untagged and Obstacle at the same place in every
+// project, so a list without them is not one the Editor wrote.
+TEST(TagListTest, ProjectFileWithoutObstacle_GetsTheNewProjectTags) {
+    const std::filesystem::path file =
+        std::filesystem::temp_directory_path() / "aegis-tag-list-test" / "aegis.project";
+    const auto tagsOf = [&file](const std::string& tags) {
+        build_test::writeText(file, R"({"format": "aegis-project", "version": 1, "id": "a",
+            "name": "G", "tags": )" + tags +
+                                        "}");
+        return editor::readProjectMetadata(file).metadata.tagsAndLayers.tags;
+    };
+    const std::vector<std::string> newProject{"Untagged", "Obstacle", "Player"};
+    EXPECT_EQ(tagsOf(R"(["Untagged", "Enemy"])"), newProject);
+    EXPECT_EQ(tagsOf(R"(["Untagged"])"), newProject);
+    EXPECT_EQ(tagsOf(R"(["Untagged", "Obstacle"])").size(), 2u);
+    std::filesystem::remove_all(file.parent_path());
 }
 
 // srs.fr.2.56: the matrix is kept in aegis.project.
