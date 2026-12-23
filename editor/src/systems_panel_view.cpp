@@ -1,4 +1,4 @@
-// The Systems panel (C-09, US-25.1): draws what editor/systems_panel.hpp lists.
+// The Systems panel (C-09, US-25.1, US-25.2): draws what editor/systems_panel.hpp lists.
 #include <algorithm>
 #include <cstring>
 #include <optional>
@@ -56,6 +56,16 @@ void MainWindowView::drawSystemsPanel() {
                 }
             }
         }
+        // srs.fr.25.7: no handle and no checkbox, because this is no system of the tick.
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextDisabled(ICON_FA_LOCK);
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted("Per render frame · read-only");
+        ImGui::PushStyleColor(ImGuiCol_Text, themeColor::mutedText);
+        ImGui::TextWrapped("Camera follow and bounds · Rendering and presentation · once per "
+                           "render frame, not per tick; not reorderable");
+        ImGui::PopStyleColor();
         ImGui::EndTable();
     }
     if (moved) {
