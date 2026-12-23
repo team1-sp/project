@@ -127,8 +127,7 @@ public:
     [[nodiscard]] bool keyboardCaptured() const { return captured_; }
     // Asked for every key change before the game sees it (engine::ApplicationConfig::acceptKey).
     // While the keyboard is captured, every change goes to the game except Esc going down, which
-    // ends the capture. While it is not, presses are kept from the game and releases still reach
-    // it, so an action held when the capture ended is released.
+    // ends the capture: the game then no longer holds any action (srs.fr.5.8).
     [[nodiscard]] bool acceptKey(const engine::KeyEvent& event);
 
 private:
