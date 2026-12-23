@@ -98,6 +98,51 @@ TEST(InputPlayback, ARecordedRunReplaysExactly) {
     EXPECT_EQ(headlessRun(source, 100), recorded); // the source can play again
 }
 
+// srs.fr.5.16: the tick equal to the length releases what is still held, the playing run's own
+// recording stores that as its entry, and no input follows.
+TEST(InputPlayback, EndOfTheRecording_ReleasesHeldActions) {
+    InputRecordingResult read =
+        parseInputRecording(recordingWith("2 +Interact +MoveUp +MoveLeft\n4 -MoveLeft\n"));
+    ASSERT_TRUE(read.recording.has_value()) << read.problem;
+    RecordedInputSource source(std::move(*read.recording));
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() / "aegis-input-playback-end.input";
+    engine::InputRecorder recorder;
+    ASSERT_FALSE(recorder.open(path, InputRecordingHeader{}).has_value());
+
+    const std::vector<engine::InputActionState> states = headlessRun(source, 15, &recorder);
+
+    ASSERT_EQ(states.size(), 15U);
+    EXPECT_TRUE(states[9].held(InputAction::MoveUp));
+    EXPECT_TRUE(states[10].released(InputAction::MoveUp));
+    EXPECT_TRUE(states[10].released(InputAction::Interact));
+    EXPECT_FALSE(states[10].released(InputAction::MoveLeft)); // released in tick 4
+    EXPECT_FALSE(states[10].held(InputAction::MoveUp));
+    EXPECT_EQ(states[11], engine::InputActionState{});
+    EXPECT_EQ(source.endedAt(), Tick{10});
+
+    const InputRecordingResult own = engine::readInputRecording(path);
+    std::filesystem::remove(path);
+    ASSERT_TRUE(own.recording.has_value()) << own.problem;
+    EXPECT_EQ(
+        own.recording->entries.back(),
+        (engine::InputRecordingEntry{10, {up(InputAction::MoveUp), up(InputAction::Interact)}}));
+
+    (void)headlessRun(source, 10); // the run stops before the recording ends
+    EXPECT_FALSE(source.endedAt().has_value());
+}
+
+// srs.fr.5.17: a recording without entries gives nothing for its length and then ends.
+TEST(InputPlayback, EmptyRecording_GivesNoInputAndEnds) {
+    InputRecordingResult read = parseInputRecording(recordingWith(""));
+    ASSERT_TRUE(read.recording.has_value()) << read.problem;
+    RecordedInputSource source(std::move(*read.recording));
+    for (const engine::InputActionState& state : headlessRun(source, 12)) {
+        EXPECT_EQ(state, engine::InputActionState{});
+    }
+    EXPECT_EQ(source.endedAt(), Tick{10});
+}
+
 // srs.fr.5.15: the header and several transitions of one action in one tick, as a person writes
 // them: without padding or markers, with Windows line ends.
 TEST(InputPlayback, HandWrittenRecording_IsRead) {
