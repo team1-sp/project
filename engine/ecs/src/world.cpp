@@ -290,6 +290,69 @@ void* World::addComponent(Entity e, TypeId type) {
     return components.rawOf(e);
 }
 
+std::vector<TypeId> World::addRequiredComponents(Entity e, TypeId type) {
+    checkNotQuerying("World::addRequiredComponents");
+    checkAlive(e, "World::addRequiredComponents");
+    const ComponentTypeInfo& start = typeInfo(type, "World::addRequiredComponents");
+    std::vector<TypeId> added;
+    std::string names;
+    const auto addFor = [&](const auto& self, const ComponentTypeInfo& info) -> void {
+        for (const std::vector<TypeId>& anyOf : info.requiredComponents) {
+            const ComponentTypeInfo* first = nullptr;
+            bool met = false;
+            for (const TypeId option : anyOf) {
+                const ComponentTypeInfo* candidate = types_->find(option);
+                if (candidate == nullptr) {
+                    continue; // a type that is not registered is never asked for
+                }
+                first = first == nullptr ? candidate : first;
+                met = met || option == type || pools_[candidate->index]->contains(e);
+            }
+            if (met || first == nullptr) {
+                continue;
+            }
+            IComponentPool& components = *pools_[first->index];
+            components.addDefault(e, entities_.idOf(e));
+            components.sortIfDirty();
+            notifyAdded(e, first->id);
+            added.push_back(first->id);
+            names += (names.empty() ? "" : ", ") + first->name;
+            self(self, *first);
+        }
+    };
+    addFor(addFor, start);
+    if (!added.empty() && logSink_ != nullptr) {
+        LogEntry entry;
+        entry.severity = LogSeverity::Info;
+        entry.message = "Added " + names + " to " + text(e) + ": " + start.name + " needs " +
+                        (added.size() == 1 ? "it" : "them");
+        entry.entity = entities_.idOf(e);
+        logSink_->write(std::move(entry));
+    }
+    return added;
+}
+
+const ComponentTypeInfo* World::componentNeeding(Entity e, TypeId type) const {
+    for (const ComponentTypeInfo& info : types_->components()) {
+        if (info.id == type || !pools_[info.index]->contains(e)) {
+            continue;
+        }
+        for (const std::vector<TypeId>& anyOf : info.requiredComponents) {
+            const auto isMet = [&](bool without) {
+                return std::any_of(anyOf.begin(), anyOf.end(), [&](TypeId option) {
+                    const ComponentTypeInfo* candidate = types_->find(option);
+                    return candidate != nullptr && !(without && option == type) &&
+                           pools_[candidate->index]->contains(e);
+                });
+            };
+            if (isMet(false) && !isMet(true)) {
+                return &info;
+            }
+        }
+    }
+    return nullptr;
+}
+
 const void* World::component(Entity e, TypeId type) const {
     checkAlive(e, "World::component");
     return pools_[typeInfo(type, "World::component").index]->rawOf(e);

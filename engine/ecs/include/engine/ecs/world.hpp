@@ -228,6 +228,13 @@ public:
     void setComponentEnabled(Entity e, TypeId type, bool enabled);
     [[nodiscard]] bool isComponentEnabled(Entity e, TypeId type) const;
 
+    // srs.fr.3.35: adds what a `type` component needs beside it and `e` lacks, with default
+    // values, and what those need in turn; where one of several types will do (a RigidBody's
+    // collider), the first. Logs one Info message that names them and returns their types in the
+    // order added. Component add commands and the Editor call it; add() and addComponent() don't,
+    // so spawn code and scene loading can add an entity's components in any order.
+    std::vector<TypeId> addRequiredComponents(Entity e, TypeId type);
+
     // The order of an entity's components that are not built in, as the Inspector shows them and
     // scene files keep them (srs.fr.22.16, DEC-99.1): registration order of the types until
     // setComponentOrder() gives another; a component added later comes last. Queries and systems
@@ -321,6 +328,8 @@ private:
     void logError(std::string message, Tick tick);
     // The same for an error about one entity.
     void logError(std::string message, EntityId id);
+    // A component on `e` whose needs are met now but would not be without `type`, if there is one.
+    [[nodiscard]] const ComponentTypeInfo* componentNeeding(Entity e, TypeId type) const;
 
     template <ComponentType T>
     [[nodiscard]] const ComponentTypeInfo& infoOf(std::string_view operation) const {

@@ -36,13 +36,17 @@ public:
     // gets its first place: its Position is relative to `parent` (World::setParent()).
     void setParent(Entity child, Entity parent);
     // Requests adding a component of a registered type at playback (srs.fr.2.6). The value is
-    // copied now. Built-in components cannot be added or removed.
+    // copied now. Built-in components cannot be added or removed. When every command has run, the
+    // components it needs and the entity still lacks are added with default values and an Info
+    // message (srs.fr.3.35).
     template <ComponentType T>
     void add(Entity e, T value = T{}) {
         static_assert(std::is_trivially_copyable_v<T>, "managed components come later (§17)");
         recordAdd(e, typeIdOf<T>(), T::typeName, &value, sizeof(T));
     }
-    // Requests removing a component at playback (srs.fr.2.7).
+    // Requests removing a component at playback (srs.fr.2.7). Refused with a logged error when
+    // another component the entity has at that moment needs it (srs.fr.3.36): remove that one
+    // first, or add the replacement first.
     template <ComponentType T>
     void remove(Entity e) {
         recordRemove(e, typeIdOf<T>(), T::typeName);

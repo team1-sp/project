@@ -276,6 +276,20 @@ TEST_F(ComponentPickerTest, AddComponent_AddsLastAndSkipsEntitiesThatHaveIt) {
     EXPECT_EQ(world_.get<engine::VelocityComponent>(a).xMetersPerSecond, 0.0F);
 }
 
+// srs.fr.3.35: what the component needs is added too, above it, so its foldout is the last.
+TEST_F(ComponentPickerTest, AddComponent_AddsWhatItNeedsJustAboveIt) {
+    const Entity a = entity(1, "A");
+    world_.add(a, engine::PositionComponent{});
+    const engine::TypeId rigidBody = engine::typeIdOf<engine::RigidBodyComponent>();
+
+    (void)editor::addComponentToEntities(world_, {EntityId{1}}, rigidBody);
+
+    EXPECT_EQ(orderOf(1), (std::vector<engine::TypeId>{
+                              engine::typeIdOf<engine::PositionComponent>(),
+                              engine::typeIdOf<engine::VelocityComponent>(),
+                              engine::typeIdOf<engine::BoxColliderComponent>(), rigidBody}));
+}
+
 // srs.fr.22.54: the Console warning names the entity and the component.
 TEST_F(ComponentPickerTest, SkippedWarning_NamesEntityAndComponent) {
     entity(1, "Player");
