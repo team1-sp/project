@@ -414,7 +414,7 @@ public:
 3. **Stable topological sort** (Kahn's algorithm): among the systems whose predecessors have all been placed, take the one that comes first in the manual order (initially registration order). This keeps the user's order wherever the rules allow.
 4. If systems are left over, the rules form a cycle: the new order is refused, the last valid order is kept, and the systems in the cycle are reported.
 5. Disabled systems and groups keep their place in the order; they are skipped when the phase runs.
-6. An engine system can have a fixed place in its phase (`SystemDescription::place`, srs.fr.3.47, US-3.10): PhysicsSyncOut runs first in its phase, and PhysicsSyncIn runs after its phase's systems, event dispatch and playback. The manual order can't change that, and a rule against it is refused as a cycle.
+6. An engine system can have a fixed place in its phase (`SystemDescription::place`, srs.fr.3.47, US-3.10): PhysicsSyncOut runs first in its phase, and PhysicsSyncIn runs after its phase's systems, event dispatch and playback. The manual order can't change that, and a rule against it is refused as a cycle. Such a system belongs to no group and runs whatever system or group is disabled (srs.fr.2.128, US-2.34).
 
 **Timings.** The scheduler measures each system's `update()` plus its event handlers in that tick, in milliseconds, with `std::chrono::steady_clock`. The values are only reported (Systems panel, telemetry) and never feed back into the simulation (rule 5, R-6).
 
