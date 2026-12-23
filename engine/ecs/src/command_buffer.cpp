@@ -8,6 +8,7 @@
 
 #include "engine/ecs/system_access.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/ecs/world_transform.hpp"
 
 namespace engine {
 
@@ -129,6 +130,9 @@ void CommandBuffer::playback() {
                             command.id);
             } else if (created.contains(command.id)) {
                 world_.link(command.entity, command.parent);
+            } else if (!canKeepScaleUnder(world_, command.entity, command.parent)) {
+                world_.logError(source(command) + ": " + World::scaleProblem(command.id),
+                                command.id); // srs.fr.3.45
             } else {
                 world_.reparent(command.entity, command.parent);
             }
