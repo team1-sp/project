@@ -1779,15 +1779,26 @@ void MainWindowView::drawSceneViewPanel() {
     sceneOrder_->scenes = {scenes_->sceneId()};
     const engine::World& world = std::as_const(*scenes_).world();
     const engine::rendering::ViewTransform view = sceneView_.view();
-    const std::vector<engine::rendering::WorldLine> grid = gridLines(view, input.canvasPixels);
+    std::vector<engine::rendering::WorldLine> grid;
+    if (overlays_.grid) {
+        grid = gridLines(view, input.canvasPixels, transformTools_.gridStepMeters);
+    }
     const EntityFilter shown = [this](engine::EntityId id) { // srs.fr.18.12
         return marks_ == nullptr || !marks_->isHidden(id);
     };
-    std::vector<engine::rendering::WorldLine> helpers =
-        colliderOutlines(world, *sceneOrder_, shown);
-    const std::vector<engine::rendering::WorldLine> bounds =
-        cameraBoundsOutlines(world, *sceneOrder_, shown);
-    helpers.insert(helpers.end(), bounds.begin(), bounds.end());
+    std::vector<engine::rendering::WorldLine> helpers; // srs.fr.19.14
+    const auto add = [&helpers](const std::vector<engine::rendering::WorldLine>& lines) {
+        helpers.insert(helpers.end(), lines.begin(), lines.end());
+    };
+    if (overlays_.colliders) {
+        add(colliderOutlines(world, *sceneOrder_, shown));
+    }
+    if (overlays_.cameraBounds) {
+        add(cameraBoundsOutlines(world, *sceneOrder_, shown));
+    }
+    if (overlays_.velocityArrows) {
+        add(velocityArrows(world, *sceneOrder_, shown));
+    }
     sceneRenderer_->render(static_cast<int>(input.canvasPixels.x),
                            static_cast<int>(input.canvasPixels.y), view, grid, helpers, shown);
 
@@ -1796,6 +1807,20 @@ void MainWindowView::drawSceneViewPanel() {
     draw->PushClipRect(origin, end, true);
     sceneRenderer_->drawImage(origin.x, origin.y, end.x, end.y);
     drawSceneEditOverlay(engine::Vec2{origin.x, origin.y}, engine::Vec2{fb.x, fb.y}, handleScale);
+
+    if (overlays_.entityIds) { // srs.fr.19.14
+        for (const EntityIdLabel& label : entityIdLabels(world, *sceneOrder_, shown)) {
+            const engine::Vec2 at =
+                engine::rendering::worldToScreen(label.worldMeters, input.canvasPixels, view);
+            const ImVec2 size = ImGui::CalcTextSize(label.text.c_str());
+            const ImVec2 corner(origin.x + at.x / fb.x - size.x / 2.0F, origin.y + at.y / fb.y);
+            draw->AddRectFilled(ImVec2(corner.x - 2.0F, corner.y),
+                                ImVec2(corner.x + size.x + 2.0F, corner.y + size.y),
+                                IM_COL32(0, 0, 0, 0xB0), 3.0F);
+            draw->AddText(corner, IM_COL32(0xE0, 0xE0, 0xE0, 0xFF), label.text.c_str());
+        }
+    }
+    drawOverlayControls(engine::Vec2{origin.x, origin.y});
 
     // srs.fr.19.4, 19.5: the zoom percentage in the top-right corner; a click resets it.
     const float pad = ImGui::GetStyle().ItemSpacing.x;
@@ -1879,6 +1904,61 @@ void MainWindowView::updateSceneEdit(const SceneViewInput& input, float handleSc
         colliderEdit_.cancel(world);
     }
     sceneEdit_.update(edit, sceneView_.view(), context);
+}
+
+void MainWindowView::drawOverlayControls(engine::Vec2 origin) {
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::SetCursorScreenPos(
+        ImVec2(origin.x + style.ItemSpacing.x, origin.y + style.ItemSpacing.x));
+    ImGui::BeginGroup();
+    // srs.fr.19.13: the Grid toggle, blue while the grid is shown, and the grid and snap step.
+    const bool on = overlays_.grid;
+    if (on) {
+        ImGui::PushStyleColor(ImGuiCol_Button, style.Colors[ImGuiCol_ButtonActive]);
+    }
+    if (ImGui::Button("Grid")) {
+        overlays_.grid = !overlays_.grid;
+    }
+    if (on) {
+        ImGui::PopStyleColor();
+    }
+    ImGui::SetItemTooltip("Show or hide the grid");
+    ImGui::SameLine();
+    if (!editingGridStep_) {
+        std::snprintf(gridStepText_.data(), gridStepText_.size(), "%g",
+                      static_cast<double>(transformTools_.gridStepMeters));
+    }
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 4.0F);
+    ImGui::InputText("##GridStep", gridStepText_.data(), gridStepText_.size(),
+                     ImGuiInputTextFlags_AutoSelectAll);
+    editingGridStep_ = ImGui::IsItemActive();
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        if (const std::optional<float> step = parseGridStep(gridStepText_.data())) {
+            transformTools_.gridStepMeters = *step;
+        } else if (toasts_ != nullptr) {
+            toasts_->push({ToastKind::Error, std::string(gridStepProblem), {}});
+        }
+    }
+    ImGui::SetItemTooltip("Grid and snap step in units");
+    ImGui::SameLine();
+    // srs.fr.19.14: the menu stays open, so several helpers can be switched at once.
+    if (ImGui::Button("Gizmos " ICON_FA_CARET_DOWN)) {
+        ImGui::OpenPopup("##Gizmos");
+    }
+    ImGui::SetNextWindowPos(ImVec2(ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y));
+    ImGui::EndGroup();
+    if (ImGui::BeginPopup("##Gizmos")) {
+        ImGui::Checkbox("Colliders", &overlays_.colliders);
+        ImGui::Checkbox("Velocity Arrows", &overlays_.velocityArrows);
+        ImGui::Checkbox("Camera Bounds", &overlays_.cameraBounds);
+        ImGui::Checkbox("Entity IDs", &overlays_.entityIds);
+        // Nothing records the raycasts of a run yet.
+        ImGui::BeginDisabled();
+        bool raycasts = false;
+        ImGui::Checkbox("Raycast Debug", &raycasts);
+        ImGui::EndDisabled();
+        ImGui::EndPopup();
+    }
 }
 
 void MainWindowView::drawSceneEditOverlay(engine::Vec2 origin, engine::Vec2 fb,
