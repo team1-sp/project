@@ -48,6 +48,7 @@ public:
     void removeShape(physics::ShapeId shape) override;
     void updateShape(physics::ShapeId shape, const physics::ShapeDesc& desc) override;
     void setShapeMaterial(physics::ShapeId shape, float friction, float restitution) override;
+    void setShapeLayer(physics::ShapeId shape, std::uint8_t layer) override;
 
     void setTransform(physics::BodyId body, Vec2 positionMeters, float angleRadians) override;
     void setLinearVelocity(physics::BodyId body, Vec2 velocityMetersPerSecond) override;
