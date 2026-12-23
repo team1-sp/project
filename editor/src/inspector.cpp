@@ -7,6 +7,7 @@
 #include <cstring>
 #include <utility>
 
+#include "editor/entity_problems.hpp"
 #include "editor/field_editing.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
@@ -104,6 +105,9 @@ std::optional<EntityHeader> buildEntityHeader(const engine::World& world,
     }
     if (header.ids.empty()) {
         return std::nullopt;
+    }
+    if (header.ids.size() == 1) {
+        header.problems = entityProblems(world, *world.find(header.ids.front()));
     }
     return header;
 }
@@ -257,8 +261,9 @@ bool present(const engine::World& world, engine::Entity e, engine::TypeId type,
            std::find(removed.begin(), removed.end(), type) == removed.end();
 }
 
-// The labels of the types of one requirement, "Box Collider or Circle Collider".
-std::string needLabel(const engine::World& world, const std::vector<engine::TypeId>& anyOf) {
+} // namespace
+
+std::string requirementLabel(const engine::World& world, const std::vector<engine::TypeId>& anyOf) {
     std::string label;
     for (const engine::TypeId type : anyOf) {
         if (const engine::ComponentTypeInfo* info = world.types().find(type)) {
@@ -267,8 +272,6 @@ std::string needLabel(const engine::World& world, const std::vector<engine::Type
     }
     return label;
 }
-
-} // namespace
 
 bool setComponentsEnabled(engine::World& world, const std::vector<engine::EntityId>& ids,
                           engine::TypeId type, bool enabled) {
@@ -477,7 +480,7 @@ ComponentInfo componentInfo(const engine::World& world, engine::TypeId type) {
         result.fields.push_back({field.name, shownUnit(field.unit), field.description});
     }
     for (const std::vector<engine::TypeId>& anyOf : info->requiredComponents) {
-        if (std::string label = needLabel(world, anyOf); !label.empty()) {
+        if (std::string label = requirementLabel(world, anyOf); !label.empty()) {
             result.needs.push_back(std::move(label));
         }
     }

@@ -26,8 +26,7 @@ using ImageSizeLookup = std::function<std::optional<engine::Vec2>(engine::AssetI
 
 // Whether a click or a selection box in the Scene view may select `entity`: false for entities
 // hidden with the Hierarchy's eye toggle (srs.fr.18.12) or locked with its lock icon
-// (srs.fr.18.13). US-18.3 (#359) adds those icons; until then every entity is pickable
-// (DEC-92.1).
+// (srs.fr.18.13); SceneViewMarks::isPickable().
 using PickableFilter = std::function<bool(engine::EntityId)>;
 
 // A rectangle in world meters, min below and to the left of max.

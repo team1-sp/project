@@ -34,6 +34,7 @@
 #include "editor/scene_edit_controller.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/scene_view_camera.hpp"
+#include "editor/scene_view_marks.hpp"
 #include "editor/scene_workspace.hpp"
 #include "editor/status_bar.hpp"
 #include "editor/undo_history.hpp"
@@ -86,6 +87,9 @@ public:
     void setBuild(BuildController* build);
     // The Editor's selection, which the Hierarchy changes (US-18.2); null in views without one.
     void setSelection(EntityNavigation* selection) { selection_ = selection; }
+    // What the Hierarchy's eye and lock icons set for the Scene view (US-18.3); must outlive the
+    // view.
+    void setSceneViewMarks(SceneViewMarks* marks) { marks_ = marks; }
     // The renderer that draws the World into the Scene view (US-19.1); null while no project is
     // open. It draws in the scene order given to setGameView() and must outlive the view.
     void setSceneViewRenderer(engine::rendering_raylib::SceneViewRenderer* renderer) {
@@ -197,6 +201,9 @@ private:
     void drawHierarchyPanel();
     // US-18.4: drag and drop of the last drawn row (`textX` is where its name starts), applied
     // after the tree is drawn as one undo step; the entity and empty-area menus (E-01, E-02).
+    // A row's badges and camera icon after its name, whose top right corner is `nameEnd`, and its
+    // eye and lock icons at the right edge (srs.fr.18.12 to 18.16).
+    void drawRowIcons(const HierarchyRow& row, engine::Vec2 nameEnd, bool isCameraTarget);
     void drawRowDragAndDrop(const HierarchyRow& row, const std::string& name, float textX,
                             bool searching);
     void applyPendingDrop();
@@ -299,6 +306,7 @@ private:
     SceneWorkspace* scenes_ = nullptr;
     ToastQueue* toasts_ = nullptr;
     UndoHistory* history_ = nullptr;
+    SceneViewMarks* marks_ = nullptr;
     PlayMode* play_ = nullptr;
     BuildController* build_ = nullptr;
     struct ShownToast {
