@@ -48,6 +48,8 @@ public:
     }
     void setSelectedAsCameraTarget() override { calls.push_back("camera target"); }
     [[nodiscard]] bool canMoveSprite() const override { return entitySelected; }
+    [[nodiscard]] bool canDeleteSelection() const override { return entitySelected; }
+    void deleteSelection() override { calls.push_back("delete"); }
     void moveSelectedSprite(editor::SpriteEnd end) override {
         calls.push_back(end == editor::SpriteEnd::Front ? "to front" : "to back");
     }
@@ -716,4 +718,16 @@ TEST(MainMenuTest, EntityMenu_ArrangesTheSelectedEntity) {
     actions.hasCamera = false;
     EXPECT_FALSE(target.command.isEnabled());
     EXPECT_EQ(target.command.disabledReason(), "No enabled camera");
+}
+
+// srs.fr.16.10: Edit > Delete and Del work while entities are selected.
+TEST(MainMenuTest, EditMenu_DeletesTheSelection) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const MenuEntry& remove = entryLabelled(menuTitled(menus, "Edit").entries, "Delete");
+    EXPECT_FALSE(remove.command.isEnabled());
+    actions.entitySelected = true;
+    ASSERT_TRUE(remove.command.isEnabled());
+    remove.command.run();
+    EXPECT_EQ(actions.calls, std::vector<std::string>{"delete"});
 }
