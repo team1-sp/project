@@ -4,21 +4,6 @@
 
 ---
 
-### HND-249.1 — US-3.10: pending motion writes
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #249 (US-3.10) on `feat/us-3.10-pending-motion-writes`, stacked on US-3.6, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.47 and 3.48: a motion write from any phase has a defined effect.
-- **Result:** Done, awaiting review. 1158/1158 tests pass on Linux, 0 warnings.
-- **Files changed:** engine/ecs (`PhasePlace`, `SystemDescription::place`, scheduler `runSystem`), engine/physics-sync, tests (motion_timing, system_order).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1158/1158 (6 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-2.34 (engine systems and groups), then US-3.11 and 3.12.
-- **Traps:** a system placed after the dispatch must not publish or record commands; they would wait for the next phase. The Systems panel (EP-25) must show "The physics step runs no systems" when a move is refused; the scheduler already refuses it.
-- **Records:** HND-249.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:08 to 20:11 UTC.
-
 ### HND-242.1 — US-2.34: engine systems and groups
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** a new SystemContext or CommandBuffer operation needs a line in the test's case list.
 - **Records:** HND-241.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:34 to 20:35 UTC.
+
+### HND-265.1 — US-5.2: no key press lost between ticks
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #265 (US-5.2) on `feat/us-5.2-key-presses-between-ticks`, stacked on US-2.33, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.5.5 to 5.7: every key change reaches exactly one tick, in order.
+- **Result:** Done, awaiting review. 1193/1193 tests pass on Linux, 0 warnings. The queue and the pressed, released and held rules came with US-5.1; the window lost a key that went down and up within one poll and gave keys in key order. Checked with real X11 key events under Xvfb.
+- **Files changed:** engine/rendering-raylib (`RaylibWindow::onKey`, GLFW's key callback in front of raylib's), tests (application_test).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1193/1193 (1 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-5.3 (keyboard focus).
+- **Traps:** the callback uses the window's GLFW user pointer; raylib leaves it free in 6.2. Check that again when raylib is updated.
+- **Records:** HND-265.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:35 to 20:37 UTC.
