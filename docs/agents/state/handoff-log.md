@@ -4,21 +4,6 @@
 
 ---
 
-### HND-231.1 — US-2.23: runtime ID range and restored identities
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #231 (US-2.23) on `feat/us-2.23-runtime-id-range`, stacked on US-5.3, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.2.105 to 2.107: Editor IDs are never reused and a restored entity is the same entity.
-- **Result:** Done, awaiting review. 1203/1203 tests pass on Linux, 0 warnings. The rules came with US-2.12, US-16.1 and US-17.2; this adds their tests and refuses a project file whose watermark is in the runtime range, which made the Editor stop with an uncaught error.
-- **Files changed:** editor (`readProjectMetadata`), tests (play_mode_test, undo_history_test, project_paths_test).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1203/1203 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-6.4 (gameplay events), then US-18.6.
-- **Traps:** Revert and recovery (srs.fr.2.106) don't exist yet; their stories must restore IDs the same way.
-- **Records:** HND-231.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:42 to 20:43 UTC.
-
 ### HND-273.1 — US-6.4: gameplay event types of project scripts
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** A polygon vertex past the count isn't checked: set the new vertex first, then raise the count. After a drag, don't read the final value back from the field: the vertices may have changed order.
 - **Records:** HND-367.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:08 to 21:10 UTC.
+
+### HND-358.1 — US-17.6: pin the gizmo with several entities selected
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #358 (US-17.6) on `feat/us-17.6-multi-entity-gizmo`, stacked on US-22.6, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** the gizmo treats a multi-selection predictably (srs.fr.17.29)
+- **Result:** Two tests drive the rules of srs.fr.17.29 through the Scene view's mouse input. The behaviour itself was already there from US-19.2, US-17.1 and US-17.2, so no engine or editor code changed.
+- **Files changed:** `tests/unit/editor/scene_edit_controller_test.cpp`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1252/1252 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** nothing.
+- **Traps:** The Rect tool resizes the last selected entity alone (DEC-84.1), also when its parent is selected.
+- **Records:** HND-358.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:10 to 21:11 UTC.
