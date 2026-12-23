@@ -160,10 +160,26 @@ void World::reparent(Entity child, Entity parent, Entity before) {
         setParent(child, parent, before); // a new place among the same siblings, or no Position
         return;
     }
+    if (!parentProblem(child, parent) && !canKeepScaleUnder(*this, child, parent)) {
+        throw RunError("World::reparent: " + scaleProblem(entities_.idOf(child)));
+    }
     const WorldTransform kept = worldTransformOf(*this, child);
+    const bool wasApproximated = isShapeApproximated(*this, child);
     setParent(child, parent, before);
-    get<PositionComponent>(child) =
-        localFromWorld(parent == nullEntity ? worldOrigin : worldTransformOf(*this, parent), kept);
+    const WorldTransform above =
+        parent == nullEntity ? worldOrigin : worldTransformOf(*this, parent);
+    get<PositionComponent>(child) = localFromWorld(above, kept);
+    if (isShapeApproximated(*this, child) != wasApproximated) {
+        const std::string name(get<NameComponent>(child).name.view());
+        warn(text(child) + " \"" + name + "\": its world shape is " +
+                 (wasApproximated ? "exact again" : "approximated") + " under its new parent",
+             entities_.idOf(child));
+    }
+}
+
+std::string World::scaleProblem(EntityId child) {
+    return "cannot reparent entity " + std::to_string(static_cast<std::uint64_t>(child)) +
+           ": its local scale would be below 0.001";
 }
 
 std::uint64_t World::rootOrder(Entity e) const {
@@ -625,6 +641,18 @@ void World::warn(std::string message, EntityId id) {
     }
     LogEntry entry;
     entry.severity = LogSeverity::Warning;
+    entry.message = std::move(message);
+    entry.entity = id;
+    logSink_->write(std::move(entry));
+}
+
+void World::logError(std::string message, EntityId id) {
+    if (logSink_ == nullptr) {
+        std::cerr << "error: " << message << '\n';
+        return;
+    }
+    LogEntry entry;
+    entry.severity = LogSeverity::Error;
     entry.message = std::move(message);
     entry.entity = id;
     logSink_->write(std::move(entry));
