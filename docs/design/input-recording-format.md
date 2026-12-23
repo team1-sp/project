@@ -1,6 +1,6 @@
 # Input Recording Format
 
-Status: **Accepted with US-5.1** (DEC-61.1): writing; reading and playback (srs.fr.5.13 to 5.17) with US-5.4 and US-5.5. Recovery of incomplete recordings (srs.fr.5.19, 5.27) comes with its story. Focus-lost markers (srs.fr.5.10) came with US-5.3. Requirements: srs.fr.5.4, 5.12, 5.18, 5.19, 5.21. Code: `engine/core` (`InputRecorder`, `inputRecordingPath` in `engine/core/input_recording.hpp`; `readInputRecording`, `RecordedInputSource` in `engine/core/input_playback.hpp`). Layer: Engine.
+Status: **Accepted with US-5.1** (DEC-61.1): writing; reading and playback (srs.fr.5.13 to 5.17) with US-5.4 and US-5.5; recovery of incomplete recordings (srs.fr.5.20, 5.27) with US-5.8. Focus-lost markers (srs.fr.5.10) came with US-5.3. Requirements: srs.fr.5.4, 5.12, 5.18, 5.19, 5.21. Code: `engine/core` (`InputRecorder`, `inputRecordingPath` in `engine/core/input_recording.hpp`; `readInputRecording`, `RecordedInputSource` in `engine/core/input_playback.hpp`). Layer: Engine.
 
 An input recording holds the input actions one run consumed, tick by tick, so that the run can be replayed in windowed or headless mode (srs.fr.5.13). It is a UTF-8 text file with `\n` line ends.
 
@@ -57,9 +57,11 @@ After the header come two kinds of lines, in tick order:
 
 ## 6. Reading and playback (srs.fr.5.13 to 5.17)
 
-`readInputRecording(path)` reads a recording that the Engine or a person wrote. It refuses the file, naming the line, when the header or a line isn't as above, an action is unknown, tick numbers don't increase, an entry is at or after `length`, or an action goes up while it isn't held at that point (`focus-lost` ends every held action). A recording with `complete no` is refused until recovery is built.
+`readInputRecording(path)` reads a recording that the Engine or a person wrote. It refuses the file, naming the line, when the header or a line isn't as above, an action is unknown, tick numbers don't increase, an entry is at or after `length`, or an action goes up while it isn't held at that point (`focus-lost` ends every held action).
 
 A person who writes a recording gives `source hand-written`, the real `length` and `complete yes`. The padding of `length` and `complete`, the markers, and the last line end can be left out; blank lines between entries and `\r\n` line ends are accepted.
+
+**Recovery (srs.fr.5.27).** A recording with `complete no` is Incomplete. Its committed prefix is played: the entries before the last marker that has its line end, with ticks below that marker's number. The length is that number, or 0 without a marker. Only the prefix is checked; what follows is ignored, and the file isn't changed. `playbackWarnings()` then also states how many entries were ignored (srs.fr.5.20).
 
 `RecordedInputSource` plays it as the run's input source: each tick gets its entry's list, and a tick without an entry gets nothing, so held actions stay held. The tick equal to `length` releases every action still held with up transitions, which the playing run's own recording stores as that tick's entry; after it there is no more input. `endedAt()` gives that tick for the run's report. `playbackWarnings()` gives the warnings for the run's report when the build, scene or seed differ (srs.fr.5.14). A run that plays a recording names it with `playedRecordingSource()` in its own recording's `source`.
 
@@ -75,3 +77,4 @@ Version 1 is the format above. A reader refuses versions it does not know.
 | 2026-12-23 | Focus-lost markers | claude-code (US-5.3) |
 | 2026-12-24 | Reading and playback | claude-code (US-5.4) |
 | 2026-12-24 | The end of a played recording | claude-code (US-5.5) |
+| 2026-12-24 | Recovery of incomplete recordings | claude-code (US-5.8) |
