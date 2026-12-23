@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <memory>
 #include <optional>
 #include <span>
@@ -9,6 +8,8 @@
 
 #include "engine/core/fullscreen_switch.hpp"
 #include "engine/core/window.hpp"
+
+struct GLFWwindow;
 
 namespace engine::rendering_raylib {
 
@@ -33,10 +34,9 @@ public:
     // the request at the next poll, so a request the application does not confirm is dropped.
     [[nodiscard]] bool shouldClose() const override;
     // Polls the operating system's events. The only input poll of a render frame (DEC-051).
-    // Then compares every key the Input Map can bind with its state after the previous poll:
-    // each one that went down or up is a key event, in key order, and key repeat is none
-    // (srs.fr.5.24). raylib reports key state per poll, so a key pressed and released between
-    // two polls is not seen.
+    // Every change of a key the Input Map can bind becomes a key event, in the order the
+    // operating system reports them, also when a key goes down and up again within one poll
+    // (srs.fr.5.5). Key repeat gives none (srs.fr.5.24).
     void collectInput() override;
     [[nodiscard]] std::span<const KeyEvent> keyEvents() const override { return keyEvents_; }
     void beginFrame() override;
@@ -55,6 +55,10 @@ private:
     // maximizes it when the placement says so (DEC-201.4).
     static void place(const WindowPlacement& placement, int minWidth, int minHeight);
 
+    using KeyCallback = void (*)(GLFWwindow*, int, int, int, int);
+    // Called by the GLFW inside raylib for every key change of a poll; passes it on to raylib.
+    static void onKey(GLFWwindow* window, int key, int scancode, int action, int mods);
+
     // Only open() constructs one, after raylib reports that the window is ready.
     explicit RaylibWindow(double targetFrameSeconds);
 
@@ -63,8 +67,8 @@ private:
     // raylib time, in seconds, at the end of the previous presentFrame().
     double lastPresentSeconds_;
     FullscreenSwitch fullscreen_;
-    std::array<bool, keyCount> keyDown_{};
     std::vector<KeyEvent> keyEvents_;
+    KeyCallback raylibKeyCallback_ = nullptr;
 };
 
 } // namespace engine::rendering_raylib

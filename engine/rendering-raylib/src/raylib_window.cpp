@@ -1,10 +1,14 @@
 #include "engine/rendering_raylib/raylib_window.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <vector>
 
+#define GLFW_INCLUDE_NONE
 #include <raylib.h>
+
+#include <GLFW/glfw3.h>
 
 namespace engine::rendering_raylib {
 
@@ -124,6 +128,23 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
 RaylibWindow::RaylibWindow(double targetFrameSeconds)
     : targetFrameSeconds_(targetFrameSeconds)
     , lastPresentSeconds_(GetTime()) {
+    // raylib's window is the current context's; raylib leaves its user pointer free.
+    GLFWwindow* window = glfwGetCurrentContext();
+    glfwSetWindowUserPointer(window, this);
+    raylibKeyCallback_ = glfwSetKeyCallback(window, &RaylibWindow::onKey);
+}
+
+void RaylibWindow::onKey(GLFWwindow* window, int key, int scancode, int action, int mods) {
+    auto& self = *static_cast<RaylibWindow*>(glfwGetWindowUserPointer(window));
+    // raylib's key codes are GLFW's.
+    const auto* const known = std::find(raylibKeys.begin(), raylibKeys.end(), key);
+    if (known != raylibKeys.end() && action != GLFW_REPEAT) {
+        self.keyEvents_.push_back(
+            KeyEvent{static_cast<Key>(known - raylibKeys.begin()), action == GLFW_PRESS});
+    }
+    if (self.raylibKeyCallback_ != nullptr) {
+        self.raylibKeyCallback_(window, key, scancode, action, mods);
+    }
 }
 
 RaylibWindow::~RaylibWindow() {
@@ -186,15 +207,8 @@ void RaylibWindow::place(const WindowPlacement& placement, int minWidth, int min
 void RaylibWindow::collectInput() {
     // raylib is built with SUPPORT_CUSTOM_FRAME_CONTROL (DEC-051), so EndDrawing() polls nothing
     // and this is the only place input is collected.
-    PollInputEvents();
     keyEvents_.clear();
-    for (std::size_t i = 0; i < keyCount; ++i) {
-        const bool down = IsKeyDown(raylibKeys[i]);
-        if (down != keyDown_[i]) {
-            keyDown_[i] = down;
-            keyEvents_.push_back(KeyEvent{static_cast<Key>(i), down});
-        }
-    }
+    PollInputEvents(); // calls onKey()
 }
 
 void RaylibWindow::beginFrame() {
