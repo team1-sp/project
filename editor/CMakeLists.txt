@@ -48,6 +48,7 @@ add_library(editor_core STATIC
     src/scripts_build.cpp
     src/selection_graph.cpp
     src/status_bar.cpp
+    src/toast.cpp
     src/transform_gizmo.cpp
     src/undo_history.cpp
 )
