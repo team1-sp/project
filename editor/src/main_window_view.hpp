@@ -174,6 +174,14 @@ public:
     void moveSelectedSprite(SpriteEnd end) override;
     [[nodiscard]] bool canDeleteSelection() const override;
     void deleteSelection() override;
+    [[nodiscard]] bool canRenameSelection() const override;
+    void renameSelection() override;
+    [[nodiscard]] bool canSelectAll() const override;
+    void selectAll() override;
+    [[nodiscard]] bool canFrameSelection() const override;
+    void frameSelection() override;
+    [[nodiscard]] bool canFind() const override;
+    void find() override;
     void createEntity(NewEntityKind kind) override;
     [[nodiscard]] bool canUseComponentMenu() const override;
     [[nodiscard]] bool canAddComponent(const std::string& typeName) const override;
@@ -216,7 +224,7 @@ private:
     void drawRowDragAndDrop(const HierarchyRow& row, const std::string& name, float textX,
                             bool searching);
     void applyPendingDrop();
-    void drawEntityContextMenu(engine::EntityId id, const std::string& name);
+    void drawEntityContextMenu(engine::EntityId id);
     void drawEmptyAreaContextMenu();
     // The entity the Entity menu's single-entity commands act on: the only selected one, while the
     // scene can be edited.
@@ -303,6 +311,8 @@ private:
     // undo step.
     void drawDeleteConfirmation();
     void deleteNow(const std::vector<engine::EntityId>& ids);
+    // Opens the name of `id` for editing in its Hierarchy row (srs.fr.16.12).
+    void startRenaming(engine::EntityId id);
     void drawToasts();
     // srs.fr.17.17: the whole main window is tinted during Play mode.
     void drawPlayTint();
@@ -358,6 +368,10 @@ private:
     std::string shownTitle_;
     // The panel that showPanel() asked to bring to the front in the next frame.
     std::optional<Panel> panelToFocus_;
+    // The panel that had the focus last, which stays the active one while a menu is open; nothing
+    // for the AI Assistant. Edit > Select All and Find act on it (srs.fr.16.14, 16.16).
+    std::optional<Panel> activePanel_;
+    bool searchFocusPending_ = false; // in the active panel
     std::array<char, 256> consoleSearch_{};
     HierarchyPanelModel hierarchy_;
     EntityNavigation* selection_ = nullptr;
