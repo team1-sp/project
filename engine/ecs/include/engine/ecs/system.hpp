@@ -25,6 +25,14 @@ struct DeclaredType {
     friend bool operator==(const DeclaredType&, const DeclaredType&) = default;
 };
 
+// Where in its tick phase a system runs. The two physics synchronization systems have a fixed
+// place there (srs.fr.3.47); every other system runs among the others.
+enum class PhasePlace : std::uint8_t {
+    Ordered,       // by the before/after rules and the manual order
+    First,         // before the other systems of the phase
+    AfterDispatch, // after them, their events' handlers and the command playback
+};
+
 // Everything a system declares about itself (design/ecs-api-design.md §8, srs.fr.2.16): the
 // access check enforces it (srs.fr.2.127) and the schema exports it (srs.fr.8.29).
 struct SystemDeclaration {
@@ -34,6 +42,7 @@ struct SystemDeclaration {
     std::optional<TickPhase> phase;      // may be left out when the group gives it
     std::vector<std::string> runsBefore; // systems or groups (srs.fr.2.50)
     std::vector<std::string> runsAfter;
+    PhasePlace place = PhasePlace::Ordered;    // another place is for engine systems only
     std::vector<DeclaredType> reads;           // component types
     std::vector<DeclaredType> writes;          // a write allows reading too
     std::vector<DeclaredType> writesUntracked; // engine systems only: writes without a mark (D-27)
@@ -55,6 +64,10 @@ public:
     SystemDescription& group(std::string_view groupName);
     SystemDescription& runsBefore(std::string_view systemOrGroup);
     SystemDescription& runsAfter(std::string_view systemOrGroup);
+    // A fixed place in the phase, whatever the manual order (srs.fr.3.47). Engine systems only. A
+    // system placed after the dispatch must not publish events or record commands: they would wait
+    // for the next phase.
+    SystemDescription& place(PhasePlace phasePlace);
 
     template <EcsType... Ts>
     SystemDescription& reads() {
