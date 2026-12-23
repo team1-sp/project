@@ -50,7 +50,7 @@ TEST(WorldTransforms, ThreeLevelsWithMirroring_AreTheSameForEditorRendererAndPhy
             EXPECT_NEAR(body.positionMeters.x, world.position.x, 1e-5f);
             EXPECT_NEAR(body.positionMeters.y, world.position.y, 1e-5f);
             EXPECT_NEAR(std::remainder(body.angleRadians - world.rotationRadians, 6.2831853f), 0.0f,
-                        2e-3f); // Box2D approximates angles to about 0.1 degrees
+                        1e-5f);
         });
     EXPECT_EQ(visited, locals.size());
 }

@@ -19,6 +19,7 @@
 #include "engine/core/run_error.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/component_pool.hpp"
+#include "engine/ecs/core_components.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/entity_table.hpp"
 #include "engine/ecs/event_bus.hpp"
@@ -189,7 +190,15 @@ public:
     void markWritten(Entity e) {
         checkAlive(e, "World::markWritten");
         typedPool<T>("World::markWritten").markWritten(e);
+        if constexpr (std::same_as<T, PositionComponent>) {
+            noteMoved(e);
+        }
     }
+    // Tells the observers about every entity with children whose Position was marked written,
+    // added or removed since the last call (srs.fr.3.50, IWorldObserver::onAncestorMoved). The
+    // scheduler calls it after every system, handler and playback; code that edits a running
+    // World between ticks calls it after its edit.
+    void settleMoves();
     template <ComponentType T>
     [[nodiscard]] bool hasPendingWrite(Entity e) const {
         checkAlive(e, "World::hasPendingWrite");
@@ -363,6 +372,8 @@ private:
     void notifyCreated(Entity e, EntityId id);
     void notifyAdded(Entity e, TypeId type);
     void notifyRemoved(Entity e, TypeId type);
+    // Remembers `e` for settleMoves() when it has children.
+    void noteMoved(Entity e);
 
     // An entity created by a CommandBuffer: handle and ID now, components at playback (D-5).
     Entity reserveEntity();
@@ -416,6 +427,7 @@ private:
     // Entities whose enabled flag changed since the last query started (srs.fr.2.117).
     std::vector<Entity> pendingEnables_;
     std::size_t queryDepth_ = 0;
+    std::vector<Entity> moved_; // since the last settleMoves()
     // The root order key of each entity slot (rootOrder()), and the last key given.
     std::vector<std::uint64_t> rootOrder_;
     std::uint64_t lastRootOrder_ = 0;
