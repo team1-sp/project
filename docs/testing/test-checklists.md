@@ -90,6 +90,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] By hand: the warning badge in the Hierarchy and the Inspector, and the toast of a refused drop (srs.fr.3.43, 3.45)
 - [x] The Inspector shows and takes rotations in degrees, the component stores radians (srs.fr.3.38)
 - [x] A Position or Velocity write or a push from phases 1 and 2, or their handlers, acts in the same tick's step; a later one in the next tick's; a kinematic body keeps its Velocity (srs.fr.3.27, 3.28)
+- [x] Every kind of change in one tick reaches the adapter step by step in the defined order; what a write or push can do is decided by the body after step 8 (srs.fr.3.58, 3.59)
 - [x] Mass, gravity scale, damping, fixed rotation, friction and restitution changed in a run act from the next step, also on sleeping and disabled bodies; the mass survives every other change (srs.fr.3.57)
 - [x] Static and kinematic children follow a moving ancestor without drift; dynamic children stay at once, without a pending write; a child's own pending write wins (srs.fr.3.50 to 3.52)
 - [x] World transforms follow the formula for every sign of the parent's scale and are the same in the Editor, renderer and physics (srs.fr.3.49)
