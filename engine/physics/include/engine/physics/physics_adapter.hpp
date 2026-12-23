@@ -55,6 +55,7 @@ public:
     virtual void setShapeLayer(ShapeId shape, std::uint8_t layer) = 0;
 
     // Changes from the ECS, applied before the next step
+    // Wakes the body and the bodies that touch it, so that none sleeps on in the air.
     virtual void setTransform(BodyId body, Vec2 positionMeters, float angleRadians) = 0;
     virtual void setLinearVelocity(BodyId body, Vec2 velocityMetersPerSecond) = 0;
     virtual void applyForce(BodyId body, Vec2 forceNewtons) = 0;           // for this step
