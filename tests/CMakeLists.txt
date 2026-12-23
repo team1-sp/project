@@ -12,6 +12,7 @@ add_executable(engine_tests
     unit/core/fullscreen_switch_test.cpp
     unit/core/input_actions_test.cpp
     unit/core/input_map_test.cpp
+    unit/core/input_playback_test.cpp
     unit/core/input_recording_test.cpp
     unit/core/input_source_test.cpp
     unit/core/run_options_test.cpp
@@ -209,6 +210,16 @@ if(TARGET sandbox)
              COMMAND sandbox --headless --seed 42)
     set_tests_properties(Sandbox.HeadlessWithoutMaxTicks_RunsTenThousandTicks PROPERTIES
         PASS_REGULAR_EXPRESSION "outcome: Max ticks.*ticks executed: 10000 .*last tick: 9999\n")
+
+    # srs.fr.5.13, 5.14: a headless run plays a hand-written recording and warns about its seed.
+    add_test(NAME Sandbox.InputRecording_IsPlayed
+             COMMAND sandbox --headless --max-ticks 20 --seed 7 --input-recording
+                     ${CMAKE_CURRENT_SOURCE_DIR}/unit/core/hand-written.input)
+    set_tests_properties(Sandbox.InputRecording_IsPlayed PROPERTIES
+        PASS_REGULAR_EXPRESSION "warning: .*seed \"42\".*ticks executed: 20 ")
+    add_test(NAME Sandbox.MissingInputRecording_ExitsNonZero
+             COMMAND sandbox --headless --max-ticks 20 --input-recording no-such-file.input)
+    set_tests_properties(Sandbox.MissingInputRecording_ExitsNonZero PROPERTIES WILL_FAIL TRUE)
 
     # srs.fr.7.33: an invalid option runs no tick and exits with a non-zero code.
     add_test(NAME Sandbox.InvalidSeed_ExitsNonZeroWithoutTicks
