@@ -13,6 +13,10 @@ namespace engine {
 // (srs.fr.2.47). 0 means "no event yet".
 enum class EventSeq : std::uint64_t {};
 
+// One subscription of a system, unique for the lifetime of its World's event bus; given out by
+// SystemContext::subscribe() and taken back by unsubscribe() (srs.fr.2.115).
+enum class SubscriptionId : std::uint64_t {};
+
 // Why the event bus dropped an event instead of delivering it (srs.fr.2.80).
 enum class DropReason : std::uint8_t {
     Limit, // the tick had already dispatched EventBus::maxDispatchedPerTick events (srs.fr.2.79)
