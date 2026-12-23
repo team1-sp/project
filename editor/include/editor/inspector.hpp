@@ -42,6 +42,8 @@ struct EntityHeader {
     std::optional<std::uint8_t> layer;
     // srs.fr.3.43: a shown entity's world shape is approximated (warning badge).
     bool approximated = false;
+    // srs.fr.18.15: what the Hierarchy's error badge says, when one entity is shown.
+    std::vector<std::string> problems;
     // The components all of them have, in the first entity's component order (srs.fr.22.16). The
     // built-in Name, EntityInfo and Hierarchy components are left out: the header shows them.
     std::vector<SharedComponent> components;
@@ -98,6 +100,10 @@ bool setEntitiesLayer(engine::World& world, const std::vector<engine::EntityId>&
 
 // A component type's name as a foldout shows it: "BoxCollider" becomes "Box Collider".
 [[nodiscard]] std::string componentLabel(std::string_view typeName);
+// The labels of the types that each meet one requirement of a component (srs.fr.3.34), "Box
+// Collider or Circle Collider"; empty when none of them is registered.
+[[nodiscard]] std::string requirementLabel(const engine::World& world,
+                                           const std::vector<engine::TypeId>& anyOf);
 
 // --- Component foldouts (US-22.2, srs.fr.22.10 to 22.21) ---
 // Each edit applies to every entity of `ids` that exists and has the component (srs.fr.22.9), and

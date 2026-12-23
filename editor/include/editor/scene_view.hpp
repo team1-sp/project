@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -86,6 +87,9 @@ private:
 // srs.fr.19.6: "X 1.25  Y -3.00", meters with two decimals.
 [[nodiscard]] std::string cursorLabel(engine::Vec2 worldMeters);
 
+// Which entities a helper is drawn for.
+using EntityFilter = std::function<bool(engine::EntityId)>;
+
 // The helper colours of srs.fr.19.1 (RGBA, red in the highest byte).
 namespace sceneViewColor {
 inline constexpr std::uint32_t grid = 0x80808050u;
@@ -106,13 +110,16 @@ gridLines(const engine::rendering::ViewTransform& view, engine::Vec2 canvasPixel
 // the Physics Adapter puts the shape (srs.fr.3.40): sizes and the radius follow the absolute world
 // scale (a circle the larger axis), offsets and polygon vertices the signed scale, then the
 // entity's world rotation and position. Disabled colliders and polygons with fewer than 3
-// vertices are left out; a circle is drawn with 32 segments.
+// vertices are left out, and so are entities `shown` refuses (srs.fr.18.12); empty shows all. A
+// circle is drawn with 32 segments.
 [[nodiscard]] std::vector<engine::rendering::WorldLine>
-colliderOutlines(const engine::World& world, const engine::rendering::SceneOrder& sceneOrder);
+colliderOutlines(const engine::World& world, const engine::rendering::SceneOrder& sceneOrder,
+                 const EntityFilter& shown = {});
 
 // srs.fr.19.1: the bounds rectangle (srs.fr.4.8) of every enabled Camera on an enabled entity that
-// has bounds.
+// has bounds and that `shown` accepts.
 [[nodiscard]] std::vector<engine::rendering::WorldLine>
-cameraBoundsOutlines(const engine::World& world, const engine::rendering::SceneOrder& sceneOrder);
+cameraBoundsOutlines(const engine::World& world, const engine::rendering::SceneOrder& sceneOrder,
+                     const EntityFilter& shown = {});
 
 } // namespace editor

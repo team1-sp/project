@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 
@@ -28,10 +29,12 @@ public:
 
     // Clears an image of `widthPixels` × `heightPixels` (each at least 1) with the clear colour,
     // draws `under`, the World's sprites through `view`, then `over`, each line one pixel wide.
+    // Sprites of entities that `shown` refuses are left out; empty draws all.
     // The image is recreated when the size changes.
     void render(int widthPixels, int heightPixels, const rendering::ViewTransform& view,
                 std::span<const rendering::WorldLine> under,
-                std::span<const rendering::WorldLine> over);
+                std::span<const rendering::WorldLine> over,
+                const std::function<bool(EntityId)>& shown = {});
 
     // Adds the last rendered image to the current Dear ImGui window's draw list, stretched over
     // the screen rectangle from (x0, y0) to (x1, y1). Nothing is drawn before the first render().

@@ -13,6 +13,10 @@ namespace engine {
 class World;
 }
 
+namespace engine::rendering {
+struct SceneOrder;
+}
+
 namespace editor {
 
 class EntityNavigation;
@@ -46,6 +50,8 @@ struct HierarchyRow {
     bool expanded = true;     // its children are shown below it
     // srs.fr.3.43: the row has a warning badge, because the entity's world shape is approximated.
     bool approximated = false;
+    // srs.fr.18.14: the row has an error badge whose tooltip names these.
+    std::vector<std::string> problems;
     std::vector<TextRange> highlights;
 
     friend bool operator==(const HierarchyRow&, const HierarchyRow&) = default;
@@ -164,6 +170,11 @@ bool dropEntity(engine::World& world, engine::EntityId dragged, engine::EntityId
 // Makes `dragged` a root, as a drop on the empty area under the rows does; false when it already
 // is one, does not exist or cannot keep its scale.
 bool dropAtRoot(engine::World& world, engine::EntityId dragged);
+
+// srs.fr.18.16: the entity the active camera follows, whose row shows the camera icon; noEntity
+// when there is no active camera or it follows nothing.
+[[nodiscard]] engine::EntityId cameraTarget(const engine::World& world,
+                                            const engine::rendering::SceneOrder& sceneOrder);
 
 // The parts of `name` that contain `text`, ignoring ASCII letter case; nothing for empty text.
 [[nodiscard]] std::vector<TextRange> findMatches(std::string_view name, std::string_view text);

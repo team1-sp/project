@@ -16,7 +16,9 @@
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/physics_components.hpp"
+#include "engine/ecs/render_components.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/rendering/scene_order.hpp"
 
 namespace {
 
@@ -481,4 +483,19 @@ TEST_F(HierarchyPanelTest, CollapseAllThenExpandAll) {
     EXPECT_EQ(ids(model_.build(world_, "Level1")), (std::vector<std::uint64_t>{1, 2, 3}));
     model_.expandAll();
     EXPECT_EQ(ids(model_.build(world_, "Level1")), (std::vector<std::uint64_t>{1, 2, 4, 5, 6, 3}));
+}
+
+// srs.fr.18.16: the row of the active camera's follow target shows the camera icon.
+TEST_F(HierarchyPanelTest, CameraTarget_IsTheActiveCamerasFollowTarget) {
+    buildScene();
+    const engine::rendering::SceneOrder order;
+    EXPECT_EQ(editor::cameraTarget(world_, order), engine::noEntity);
+    engine::CameraComponent camera;
+    camera.followTarget = EntityId{2};
+    world_.add(*world_.find(EntityId{1}), camera);
+    camera.followTarget = EntityId{6};
+    world_.add(*world_.find(EntityId{4}), camera); // later in the Hierarchy: not active
+    EXPECT_EQ(editor::cameraTarget(world_, order), EntityId{2});
+    world_.setEnabled(*world_.find(EntityId{1}), false);
+    EXPECT_EQ(editor::cameraTarget(world_, order), EntityId{6});
 }

@@ -4,21 +4,6 @@
 
 ---
 
-### HND-218.1 — US-2.9: cycle report names only the systems in the cycle, order rules tested
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #218 (US-2.9) on `feat/us-2.9-system-groups`, stacked on US-2.16, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.2.49 to 2.53: groups, before/after rules, the manual order and turning groups off.
-- **Result:** Done on the engine side, awaiting review. 1229/1229 tests pass on Linux, 0 warnings. US-2.3 had built nearly all of it; the cycle report could name a system that was only between two cycles.
-- **Files changed:** engine/ecs (system_scheduler.cpp), tests (system_order_test).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1229/1229 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-4.3 (camera selection).
-- **Traps:** the Systems panel, where the user reorders and disables, is a later story.
-- **Records:** HND-218.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:56 to 20:57 UTC.
-
 ### HND-260.1 — US-4.3: camera choice and its messages per run
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** A last line without its line end is never trusted: "executed 12" can be the start of "executed 120".
 - **Records:** HND-271.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:15 to 21:16 UTC.
+
+### HND-359.1 — US-18.3: add the Hierarchy's eye, lock, badge and camera icons
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #359 (US-18.3) on `feat/us-18.3-hierarchy-row-icons`, stacked on US-5.8, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** control what the Scene view shows and notice problems from the tree (srs.fr.18.12 to 18.16)
+- **Result:** A row's eye icon hides its entity in the Scene view and its lock icon keeps the Scene view from selecting it. A red badge names what is wrong with the entity, and a click on it shows the same lines at the top of the Inspector. The active camera's follow target has a camera icon.
+- **Files changed:** `editor/{scene_view_marks,entity_problems,hierarchy_panel,main_window_view,scene_view}`, `engine/rendering-raylib/{sprite,scene_view}_renderer`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1273/1273 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-36.5 adds Missing entity references to `entityProblems()` (srs.fr.36.75), which don't exist as a state yet.
+- **Traps:** A row is one ImGui item over its whole width with AllowOverlap, so its icon buttons are drawn after the drag target and the context menu, which use the row as the last item.
+- **Records:** HND-359.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:16 to 21:23 UTC.
