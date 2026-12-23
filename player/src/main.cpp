@@ -249,6 +249,7 @@ int main(int argc, char** argv) {
     options.settings = game.rendering;
     engine::rendering_raylib::SpriteRenderer sprites(world, spriteAssets, sceneOrder, &log,
                                                      options);
+    sprites.observe(world);
     const engine::Application* runningApp = nullptr;
     StatsOverlay stats(world, runningApp);
     std::optional<engine::rendering_raylib::TextOverlayRenderer> overlay;
