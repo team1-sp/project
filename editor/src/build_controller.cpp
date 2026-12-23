@@ -7,14 +7,12 @@
 
 namespace editor {
 
-BuildController::BuildController(const ProjectPaths& paths, std::string projectName,
-                                 engine::rendering::RenderingSettings rendering,
+BuildController::BuildController(const ProjectPaths& paths, const ProjectMetadata& project,
                                  std::filesystem::path player, SceneWorkspace& scenes,
                                  EditorSession& session, IFolderDialog& folders,
                                  IProcessLauncher& launcher, ToastQueue& toasts)
     : paths_(paths)
-    , projectName_(std::move(projectName))
-    , rendering_(rendering)
+    , project_(project)
     , player_(std::move(player))
     , scenes_(scenes)
     , session_(session)
@@ -143,10 +141,11 @@ void BuildController::answerUnsavedPrompt(BuildUnsavedChoice choice) {
 
 void BuildController::runBuild(bool run) {
     GameBuildRequest request;
-    request.projectName = projectName_;
+    request.projectName = project_.name;
     request.player = player_;
     request.settings = settings_;
-    request.rendering = rendering_;
+    request.rendering = project_.rendering;
+    request.layerCollisions = project_.tagsAndLayers.collisions;
     if (scriptsLibrary_) {
         request.scriptsLibrary = scriptsLibrary_();
     }

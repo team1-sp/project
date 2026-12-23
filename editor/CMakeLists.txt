@@ -30,6 +30,7 @@ add_library(editor_core STATIC
     src/main_menu.cpp
     src/play_mode.cpp
     src/process_launcher.cpp
+    src/project_labels.cpp
     src/project_paths.cpp
     src/question_consent.cpp
     src/scene_edit_controller.cpp

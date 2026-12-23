@@ -287,15 +287,17 @@ ctx.query<HealthComponent>()
 template <typename... Ts>
 class Query {
 public:
-    template <typename... Required> Query& with();
-    template <typename... Excluded> Query& without();
+    template <typename... Required> Query& with();      // not built yet
+    template <typename... Excluded> Query& without();   // not built yet
     Query& withTag(TagId tag);
     Query& withLayer(std::uint8_t layer);
-    Query& includeDisabled();              // World only (Editor, scene saving); not in systems
+    Query& includeDisabled();              // World only (Editor, scene saving); not in systems; not built yet
     template <typename Fn> void each(Fn&& fn);
     std::size_t count();
 };
 ```
+
+Built so far (US-2.10): `World::query<Ts...>()` and `ctx.query<Ts...>()` with `withTag`, `withLayer`, `each` and `count`. A layer above 31 is a run error. `count` only reads, also for a non-const `T`.
 
 **Semantics**
 
@@ -523,6 +525,7 @@ public:
 | `each`, `query`, `get`, `tryGet`, `single` with `const T` | `T` in `reads` or `writes` |
 | The same with non-const `T` | `T` in `writes` |
 | `set(e, &T::field, value)` | `T` in `writes` |
+| `query` with `withTag` or `withLayer` | also `EntityInfoComponent` in `reads` or `writes` |
 | `has<T>`, `with<T>`, `without<T>` | `T` in `reads` or `writes` |
 | `commands().add<T>` / `remove<T>`, `setComponentEnabled<T>` | `T` in `writes` |
 | `commands().setParent` | `HierarchyComponent` in `writes` |

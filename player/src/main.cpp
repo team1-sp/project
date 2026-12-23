@@ -202,13 +202,16 @@ int main(int argc, char** argv) {
         }
         gameTypes = std::move(loadedScripts.types);
     }
-    // The game's physics (US-3.21, srs.fr.3.67): a Box2D world with the project's Physics
-    // settings, which are their defaults until the Physics tab (US-27.2) adds them to the project
-    // and game.json (srs.fr.27.43, DEC-465.1). Declared before the World, which it observes.
+    // The game's physics (US-3.21, srs.fr.3.67): a Box2D world with the project's layer collision
+    // matrix (srs.fr.2.56). The other Physics settings are their defaults until the Physics tab
+    // (US-27.2) adds them to the project and game.json (srs.fr.27.43, DEC-465.1). Declared before
+    // the World, which it observes.
     engine::physics_sync::PhysicsRuntime physics(
-        [&log]() -> std::unique_ptr<engine::physics::IPhysicsAdapter> {
-            return std::make_unique<engine::physics_box2d::Box2DPhysicsAdapter>(
-                engine::physics_box2d::Box2DPhysicsConfig{}, &log);
+        [&log, &game]() -> std::unique_ptr<engine::physics::IPhysicsAdapter> {
+            engine::physics_box2d::Box2DPhysicsConfig physicsConfig;
+            physicsConfig.layerCollisions = game.layerCollisions;
+            return std::make_unique<engine::physics_box2d::Box2DPhysicsAdapter>(physicsConfig,
+                                                                                &log);
         },
         &log);
 
