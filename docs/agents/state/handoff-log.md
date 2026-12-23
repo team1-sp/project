@@ -4,21 +4,6 @@
 
 ---
 
-### HND-427.1 — US-35.2: confirm a deletion that breaks references
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #427 (US-35.2) on `feat/us-35.2-delete-confirmation`, stacked on US-7.1, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** show what breaks before entities are deleted (srs.fr.35.5 to 35.8, 16.10, 16.11, 18.26)
-- **Result:** Edit > Delete, Del and the Hierarchy's Delete remove the selected entities as one undo step. When an entity that stays refers to one of them, the Delete Confirmation dialog lists each reference and says that the deletion can be undone. Enter and Esc cancel; Delete needs a click. Assets are not covered, because the Project panel does not exist yet. The merge closes the issue, so reopen it afterwards for them.
-- **Files changed:** `editor/{entity_deletion,main_menu,main_window_view}`
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1290/1290 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-16.3 (the other editing commands); asset deletion with US-23.3.
-- **Traps:** A deleted target leaves the reference empty. The Missing state with its old ID (srs.fr.36.75, 36.76) is US-36.5 and later. Undo brings the reference back.
-- **Records:** HND-427.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:35 to 21:39 UTC.
-
 ### HND-352.1 — US-16.3: rename, select all, frame and find from the keyboard
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** The row is fixed text and shows no time; the design draws one (2.12), but srs.fr.25.7 asks for none.
 - **Records:** HND-379.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T22:12 to 22:13 UTC.
+
+### HND-380.1 — US-25.3: engine systems say why they cannot be changed
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #380 (US-25.3) on `feat/us-25.3-engine-systems-tooltip`, stacked on US-25.2, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** Show PhysicsSyncIn and PhysicsSyncOut as engine systems that always run (srs.fr.25.8).
+- **Result:** The disabled checkbox and drag handle of PhysicsSyncIn and PhysicsSyncOut show the tooltip "Engine system: always runs". Their rows, times and place after Reset Order came with US-25.1; a test now covers the reset.
+- **Files changed:** `editor/src/systems_panel_view.cpp`, `systems_panel_test.cpp`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1320/1320 (1 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-25.4 and later stories of the Systems panel.
+- **Traps:** none
+- **Records:** HND-380.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T22:13 to 22:14 UTC.
