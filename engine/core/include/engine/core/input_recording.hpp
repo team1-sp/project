@@ -29,6 +29,9 @@ struct InputRecordingHeader {
     std::string source = "keyboard";
 };
 
+// The build a recording with this header names: `header.build`, or the engine version when empty.
+[[nodiscard]] std::string buildNameOf(const InputRecordingHeader& header);
+
 // The path of run `runNumber`'s input recording in the project's Runs folder: "run-<n>.input"
 // (srs.fr.5.4, 7.12).
 [[nodiscard]] std::filesystem::path inputRecordingPath(const std::filesystem::path& runsFolder,

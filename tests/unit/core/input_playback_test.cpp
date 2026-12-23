@@ -1,0 +1,182 @@
+// Reading and playing input recordings (US-5.4; srs.fr.5.11 to 5.15;
+// docs/design/input-recording-format.md).
+#include <filesystem>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <gtest/gtest.h>
+
+#include "engine/core/application.hpp"
+#include "engine/core/input_playback.hpp"
+#include "engine/core/simulation.hpp"
+#include "engine/core/tick_phase.hpp"
+
+namespace {
+
+using engine::InputAction;
+using engine::InputRecordingHeader;
+using engine::InputRecordingResult;
+using engine::InputTransition;
+using engine::parseInputRecording;
+using engine::RecordedInputSource;
+using engine::Tick;
+
+// A hand-written recording of 10 ticks; its entries start at line 9.
+std::string recordingWith(const std::string& entries) {
+    return "aegis-input-recording 1\nbuild 0.1.0\nscene Scenes/A.scene\nseed 42\n"
+           "source hand-written\nlength 10\ncomplete yes\nentries\n" +
+           entries;
+}
+
+InputTransition down(InputAction action) {
+    return {action, true};
+}
+InputTransition up(InputAction action) {
+    return {action, false};
+}
+
+// Gives each tick the list scripted for it.
+class ScriptedInput final : public engine::IInputSource {
+public:
+    std::vector<std::pair<Tick, std::vector<InputTransition>>> script;
+    void takeTransitions(Tick tick, std::vector<InputTransition>& transitions) override {
+        for (const auto& [at, list] : script) {
+            if (at == tick) {
+                transitions.insert(transitions.end(), list.begin(), list.end());
+            }
+        }
+    }
+};
+
+// Keeps the input action state of every tick.
+class InputLog final : public engine::ISimulation {
+public:
+    std::vector<engine::InputActionState> states;
+    void runPhase(engine::TickPhase phase, const engine::TickContext& context) override {
+        if (phase == engine::TickPhase::InputApplication) {
+            states.push_back(context.input);
+        }
+    }
+};
+
+std::vector<engine::InputActionState> headlessRun(engine::IInputSource& source, Tick ticks,
+                                                  engine::InputRecorder* recorder = nullptr) {
+    InputLog log;
+    engine::Application app(log);
+    engine::ApplicationConfig config;
+    config.headless = true;
+    config.maxTicks = ticks;
+    config.inputSource = &source;
+    config.inputRecorder = recorder;
+    EXPECT_TRUE(app.init(config));
+    EXPECT_EQ(app.run(), 0);
+    return log.states;
+}
+
+} // namespace
+
+// srs.fr.5.13: a run that plays another run's recording has the same input in every tick.
+TEST(InputPlayback, ARecordedRunReplaysExactly) {
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() / "aegis-input-playback-replay.input";
+    ScriptedInput script;
+    script.script = {{0, {down(InputAction::MoveLeft)}},
+                     {3, {down(InputAction::Interact), up(InputAction::Interact)}},
+                     {70, {InputTransition::focusLostMarker()}},
+                     {71, {down(InputAction::MoveUp)}}};
+    engine::InputRecorder recorder;
+    ASSERT_FALSE(recorder.open(path, InputRecordingHeader{"b", "s", 1, "keyboard"}).has_value());
+    const std::vector<engine::InputActionState> recorded = headlessRun(script, 100, &recorder);
+
+    InputRecordingResult read = engine::readInputRecording(path);
+    std::filesystem::remove(path);
+    ASSERT_TRUE(read.recording.has_value()) << read.problem;
+    EXPECT_EQ(read.recording->length, 100U);
+    RecordedInputSource source(std::move(*read.recording));
+    EXPECT_EQ(headlessRun(source, 100), recorded);
+    EXPECT_EQ(headlessRun(source, 100), recorded); // the source can play again
+}
+
+// srs.fr.5.15: the header and several transitions of one action in one tick, as a person writes
+// them: without padding or markers, with Windows line ends.
+TEST(InputPlayback, HandWrittenRecording_IsRead) {
+    std::string text = recordingWith("2 +MoveUp\n\n5 -MoveUp +Interact -Interact +Interact");
+    for (std::size_t at = 0; (at = text.find('\n', at)) != std::string::npos; at += 2) {
+        text.insert(at, 1, '\r');
+    }
+    const InputRecordingResult read = parseInputRecording(text);
+    ASSERT_TRUE(read.recording.has_value()) << read.problem;
+    EXPECT_EQ(read.recording->header.build, "0.1.0");
+    EXPECT_EQ(read.recording->header.scene, "Scenes/A.scene");
+    EXPECT_EQ(read.recording->header.seed, 42U);
+    EXPECT_EQ(read.recording->header.source, "hand-written");
+    ASSERT_EQ(read.recording->entries.size(), 2U);
+    EXPECT_EQ(read.recording->entries[1].tick, 5U);
+    EXPECT_EQ(
+        read.recording->entries[1].transitions,
+        (std::vector<InputTransition>{up(InputAction::MoveUp), down(InputAction::Interact),
+                                      up(InputAction::Interact), down(InputAction::Interact)}));
+}
+
+// srs.fr.5.12: a run with the source None has no entries.
+TEST(InputPlayback, RecordingWithoutEntries_IsRead) {
+    const InputRecordingResult read = parseInputRecording(recordingWith("executed 10\n"));
+    ASSERT_TRUE(read.recording.has_value()) << read.problem;
+    EXPECT_TRUE(read.recording->entries.empty());
+}
+
+// srs.fr.5.15: each rule names the line that breaks it.
+TEST(InputPlayback, InvalidEntry_IsRefusedNamingTheLine) {
+    const auto problemOf = [](const std::string& entries) {
+        const InputRecordingResult read = parseInputRecording(recordingWith(entries));
+        EXPECT_FALSE(read.recording.has_value()) << entries;
+        return read.problem;
+    };
+    EXPECT_EQ(problemOf("1 +Jump\n"), "line 9: unknown action \"Jump\"");
+    EXPECT_EQ(problemOf("3 +MoveUp\n3 -MoveUp\n"),
+              "line 10: tick 3 comes after tick 3; the tick numbers must increase");
+    EXPECT_EQ(problemOf("10 +MoveUp\n"), "line 9: tick 10 is not below the length 10");
+    EXPECT_EQ(problemOf("1 -MoveUp\n"), "line 9: MoveUp goes up but is not held at this point");
+    EXPECT_EQ(problemOf("1 +MoveUp focus-lost\n2 -MoveUp\n"),
+              "line 10: MoveUp goes up but is not held at this point");
+    EXPECT_EQ(problemOf("1 +MoveUp -MoveUp -MoveUp\n"),
+              "line 9: MoveUp goes up but is not held at this point");
+    EXPECT_EQ(problemOf("1\n"), "line 9: tick 1 has no transitions");
+    EXPECT_EQ(problemOf("1 MoveUp\n"),
+              "line 9: expected +<action>, -<action> or focus-lost instead of \"MoveUp\"");
+    EXPECT_EQ(problemOf("-1 +MoveUp\n"), "line 9: expected a tick number instead of \"-1\"");
+    EXPECT_EQ(problemOf("executed many\n"), "line 9: \"executed\" needs a number of ticks");
+}
+
+TEST(InputPlayback, InvalidHeader_IsRefused) {
+    EXPECT_EQ(parseInputRecording("").problem,
+              "the header ends before its line \"aegis-input-recording\"");
+    EXPECT_EQ(parseInputRecording("aegis-input-recording 2\n").problem,
+              "line 1: format version 2 is not supported");
+    EXPECT_EQ(parseInputRecording("aegis-input-recording 1\nscene A\n").problem,
+              "line 2: expected the header line \"build\"");
+    std::string incomplete = recordingWith("");
+    incomplete.replace(incomplete.find("yes"), 3, "no ");
+    EXPECT_EQ(parseInputRecording(incomplete).problem,
+              "line 7: the recording is Incomplete: its run had no normal end");
+    EXPECT_EQ(engine::readInputRecording("no-such-file.input").problem,
+              "no-such-file.input: cannot open the input recording");
+}
+
+// srs.fr.5.14: one warning for each difference; the recording still plays.
+TEST(InputPlayback, OtherBuildSceneOrSeed_GivesWarnings) {
+    const InputRecordingHeader recorded{"0.1.0", "Scenes/A.scene", 42, "keyboard"};
+    EXPECT_TRUE(engine::playbackWarnings(recorded, recorded).empty());
+    const std::vector<std::string> warnings =
+        engine::playbackWarnings(recorded, {"0.2.0", "Scenes/B.scene", 7, "none"});
+    ASSERT_EQ(warnings.size(), 3U);
+    EXPECT_EQ(warnings[1], "The input recording was made with the scene \"Scenes/A.scene\", but "
+                           "this run uses \"Scenes/B.scene\": the results may differ");
+}
+
+// srs.fr.5.12: how the playing run's own recording names the played file.
+TEST(InputPlayback, PlayedRecordingSource_HoldsTheFileNameAndHash) {
+    EXPECT_EQ(engine::playedRecordingSource("Runs/run-7.input", "sha256:ab"),
+              "recording run-7.input sha256:ab");
+}
