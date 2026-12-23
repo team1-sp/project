@@ -946,13 +946,6 @@ void MainWindowView::runShortcuts(const std::vector<MenuEntry>& entries) {
             ImGui::Shortcut(keyChord(*shortcut), ImGuiInputFlags_RouteGlobal)) {
             entry.command.run();
         }
-        if (entry.command.disabledReason && !entry.command.isEnabled() &&
-            ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            const std::string reason = entry.command.disabledReason();
-            if (!reason.empty()) {
-                ImGui::SetTooltip("%s", reason.c_str());
-            }
-        }
     }
 }
 
@@ -995,6 +988,13 @@ void MainWindowView::drawMenuEntries(const std::vector<MenuEntry>& entries) {
         // (srs.fr.14.5).
         if (ImGui::MenuItem(label, shortcutLabel.c_str(), false, entry.command.isEnabled())) {
             entry.command.run();
+        }
+        if (entry.command.disabledReason && !entry.command.isEnabled() &&
+            ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            const std::string reason = entry.command.disabledReason();
+            if (!reason.empty()) {
+                ImGui::SetTooltip("%s", reason.c_str());
+            }
         }
     }
 }
