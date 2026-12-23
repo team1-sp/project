@@ -163,6 +163,16 @@ TEST(SystemOrder, FixedPlaces_HoldWhateverTheManualOrder) {
     EXPECT_THROW(world.systems().add(ruled("C", {"First"}, {})), RunError);
 }
 
+// srs.fr.2.128
+TEST(SystemOrder, FixedPlace_IsRefusedInAGroup) {
+    World world{ecs_test::types()};
+    world.systems().defineGroup("Rules", rules, "The game's rules.");
+    EXPECT_THROW(world.systems().add(testSystem([](SystemDescription& d) {
+        d.name("Eager").purpose("Wants a group.").group("Rules").place(engine::PhasePlace::First);
+    })),
+                 RunError);
+}
+
 TEST(SystemOrder, FixedPlace_IsRefusedForAGameplaySystem) {
     World world{ecs_test::types()};
     world.systems().defineGroup("Rules", rules, "The game's rules.");

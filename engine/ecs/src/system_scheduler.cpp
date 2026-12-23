@@ -84,6 +84,9 @@ SystemId SystemScheduler::addSystem(const SystemFactory& factory, bool gameplay)
     if (find(declared.name).has_value() || findGroup(declared.name) != nullptr) {
         throw RunError(where + ": a system or group already has this name");
     }
+    if (declared.place != PhasePlace::Ordered && !declared.group.empty()) {
+        throw RunError(where + ": a system with a fixed place belongs to no system group");
+    }
     std::optional<TickPhase> phase = declared.phase;
     if (!declared.group.empty()) {
         const SystemGroup* group = findGroup(declared.group);
@@ -223,6 +226,9 @@ bool SystemScheduler::isGroupEnabled(std::string_view group) const {
 
 bool SystemScheduler::runs(SystemId system) const {
     const Entry& candidate = entry(system);
+    if (candidate.declaration.place != PhasePlace::Ordered) {
+        return true; // srs.fr.2.128
+    }
     if (!candidate.enabled) {
         return false;
     }
