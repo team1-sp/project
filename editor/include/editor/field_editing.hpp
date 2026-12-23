@@ -67,6 +67,13 @@ struct FieldEdit {
 FieldEdit setFieldValue(engine::World& world, const std::vector<engine::EntityId>& ids,
                         engine::TypeId type, std::size_t field, const engine::FieldValue& value);
 
+// srs.fr.3.38: rotations are stored in radians and shown and typed in degrees; every other unit is
+// shown as stored. A shown angle is rounded to 0.0001 degrees, so 90 degrees reads 90.
+[[nodiscard]] double shownNumber(engine::Unit unit, double stored);
+[[nodiscard]] double storedNumber(engine::Unit unit, double shown);
+// The unit's name in the Inspector: "deg" for an angle.
+[[nodiscard]] std::string shownUnit(engine::Unit unit);
+
 // srs.fr.22.23, 22.33: a drag on a field's label changes the World live, so the Scene view follows,
 // and becomes one undo step when it ends. The session keeps the components as they were.
 class FieldDrag {
