@@ -68,8 +68,8 @@ LabelDeletion ProjectLabels::deleteTag(engine::TagId tag) {
     if (index >= labels.tags.size()) {
         return {"The project has no such tag", 0, {}};
     }
-    if (tag == engine::untaggedTag) {
-        return {"The tag Untagged cannot be deleted", 0, {}};
+    if (isBuiltInTag(tag)) {
+        return {"The tag " + labels.tags.at(index) + " cannot be deleted", 0, {}};
     }
     labels.tags.erase(labels.tags.begin() + static_cast<std::ptrdiff_t>(index));
     return apply(engine::LabelRemoval{tag, std::nullopt}, labels);
@@ -80,7 +80,7 @@ LabelDeletion ProjectLabels::deleteLayer(std::uint8_t layer) {
     if (layer >= TagsAndLayers::layerCount || labels.layers.at(layer).empty()) {
         return {"The project has no such layer", 0, {}};
     }
-    if (layer == 0) {
+    if (isBuiltInLayer(layer)) {
         return {"The layer Default cannot be deleted", 0, {}};
     }
     labels.layers.at(layer).clear();
