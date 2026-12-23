@@ -71,6 +71,7 @@ add_executable(engine_tests
     unit/editor/game_build_test.cpp
     unit/editor/game_view_test.cpp
     unit/editor/entity_problems_test.cpp
+    unit/editor/entity_reference_test.cpp
     unit/editor/hierarchy_panel_test.cpp
     unit/editor/inspector_test.cpp
     unit/editor/field_editing_test.cpp
