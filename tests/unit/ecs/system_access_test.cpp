@@ -1,7 +1,10 @@
-// Checking every system access against its declaration (US-2.3; srs.fr.2.16, 2.126, 7.5).
+// Checking every system access against its declaration (US-2.3, US-2.33; srs.fr.2.16,
+// 2.127, 7.5).
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -16,6 +19,9 @@
 #include "engine/ecs/world.hpp"
 
 using ecs_test::HealthComponent;
+using ecs_test::MarkerTag;
+using ecs_test::PingEvent;
+using ecs_test::PongEvent;
 using ecs_test::runTick;
 using ecs_test::testSystem;
 using engine::Entity;
@@ -125,6 +131,118 @@ TEST(SystemAccessCheck, EnabledFlagsAndRandom_NeedTheirDeclarations) {
     EXPECT_NE(violation(none, [](SystemContext& ctx, Entity) { (void)ctx.random().next(); })
                   .find("usesRandom()"),
               std::string::npos);
+}
+
+namespace {
+
+// A system that declares only its subscription and does something in the handler.
+class Handler final : public engine::ISystem {
+public:
+    explicit Handler(std::function<void(SystemContext&)> act)
+        : act_(std::move(act)) {}
+    void describe(SystemDescription& d) const override {
+        d.name("Handler")
+            .purpose("Touches the World in a handler.")
+            .phase(TickPhase::GameplayRules)
+            .subscribes<PingEvent>();
+    }
+    void setup(SystemContext& ctx) override { ctx.subscribe<PingEvent>(&Handler::onPing); }
+    void update(SystemContext&) override {}
+    void onPing(const engine::EventInfo&, const PingEvent&, SystemContext& ctx) { act_(ctx); }
+
+private:
+    std::function<void(SystemContext&)> act_;
+};
+
+// What Handler's act throws when another system, which declares everything, sends the event.
+std::string violationInHandler(const std::function<void(SystemContext&, Entity)>& act) {
+    World world{ecs_test::types()};
+    const Entity e = world.createEntity();
+    world.add<HealthComponent>(e);
+    world.systems().add([&act, e] {
+        return std::make_unique<Handler>([&act, e](SystemContext& ctx) { act(ctx, e); });
+    });
+    world.systems().add(testSystem(
+        [](SystemDescription& d) {
+            d.name("Sender")
+                .purpose("Sends the event.")
+                .phase(TickPhase::GameplayInput)
+                .writes<HealthComponent, MarkerTag, engine::HierarchyComponent>()
+                .publishes<PingEvent, PongEvent>()
+                .subscribes<PongEvent>()
+                .createsEntities()
+                .destroysEntities()
+                .togglesEnabled()
+                .usesRandom();
+        },
+        [](SystemContext& ctx) { ctx.publish(PingEvent{}); }));
+    try {
+        runTick(world, 0);
+    } catch (const RunError& error) {
+        return error.what();
+    }
+    return "";
+}
+
+} // namespace
+
+// srs.fr.2.127: every operation is checked, in update() and in an event handler alike. A handler
+// is checked against its own system's declaration, not the sender's.
+TEST(SystemAccessCheck, EveryUndeclaredOperation_StopsTheRunFromUpdateAndFromAHandler) {
+    struct Case {
+        std::string operation; // and the type or flag the message names
+        std::string subject;
+        std::function<void(SystemContext&, Entity)> act;
+    };
+    const std::vector<Case> cases = {
+        {"each", "read of Health",
+         [](SystemContext& ctx, Entity) {
+             ctx.each<const HealthComponent>([](const HealthComponent&) {});
+         }},
+        {"each", "write of Health",
+         [](SystemContext& ctx, Entity) { ctx.each<HealthComponent>([](HealthComponent&) {}); }},
+        {"single", "read of Health",
+         [](SystemContext& ctx, Entity) { (void)ctx.single<const HealthComponent>(); }},
+        {"get", "read of Health",
+         [](SystemContext& ctx, Entity e) { (void)ctx.get<const HealthComponent>(e); }},
+        {"tryGet", "write of Health",
+         [](SystemContext& ctx, Entity e) { (void)ctx.tryGet<HealthComponent>(e); }},
+        {"set", "write of Health",
+         [](SystemContext& ctx, Entity e) { ctx.set(e, &HealthComponent::points, 1); }},
+        {"writeUntracked", "untracked write of Health",
+         [](SystemContext& ctx, Entity e) { ctx.writeUntracked(e, HealthComponent{}); }},
+        {"has", "read of Health",
+         [](SystemContext& ctx, Entity e) { (void)ctx.has<HealthComponent>(e); }},
+        {"isComponentEnabled", "read of Health",
+         [](SystemContext& ctx, Entity e) { (void)ctx.isComponentEnabled<HealthComponent>(e); }},
+        {"setComponentEnabled", "write of Health",
+         [](SystemContext& ctx, Entity e) { ctx.setComponentEnabled<HealthComponent>(e, false); }},
+        {"setEnabled", "togglesEnabled()",
+         [](SystemContext& ctx, Entity e) { ctx.setEnabled(e, false); }},
+        {"createEntity", "createsEntities()",
+         [](SystemContext& ctx, Entity) { (void)ctx.commands().createEntity(); }},
+        {"destroy", "destroysEntities()",
+         [](SystemContext& ctx, Entity e) { ctx.commands().destroy(e); }},
+        {"setParent", "write of Hierarchy",
+         [](SystemContext& ctx, Entity e) { ctx.commands().setParent(e, engine::nullEntity); }},
+        {"add", "write of Marker",
+         [](SystemContext& ctx, Entity e) { ctx.commands().add<MarkerTag>(e); }},
+        {"remove", "write of Health",
+         [](SystemContext& ctx, Entity e) { ctx.commands().remove<HealthComponent>(e); }},
+        {"random", "usesRandom()", [](SystemContext& ctx, Entity) { (void)ctx.random(); }},
+        {"publish", "event Pong", [](SystemContext& ctx, Entity) { ctx.publish(PongEvent{}); }},
+    };
+    for (const Case& c : cases) {
+        for (const bool handler : {false, true}) {
+            const std::string message =
+                handler ? violationInHandler(c.act) : violation(none, c.act);
+            SCOPED_TRACE(c.operation + (handler ? " in a handler: " : ": ") + message);
+            EXPECT_NE(message.find(handler ? "system Handler: " : "system Probe: "),
+                      std::string::npos);
+            EXPECT_NE(message.find(c.operation), std::string::npos);
+            EXPECT_NE(message.find(c.subject), std::string::npos);
+        }
+    }
 }
 
 // srs.fr.7.5: with the declaration, systems draw from the run's seeded generator.
