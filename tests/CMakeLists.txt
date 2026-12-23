@@ -79,6 +79,7 @@ add_executable(engine_tests
     unit/editor/project_paths_test.cpp
     unit/editor/scene_edit_controller_test.cpp
     unit/editor/scene_picking_test.cpp
+    unit/editor/scene_overlays_test.cpp
     unit/editor/scene_view_marks_test.cpp
     unit/editor/scene_view_test.cpp
     unit/editor/transform_gizmo_test.cpp
