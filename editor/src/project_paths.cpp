@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "engine/game/rendering_json.hpp"
+#include "engine/scene/editor_ids.hpp"
 #include <nlohmann/json.hpp>
 
 namespace editor {
@@ -180,6 +181,10 @@ ProjectMetadataResult readProjectMetadata(const std::filesystem::path& file) {
             return result;
         }
         result.metadata.editorIdWatermark = engine::EntityId{watermark.get<std::uint64_t>()};
+        if (result.metadata.editorIdWatermark > engine::lastEditorEntityId) {
+            result.error = file.string() + " has an editorIdWatermark in the runtime ID range";
+            return result;
+        }
     }
     if (json.contains("rendering")) {
         result.metadata.rendering = engine::game::renderingFromJson(json["rendering"]);

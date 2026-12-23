@@ -4,21 +4,6 @@
 
 ---
 
-### HND-250.1 — US-3.11: transform composition
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #250 (US-3.11) on `feat/us-3.11-transform-composition`, stacked on US-2.34, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.49: one exact formula for world transforms.
-- **Result:** Done, awaiting review. 1162/1162 tests pass on Linux, 0 warnings. The formula was already built (US-3.2, US-3.7) and is one function, `compose()`; this adds the missing tests.
-- **Files changed:** tests (transform, world_transform).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1162/1162 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.12 (ancestor moves and body state).
-- **Traps:** Box2D stores a rotation with an error of up to about 0.1 degrees, so compare body angles with a tolerance of 2e-3 rad.
-- **Records:** HND-250.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:14 to 20:15 UTC.
-
 ### HND-251.1 — US-3.12: ancestor moves and body state
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** GLFW reports held keys as up right after a focus loss and forgets them, so keys held when focus returns are asked from the operating system (`isPhysicallyDown`, Windows and X11; macOS always answers no). US-5.4's playback must read `focus-lost`.
 - **Records:** HND-266.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:37 to 20:42 UTC.
+
+### HND-231.1 — US-2.23: runtime ID range and restored identities
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #231 (US-2.23) on `feat/us-2.23-runtime-id-range`, stacked on US-5.3, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.2.105 to 2.107: Editor IDs are never reused and a restored entity is the same entity.
+- **Result:** Done, awaiting review. 1203/1203 tests pass on Linux, 0 warnings. The rules came with US-2.12, US-16.1 and US-17.2; this adds their tests and refuses a project file whose watermark is in the runtime range, which made the Editor stop with an uncaught error.
+- **Files changed:** editor (`readProjectMetadata`), tests (play_mode_test, undo_history_test, project_paths_test).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1203/1203 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-6.4 (gameplay events), then US-18.6.
+- **Traps:** Revert and recovery (srs.fr.2.106) don't exist yet; their stories must restore IDs the same way.
+- **Records:** HND-231.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:42 to 20:43 UTC.
