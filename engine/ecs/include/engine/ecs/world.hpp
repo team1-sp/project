@@ -109,6 +109,11 @@ public:
     // already there (the Hierarchy's drag and drop, srs.fr.18.18). Refused like setParent(), and
     // when `before` is `child` or not another child of `parent` (another root).
     void setParent(Entity child, Entity parent, Entity before);
+    // setParent() for an entity that already has its place in the world: its Position is computed
+    // again so that its world position, rotation and scale stay the same (srs.fr.3.41, 3.45). The
+    // Position gets no pending-write mark. Loading and copying use setParent(), which keeps the
+    // Position relative to the parent. An entity without a Position has nothing to keep.
+    void reparent(Entity child, Entity parent, Entity before = nullEntity);
 
     // The roots have an order of their own, which scene files keep (DEC-89.1): a new entity, or
     // one that becomes a root, comes after every other root. rootOrder() is the sort key of that

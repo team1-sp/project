@@ -357,12 +357,13 @@ void MainWindowView::drawComponentFields(const EntityHeader& header,
                 fieldDrag_->restore(world);
                 const std::optional<engine::FieldValue> start =
                     sharedFieldValue(world, header.ids, type.id, row.field);
-                const double base = start ? numberOfValue(*start, -1).value_or(0.0) : 0.0;
+                const double base =
+                    start ? shownNumber(field.unit, numberOfValue(*start, -1).value_or(0.0)) : 0.0;
                 const double delta = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F).x;
                 const double step = isIntegerField(field.type) ? 0.1 : 0.01;
                 const double speed = ImGui::GetIO().KeyShift ? 10.0 : 1.0;
-                if (const std::optional<engine::FieldValue> value =
-                        numberValue(field.type, base + delta * step * speed)) {
+                if (const std::optional<engine::FieldValue> value = numberValue(
+                        field.type, storedNumber(field.unit, base + delta * step * speed))) {
                     (void)setFieldValue(world, header.ids, type.id, row.field, *value);
                 }
             }
@@ -373,11 +374,9 @@ void MainWindowView::drawComponentFields(const EntityHeader& header,
             ImGui::TextUnformatted(row.label.c_str());
         }
         if (!field.description.empty()) {
-            ImGui::SetItemTooltip("%s%s%s", field.description.c_str(),
-                                  field.unit == engine::Unit::None ? "" : " (",
-                                  field.unit == engine::Unit::None
-                                      ? ""
-                                      : (std::string(engine::unitName(field.unit)) + ")").c_str());
+            ImGui::SetItemTooltip(
+                "%s%s%s", field.description.c_str(), field.unit == engine::Unit::None ? "" : " (",
+                field.unit == engine::Unit::None ? "" : (shownUnit(field.unit) + ")").c_str());
         }
         ImGui::TableNextColumn();
         drawFieldValue(header, type, row);
@@ -400,19 +399,22 @@ void MainWindowView::drawNumberBox(const EntityHeader& header,
     const std::string boxKey = key + (axis >= 0 ? (axis == 0 ? ".x" : ".y") : "");
     const std::optional<engine::FieldValue> shared =
         sharedFieldValue(world, header.ids, type.id, field);
-    const std::optional<double> number = shared ? numberOfValue(*shared, axis) : std::nullopt;
+    std::optional<double> number = shared ? numberOfValue(*shared, axis) : std::nullopt;
+    if (number) {
+        number = shownNumber(info.unit, *number); // rotations in degrees (srs.fr.3.38)
+    }
     const bool integer = isIntegerField(info.type);
 
     // The value made from a number typed or dragged into this box.
     const auto valueOf = [&](double typed) -> std::optional<engine::FieldValue> {
         if (axis < 0) {
-            return numberValue(info.type, typed);
+            return numberValue(info.type, storedNumber(info.unit, typed));
         }
         engine::Vec2 vector =
             shared ? std::get<engine::Vec2>(*shared)
                    : std::get<engine::Vec2>(engine::readField(
                          info, world.component(*world.find(header.ids.front()), type.id)));
-        (axis == 0 ? vector.x : vector.y) = static_cast<float>(typed);
+        (axis == 0 ? vector.x : vector.y) = static_cast<float>(storedNumber(info.unit, typed));
         return engine::FieldValue{vector};
     };
 
@@ -430,7 +432,8 @@ void MainWindowView::drawNumberBox(const EntityHeader& header,
             fieldDrag_->restore(world);
             const std::optional<engine::FieldValue> start =
                 sharedFieldValue(world, header.ids, type.id, field);
-            const double base = start ? numberOfValue(*start, axis).value_or(0.0) : 0.0;
+            const double base =
+                start ? shownNumber(info.unit, numberOfValue(*start, axis).value_or(0.0)) : 0.0;
             const double delta = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F).x;
             const double speed = ImGui::GetIO().KeyShift ? 0.1 : 0.01;
             if (const std::optional<engine::FieldValue> value = valueOf(base + delta * speed)) {

@@ -357,7 +357,7 @@ bool dropEntity(engine::World& world, engine::EntityId dragged, engine::EntityId
     const engine::Entity moved = *world.find(dragged);
     const engine::Entity row = *world.find(target);
     if (place == DropPlace::Onto) {
-        world.setParent(moved, row);
+        world.reparent(moved, row);
         return true;
     }
     const engine::EntityId parentId = world.get<engine::HierarchyComponent>(row).parent;
@@ -374,7 +374,7 @@ bool dropEntity(engine::World& world, engine::EntityId dragged, engine::EntityId
         }
         before = next == siblings.end() ? engine::nullEntity : *next;
     }
-    world.setParent(moved, parent, before);
+    world.reparent(moved, parent, before);
     return true;
 }
 
@@ -383,7 +383,7 @@ bool dropAtRoot(engine::World& world, engine::EntityId dragged) {
     if (!moved || world.get<engine::HierarchyComponent>(*moved).parent == engine::noEntity) {
         return false;
     }
-    world.setParent(*moved, engine::nullEntity);
+    world.reparent(*moved, engine::nullEntity);
     return true;
 }
 

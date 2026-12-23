@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <numbers>
 #include <system_error>
 #include <utility>
 #include <variant>
@@ -256,6 +257,31 @@ FieldEdit setFieldValue(engine::World& world, const std::vector<engine::EntityId
     }
     edit.changed = !writes.empty();
     return edit;
+}
+
+double shownNumber(engine::Unit unit, double stored) {
+    if (unit != engine::Unit::Radians && unit != engine::Unit::RadiansPerSecond) {
+        return stored;
+    }
+    return std::round(stored * 180.0 / std::numbers::pi * 1e4) / 1e4;
+}
+
+double storedNumber(engine::Unit unit, double shown) {
+    if (unit != engine::Unit::Radians && unit != engine::Unit::RadiansPerSecond) {
+        return shown;
+    }
+    return shown * std::numbers::pi / 180.0;
+}
+
+std::string shownUnit(engine::Unit unit) {
+    switch (unit) {
+    case engine::Unit::Radians:
+        return "deg";
+    case engine::Unit::RadiansPerSecond:
+        return "deg/s";
+    default:
+        return std::string(engine::unitName(unit));
+    }
 }
 
 FieldDrag::FieldDrag(const engine::World& world, std::vector<engine::EntityId> ids,

@@ -57,4 +57,11 @@ inline constexpr WorldTransform worldOrigin{};
                              localScale.x, localScale.y};
 }
 
+// The same for a whole world transform, scale included (srs.fr.3.45).
+[[nodiscard]] inline PositionComponent localFromWorld(const WorldTransform& parent,
+                                                      const WorldTransform& world) {
+    return localFromWorld(parent, world.position, world.rotationRadians,
+                          Vec2{world.scale.x / parent.scale.x, world.scale.y / parent.scale.y});
+}
+
 } // namespace engine
