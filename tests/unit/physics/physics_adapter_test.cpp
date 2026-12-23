@@ -45,6 +45,7 @@ public:
     void removeShape(ShapeId) override {}
     void updateShape(ShapeId, const ShapeDesc&) override {}
     void setShapeMaterial(ShapeId, float, float) override {}
+    void setShapeLayer(ShapeId, std::uint8_t) override {}
     void setTransform(BodyId body, Vec2 positionMeters, float angleRadians) override {
         bodies_.at(body).state.positionMeters = positionMeters;
         bodies_.at(body).state.angleRadians = angleRadians;

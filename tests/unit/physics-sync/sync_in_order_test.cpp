@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 
+#include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/physics_components.hpp"
@@ -75,6 +76,10 @@ public:
     void setShapeMaterial(ShapeId shape, float friction, float restitution) override {
         note("material", bodies_.at(shape));
         box2d_.setShapeMaterial(shape, friction, restitution);
+    }
+    void setShapeLayer(ShapeId shape, std::uint8_t layer) override {
+        note("layer", bodies_.at(shape));
+        box2d_.setShapeLayer(shape, layer);
     }
     void setTransform(BodyId body, Vec2 position, float angle) override {
         note("move", body);
@@ -161,6 +166,7 @@ TEST(SyncInOrder, EveryChangeOfATick_AppliesStepByStepOverAllBodies) {
         world.get<BoxColliderComponent>(e[static_cast<std::size_t>(i)]).widthMeters = 2.0f;
     }
     world.add(e[1], CircleColliderComponent{});
+    world.get<engine::EntityInfoComponent>(e[2]).layer = 4;
     world.setEnabled(e[4], true);
     world.setComponentEnabled<RigidBodyComponent>(e[2], false);
     const Entity late = game.body({100, 0}, std::nullopt);
@@ -174,7 +180,7 @@ TEST(SyncInOrder, EveryChangeOfATick_AppliesStepByStepOverAllBodies) {
                                           "create 6",     "add shape 6",                 // (2)
                                           "resize 0",     "resize 1",     "add shape 1", // (3)
                                           "type 2",                                      // (4)
-                                          "material 0",   "material 1",                  // (5)
+                                          "material 0",   "material 1",   "layer 2",     // (5)
                                           "properties 0", "properties 1",                // (6, 7)
                                           "enable 4",                                    // (8)
                                           "move 0",       "move 1",                      // (9)
