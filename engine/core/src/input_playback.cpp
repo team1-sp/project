@@ -285,9 +285,26 @@ std::string playedRecordingSource(const std::filesystem::path& played,
 
 RecordedInputSource::RecordedInputSource(InputRecording recording)
     : recording_(std::move(recording)) {
+    InputActionState state;
+    for (const InputRecordingEntry& entry : recording_.entries) {
+        state.applyTick(entry.transitions);
+    }
+    for (std::size_t i = 0; i < inputActionCount; ++i) {
+        const auto action = static_cast<InputAction>(i);
+        if (state.held(action)) {
+            releases_.push_back(InputTransition{action, false});
+        }
+    }
 }
 
 void RecordedInputSource::takeTransitions(Tick tick, std::vector<InputTransition>& transitions) {
+    if (tick < recording_.length) {
+        endedAt_.reset(); // also when a new run plays the recording again
+    } else if (tick == recording_.length) {
+        endedAt_ = tick;
+        transitions.insert(transitions.end(), releases_.begin(), releases_.end());
+        return;
+    }
     const auto entry = std::lower_bound(
         recording_.entries.begin(), recording_.entries.end(), tick,
         [](const InputRecordingEntry& candidate, Tick wanted) { return candidate.tick < wanted; });
