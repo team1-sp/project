@@ -531,6 +531,12 @@ int main(int argc, char** argv) {
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);
     mainWindow.setSystems(systems ? &*systems : nullptr);
+    if (scripts) {
+        mainWindow.setProjectComponents(
+            [&scripts, sources = editor::scriptsLayout(project->paths).sources] {
+                return editor::ProjectComponents{scripts->current().scriptComponents(), sources};
+            });
+    }
     mainWindow.setSelection(&selection);
     mainWindow.setSceneViewMarks(&sceneViewMarks);
     mainWindow.setBuild(build ? &*build : nullptr);

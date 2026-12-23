@@ -85,6 +85,7 @@ void buildDefaultLayout(ImGuiID dockSpaceId, const ImGuiViewport& viewport) {
     ImGui::DockBuilderDockWindow("AI Assistant", right);
     ImGui::DockBuilderDockWindow(panelName(Panel::Project), bottom);
     ImGui::DockBuilderDockWindow(panelName(Panel::Console), bottom);
+    ImGui::DockBuilderDockWindow(panelName(Panel::Components), bottom);
     ImGui::DockBuilderFinish(dockSpaceId);
 }
 
@@ -629,6 +630,7 @@ void MainWindowView::frameSelection() {
 bool MainWindowView::canFind() const {
     // The Project, Event Bus and Semantic Graph panels get their search boxes with their stories.
     return activePanel_ == Panel::Console ||
+           (activePanel_ == Panel::Components && systems_ != nullptr) ||
            (activePanel_ == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene());
 }
 
@@ -1481,6 +1483,8 @@ void MainWindowView::drawPanels() {
                 drawConsolePanel();
             } else if (panel == Panel::Systems && systems_ != nullptr) {
                 drawSystemsPanel();
+            } else if (panel == Panel::Components && systems_ != nullptr) {
+                drawComponentsPanel();
             } else if (panel == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene()) {
                 drawHierarchyPanel();
             } else if (panel == Panel::Scene && scenes_ != nullptr && scenes_->hasScene() &&
