@@ -260,6 +260,15 @@ private:
                        std::size_t field, int axis, const std::string& key, const char* dragLabel);
     void drawAssetField(const EntityHeader& header, const engine::ComponentTypeInfo& type,
                         std::size_t field, const std::string& key);
+    // US-36.5: an entity reference field (C-05d); setting it, or a toast that says why not; and the
+    // Pick Entity dialog (F-16), which pickEntity() answers. pickEntity() returns false when the
+    // dialog is not open.
+    void drawEntityField(const EntityHeader& header, const engine::ComponentTypeInfo& type,
+                         std::size_t field, const std::string& key);
+    void setEntityReference(const EntityHeader& header, const engine::ComponentTypeInfo& type,
+                            std::size_t field, engine::EntityId target, const std::string& key);
+    void drawPickEntityDialog();
+    bool pickEntity(engine::EntityId target);
     void drawColorField(const EntityHeader& header, const engine::ComponentTypeInfo& type,
                         std::size_t field, const std::string& key);
     // Stores `value` as one undo step (srs.fr.22.33), or flashes the field red with the reason.
@@ -411,6 +420,19 @@ private:
         std::string message;
     };
     std::optional<PendingRemove> pendingRemove_;
+    // The field that the Pick Entity dialog sets, while it is open.
+    struct EntityPick {
+        std::vector<engine::EntityId> ids;
+        engine::TypeId type{};
+        std::size_t field = 0;
+        std::string key;
+        engine::EntityId highlighted = engine::noEntity;
+        engine::Vec2 at{}; // where the dialog opens, on the screen
+    };
+    std::optional<EntityPick> entityPick_;
+    std::array<char, 65> entityPickSearch_{};
+    bool pickMouseWasDown_ = false;
+    bool pickClickHeld_ = false;
     // The entities F-02 asks about, and what refers to them.
     struct PendingDelete {
         std::vector<engine::EntityId> ids;
