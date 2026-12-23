@@ -189,6 +189,21 @@ TEST(PhysicsPlace, SystemOfTheSyncOutPhase_ReadsThisTicksResults) {
     EXPECT_NEAR(read[0], 0.1f, 1e-5f);
 }
 
+// srs.fr.2.128
+TEST(PhysicsPlace, SynchronizationSystems_RunWhateverIsDisabled) {
+    Game game;
+    const Entity crate = game.body({0, 0}, RigidBodyType::Dynamic);
+    engine::SystemScheduler& systems = game.world.systems();
+    for (const char* name : {"PhysicsSyncIn", "PhysicsSyncOut"}) {
+        const engine::SystemId system = *systems.find(name);
+        EXPECT_TRUE(systems.declaration(system).group.empty());
+        systems.setEnabled(system, false);
+        EXPECT_TRUE(systems.runs(system));
+    }
+    game.tick(30);
+    EXPECT_LT(game.position(crate).yMeters, -1.0f);
+}
+
 TEST(KinematicVelocity, WrittenOnce_StaysUntilWrittenAgain) {
     Game game;
     const Entity platform = game.body({0, 0}, RigidBodyType::Kinematic);

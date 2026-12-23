@@ -95,12 +95,15 @@ public:
     [[nodiscard]] bool isGameplay(SystemId system) const;
 
     // srs.fr.2.15, 2.52: a disabled system, or every system of a disabled group, keeps its place
-    // in the order and is skipped when its phase runs.
+    // in the order and is skipped when its phase runs. A system with a fixed PhasePlace (the two
+    // physics synchronization systems) belongs to no group and runs whatever is disabled
+    // (srs.fr.2.128).
     void setEnabled(SystemId system, bool enabled);
     [[nodiscard]] bool isEnabled(SystemId system) const;
     void setGroupEnabled(std::string_view group, bool enabled);
     [[nodiscard]] bool isGroupEnabled(std::string_view group) const;
-    // Whether the system runs when its phase comes: it and its group are enabled.
+    // Whether the system runs when its phase comes: it and its group are enabled, or it has a
+    // fixed place.
     [[nodiscard]] bool runs(SystemId system) const;
 
     // The user's manual order of all systems (the Systems panel). Accepted only when it holds
