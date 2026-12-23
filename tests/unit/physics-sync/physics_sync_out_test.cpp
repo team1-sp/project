@@ -424,3 +424,136 @@ TEST(PhysicsCommands, PushOnAStaticBody_IsDroppedWithOneInfoMessage) {
     EXPECT_EQ(game.log.entries[0].entity, game.world.idOf(wall));
     EXPECT_EQ(game.world.get<PositionComponent>(wall).xMeters, 0.0f);
 }
+
+// --- US-2.26: destruction and disable timing (srs.fr.2.117, 2.118) ---
+
+namespace {
+
+// Reacts to every Collision event in the PhysicsSyncOut dispatch.
+class CollisionHandler final : public engine::ISystem {
+public:
+    using Handler = std::function<void(const engine::CollisionEvent&, SystemContext&)>;
+    explicit CollisionHandler(Handler handler)
+        : handler_(std::move(handler)) {}
+    void describe(engine::SystemDescription& d) const override {
+        d.name("CollisionHandler")
+            .purpose("Destroys or disables entities on a collision.")
+            .phase(TickPhase::PhysicsSyncOut)
+            .subscribes<engine::CollisionEvent>()
+            .destroysEntities()
+            .togglesEnabled();
+    }
+    void setup(SystemContext& ctx) override {
+        ctx.subscribe<engine::CollisionEvent>(&CollisionHandler::onCollision);
+    }
+    void update(SystemContext&) override {}
+    void onCollision(const engine::EventInfo&, const engine::CollisionEvent& event,
+                     SystemContext& ctx) {
+        handler_(event, ctx);
+    }
+
+private:
+    Handler handler_;
+};
+
+// A coin that two crates touch in the first step: two events of one step name it.
+struct CoinAndTwoCrates {
+    explicit CoinAndTwoCrates(CollisionHandler::Handler handler) {
+        game.world.systems().add([handler] { return std::make_unique<CollisionHandler>(handler); });
+        coin = game.body({0, 0}, std::nullopt);
+        game.body({-0.9f, 0}, RigidBodyType::Dynamic);
+        game.body({0.9f, 0}, RigidBodyType::Dynamic);
+    }
+    Game game;
+    Entity coin{};
+};
+
+} // namespace
+
+TEST(DestructionTiming, HandlerDestroysInSyncOut_EveryEventStillFindsTheEntity) {
+    engine::EntityId coinId = engine::noEntity;
+    int found = 0;
+    CoinAndTwoCrates scene([&](const engine::CollisionEvent&, SystemContext& ctx) {
+        const std::optional<Entity> coin = ctx.find(coinId);
+        ASSERT_TRUE(coin.has_value());
+        ++found;
+        if (found == 1) {
+            ctx.commands().destroy(*coin);
+        }
+    });
+    coinId = scene.game.world.idOf(scene.coin);
+    scene.game.tick();
+
+    EXPECT_EQ(found, 2);
+    EXPECT_FALSE(scene.game.world.isAlive(scene.coin));           // gone at the end of the phase
+    EXPECT_TRUE(scene.game.physics.findBody(coinId).has_value()); // the body waits for sync-in
+    scene.game.tick();
+    EXPECT_FALSE(scene.game.physics.findBody(coinId).has_value());
+}
+
+TEST(DisableTiming, HandlerDisablesInSyncOut_LaterHandlersSeeTheFlagAndTheBodyStopsNextTick) {
+    engine::EntityId coinId = engine::noEntity;
+    std::vector<bool> enabledSeen;
+    CoinAndTwoCrates scene([&](const engine::CollisionEvent&, SystemContext& ctx) {
+        const Entity coin = *ctx.find(coinId);
+        enabledSeen.push_back(ctx.isEnabled(coin));
+        ctx.setEnabled(coin, false);
+    });
+    coinId = scene.game.world.idOf(scene.coin);
+    scene.game.tick();
+    EXPECT_EQ(enabledSeen, (std::vector<bool>{true, false}));
+    EXPECT_TRUE(scene.game.physics.raycast({0, 5}, {0, -1}, 10.0f).has_value());
+
+    scene.game.tick(30); // no End event, no contact
+    EXPECT_EQ(enabledSeen.size(), 2u);
+    EXPECT_EQ(scene.game.physics.raycast({0, 5}, {0, -1}, 10.0f), std::nullopt);
+    EXPECT_TRUE(scene.game.physics.findBody(coinId).has_value()); // disabled, not destroyed
+}
+
+TEST(DisableTiming, DisabledCrate_StaysUntilEnabledAgain) {
+    Game game;
+    const Entity crate = game.body({0, 10}, RigidBodyType::Dynamic);
+    game.tick(10);
+    game.world.setEnabled(crate, false);
+    const float y = game.position(crate).yMeters;
+    const float speed = game.velocity(crate).yMetersPerSecond;
+    game.tick(30);
+    EXPECT_EQ(game.position(crate).yMeters, y);
+    EXPECT_EQ(game.velocity(crate).yMetersPerSecond, speed);
+
+    game.world.setEnabled(crate, true);
+    game.tick(1);
+    EXPECT_LT(game.velocity(crate).yMetersPerSecond, speed); // falls on from its old velocity
+}
+
+TEST(DisableTiming, EntityDisabledFromTheStart_GetsItsBodyWhenEnabled) {
+    Game game;
+    const Entity crate = game.body({0, 10}, RigidBodyType::Dynamic);
+    game.world.setEnabled(crate, false);
+    game.tick();
+    EXPECT_FALSE(game.physics.findBody(game.world.idOf(crate)).has_value());
+    game.world.setEnabled(crate, true);
+    game.tick();
+    EXPECT_TRUE(game.physics.findBody(game.world.idOf(crate)).has_value());
+}
+
+// srs.fr.3.59: a disabled body takes a Position write and drops a Velocity write or a push.
+TEST(DisableTiming, WritesToADisabledBody_OnlyThePositionApplies) {
+    LoggingGame game;
+    const Entity crate = game.body({0, 0}, RigidBodyType::Dynamic);
+    game.tick();
+    game.world.setEnabled(crate, false);
+    game.world.get<PositionComponent>(crate).xMeters = 4.0f;
+    game.world.markWritten<PositionComponent>(crate);
+    game.world.get<VelocityComponent>(crate).xMetersPerSecond = 9.0f;
+    game.world.markWritten<VelocityComponent>(crate);
+    game.commands.applyImpulse(game.world.idOf(crate), Vec2{5, 0});
+    game.tick();
+
+    const engine::physics::BodyState body =
+        game.physics.bodyState(*game.physics.findBody(game.world.idOf(crate)));
+    EXPECT_EQ(body.positionMeters.x, 4.0f);
+    EXPECT_EQ(body.linearVelocityMetersPerSecond.x, 0.0f);
+    EXPECT_FALSE(game.world.hasPendingWrite<VelocityComponent>(crate));
+    EXPECT_EQ(game.log.entries.size(), 1u); // one Info message per entity per run
+}
