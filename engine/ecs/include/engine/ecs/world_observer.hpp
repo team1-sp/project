@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 #include "engine/core/entity_id.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/type_id.hpp"
@@ -37,6 +39,12 @@ public:
     // destroyed entity loses (onEntityDestroyed covers those).
     virtual void onComponentAdded(Entity /*e*/, TypeId /*type*/) {}
     virtual void onComponentRemoved(Entity /*e*/, TypeId /*type*/) {}
+
+    // Called after the Engine set a field that referred to a destroyed entity to empty
+    // (srs.fr.2.45): the entity that holds the field, its component type, the field's offset in the
+    // component, and the destroyed entity's ID.
+    virtual void onReferenceCleared(Entity /*holder*/, TypeId /*type*/, std::size_t /*offset*/,
+                                    EntityId /*was*/) {}
 
     // Called after the Position of an entity with children was written, once the system, event
     // handler, playback or edit that wrote it is over (World::settleMoves()): the world transforms
