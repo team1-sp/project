@@ -216,7 +216,7 @@ if(TARGET sandbox)
              COMMAND sandbox --headless --max-ticks 20 --seed 7 --input-recording
                      ${CMAKE_CURRENT_SOURCE_DIR}/unit/core/hand-written.input)
     set_tests_properties(Sandbox.InputRecording_IsPlayed PROPERTIES
-        PASS_REGULAR_EXPRESSION "warning: .*seed \"42\".*ticks executed: 20 ")
+        PASS_REGULAR_EXPRESSION "warning: .*seed \"42\".*ticks executed: 20 .*input recording ended at tick 12\n")
     add_test(NAME Sandbox.MissingInputRecording_ExitsNonZero
              COMMAND sandbox --headless --max-ticks 20 --input-recording no-such-file.input)
     set_tests_properties(Sandbox.MissingInputRecording_ExitsNonZero PROPERTIES WILL_FAIL TRUE)

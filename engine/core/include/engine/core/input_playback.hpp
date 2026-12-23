@@ -58,6 +58,8 @@ struct InputRecordingResult {
 // Plays a recording as the run's input source (srs.fr.5.11, 5.13): each tick gets the ordered list
 // of its entry, and a tick without an entry gets nothing, so held actions stay held. The answer
 // depends on the tick number alone, so windowed and headless runs read a recording identically.
+// The tick equal to the recording's length releases every action still held, and later ticks get
+// nothing (srs.fr.5.16, 5.17).
 class RecordedInputSource final : public IInputSource {
 public:
     explicit RecordedInputSource(InputRecording recording);
@@ -65,9 +67,15 @@ public:
     void takeTransitions(Tick tick, std::vector<InputTransition>& transitions) override;
 
     [[nodiscard]] const InputRecording& recording() const { return recording_; }
+    // The tick at which the recording ended in this run, for the run's report (srs.fr.5.16);
+    // nothing while the run has not come that far.
+    [[nodiscard]] std::optional<Tick> endedAt() const { return endedAt_; }
 
 private:
     InputRecording recording_;
+    // Up transitions for the actions held after the last entry, in action order.
+    std::vector<InputTransition> releases_;
+    std::optional<Tick> endedAt_;
 };
 
 } // namespace engine
