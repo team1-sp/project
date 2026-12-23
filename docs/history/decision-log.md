@@ -2752,3 +2752,18 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** gameplay handlers of later stories (Collect, Unlock, Objective) use `set()`. US-8.3 connects the recorder to Play mode, where Inspector edits must not be recorded (srs.fr.8.23): an enabled-state change by the Inspector is recorded as asked for by "Engine" until then.
 - **Docs updated:** `design/telemetry-and-events.md`, `design/ecs-api-design.md` §9 and §10, `design/ecs-event-bus-design.md`, `design/project-scripts.md`, `testing/test-checklists.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** DEC-287.1, DEC-46.4, DEC-50.1.
+
+### DEC-294.1 — US-8.8: a tick boundary is "Start" or a completed tick, and every record of a tick has one order
+- **Date:** 2026-12-22
+- **Status:** Accepted (carried by the US-8.8 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-8.8 session), for review by Işık Dönger (owner of US-8.8, #294)   **Recorded by:** claude (US-8.8 session)
+- **Human's words:** "Lets work with only straight implementation. [...] I do not want decisions stopping the implementation." (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.8.26 and 8.27 give one meaning to "the state at a tick" and one order to the records of a tick.
+- **Decision:**
+  1. `TickBoundary` is an optional tick, and no tick is the initial state "Start". So the type cannot confuse Start with tick 0.
+  2. The record number runs over the whole recording instead of starting again in every tick. It keeps the order within a tick that srs.fr.8.27 asks for, and also orders records of different ticks.
+  3. A tick's sample gets its number when the tick ends, also when the tick is not sampled. The last tick's sample, which is added at the end of the run, so stays before later records. Numbers can therefore be missing.
+  4. `recordsOf(boundary)` gives one tick's records in order. Rebuilding the whole state at a boundary from them is left to replay (US-30.3), which has its own rules for sparse samples (srs.fr.30.13).
+- **Rationale:** readers get one function and one order, and cannot mix up Start and tick 0.
+- **Docs updated:** `design/telemetry-and-events.md`, `testing/test-checklists.md`, `agents/state/current-status.md`.
+- **Supersedes / Related:** DEC-215.1, DEC-287.1, DEC-290.1.

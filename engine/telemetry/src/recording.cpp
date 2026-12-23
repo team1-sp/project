@@ -10,6 +10,35 @@ TelemetryRecording::TelemetryRecording(const TelemetrySettings& settings, const 
     , eventTypes_(types.events().begin(), types.events().end()) {
 }
 
+std::string boundaryText(TickBoundary boundary) {
+    return boundary ? std::to_string(*boundary) : "Start";
+}
+
+RecordSequence sequenceOf(const RecordRef& record) {
+    return std::visit([](const auto* kind) { return kind->sequence; }, record);
+}
+
+std::vector<RecordRef> TelemetryRecording::recordsOf(TickBoundary boundary) const {
+    std::vector<RecordRef> result;
+    // Every list is in tick order, the initial state first.
+    const auto collect = [&result, boundary](const auto& records) {
+        const auto before = [](const auto& record, TickBoundary wanted) {
+            return TickBoundary{record.tick} < wanted;
+        };
+        for (auto at = std::lower_bound(records.begin(), records.end(), boundary, before);
+             at != records.end() && TickBoundary{at->tick} == boundary; ++at) {
+            result.emplace_back(&*at);
+        }
+    };
+    collect(lifecycle_);
+    collect(events_);
+    collect(fieldWrites_);
+    collect(samples_);
+    std::sort(result.begin(), result.end(),
+              [](const RecordRef& a, const RecordRef& b) { return sequenceOf(a) < sequenceOf(b); });
+    return result;
+}
+
 const TickSample* TelemetryRecording::sampleOf(Tick tick) const {
     const auto at = std::lower_bound(
         samples_.begin(), samples_.end(), tick,
