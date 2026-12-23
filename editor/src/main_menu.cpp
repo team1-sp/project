@@ -200,9 +200,19 @@ std::vector<MenuEntry> createEntries(IEditorActions& actions,
 Menu entityMenu(IEditorActions& actions) {
     std::vector<MenuEntry> entries = buildCreateEntityEntries(actions);
     entries.push_back(notBuilt("Create Prefab from Selection", std::nullopt, true));
-    entries.push_back(notBuilt("Set as Camera Target"));
-    entries.push_back(notBuilt("Move to Front", std::nullopt, true));
-    entries.push_back(notBuilt("Move to Back"));
+    MenuEntry cameraTarget = notBuilt("Set as Camera Target");
+    cameraTarget.command.enabled = [&actions] { return actions.canSetCameraTarget(); };
+    cameraTarget.command.disabledReason = [&actions] { return actions.cameraTargetProblem(); };
+    cameraTarget.command.run = [&actions] { actions.setSelectedAsCameraTarget(); };
+    entries.push_back(std::move(cameraTarget));
+    const auto moveSprite = [&actions](const char* label, SpriteEnd end) {
+        MenuEntry entry = notBuilt(label, std::nullopt, end == SpriteEnd::Front);
+        entry.command.enabled = [&actions] { return actions.canMoveSprite(); };
+        entry.command.run = [&actions, end] { actions.moveSelectedSprite(end); };
+        return entry;
+    };
+    entries.push_back(moveSprite("Move to Front", SpriteEnd::Front));
+    entries.push_back(moveSprite("Move to Back", SpriteEnd::Back));
     return Menu{"Entity", std::move(entries), {}};
 }
 
