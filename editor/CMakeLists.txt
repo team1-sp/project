@@ -22,6 +22,7 @@ add_library(editor_core STATIC
     src/external_code_editor.cpp
     src/build_output.cpp
     src/game_build.cpp
+    src/entity_problems.cpp
     src/hierarchy_panel.cpp
     src/collider_editing.cpp
     src/component_picker.cpp
@@ -35,6 +36,7 @@ add_library(editor_core STATIC
     src/question_consent.cpp
     src/scene_edit_controller.cpp
     src/scene_picking.cpp
+    src/scene_view_marks.cpp
     src/scene_state.cpp
     src/scene_view.cpp
     src/scene_view_camera.cpp
