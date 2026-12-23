@@ -4,21 +4,6 @@
 
 ---
 
-### HND-247.1 — US-3.8: scale limit, refused reparents and the approximate-shape badge
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #247 (US-3.8) on `feat/us-3.8-transform-limits`, stacked on US-3.7, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.42 to 3.45: the transform model's limits are stated and enforced.
-- **Result:** Done, awaiting review. Scale fields refuse values closer to 0 than 0.001, a reparent that would need one is refused (toast in the Editor, logged error at runtime), and an entity whose world shape is approximated has a warning badge in the Hierarchy and the Inspector.
-- **Files changed:** `engine/ecs` (transform, world_transform, world, command_buffer), `editor` (hierarchy_panel, inspector, field_editing, transform_gizmo, main_window_view), tests, docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1130/1130 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.9.
-- **Traps:** system code can still write a scale of 0 into Position, because components are plain data; only the Inspector, the gizmos and reparenting enforce the limit.
-- **Records:** HND-247.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:51 to 19:56 UTC.
-
 ### HND-248.1 — US-3.9: exact mass data, also for shapes too small to have a mass
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** code that edits a running World between ticks must call `markWritten` and then `settleMoves`. The system that moves an ancestor still reads the child's old local Position until its update ends. A child entity can sit one tick ahead of its body, as srs.fr.3.55 allows.
 - **Records:** HND-251.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:15 to 20:21 UTC.
+
+### HND-255.1 — US-3.16: runtime physics properties
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #255 (US-3.16) on `feat/us-3.16-runtime-physics-properties`, stacked on US-3.12, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.57: a physics property changed in a run reaches the body in the next synchronization-in.
+- **Result:** Done, awaiting review. 1175/1175 tests pass on Linux, 0 warnings.
+- **Files changed:** engine/physics (`setBodyProperties`, `setShapeMaterial`), engine/physics-box2d, engine/physics-sync (one loop per step of srs.fr.3.58), tests.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1175/1175 (8 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-3.17 (order and dropped writes), US-3.18 (layer at runtime).
+- **Traps:** `Tracked::shapeDescs` keeps the old friction and restitution until step 5, so step 3 only sees geometry.
+- **Records:** HND-255.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:21 to 20:25 UTC.
