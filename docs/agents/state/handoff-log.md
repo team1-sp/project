@@ -4,21 +4,6 @@
 
 ---
 
-### HND-241.1 — US-2.33: access checks
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #241 (US-2.33) on `feat/us-2.33-access-checks`, stacked on US-3.20, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.2.127: what a system declares is what it does, checked in every build.
-- **Result:** Done, awaiting review. 1192/1192 tests pass on Linux, 0 warnings. The checks came with US-2.3 and US-2.8; this adds tests over every operation, from `update()` and from event handlers, and corrects comments that cited srs.fr.2.126.
-- **Files changed:** tests (system_access_test, ecs_simulation_test), one comment in system_context.hpp.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1192/1192 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-5.2 and US-5.3 (keyboard input).
-- **Traps:** a new SystemContext or CommandBuffer operation needs a line in the test's case list.
-- **Records:** HND-241.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:34 to 20:35 UTC.
-
 ### HND-265.1 — US-5.2: no key press lost between ticks
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** the start position while the follow target is lost comes with US-4.6 and US-4.7.
 - **Records:** HND-262.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:00 to 21:01 UTC.
+
+### HND-263.1 — US-4.6: the view stays where the camera last followed
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #263 (US-4.6) on `feat/us-4.6-retained-follow-position`, stacked on US-4.5, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.4.27: the view doesn't jump back to the authored start when the target goes away.
+- **Result:** Done, awaiting review. 1240/1240 tests pass on Linux, 0 warnings.
+- **Files changed:** engine/rendering (game_camera, camera_view).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1240/1240 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-4.7 (a target that was destroyed).
+- **Traps:** the Engine empties the reference when the target is destroyed, so a destroyed target still looks like no target until US-4.7. What is retained is the view after its bounds were applied.
+- **Records:** HND-263.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:01 to 21:04 UTC.
