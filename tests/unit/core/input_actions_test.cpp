@@ -98,6 +98,22 @@ TEST(InputActionState, TransitionsOfOneAction_LeaveOtherActionsAlone) {
     EXPECT_TRUE(state.pressed(InputAction::Interact));
 }
 
+// srs.fr.5.8: the marker ends what is held at its place in the list, with no released state.
+TEST(InputActionState, FocusLostMarker_ClearsHeldWithoutReleased) {
+    InputActionState state;
+    state.applyTick(std::vector<InputTransition>{{InputAction::MoveUp, true}});
+
+    state.applyTick(std::vector<InputTransition>{{InputAction::MoveLeft, true},
+                                                 InputTransition::focusLostMarker(),
+                                                 {InputAction::Interact, true}});
+
+    EXPECT_FALSE(state.held(InputAction::MoveUp));
+    EXPECT_FALSE(state.released(InputAction::MoveUp));
+    EXPECT_TRUE(state.pressed(InputAction::MoveLeft));
+    EXPECT_FALSE(state.held(InputAction::MoveLeft));
+    EXPECT_TRUE(state.held(InputAction::Interact));
+}
+
 TEST(InputActionName, EveryAction_HasItsName) {
     EXPECT_STREQ(engine::inputActionName(InputAction::MoveUp), "MoveUp");
     EXPECT_STREQ(engine::inputActionName(InputAction::MoveDown), "MoveDown");
