@@ -71,9 +71,9 @@ struct TickSample {
     std::vector<SystemTimeSample> systemTimes; // the systems that ran in this tick
 };
 
-// The states of an event that this recording can show (srs.fr.2.80, 2.82). "Dropped" comes with
-// the event limit and the end-of-run drop (US-8.9).
-enum class EventStatus : std::uint8_t { Pending, Dispatched };
+// The states of an event that this recording can show (srs.fr.2.80, 2.82). Dispatched and Dropped
+// are final.
+enum class EventStatus : std::uint8_t { Pending, Dispatched, Dropped };
 
 // One published event, recorded at publication (srs.fr.8.2, 2.80).
 struct EventRecord {
@@ -85,8 +85,12 @@ struct EventRecord {
     NameId publisher{};                         // the publishing system
     std::size_t payloadAt = 0;                  // see TelemetryRecording::payload()
     std::optional<Tick> dispatchedTick;         // nothing until it is dispatched
+    std::optional<DropReason> dropReason;       // nothing unless it was dropped
 
     [[nodiscard]] EventStatus status() const {
+        if (dropReason) {
+            return EventStatus::Dropped;
+        }
         return dispatchedTick ? EventStatus::Dispatched : EventStatus::Pending;
     }
 };

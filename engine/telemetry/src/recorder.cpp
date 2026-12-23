@@ -170,15 +170,27 @@ void TelemetryRecorder::onPublished(const EventInfo& info, const void* payload) 
     recording_.events_.push_back(event);
 }
 
-void TelemetryRecorder::onDispatched(const EventInfo& info, Tick tick) {
+EventRecord* TelemetryRecorder::recordOf(const EventInfo& info) {
     // Sequence numbers count up by one, so the event's place follows from the first one's.
     std::vector<EventRecord>& events = recording_.events_;
     if (events.empty() || info.seq < events.front().seq) {
-        return; // published before the recording started
+        return nullptr;
     }
     const auto at =
         static_cast<std::uint64_t>(info.seq) - static_cast<std::uint64_t>(events.front().seq);
-    events[static_cast<std::size_t>(at)].dispatchedTick = tick;
+    return &events[static_cast<std::size_t>(at)];
+}
+
+void TelemetryRecorder::onDispatched(const EventInfo& info, Tick tick) {
+    if (EventRecord* record = recordOf(info)) {
+        record->dispatchedTick = tick;
+    }
+}
+
+void TelemetryRecorder::onDropped(const EventInfo& info, DropReason reason) {
+    if (EventRecord* record = recordOf(info)) {
+        record->dropReason = reason;
+    }
 }
 
 void TelemetryRecorder::onPhaseStarted(TickPhase phase, const TickContext& context) {

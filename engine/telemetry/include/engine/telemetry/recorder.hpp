@@ -63,6 +63,7 @@ public:
     // IEventObserver
     void onPublished(const EventInfo& info, const void* payload) override;
     void onDispatched(const EventInfo& info, Tick tick) override;
+    void onDropped(const EventInfo& info, DropReason reason) override;
     // ITickObserver
     void onPhaseStarted(TickPhase phase, const TickContext& context) override;
     void onPhaseEnded(TickPhase phase, const TickContext& context) override;
@@ -85,6 +86,8 @@ private:
     void detach();
     void recordCreation(const NewEntity& created);
     void recordCreations();
+    // The record of a published event, or null for one published before the recording started.
+    [[nodiscard]] EventRecord* recordOf(const EventInfo& info);
     void recordChange(LifecycleChange change, EntityId id, bool enabled);
     // Reads the ticked state fields of the World into sample_.
     void takeSample(Tick tick);

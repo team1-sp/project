@@ -309,6 +309,9 @@ private:
     friend class SystemContext;
     friend class SystemScheduler;
 
+    // Writes an error of tick `tick` to the log sink, or to the standard error output.
+    void logError(std::string message, Tick tick);
+
     template <ComponentType T>
     [[nodiscard]] const ComponentTypeInfo& infoOf(std::string_view operation) const {
         const ComponentTypeInfo* info = types_->find<T>();

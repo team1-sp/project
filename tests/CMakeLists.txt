@@ -26,6 +26,7 @@ add_executable(engine_tests
     unit/ecs/entity_reference_test.cpp
     unit/ecs/entity_table_test.cpp
     unit/ecs/event_bus_test.cpp
+    unit/ecs/event_limit_test.cpp
     unit/ecs/field_test.cpp
     unit/ecs/gameplay_system_test.cpp
     unit/ecs/input_systems_test.cpp
