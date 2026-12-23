@@ -307,6 +307,35 @@ TEST_F(HierarchyPanelTest, SceneViewCamera_CentreOn_UsesTheWorldPosition) {
     EXPECT_FLOAT_EQ(camera.center().x, 5.0f);
 }
 
+// srs.fr.16.15: Frame Selected centres on the middle of the selected entities.
+TEST_F(HierarchyPanelTest, SceneViewCamera_Frame_CentresOnTheMiddleOfTheEntities) {
+    buildScene();
+    world_.add(*world_.find(EntityId{1}), engine::PositionComponent{-3.0f, 2.0f});
+    world_.add(*world_.find(EntityId{3}), engine::PositionComponent{5.0f, 4.0f});
+    editor::SceneViewCamera camera;
+    camera.setZoom(2.0f);
+
+    EXPECT_TRUE(camera.frame(world_, {EntityId{1}, EntityId{99}, EntityId{3}}));
+    EXPECT_EQ(camera.center(), (engine::Vec2{1.0f, 3.0f}));
+    EXPECT_FLOAT_EQ(camera.zoom(), 2.0f);
+    EXPECT_TRUE(camera.frame(world_, {EntityId{3}}));
+    EXPECT_EQ(camera.center(), (engine::Vec2{5.0f, 4.0f}));
+    EXPECT_FALSE(camera.frame(world_, {}));
+    EXPECT_EQ(camera.center(), (engine::Vec2{5.0f, 4.0f}));
+}
+
+// srs.fr.16.14: Select All takes the rows the panel lists.
+TEST_F(HierarchyPanelTest, SelectAll_SelectsEveryListedRow) {
+    buildScene();
+    editor::EntityNavigation selection;
+    HierarchyPanelModel::selectAll(model_.build(world_, "Level1"), selection);
+    EXPECT_EQ(selection.selectedEntities().size(), 6U);
+
+    model_.setSearch("t:box collider");
+    HierarchyPanelModel::selectAll(model_.build(world_, "Level1"), selection);
+    EXPECT_EQ(selection.selectedEntities(), std::vector<EntityId>{EntityId{3}});
+}
+
 // srs.fr.21.1: the name opened for editing is kept only when it is a valid, new name.
 TEST_F(HierarchyPanelTest, RenameEntity_KeepsOnlyValidNewNames) {
     buildScene();
