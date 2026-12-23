@@ -17,6 +17,7 @@
 #include "engine/ecs/transform.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/physics_box2d/polygon_rule.hpp"
 
 namespace editor {
 
@@ -111,8 +112,47 @@ std::optional<Range> rangeOf(const engine::ComponentTypeInfo& type, const engine
     if (isCollider(t) && f == "restitution") {
         return Range{0.0, 1.0, "from 0 to 1"};
     }
+    if (t == "PolygonCollider" && f == "vertexCount") {
+        return Range{3.0, 8.0, "from 3 to 8"};
+    }
     if (t == "Camera" && f == "zoom") {
         return Range{0.01, 100.0, "from 0.01 to 100"};
+    }
+    return std::nullopt;
+}
+
+constexpr std::array polygonVertices{
+    &engine::PolygonColliderComponent::vertex0, &engine::PolygonColliderComponent::vertex1,
+    &engine::PolygonColliderComponent::vertex2, &engine::PolygonColliderComponent::vertex3,
+    &engine::PolygonColliderComponent::vertex4, &engine::PolygonColliderComponent::vertex5,
+    &engine::PolygonColliderComponent::vertex6, &engine::PolygonColliderComponent::vertex7};
+
+// srs.fr.22.57, after `field` of `polygon` was edited: why its vertices are no valid polygon, or
+// nothing, with the vertices then in counter-clockwise order. A vertex past the count can have any
+// value until the count includes it.
+std::optional<std::string> settlePolygon(engine::PolygonColliderComponent& polygon,
+                                         std::string_view field) {
+    std::vector<engine::Vec2> vertices;
+    bool usedVertex = false;
+    for (std::size_t i = 0; i < polygon.vertexCount && i < polygonVertices.size(); ++i) {
+        const engine::Vec2 vertex = polygon.*polygonVertices.at(i);
+        // Where the vertex is in a run, which places the offset first.
+        vertices.push_back(
+            engine::Vec2{vertex.x + polygon.offsetXMeters, vertex.y + polygon.offsetYMeters});
+        usedVertex = usedVertex || field == "vertex" + std::to_string(i);
+    }
+    if (!usedVertex && field != "vertexCount") {
+        return std::nullopt;
+    }
+    const engine::physics_box2d::PolygonCheck check = engine::physics_box2d::checkPolygon(vertices);
+    if (!check.accepted()) {
+        return check.vertex
+                   ? fieldLabel("vertex" + std::to_string(*check.vertex)) + " " + check.problem
+                   : fieldLabel(field) + ": " + check.problem;
+    }
+    const engine::PolygonColliderComponent before = polygon;
+    for (std::size_t i = 0; i < check.counterClockwise.size(); ++i) {
+        polygon.*polygonVertices.at(i) = before.*polygonVertices.at(check.counterClockwise[i]);
     }
     return std::nullopt;
 }
@@ -178,6 +218,18 @@ std::optional<std::string> checkFieldValue(const engine::ComponentTypeInfo& type
         if (const std::optional<Range> range = rangeOf(type, field, component)) {
             if (*number < range->min || *number > range->max) {
                 return name + " must be " + range->text;
+            }
+        }
+    }
+    // srs.fr.22.56: the mass range counts once the body is dynamic, so becoming dynamic checks it.
+    if (type.id == engine::typeIdOf<engine::RigidBodyComponent>() && field.name == "bodyType" &&
+        value == engine::FieldValue{static_cast<std::int64_t>(engine::RigidBodyType::Dynamic)}) {
+        engine::RigidBodyComponent body =
+            *static_cast<const engine::RigidBodyComponent*>(component);
+        body.bodyType = engine::RigidBodyType::Dynamic;
+        for (const engine::FieldInfo& other : type.fields) {
+            if (other.name == "mass") {
+                return checkFieldValue(type, other, &body, engine::readField(other, &body));
             }
         }
     }
@@ -254,6 +306,15 @@ FieldEdit setFieldValue(engine::World& world, const std::vector<engine::EntityId
                 engine::writeField(fieldInfo, bytes.data(), value)) {
             edit.problem = std::move(problem);
             return edit;
+        }
+        if (type == engine::typeIdOf<engine::PolygonColliderComponent>()) {
+            engine::PolygonColliderComponent polygon;
+            std::memcpy(&polygon, bytes.data(), sizeof polygon);
+            if (std::optional<std::string> problem = settlePolygon(polygon, fieldInfo.name)) {
+                edit.problem = std::move(problem);
+                return edit;
+            }
+            std::memcpy(bytes.data(), &polygon, sizeof polygon);
         }
         if (std::memcmp(bytes.data(), raw, info->size) != 0) {
             writes.emplace_back(*e, std::move(bytes));
