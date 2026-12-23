@@ -4,21 +4,6 @@
 
 ---
 
-### HND-219.1 — US-2.10: layer collision matrix, tag and layer queries, deleting tags and layers
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #219 (US-2.10) on `feat/us-2.10-tags-and-layers`, stacked on US-6.4, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.2.54 to 2.58: the project says which layers collide, queries filter by tag and layer, and deleting a tag or layer leaves no entity with a wrong one.
-- **Result:** Done as an engine and Editor part without a window, awaiting review; the tabs that use it are US-36.7. 1222/1222 tests pass on Linux, 0 warnings. The user chose that deleting a tag closes the gap in the numbers.
-- **Files changed:** engine/ecs (query.hpp, World, SystemContext), engine/physics (layer_collisions.hpp), engine/game (layer_collisions_json, game_manifest), engine/scene (label_removal), editor (project_labels, project_paths, undo_history, build_controller, main), player.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1222/1222 (18 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-2.16 (default tags).
-- **Traps:** a script that writes a tag as a number (`TagId{4}`) isn't updated when an earlier tag is deleted. `ProjectLabels` refuses during Play mode and when any scene file can't be read. A query with a tag or layer filter needs EntityInfoComponent declared. `with`, `without` and `includeDisabled` of the query design aren't built.
-- **Records:** HND-219.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:45 to 20:53 UTC.
-
 ### HND-224.1 — US-2.16: built-in tags and layer that every project keeps
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** The recording's `source` line needs the content hash of srs.fr.7.18; `playedRecordingSource` takes it from the host, because the report's hash belongs to US-7.4.
 - **Records:** HND-267.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:12 to 21:14 UTC.
+
+### HND-268.1 — US-5.5: release held actions when a played recording ends
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #268 (US-5.5) on `feat/us-5.5-recording-end`, stacked on US-5.4, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** recordings have a clear end and survive interruptions (srs.fr.5.16 to 5.21)
+- **Result:** A played recording ends at its length: that tick releases every held action, the playing run's own recording stores it, and later ticks get no input. `RecordedInputSource::endedAt()` gives the tick for the run's report. Writing the header, the 60-tick flush and the write failure were already there from US-5.1.
+- **Files changed:** `engine/core/{input_playback.hpp,.cpp}`, `sandbox/src/main.cpp`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1263/1263 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-5.8 recovers Incomplete recordings. The Editor's label "Incomplete" and the toast "Input recording failed at tick N" need the Editor to record Play mode and list its recordings (US-29.3, US-7.2's run numbers).
+- **Traps:** The release happens in the tick equal to the length, so a run that stops exactly at the length never releases; that is what srs.fr.5.16 says.
+- **Records:** HND-268.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:14 to 21:15 UTC.
