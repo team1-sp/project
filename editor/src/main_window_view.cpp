@@ -208,6 +208,7 @@ void MainWindowView::draw() {
     drawBuildProgressDialog();
     drawUnsavedChangesDialog();
     drawDeleteConfirmation();
+    drawPickEntityDialog();
     drawToasts();
     drawPlayTint();
     applyPreferences();
@@ -1621,7 +1622,7 @@ void MainWindowView::drawHierarchyPanel() {
                               ImGuiSelectableFlags_AllowDoubleClick |
                                   ImGuiSelectableFlags_AllowOverlap,
                               ImVec2(0.0F, ImGui::GetTextLineHeight())) &&
-            selection_ != nullptr) {
+            !pickEntity(row.id) && selection_ != nullptr) {
             const ImGuiIO& io = ImGui::GetIO();
             hierarchy_.click(view, row.id, RowClick{io.KeyCtrl, io.KeyShift}, *selection_);
             if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
@@ -2045,6 +2046,32 @@ void MainWindowView::updateSceneEdit(const SceneViewInput& input, float handleSc
         return;
     }
     engine::World& world = scenes_->world();
+    const ImageSizeLookup imageSize =
+        [this](engine::AssetId sprite) -> std::optional<engine::Vec2> {
+        return sceneRenderer_ != nullptr ? sceneRenderer_->imagePixels(sprite) : std::nullopt;
+    };
+    // srs.fr.18.12, 18.13
+    const PickableFilter pickable = [this](engine::EntityId id) {
+        return marks_ == nullptr || marks_->isPickable(id);
+    };
+    const bool pressed = input.hovered && input.leftDown && !pickMouseWasDown_;
+    pickMouseWasDown_ = input.leftDown;
+    // srs.fr.36.39: while the Pick Entity dialog is open, a click chooses instead of selecting,
+    // and that click does nothing else until the button is up.
+    if (entityPick_ || pickClickHeld_) {
+        sceneEdit_.cancel(world);
+        colliderEdit_.cancel(world);
+        if (entityPick_ && pressed) {
+            const std::optional<engine::EntityId> hit =
+                pickSprite(engine::rendering::buildSpriteDrawList(world, *sceneOrder_),
+                           engine::rendering::screenToWorld(input.mousePixels, input.canvasPixels,
+                                                            sceneView_.view()),
+                           imageSize, pickable);
+            pickClickHeld_ = hit && pickEntity(*hit);
+        }
+        pickClickHeld_ = pickClickHeld_ && input.leftDown;
+        return;
+    }
     // DEC-92.2: Play mode neither selects nor drags in the Scene view, like Undo and Redo.
     if (isPlaying()) {
         sceneEdit_.cancel(world);
@@ -2062,20 +2089,19 @@ void MainWindowView::updateSceneEdit(const SceneViewInput& input, float handleSc
     edit.dragThresholdPixels =
         ImGui::GetIO().MouseDragThreshold * ImGui::GetIO().DisplayFramebufferScale.x;
     edit.handleScale = handleScale;
-    SceneEditContext context{
-        world, *sceneOrder_, *selection_, transformTools_,
-        [this](engine::AssetId sprite) -> std::optional<engine::Vec2> {
-            return sceneRenderer_ != nullptr ? sceneRenderer_->imagePixels(sprite) : std::nullopt;
-        },
-        // srs.fr.18.12, 18.13
-        [this](engine::EntityId id) { return marks_ == nullptr || marks_->isPickable(id); },
-        [this](const std::string& name, const std::function<void()>& change) {
-            if (history_ != nullptr) {
-                history_->perform(name, change);
-            } else {
-                change();
-            }
-        }};
+    SceneEditContext context{world,
+                             *sceneOrder_,
+                             *selection_,
+                             transformTools_,
+                             imageSize,
+                             pickable,
+                             [this](const std::string& name, const std::function<void()>& change) {
+                                 if (history_ != nullptr) {
+                                     history_->perform(name, change);
+                                 } else {
+                                     change();
+                                 }
+                             }};
     // srs.fr.22.32: while Edit Collider is on, the last selected entity's collider has handles,
     // which take the mouse before the selection and the gizmo.
     colliderHandlesShown_.clear();

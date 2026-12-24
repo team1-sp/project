@@ -4,21 +4,6 @@
 
 ---
 
-### HND-359.1 — US-18.3: add the Hierarchy's eye, lock, badge and camera icons
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #359 (US-18.3) on `feat/us-18.3-hierarchy-row-icons`, stacked on US-5.8, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** control what the Scene view shows and notice problems from the tree (srs.fr.18.12 to 18.16)
-- **Result:** A row's eye icon hides its entity in the Scene view and its lock icon keeps the Scene view from selecting it. A red badge names what is wrong with the entity, and a click on it shows the same lines at the top of the Inspector. The active camera's follow target has a camera icon.
-- **Files changed:** `editor/{scene_view_marks,entity_problems,hierarchy_panel,main_window_view,scene_view}`, `engine/rendering-raylib/{sprite,scene_view}_renderer`
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1273/1273 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-36.5 adds Missing entity references to `entityProblems()` (srs.fr.36.75), which don't exist as a state yet.
-- **Traps:** A row is one ImGui item over its whole width with AllowOverlap, so its icon buttons are drawn after the drag target and the context menu, which use the row as the last item.
-- **Records:** HND-359.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:16 to 21:23 UTC.
-
 ### HND-364.1 — US-21.2: add camera target and sprite order to the Entity menu
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** A new scene has a Camera, so it is not empty: the two buttons show only after its last entity is deleted.
 - **Records:** HND-343.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:53 to 21:55 UTC.
+
+### HND-439.1 — US-36.5: pick, drop and follow entity references
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #439 (US-36.5) on `feat/us-36.5-entity-references`, stacked on US-14.5, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** An entity reference field shows its target and is set by a drop, a dialog or a click on an entity.
+- **Result:** The Inspector shows a reference as name and ID, refuses a drop from another scene with a toast, opens the Pick Entity dialog, takes a click in the Scene view or Hierarchy while the dialog is open, and selects the target on a double-click.
+- **Files changed:** `editor/entity_reference.hpp` and `.cpp` (`entityReferenceText`, `referenceProblem`, `entityChoices`), `drawEntityField`, `drawPickEntityDialog` and `pickEntity` in `inspector_panel.cpp`, `updateSceneEdit` in `main_window_view.cpp`, `tests/unit/editor/entity_reference_test.cpp`.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1305/1305 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-36.13 adds the Missing state: a deletion still empties the field, as the Delete dialog says.
+- **Traps:** The Pick Entity dialog is not modal, so every place that selects an entity by a click must ask `pickEntity()` first.
+- **Records:** HND-439.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:55 to 21:59 UTC.

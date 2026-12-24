@@ -26,6 +26,7 @@ add_library(editor_core STATIC
     src/build_output.cpp
     src/game_build.cpp
     src/entity_problems.cpp
+    src/entity_reference.cpp
     src/hierarchy_panel.cpp
     src/collider_editing.cpp
     src/component_picker.cpp
