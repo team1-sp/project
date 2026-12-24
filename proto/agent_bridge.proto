@@ -9,16 +9,112 @@ service AgentBridge {
   rpc Answer(AssistantRequest) returns (stream AssistantChunk);
 }
 
-message Observation {
-  uint64 game_instance_id = 1;
-  uint64 sequence = 2;
-  bytes payload = 3;
+// The Playtest Agent's exchange (srs.fr.9.41, 9.51), one per tick, between two ticks. The Engine's
+// side is engine/bridge/playtest_exchange.hpp. Meters, seconds, y up. EntityIds and AssetIds are
+// uint64: runtime EntityIds start at 2^32.
+message Vector {
+  float x = 1;
+  float y = 2;
 }
 
+enum ColliderKind {
+  COLLIDER_KIND_UNSPECIFIED = 0;
+  COLLIDER_KIND_BOX = 1;
+  COLLIDER_KIND_CIRCLE = 2;
+  COLLIDER_KIND_POLYGON = 3;
+}
+
+enum BodyType {
+  BODY_TYPE_UNSPECIFIED = 0;
+  BODY_TYPE_STATIC = 1;
+  BODY_TYPE_KINEMATIC = 2;
+  BODY_TYPE_DYNAMIC = 3;
+}
+
+message ObservedCollider {
+  ColliderKind kind = 1;
+  Vector min = 2;  // of its world axis-aligned bounding box
+  Vector max = 3;
+  bool sensor = 4;  // in effect
+  bool enabled = 5;
+  BodyType body_type = 6;
+}
+
+// A gameplay role is active only when `enabled` and its entity's `enabled` are both true.
+message ObservedPlayerInput {
+  bool enabled = 1;
+  float speed = 2;
+}
+
+message ObservedCollectible {
+  bool enabled = 1;
+  uint64 item_id = 2;
+}
+
+message ObservedUnlockable {
+  bool enabled = 1;
+  uint64 required_item_id = 2;
+  float interaction_range = 3;
+  bool unlocked = 4;
+}
+
+message ObservedObjective {
+  bool enabled = 1;
+}
+
+message ObservedEntity {
+  uint64 id = 1;
+  bool enabled = 2;
+  uint32 tag = 3;       // index in the project's tag list; 1 is Obstacle
+  Vector position = 4;  // in the world; absent without a Position component
+  repeated ObservedCollider colliders = 5;
+  ObservedPlayerInput player_input = 6;
+  ObservedCollectible collectible = 7;
+  ObservedUnlockable unlockable = 8;
+  ObservedObjective objective = 9;
+}
+
+message ObservedField {
+  string name = 1;
+  oneof value {
+    bool flag = 2;
+    sint64 integer = 3;
+    uint64 id = 4;  // an unsigned number, EntityId or AssetId
+    double number = 5;
+    Vector vector = 6;
+    string text = 7;  // also an enumeration value's name
+  }
+}
+
+message ObservedEvent {
+  uint64 sequence = 1;
+  string type = 2;
+  repeated ObservedField fields = 3;
+}
+
+message Observation {
+  reserved 3;
+  reserved "payload";
+  uint64 game_instance_id = 1;
+  // The tick the answer is for; the state is the one after the tick before it.
+  uint64 sequence = 2;
+  repeated ObservedEntity entities = 4;  // ascending id
+  repeated ObservedEvent events = 5;     // of the tick before, in publication order
+  repeated string input_actions = 6;     // of the Input Map in use
+}
+
+message ActionTransition {
+  string action = 1;  // one of Observation.input_actions
+  bool down = 2;
+}
+
+// Repeats the observation's game_instance_id and sequence. An action stays held until it goes up.
 message Action {
+  reserved 3;
+  reserved "action_id";
   uint64 game_instance_id = 1;
   uint64 sequence = 2;
-  int32 action_id = 3;
+  repeated ActionTransition transitions = 4;
 }
 
 message ListModelsRequest {}
