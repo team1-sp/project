@@ -218,6 +218,8 @@ public:
     void openAiPrivacySettings() override;
     [[nodiscard]] bool canOpenPreferences() const override { return preferences_ != nullptr; }
     void openPreferences() override { preferencesOpen_ = preferences_ != nullptr; }
+    [[nodiscard]] bool canOpenWebPage() const override { return launcher_ != nullptr; }
+    void openWebPage(const std::string& url) override;
     void openShortcutReference() override { helpDialogs_.openShortcuts(); }
     void openAbout() override { helpDialogs_.openAbout(); }
 

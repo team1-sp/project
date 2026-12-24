@@ -183,3 +183,18 @@
 - **Traps:** a new third-party library needs an `embed_file()` line and a row in `licences.cpp`.
 - **Records:** HND-425.1, DEC-425.1.
 - **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-424.1 — US-34.1: Help menu
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/editor-panels
+- **Work:** #424 (US-34.1) on `feat/us-34.1-help-menu`, stacked on US-34.2 (#553), in a cloud copy.
+- **Goal:** Open the documentation, the shortcut reference, the new-issue page and About (srs.fr.34.1 to 34.4).
+- **Result:** Done. Documentation opens `docs/README.md` on GitHub and Report a Bug opens a new issue with the repository's bug form. The two dialogs came with US-34.2. When no browser opens, a toast gives the address.
+- **Files changed:** `helpMenu` and the two addresses in `main_menu.*`, `MainWindowView::openWebPage` (also used by a component's Open Documentation), one new test in `main_menu_test.cpp`.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1359/1359 (1 new). In a virtual display: both items hand the right address to a stand-in for `xdg-open`, and the toast shows without one. clang-format 19.1.7 and the check tools pass.
+- **Not verified:** Windows and macOS (CI); a real web browser.
+- **Repo state:** committed and pushed.
+- **Next:** none for EP-34.
+- **Traps:** the addresses are constants in `main_menu.hpp`; change them when user documentation gets its own page.
+- **Records:** HND-424.1; no decision entry.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
