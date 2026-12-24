@@ -2763,3 +2763,17 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** a run whose texts name source files now also asks for source code consent.
 - **Docs updated:** `architecture/ai-assistant-layer.md`, `design/ai-privacy-settings.md`, `testing/test-checklists.md`.
 - **Supersedes / Related:** DEC-070, DEC-418.1, DEC-419.1.
+
+### DEC-421.1 — US-33.9: the default AI service address lives in the Editor's per-user settings
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-33.9 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude-code/opus-5.6 (US-33.9 session), for review in the US-33.9 PR   **Recorded by:** claude-code/opus-5.6 (US-33.9 session)
+- **Human's words:** "can you finish the rest while I'm away in cloud ?" (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.33.57 starts a new project with the Hub's default AI service address, but the Hub is not built.
+- **Options considered:** (a) wait for the Hub; (b) keep the value in the Editor's per-user settings file, where the Hub's settings page can edit it later; (c) a second settings file for the Hub.
+- **Decision:**
+  1. (b), as `defaultAiServiceAddress` in `editor-settings.json`; empty by default (srs.fr.13.84), and an invalid address is ignored.
+  2. A project is new for a user until its AI settings are stored. A default address is stored when the project is opened, so later changes of the default do not reach it.
+- **Consequences:** the Hub story edits this field; until then users change it only in the file.
+- **Docs updated:** `design/ai-privacy-settings.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** DEC-069, DEC-201.5.

@@ -266,6 +266,11 @@ AiSettingsStoreResult AiPrivacySettingsStore::save(const AiPrivacySettings& sett
     return {};
 }
 
+bool AiPrivacySettingsStore::isNewProject() const {
+    std::error_code error;
+    return !std::filesystem::exists(filePath(), error) && !error;
+}
+
 AiSettingsLoadResult AiPrivacySettingsStore::load() const {
     const std::filesystem::path path = filePath();
     std::error_code error;
@@ -415,6 +420,11 @@ void AiPrivacySettingsController::openTab() {
 
 void AiPrivacySettingsController::projectOpened() {
     if (!settings_.serviceAddress.empty()) {
+        // Stored now, so that a later change of the user's default does not move this project to
+        // another service (srs.fr.33.57).
+        if (store_.isNewProject()) {
+            persist();
+        }
         startHealthCheck();
     }
 }

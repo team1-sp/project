@@ -216,6 +216,10 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [x] Asset, Log entry, Component type and Graph nodes contents and categories (srs.fr.33.50–33.53) —
   `DataConsentTest.Asset_*`, `DataConsentTest.GraphNodes_*`, `DataConsentTest.*LogEntry*`,
   `SelectionGraphTest.ComponentType_*`
+- [x] AI and Privacy settings are the user's own in each project, and a new project starts with their
+  default address (srs.fr.33.57) — `AiPrivacySettingsTest.NewProject_*`,
+  `AiPrivacySettingsTest.Settings_*`, `EditorPreferences.DefaultAiServiceAddress_*`
+- [ ] The Hub edits the default AI service address (srs.fr.13.62), once the Hub exists
 - [x] Each field is source code, telemetry or neither, and only the fields of a denied category are
   left out (srs.fr.33.54, 33.55) — `FieldClassificationTest.*`, `DataConsentTest.LogEntry_*`
 - [x] Earlier messages are kept or left out whole, without their attachments (srs.fr.33.56) —

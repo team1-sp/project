@@ -259,11 +259,18 @@ private:
     engine::rendering::MapSpriteAssets& sprites_;
 };
 
+editor::AiPrivacySettings newProjectAiSettings(const std::string& serviceAddress) {
+    editor::AiPrivacySettings settings;
+    settings.serviceAddress = serviceAddress;
+    return settings;
+}
+
 struct OpenProject {
-    OpenProject(editor::ProjectPaths projectPaths, editor::ProjectMetadata projectMetadata)
+    OpenProject(editor::ProjectPaths projectPaths, editor::ProjectMetadata projectMetadata,
+                const std::string& defaultAiServiceAddress)
         : paths(std::move(projectPaths))
         , metadata(std::move(projectMetadata))
-        , aiSettingsStore(paths.userLocalArea())
+        , aiSettingsStore(paths.userLocalArea(), newProjectAiSettings(defaultAiServiceAddress))
         , aiRequests([](std::string address) { return makeAgentBridge(address); })
         , aiSettings(aiSettingsStore, aiRequests)
         , editorIds(metadata.editorIdWatermark,
@@ -303,6 +310,14 @@ int main(int argc, char** argv) {
         return exitCodeBadOption;
     }
 
+    // The Editor's per-user preferences (DEC-201.5): UI scale, auto-scaling and where the main
+    // window was. A missing or damaged file gives the defaults.
+    editor::EditorPreferencesStore preferences(editor::editorSettingsFile(
+        editor::currentSettingsPlatform(), editor::processEnvironment()));
+    if (!preferences.load()) {
+        std::printf("Could not read the editor settings; using the defaults.\n");
+    }
+
     editor::EditorSession session;
     std::unique_ptr<OpenProject> project;
     std::string projectMessage;
@@ -316,7 +331,8 @@ int main(int argc, char** argv) {
         projectMessage = (opened.created ? "Created project " : "Opened project ") +
                          opened.metadata.name + " in " + opened.paths->root().string();
         project =
-            std::make_unique<OpenProject>(std::move(*opened.paths), std::move(opened.metadata));
+            std::make_unique<OpenProject>(std::move(*opened.paths), std::move(opened.metadata),
+                                          preferences.preferences().defaultAiServiceAddress);
     }
 
     // What the status bar shows (srs.fr.14.7 to 14.11); the Console, Play mode, scene, AI
@@ -368,14 +384,6 @@ int main(int argc, char** argv) {
     editor::AssistantEntryPoints assistant(selection, latestRun, questions, projectSettings);
     if (aiSettings != nullptr) {
         aiSettings->projectOpened();
-    }
-
-    // The Editor's per-user preferences (DEC-201.5): UI scale, auto-scaling and where the main
-    // window was. A missing or damaged file gives the defaults.
-    editor::EditorPreferencesStore preferences(editor::editorSettingsFile(
-        editor::currentSettingsPlatform(), editor::processEnvironment()));
-    if (!preferences.load()) {
-        std::printf("Could not read the editor settings; using the defaults.\n");
     }
 
     config.window.widthPixels = 1280;
