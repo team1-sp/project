@@ -500,10 +500,10 @@ std::string componentQuestion(std::string_view typeName) {
 
 std::string componentDocumentationUrl(std::string_view typeName) {
     // The engine's own components, each a section of docs/components.md §3.
-    static constexpr std::array<std::string_view, 13> described{
-        "Position",        "Velocity",   "RigidBody", "BoxCollider", "CircleCollider",
-        "PolygonCollider", "Sprite",     "Camera",    "PlayerInput", "InputState",
-        "Collectible",     "Unlockable", "Objective"};
+    static constexpr std::array<std::string_view, 14> described{
+        "Position",        "Velocity",    "RigidBody",  "BoxCollider", "CircleCollider",
+        "PolygonCollider", "Sprite",      "Camera",     "PlayerInput", "InputState",
+        "Inventory",       "Collectible", "Unlockable", "Objective"};
     std::string anchor = "custom-components";
     if (std::find(described.begin(), described.end(), typeName) != described.end()) {
         anchor.clear();

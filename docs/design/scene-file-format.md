@@ -54,6 +54,7 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 | file | `format` | Always `"aegis-scene"`. |
 | file | `version` | The format version, `1`. A reader refuses any other version. |
 | file | `highestId` | The highest entity ID the scene has used (srs.fr.2.63): the value it was loaded with or its highest entity ID, whichever is higher, so it stays after that entity is deleted. Required: `0` when the scene has used no ID, otherwise an Editor-range ID; a file without it, or with another value, is refused. |
+| file | `mapBounds` | Optional: the scene's Map Bounds (srs.fr.2.87), `{ "min": [x, y], "max": [x, y] }` in meters. Left out when the scene has none. |
 | file | `entities` | The scene's entities, in the order of §5. |
 | entity | `id` | The entity ID, 1 to 2^32 − 1 (the Editor range). |
 | entity | `name` | At most 64 bytes of UTF-8. A longer name is cut when it is loaded, with a warning. |
@@ -79,6 +80,7 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 | `AssetRef` | the asset ID as 16 hexadecimal digits, because a 64-bit hash does not fit a JSON number exactly in most readers | `"0x9e3779b97f4a7c15"` |
 | `Tag` | the tag index | `1` |
 | `FixedString` | a string | `"grumpy"` |
+| `FixedArray` | an array of asset IDs, each written as an `AssetRef` | `["0x9e3779b97f4a7c15"]` |
 
 ## 5. Order
 
@@ -99,6 +101,7 @@ Everything else is recoverable (srs.nfr.7.25): the problem is logged as a warnin
 - **A reference to an entity that is not in the file** is emptied, with a warning. The load result lists it, so the Editor can show the field as Missing with the old ID (srs.fr.36.75).
 - **A component of an unregistered type** is kept as its JSON object, a `MissingComponent` of its entity. No system or query sees it, and saving writes it back unchanged (srs.fr.2.22, 2.101).
 - **Field values:** a value of the wrong kind or out of range keeps the field's default. A member that names no field is ignored. A field missing from the file keeps its default, so a field added after the file was saved needs no migration.
+- **Map Bounds** that are not a rectangle with its minimum below its maximum on both axes (srs.fr.22.56) are ignored: the scene has none.
 - **A parent that is not in the file** leaves the entity a root.
 - **A built-in component in the component list** is ignored; its data belongs in the entity's members.
 
@@ -113,3 +116,4 @@ Version 1 is the format above. Adding an optional member does not change the ver
 | 2026-11-30 | Created with US-2.4 (DEC-49.1) | claude-code (US-2.4) |
 | 2026-11-30 | `highestId`, new IDs for IDs in use, references only inside the scene (US-2.12, DEC-51.1) | claude-code (US-2.12) |
 | 2026-12-13 | Components are written in the entity's component order, and loading keeps it (US-22.2, DEC-99.1) | Zeynep Ertürk + claude (US-22.2 session) |
+| 2026-12-24 | Optional `mapBounds`; `FixedArray` fields (US-9.10, DEC-308.1) | claude-code (US-9.10) |
