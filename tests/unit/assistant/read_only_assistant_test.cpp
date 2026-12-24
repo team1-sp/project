@@ -93,8 +93,9 @@ private:
 
 class FakeAgentBridge final : public engine::bridge::AgentBridge {
 public:
-    [[nodiscard]] engine::bridge::ExchangeResult exchange(const engine::bridge::Observation&,
-                                                          std::chrono::milliseconds) override {
+    [[nodiscard]] engine::bridge::ExchangeResult
+    exchange(const engine::bridge::Observation&, std::chrono::milliseconds,
+             engine::bridge::ExchangeCancellation&) override {
         ++exchangeCount;
         return {};
     }

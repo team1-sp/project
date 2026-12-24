@@ -33,7 +33,8 @@ struct BridgedAgentConfig {
 // Make it after World::beginRun() and scene loading, add an AgentObservationSystem to the World,
 // and pass inputSource() as ApplicationConfig::inputSource. The World and the bridge must outlive
 // it. A failed exchange, an answer to another observation or an action the Input Map lacks throws
-// RunError, so the tick does not run and the run ends with the outcome Error.
+// RunError, so the tick does not run and the run ends with the outcome Error. Stop cancels a
+// pending exchange, and every later one: a BridgedAgent plays one run (srs.fr.9.52).
 class BridgedAgent final : private IEventObserver {
 public:
     BridgedAgent(World& world, bridge::AgentBridge& bridge, BridgedAgentConfig config = {});
@@ -55,6 +56,7 @@ private:
     World& world_;
     bridge::AgentBridge& bridge_;
     BridgedAgentConfig config_;
+    bridge::ExchangeCancellation cancellation_;
     AgentInputSource inputSource_;
     std::vector<bridge::ObservedEvent> events_; // published since the last exchange
 };

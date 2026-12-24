@@ -56,9 +56,9 @@ public:
     explicit ForwardingBridge(engine::bridge::AgentBridge& target)
         : target_(target) {}
     [[nodiscard]] engine::bridge::ExchangeResult
-    exchange(const engine::bridge::Observation& observation,
-             std::chrono::milliseconds timeout) override {
-        return target_.exchange(observation, timeout);
+    exchange(const engine::bridge::Observation& observation, std::chrono::milliseconds timeout,
+             engine::bridge::ExchangeCancellation& cancellation) override {
+        return target_.exchange(observation, timeout, cancellation);
     }
     [[nodiscard]] engine::bridge::HealthCheckResult
     checkHealth(std::chrono::milliseconds timeout) override {

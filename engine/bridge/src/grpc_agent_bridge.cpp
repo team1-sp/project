@@ -275,7 +275,8 @@ public:
     }
 
     [[nodiscard]] ExchangeResult exchange(const Observation& observation,
-                                          std::chrono::milliseconds timeout) override {
+                                          std::chrono::milliseconds timeout,
+                                          ExchangeCancellation& cancellation) override {
         protocol::Observation request;
         request.set_game_instance_id(observation.gameInstanceId);
         request.set_sequence(observation.sequence);
@@ -292,11 +293,16 @@ public:
         protocol::Action response;
         grpc::ClientContext context;
         context.set_deadline(deadlineAfter(timeout));
+        // TryCancel() before the call starts makes it fail as soon as it does.
+        const ExchangeCancellation::Pending pending(cancellation,
+                                                    [&context] { context.TryCancel(); });
         const grpc::Status status = stub_->Exchange(&context, request, &response);
         if (!status.ok()) {
             // Never empty: an empty error would read as a success.
             return {{},
-                    std::string(statusName(status.error_code())) + ": " + status.error_message()};
+                    std::string(statusName(status.error_code())) + ": " + status.error_message(),
+                    status.error_code() == grpc::StatusCode::CANCELLED &&
+                        cancellation.isCancelled()};
         }
         Action action{response.game_instance_id(), response.sequence(), {}};
         for (const protocol::ActionTransition& transition : response.transitions()) {
