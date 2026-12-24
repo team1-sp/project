@@ -2179,6 +2179,7 @@ void MainWindowView::drawConsolePanel() {
         ImGui::TableSetupColumn("Message", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("Tick", ImGuiTableColumnFlags_WidthFixed, 72.0F);
         ImGui::TableHeadersRow();
+        std::optional<std::pair<LogEntryAction, engine::LogEntry>> chosen;
         for (const ConsoleRow& row : console_.visibleRows()) {
             const engine::LogEntry& log = console_.entries()[row.entryIndex];
             const char* icon = ICON_FA_CIRCLE_INFO;
@@ -2203,6 +2204,15 @@ void MainWindowView::drawConsolePanel() {
                     }
                 }
             }
+            // No name: the popup takes the row's own ID. A name would be one popup for all rows.
+            if (ImGui::BeginPopupContextItem()) {
+                // The detail pane shows the entry the menu acts on.
+                console_.select(row.entryIndex);
+                if (const std::optional<LogEntryAction> action = drawLogEntryMenu(log)) {
+                    chosen.emplace(*action, log);
+                }
+                ImGui::EndPopup();
+            }
             ImGui::SameLine();
             ImGui::TextUnformatted(icon);
             ImGui::TableSetColumnIndex(1);
@@ -2219,6 +2229,9 @@ void MainWindowView::drawConsolePanel() {
             }
         }
         ImGui::EndTable();
+        if (chosen) {
+            runLogEntryAction(chosen->first, chosen->second);
+        }
     }
 
     selected = console_.selectedEntry();
@@ -2239,6 +2252,71 @@ void MainWindowView::drawConsolePanel() {
         ImGui::TextDisabled("Stack trace");
         ImGui::TextUnformatted(selected->stackTrace->c_str());
     }
+}
+
+std::optional<LogEntryAction> MainWindowView::drawLogEntryMenu(const engine::LogEntry& entry) {
+    // No run has a telemetry recording until US-8.1, so Jump to Tick stays disabled.
+    constexpr bool runHasRecording = false;
+    std::optional<LogEntryAction> chosen;
+    for (const LogEntryMenuItem& item : logEntryMenu(entry, runHasRecording)) {
+        if (item.action == LogEntryAction::SelectEntity ||
+            item.action == LogEntryAction::CollapseDuplicates) {
+            ImGui::Separator();
+        }
+        const std::string label = item.action == LogEntryAction::AskAiToExplain
+                                      ? ICON_FA_WAND_MAGIC " " + item.label
+                                      : item.label;
+        if (ImGui::MenuItem(label.c_str(), nullptr, false, item.enabled)) {
+            chosen = item.action;
+        }
+        if (!item.tooltip.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip |
+                                                          ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("%s", item.tooltip.c_str());
+        }
+    }
+    return chosen;
+}
+
+void MainWindowView::runLogEntryAction(LogEntryAction action, const engine::LogEntry& entry) {
+    switch (action) {
+    case LogEntryAction::Copy:
+        ImGui::SetClipboardText(logEntryCopyText(entry).c_str());
+        break;
+    case LogEntryAction::CopyWithStackTrace:
+        ImGui::SetClipboardText(logEntryCopyTextWithStackTrace(entry).c_str());
+        break;
+    case LogEntryAction::SelectEntity:
+        if (entry.entity) {
+            navigateToLoggedEntity(*entry.entity);
+        }
+        break;
+    case LogEntryAction::JumpToTick:
+        // RC-377.1: US-30.2 opens the Telemetry panel here; until then the item is disabled.
+        break;
+    case LogEntryAction::OpenSource:
+        if (entry.source && !externalEditor_.open(*entry.source) && toasts_ != nullptr) {
+            toasts_->push({ToastKind::Error, "Could not open the code editor", {}});
+        }
+        break;
+    case LogEntryAction::CollapseDuplicates:
+        console_.setCollapse(true);
+        break;
+    case LogEntryAction::AskAiToExplain:
+        assistant_.askAboutLogEntry(entry);
+        assistantChat_.importEntryPoint(assistant_.messageDraft(), assistant_.attachedContexts());
+        break;
+    }
+}
+
+void MainWindowView::navigateToLoggedEntity(engine::EntityId entity) {
+    if (scenes_ == nullptr || !scenes_->world().find(entity)) {
+        if (toasts_ != nullptr) {
+            toasts_->push({ToastKind::Info, missingEntityText(entity), {}});
+        }
+        return;
+    }
+    entityNavigator_.navigateTo(entity);
+    panelToFocus_ = Panel::Hierarchy;
 }
 
 void MainWindowView::drawPreferences() {

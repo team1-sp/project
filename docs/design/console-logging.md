@@ -1,7 +1,7 @@
 # Console and Structured Logging
 
-Status: implemented for US-24.1 (srs.fr.24.1 to 24.11); design choices are carried for review as
-DEC-068.
+Status: implemented for US-24.1 (srs.fr.24.1 to 24.11, DEC-068) and US-24.2 (srs.fr.24.12 to 24.18,
+DEC-377.1). Jump to Tick opens the Telemetry panel once US-30.2 builds it (RC-377.1).
 
 ## Contract and ownership
 
@@ -43,6 +43,23 @@ complete message, optional tick, and optional stack trace. Double-click activati
 applicable injected services: `IExternalCodeEditor` for a source location and `IEntityNavigator`
 for an entity.
 
+## Log entry context menu
+
+`editor/log_entry_menu.hpp` holds the menu (E-06) without a window: `logEntryMenu()` gives the items
+for one entry, in order, with their enabled state and the tooltip of a disabled one, and the copy
+functions give the clipboard text. `MainWindowView` draws the items, selects the right-clicked entry
+and runs the chosen item after the rows are drawn, on a copy of the entry.
+
+| Item | Enabled | Does |
+| --- | --- | --- |
+| Copy | always | copies the complete message |
+| Copy with Stack Trace | always | copies the message and, below it, the stack trace if there is one |
+| Select Entity | the entry names an entity | selects the entity with that ID, or shows the toast "Entity (ID n) no longer exists"; matching and replay for recorded runs come with US-35.6 |
+| Jump to Tick | the entry has a tick and its run has a recording | nothing yet: no run has a recording until US-8.1, and US-30.2 opens the panel (RC-377.1), so it is always disabled, with the tooltip "No telemetry recorded for this run" |
+| Open Source | the entry names a file | opens the file at the line; a failed start shows a toast |
+| Collapse Duplicates | always | turns Collapse on |
+| Ask AI to Explain | always | opens the AI Assistant with the entry as a Log entry chip and the question "Explain this log entry." in the message box; nothing is sent until the user sends it |
+
 ## Play lifecycle and Error Pause
 
 `ConsoleModel::onPlayStarted()` is the event seam owned by the future Play controller in US-17.2
@@ -74,4 +91,5 @@ stories and can replace the interface parameter without changing stored `LogEntr
 label, Clear and Clear on Play, full-field collapse identity, independent filters, search, details,
 status updates, first-error gating, and injected activation requests. `ApplicationTest` verifies a
 structured headless `RunError` and that Error Pause stops a multi-tick render frame at the error
-tick boundary. All tests build without raylib or a window.
+tick boundary. `tests/unit/editor/log_entry_menu_test.cpp` covers the context menu's items, enabled
+states, tooltip and copied texts. All tests build without raylib or a window.

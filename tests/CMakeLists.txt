@@ -84,6 +84,7 @@ add_executable(engine_tests
     unit/editor/chat_auto_scroll_test.cpp
     unit/editor/assistant_entry_points_test.cpp
     unit/editor/console_model_test.cpp
+    unit/editor/log_entry_menu_test.cpp
     unit/editor/question_consent_test.cpp
     unit/editor/status_bar_test.cpp
     unit/bridge/agent_bridge_test.cpp

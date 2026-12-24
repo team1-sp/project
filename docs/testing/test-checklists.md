@@ -41,10 +41,10 @@ Tests are in `tests/unit/core/`.
 - [ ] Query iteration order deterministic
 - [ ] Structural change during iteration is safe/deferred
 
-## Console (srs.fr.24.1 to 24.11)
+## Console (srs.fr.24.1 to 24.18)
 
-Tests are in `tests/unit/editor/console_model_test.cpp` and
-`tests/unit/core/application_test.cpp` and run in the headless preset.
+Tests are in `tests/unit/editor/console_model_test.cpp`, `tests/unit/editor/log_entry_menu_test.cpp`
+and `tests/unit/core/application_test.cpp` and run in the headless preset.
 
 - [x] Canonical entries preserve Info/Warning/Error, complete message, optional tick, stack,
   source and entity in insertion order; counts appear in the toolbar model and tab label
@@ -66,6 +66,17 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [x] Double-click actions send the exact source/line and entity to injected interfaces (24.10,
   24.11) — `ConsoleModel.Activation_RequestsExactSourceAndEntityThroughInjectedInterfaces`,
   `EntityNavigation.NavigateTo_SelectsTheEntityForOtherEditorPanels`
+- [x] The context menu copies the message, alone or with its stack trace (24.12, 24.13) —
+  `LogEntryMenu.CopyText_IsTheWholeMessageOnly`,
+  `LogEntryMenu.CopyWithStackTrace_PutsTheTraceUnderTheMessage`
+- [x] Select Entity, Jump to Tick and Open Source are disabled without an entity, a recorded tick or
+  a file (24.14 to 24.16) — `LogEntryMenu.SelectEntity_NeedsANamedEntity`,
+  `LogEntryMenu.JumpToTick_NeedsATickAndARecordingAndSaysWhyNot`,
+  `LogEntryMenu.OpenSource_NeedsANamedFile`
+- [ ] Jump to Tick opens the Telemetry panel at the entry's tick (RC-377.1): comes with US-30.2
+- [x] Ask AI to Explain opens the Assistant with the entry attached and sends nothing (24.18) —
+  `EntryPointTest.AskAboutLogEntry_AttachesTheEntryAndAQuestionWithoutSending`,
+  `AssistantContextChips.EntryPointContextsConvertToUs111Items`
 
 ## Physics via adapter (ip.fr.3.*)
 
