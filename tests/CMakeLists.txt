@@ -135,6 +135,7 @@ add_executable(engine_tests
     unit/physics-sync/physics_runtime_test.cpp
     unit/physics-sync/physics_systems_test.cpp
     unit/playtest/agent_observation_test.cpp
+    unit/headless/bug_checks_test.cpp
     unit/headless/headless_run_test.cpp
     unit/headless/run_files_test.cpp
     unit/playtest/bridged_agent_test.cpp

@@ -194,7 +194,7 @@ std::vector<ActionTransition> PlaytestAgent::decide(const Observation& observati
             notes_.emplace_back(
                 "The agent plans with bounding boxes and a fixed player footprint."); // srs.fr.9.48
             if (observation.mapBounds.empty()) {                                      // srs.fr.9.26
-                notes_.emplace_back("No map bounds: the agent's planning area is inferred from the "
+                notes_.emplace_back("The agent's planning area is inferred from the "
                                     "colliders other than the player's.");
             }
         }

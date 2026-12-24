@@ -175,3 +175,17 @@
 - **Traps:** `PlaytestGame::mapBounds()` returns `RunMapBounds`, so that the report can say they were inferred.
 - **Records:** DEC-304.1.
 - **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-302.1 — US-9.4: missing collider and out of bounds checks
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-9.4
+- **Work:** #302 (US-9.4) and the part of #300 (US-9.2, elifnur-ozcelik) it needs, on `feat/us-9.4-bug-class-rules`, stacked on #550, in a cloud copy.
+- **Goal:** the bug class rules, working in headless runs.
+- **Result:** Done, awaiting review. New: `BugDetector` in `engine/headless`; the run report lists the bugs and the classes looked for; Stop on failure stops at a new bug; `aegis_playtest` prints bugs.
+- **Files changed:** `engine/headless`, `engine/playtest`, `sandbox/`, tests, docs named in DEC-302.1.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1412/1412 (8 new). Release with `AEGIS_WITH_GRPC_BRIDGE`: 1420/1420. The build with raylib on compiles. GCC 15.2 compiles the changed C++ files. clang-format 19.1.7 and the check tools pass. By hand: `aegis_playtest` reports both bugs in a broken copy of a test scene and none in the key-and-door scene.
+- **Not verified:** Windows and macOS (CI, once the PR targets `main`); the speed of the checks in large scenes.
+- **Next:** #300: unlock without item, objective not reached, grouping, expected findings.
+- **Traps:** the checks need the standard component types in the World's registry.
+- **Records:** DEC-302.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.

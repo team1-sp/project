@@ -12,6 +12,7 @@
 
 #include "engine/core/logging.hpp"
 #include "engine/core/tick.hpp"
+#include "engine/headless/bug_checks.hpp"
 #include "engine/headless/run_report.hpp"
 
 namespace engine {
@@ -55,6 +56,8 @@ struct HeadlessRunConfig {
     // The run's input; not owned. nullptr: None.
     IInputSource* inputSource = nullptr;
     std::vector<std::string> warnings; // for the report: playbackWarnings()
+    // The bugs to look for; nothing: none (srs.fr.7.19). A new one is a failure (srs.fr.7.9).
+    std::optional<BugChecks> bugChecks;
     // Asked when the run has ended: what its input source adds to RunReport::notes.
     std::function<std::vector<std::string>()> notes;
     // The project's Runs folder, for the run's number, its report and, with the agent, its input

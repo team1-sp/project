@@ -33,6 +33,7 @@ namespace engine::playtest {
 struct RunMapBounds {
     std::vector<bridge::ObservedBounds> rectangles; // empty: the run has none (srs.fr.9.21)
     bool inferred = false;                          // for the report
+    bool uselessObstacles = false; // none, though there are entities tagged Obstacle
 
     friend bool operator==(const RunMapBounds&, const RunMapBounds&) = default;
 };
