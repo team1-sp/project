@@ -177,6 +177,19 @@ TEST_F(SystemsPanelTest, AlwaysRunningSystem_CannotBeDisabled) {
     EXPECT_TRUE(log_.messages.empty());
 }
 
+// srs.fr.25.8: Reset Order keeps an engine system in its tick phase, still marked as one.
+TEST_F(SystemsPanelTest, ResetOrder_KeepsEngineSystemsInTheirPhase) {
+    const std::vector<std::string> before = rows();
+    ASSERT_TRUE(controller_.move(id("Unlock"), id("Collect")));
+    controller_.resetOrder();
+    EXPECT_EQ(rows(), before);
+    for (const editor::SystemPhase& phase : editor::systemPhases(world_)) {
+        for (const editor::SystemRow& row : phase.rows) {
+            EXPECT_EQ(row.alwaysRuns, phase.phase == TickPhase::PhysicsSyncOut) << row.name;
+        }
+    }
+}
+
 // srs.fr.25.6.
 TEST_F(SystemsPanelTest, ResetOrder_RestoresTheDefault_AndForgetsTheSavedOrder) {
     ASSERT_TRUE(controller_.move(id("Unlock"), id("Collect")));

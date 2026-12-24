@@ -1,4 +1,4 @@
-// The Systems panel (C-09, US-25.1, US-25.2): draws what editor/systems_panel.hpp lists.
+// The Systems panel (C-09, US-25.1 to US-25.3): draws what editor/systems_panel.hpp lists.
 #include <algorithm>
 #include <cstring>
 #include <optional>
@@ -23,6 +23,13 @@ namespace editor {
 namespace {
 
 constexpr const char* systemPayload = "AEGIS_SYSTEM";
+
+// srs.fr.25.8: why the handle or the checkbox just drawn is disabled.
+void explainEngineSystem(const SystemRow& row) {
+    if (row.alwaysRuns && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("Engine system: always runs");
+    }
+}
 
 } // namespace
 
@@ -91,6 +98,7 @@ std::optional<engine::SystemId> MainWindowView::drawSystemRow(const SystemRow& r
         ImGui::TextUnformatted(row.name.c_str());
         ImGui::EndDragDropSource();
     }
+    explainEngineSystem(row);
     ImGui::EndDisabled();
 
     ImGui::TableNextColumn();
@@ -138,6 +146,7 @@ std::optional<engine::SystemId> MainWindowView::drawSystemRow(const SystemRow& r
     if (ImGui::Checkbox("##On", &enabled)) {
         systems_->setEnabled(row.id, enabled); // srs.fr.25.2
     }
+    explainEngineSystem(row);
     ImGui::EndDisabled();
     ImGui::PopID();
     return dropped;
