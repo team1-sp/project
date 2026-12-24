@@ -89,6 +89,8 @@ public:
     void openAiPrivacySettings() override { calls.push_back("open AI settings"); }
     [[nodiscard]] bool canOpenPreferences() const override { return preferencesAvailable; }
     void openPreferences() override { calls.push_back("open preferences"); }
+    void openShortcutReference() override { calls.push_back("open shortcuts"); }
+    void openAbout() override { calls.push_back("open about"); }
     [[nodiscard]] bool canUseTransformTools() const override { return sceneLoaded; }
     [[nodiscard]] editor::TransformToolState transformTools() const override { return tools; }
     void chooseTransformTool(editor::TransformTool tool) override { tools.tool = tool; }
@@ -186,11 +188,12 @@ TEST(MainMenuTest, ItemsNotBuiltYet_AreDisabled) {
         }
     }
 
-    EXPECT_EQ(enabled, (std::vector<std::string>{
-                           "File > Exit", "Edit > Project Settings...", "AI > Open Assistant",
-                           "AI > AI Settings...", "Window > Scene", "Window > Game",
-                           "Window > Hierarchy", "Window > Inspector", "Window > Project",
-                           "Window > Console", "Window > Systems"}));
+    EXPECT_EQ(enabled,
+              (std::vector<std::string>{
+                  "File > Exit", "Edit > Project Settings...", "AI > Open Assistant",
+                  "AI > AI Settings...", "Window > Scene", "Window > Game", "Window > Hierarchy",
+                  "Window > Inspector", "Window > Project", "Window > Console", "Window > Systems",
+                  "Help > Keyboard Shortcuts", "Help > About Aegis"}));
 }
 
 // File > Exit and Window > General call the Editor's actions.
@@ -867,4 +870,14 @@ TEST(MainMenuTest, Maximize_IsTheGamesKeyWhileItHasTheKeyboard) {
     EXPECT_TRUE(editor::shortcutActs(menu[0].command, Platform::Windows, focus));
     focus.gameHasKeyboard = true;
     EXPECT_FALSE(editor::shortcutActs(menu[0].command, Platform::Windows, focus));
+}
+
+// srs.fr.34.2, 34.4.
+TEST(MainMenuTest, Help_OpensTheShortcutReferenceAndAbout) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<MenuEntry>& help = menuTitled(menus, "Help").entries;
+    entryLabelled(help, "Keyboard Shortcuts").command.run();
+    entryLabelled(help, "About Aegis").command.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"open shortcuts", "open about"}));
 }

@@ -2785,3 +2785,18 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Rationale:** the smallest addition to Dear ImGui's docking that meets each requirement and can be tested without a window.
 - **Docs updated:** `agents/state/current-status.md`.
 - **Supersedes / Related:** completes DEC-064 item 4; DEC-063, DEC-065, DEC-94.1.
+
+### DEC-425.1 — US-34.2: licence texts live in the Editor, and Preferences lists the shortcuts read-only
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-34.2 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-34.2 session), for review by Arda Sarıtaş (owner of US-34.2, #425)   **Recorded by:** claude (US-34.2 session)
+- **Human's words:** "if there are small things to do, go ahead" (Arda Sarıtaş, 2026-12-24), on borrowing small parts of other stories.
+- **Context:** the design's About dialog (F-14) points to a licenses folder of the install folder, which does not exist. srs.fr.34.8 opens Preferences at its Shortcuts list, which is part of US-27.7.
+- **Decision:**
+  1. `embed_file()` puts the licence texts of the libraries and fonts into the executable, taken from the fetched sources, and About shows each on a click. A build with the gRPC bridge also names gRPC and Protocol Buffers, with a link instead of the text, because they come from the computer's package manager.
+  2. About adds the build configuration, the compiler and the operating system, as the design does, and reads the raylib and Box2D versions from the linked libraries.
+  3. The shortcut reference is built from the menus, the toolbar and the panel tab menu, so it can't go out of date. It lists commands without a shortcut too, and shows commands that are not built yet in muted text. F11 is added by hand, because it has no menu item (DEC-201.2).
+  4. Preferences gets the list of srs.fr.27.32 without its rebinding, and says that shortcuts can't be changed yet. US-27.7 adds the rest.
+- **Rationale:** the MIT, zlib and OFL licences ask for their text to go with the program; a generated list needs no upkeep.
+- **Docs updated:** none needed beyond the logs.
+- **Supersedes / Related:** DEC-064 (`embed_file`), DEC-201.5.

@@ -58,6 +58,7 @@ add_executable(engine_tests
     unit/telemetry/cause_records_test.cpp
     unit/telemetry/recorder_test.cpp
     unit/telemetry/tick_boundary_test.cpp
+    unit/editor/about_test.cpp
     unit/editor/build_controller_test.cpp
     unit/editor/selection_graph_test.cpp
     unit/editor/build_job_test.cpp
@@ -103,6 +104,7 @@ add_executable(engine_tests
     unit/editor/components_panel_test.cpp
     unit/editor/console_model_test.cpp
     unit/editor/question_consent_test.cpp
+    unit/editor/shortcut_reference_test.cpp
     unit/editor/status_bar_test.cpp
     unit/editor/systems_panel_test.cpp
     unit/bridge/agent_bridge_test.cpp

@@ -149,6 +149,9 @@ public:
     // Edit > Preferences... (srs.fr.14.46): the Editor's per-user preferences (DEC-201.5).
     [[nodiscard]] virtual bool canOpenPreferences() const { return false; }
     virtual void openPreferences() {}
+    // Help > Keyboard Shortcuts and About Aegis (srs.fr.34.2, 34.4).
+    virtual void openShortcutReference() {}
+    virtual void openAbout() {}
 };
 
 // One line of a menu: a command, or a submenu of further entries.
