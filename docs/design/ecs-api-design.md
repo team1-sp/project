@@ -772,6 +772,8 @@ ADR-002 puts an `AgentBridge` between the engine and the Python agent: gRPC + pr
 
 **When the agent fails** (srs.fr.9.52, US-9.19): an ended process, a lost connection, no answer within 2 s, an answer to another observation or an action the Input Map lacks throws `RunError` before phase 1. The tick does not run and the run ends with the outcome `Error` and a message with the failure and the tick. `Application::requestStop()` during an exchange cancels the call through the run's `ExchangeCancellation` and ends the run as `Stopped`. An agent in the Engine's process cannot be interrupted: its answer is awaited, then dropped (DEC-317.1).
 
+**The built-in agent** (US-9.1, DEC-299.1): `PlaytestAgent` (`engine/playtest`) is an agent in the Engine's process with the two strategies of srs.fr.9.2. It gets nothing but the `Observation`, so it stays outside the ECS like any other agent. Its generator is `GameplayRandom` seeded with 2^32 + the run's seed (srs.fr.7.22): a run's seed is below 2^32, so no gameplay generator has the same sequence. `runPlaytestSession()` plays the runs of a session, run k with the seed (base + k) modulo 2^32; the caller gives it a new game for each run.
+
 **Wire contract** (for the bridge task, not the ECS):
 
 - Built in US-9.18: the messages `Observation` and `Action` in `proto/agent_bridge.proto`, with the engine-side values in `engine/bridge/playtest_exchange.hpp`. Actions travel by name, as ordered down and up transitions.

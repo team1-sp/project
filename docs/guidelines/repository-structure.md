@@ -33,7 +33,7 @@ project/
 │   ├── input/                action layer, scripted replay, agent action source
 │   ├── telemetry/            the telemetry recorder and the recording in memory (US-8.1, DEC-287.1); export later (what the semantic layer reads)
 │   ├── headless/             headless runner, limits, exit codes
-│   ├── playtest/             the Engine's side of the Playtest Agent: what it sees and the input source that asks it over AgentBridge (US-9.18, DEC-316.1)
+│   ├── playtest/             the Engine's side of the Playtest Agent: what it sees, the input source that asks it over AgentBridge (US-9.18, DEC-316.1), its two strategies and its sessions (US-9.1, DEC-299.1)
 │   └── bridge/               transport-neutral AgentBridge; optional production gRPC client
 ├── assistant/                LAYER 3 window-free C++ client core: read-only orchestration + chat storage
 ├── editor/                   C++ editor app; hosts engine::Application and owns the main window (DEC-048)
@@ -53,7 +53,7 @@ project/
 
 Sample projects to open with `editor --project` and shared built games are not in this repository. They live in the separate private repository [team1-sp/samples](https://github.com/team1-sp/samples) (`aegis-projects/<name>/`; built games on its GitHub Releases), cloned next to this one. The two are not linked and this repository never needs it to build or test (DEC-200.7). Test-only copies, such as `tests/scripting/edge-patrol-project/`, stay under `tests/`.
 
-CMake targets: each engine folder builds `engine_<folder>` (alias `engine::<folder>`, `-` becomes `_`) with public headers under `include/engine/<folder>/`; executables are `editor`, `player` (file `aegis_player`, built into the editor's folder; DEC-109.1), `sandbox`, `camera_demo` (US-4.2 hand-test host) and `engine_tests`. Options: `ENGINE_WITH_RAYLIB` (off in `headless`: no raylib fetch, no `rendering-raylib`, no `editor`, no `player`, no `sandbox`), `ENGINE_BUILD_TESTS`, `ENGINE_WARNINGS_AS_ERRORS` (on in CI). Build output goes to `build/<preset>/` (git-ignored).
+CMake targets: each engine folder builds `engine_<folder>` (alias `engine::<folder>`, `-` becomes `_`) with public headers under `include/engine/<folder>/`; executables are `editor`, `player` (file `aegis_player`, built into the editor's folder; DEC-109.1), `sandbox`, `camera_demo` (US-4.2 hand-test host), `aegis_playtest` (in `sandbox/`: the Playtest Agent on a scene file, no window; US-9.1) and `engine_tests`. Options: `ENGINE_WITH_RAYLIB` (off in `headless`: no raylib fetch, no `rendering-raylib`, no `editor`, no `player`, only `aegis_playtest` of `sandbox/`), `ENGINE_BUILD_TESTS`, `ENGINE_WARNINGS_AS_ERRORS` (on in CI). Build output goes to `build/<preset>/` (git-ignored).
 
 `assistant/` builds `aegis_assistant` (`aegis::assistant`) and depends only on the transport-neutral
 `engine::bridge` seam and the value types of `engine::core` (`EntityId`, `Tick`, `Vec2`; DEC-070).
@@ -93,4 +93,5 @@ Dependency checks: only `physics-box2d` includes Box2D and only `rendering-rayli
 | 2026-12-01 | `engine/game/` (target `engine::game`) and `player/` (the Aegis player) for Build (US-28.1, DEC-109.1) | claude-code/opus-5.5/us-28.1 |
 | 2026-12-22 | `engine/telemetry/` (target `engine::telemetry`) for the telemetry recorder (US-8.1, DEC-287.1) | claude-code/opus-5.6/implementation-stack |
 | 2026-12-24 | `engine/playtest/` (target `engine::playtest`) for the agent bridge (US-9.18, DEC-316.1) | claude-code/opus-5.6/us-9.18 |
+| 2026-12-24 | `aegis_playtest` in `sandbox/`, built without raylib too (US-9.1, DEC-299.1) | claude-code/opus-5.6/us-9.1 |
 | 2026-12-03 | `check_includes.py` also enforces that `engine/` includes no Editor or AI Assistant header (DEC-205.2); `.sonarcloud.properties` at the root (DEC-205.1) | claude (PR #205) |
