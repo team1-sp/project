@@ -4,21 +4,6 @@
 
 ---
 
-### HND-362.1 — US-19.3: add the Scene view overlay controls
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #362 (US-19.3) on `feat/us-19.3-scene-view-overlays`, stacked on US-21.2, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** let the user choose the Scene view's helper graphics (srs.fr.19.13, 19.14)
-- **Result:** The Scene view has a Grid toggle, a grid step field and a Gizmos menu for colliders, velocity arrows, camera bounds and entity IDs. The step sets the grid lines and the snapping; a value that is not a finite number above 0 is refused with the required message. Raycast debug is in the menu but disabled, because nothing records the rays of a run. The choices are not saved yet, because layouts do not exist (US-14.4). The merge closes the issue, so reopen it afterwards for both.
-- **Files changed:** `editor/{scene_overlays,scene_view,transform_gizmo,main_window_view}`
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1282/1282 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** srs.fr.19.15 with US-14.4 (layouts); raycast debug needs a record of the rays cast in a tick.
-- **Traps:** Snapping rounds in double, because a tiny grid step overflows the quotient in float.
-- **Records:** HND-362.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:26 to 21:30 UTC.
-
 ### HND-274.1 — US-7.1: prove that a headless run matches a windowed one
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** A scripts reload makes the scheduler anew, so `SystemsController::apply()` must follow every reload. The default order is now by name, not by registration, in the Editor and in a built game.
 - **Records:** HND-378.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T22:00 to 22:08 UTC.
+
+### HND-381.1 — US-26.1: Components panel with filters, search and sorting
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #381 (US-26.1) on `feat/us-26.1-component-list`, stacked on US-25.1, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** List every registered component type with its use (srs.fr.26.1 to 26.9).
+- **Result:** The Components tab lists every component type with category, fields, entity count, reading and writing systems and where it is defined, with the All, Built in and Project filters, search, sorting by any column and Refresh. New Component Script… in the no-results state is disabled until US-26.3.
+- **Files changed:** `editor/components_panel.hpp` (`ComponentsPanelModel`), `components_panel_view.cpp`, `Panel::Components`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1319/1319 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-26.2 adds the details pane and the row menu; US-26.3 enables New Component Script….
+- **Traps:** The list is a copy taken on Refresh, when the tab appears and after a scripts reload or scene change; "Defined in" is found by searching the Scripts files for the component's `typeName`, because the registry does not keep the file.
+- **Records:** HND-381.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T22:08 to 22:12 UTC.

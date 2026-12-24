@@ -22,9 +22,11 @@ enum class Panel {
     Console,
     // Window > Analysis
     Systems,
+    // A tab only: the Window menu does not list it (srs.fr.14.22 to 14.25).
+    Components,
 };
 
-inline constexpr int panelCount = 7;
+inline constexpr int panelCount = 8;
 // The panels of Window > General, from Scene to Console.
 inline constexpr int generalPanelCount = 6;
 

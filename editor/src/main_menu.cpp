@@ -442,6 +442,8 @@ const char* panelName(Panel panel) {
         return "Console";
     case Panel::Systems:
         return "Systems";
+    case Panel::Components:
+        return "Components";
     }
     return "?";
 }

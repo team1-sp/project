@@ -12,6 +12,7 @@ add_library(editor_core STATIC
     src/build_job.cpp
     src/build_settings.cpp
     src/command.cpp
+    src/components_panel.cpp
     src/console_model.cpp
     src/dialog_keys.cpp
     src/editor_preferences.cpp
@@ -93,6 +94,7 @@ if(ENGINE_WITH_RAYLIB)
 
     add_executable(editor
         src/component_picker_panel.cpp
+        src/components_panel_view.cpp
         src/systems_panel_view.cpp
         src/consent_dialog.cpp
         src/inspector_panel.cpp
