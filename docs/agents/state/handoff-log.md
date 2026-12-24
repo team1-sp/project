@@ -161,3 +161,17 @@
 - **Traps:** Stop on failure sees only errors logged through the run's `RunLog`: give it to the World and the physics too.
 - **Records:** DEC-275.1.
 - **Effort:** agent 0.5 h; total 0.5 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-304.1 — US-9.6, 9.7, 9.9, 9.13, 9.15 to 9.17: the agent's remaining rules
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-9.6
+- **Work:** #304, #313, #314, #315 and parts of #305, #307, #311 on `feat/us-9.7-agent-start-and-session-report`, stacked on #549, in a cloud copy.
+- **Goal:** close the gaps between these stories' text and what US-9.1, 9.3 and 7.2 built.
+- **Result:** Done for #304, #313, #314 and #315, awaiting review. Fixed: a path blocked farther on is planned again at once; an Objective that is also a locked Unlockable blocks and is no door to open. New: report `notes`, `sessionStartProblem()`, `sessionIncompleteText()`.
+- **Files changed:** `engine/playtest`, `engine/headless`, `sandbox/`, tests, docs named in DEC-304.1.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1404/1404 (8 new; the two for the wrong rules failed before the fix). Release with `AEGIS_WITH_GRPC_BRIDGE`: 1412/1412. The build with raylib on compiles. GCC 15.2 compiles the changed C++ files. clang-format 19.1.7 and the check tools pass.
+- **Not verified:** Windows and macOS (CI, once the PR targets `main`).
+- **Next:** #305 needs the dialogs of US-29.1 and 31.2; #307 needs the findings of US-9.12; #311 needs the bug checks of US-9.2.
+- **Traps:** `PlaytestGame::mapBounds()` returns `RunMapBounds`, so that the report can say they were inferred.
+- **Records:** DEC-304.1.
+- **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.

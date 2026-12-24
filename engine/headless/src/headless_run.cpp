@@ -186,6 +186,9 @@ HeadlessRunResult HeadlessRun::run(const HeadlessRunConfig& config) {
         report.error = app.runError();
         report.errorTick = app.ticksExecuted(); // the tick that failed is not counted
     }
+    if (config.notes) {
+        report.notes = config.notes();
+    }
     if (report.runNumber != 0) {
         result.problem =
             replaceFile(runReportPath(config.runsFolder, report.runNumber), runReportText(report));
