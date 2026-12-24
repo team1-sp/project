@@ -2698,3 +2698,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `ai-services/README.md`.
 - **Supersedes / Related:** HND-479.1, US-10.1, US-10.3, US-33.6.
 
+### DEC-418.1 — US-33.6: what the context chips contain and how a sent question is recorded
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-33.6 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude-code/opus-5.6 (US-33.6 session), for review in the US-33.6 PR   **Recorded by:** claude-code/opus-5.6 (US-33.6 session)
+- **Human's words:** "can you finish the rest while I'm away in cloud ?" (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.33.34 to 33.43 say what each context contains, but not how the default source files are found, where the record of a sent question lives, or what to do while no run telemetry or Semantic Graph exists.
+- **Options considered:** for the record: (a) a file per question beside the chat, (b) new fields in the chat file. (b) changes the chat format and writes every request again with each part of a streamed answer. For the default files: (a) search the scripts' text, (b) have the scripts library report its source files. (b) changes the engine's scripting interface.
+- **Decision:**
+  1. The record is a file per question beside the chat, in the user's area, with the item list and the exact document. It is written before the request; if it cannot be written, nothing is sent. So source code and telemetry the user allowed are also stored there. Questions from before this story have no record, and the panel says so.
+  2. Default files come from the scripts' text: `typeName = "..."`, `.name("...")` in a system's `describe()`, and that class's declaration and member functions. The systems of an entity are those that use one of its script-defined component types, or that write only component types it has. Sharing just an engine type such as Position is not enough: selecting the Camera would attach every movement script. The chip lists the files and each can be removed.
+  3. Tag, layer, parent, children and descriptions are lines of their own; the `component ...` lines keep their text, because the demo service's answers match on it (HND-484.1).
+  4. An entity citation is checked against identity facts only (ID, name, scene, created at runtime). Before, a cited live entity never matched, because the citation does not carry the components.
+  5. The limit of srs.fr.33.38 is measured again each second and on Send, so that a file made smaller in another program enables Send again.
+  6. Node ID order compares numbers by value, so `entity:9` comes before `entity:10`.
+- **Consequences:** the telemetry stories fill the new `RunEvidence` fields, `event()` and `finding()`; EP-10 calls `boundedNeighbourhood()`. US-33.7 can show the recorded document. Deleting a chat, once it exists, must delete its `.sent` folder.
+- **Docs updated:** `architecture/ai-assistant-layer.md`, `design/ai-privacy-settings.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** DEC-070, DEC-120.1, DEC-484.1.

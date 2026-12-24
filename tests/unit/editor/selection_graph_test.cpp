@@ -6,12 +6,16 @@
 #include <gtest/gtest.h>
 
 #include "../../../editor/src/no_project_assistant.hpp"
+#include "../ecs/ecs_test_helpers.hpp"
 #include "aegis/assistant/chat.hpp"
 #include "aegis/assistant/grounded/answer_format.hpp"
+#include "aegis/assistant/grounded/citations.hpp"
 #include "aegis/assistant/grounded/context_assembly.hpp"
 #include "aegis/assistant/grounded/diagnosis.hpp"
+#include "aegis/assistant/grounded/evidence.hpp"
 #include "aegis/assistant/grounded/grounded_question.hpp"
 #include "editor/selection_graph.hpp"
+#include "engine/core/tick_phase.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/physics_components.hpp"
@@ -59,10 +63,10 @@ TEST_F(SelectionGraphTest, Entity_HasNameAndEachComponentWithItsValues) {
     EXPECT_EQ(facts->name, "Player");
     EXPECT_TRUE(facts->createdAtRuntime); // World::createEntity() gives a runtime ID
     ASSERT_EQ(facts->components.size(), 3U);
-    EXPECT_EQ(facts->components[0], "Position x=-2 y=0.5 rotation=0 scaleX=1 scaleY=1");
-    EXPECT_EQ(facts->components[1],
+    EXPECT_EQ(facts->components[0].values, "Position x=-2 y=0.5 rotation=0 scaleX=1 scaleY=1");
+    EXPECT_EQ(facts->components[1].values,
               "RigidBody bodyType=Static mass=1 gravityScale=1 linearDamping=0 fixedRotation=true");
-    EXPECT_NE(facts->components[2].find("BoxCollider width=1 height=1"), std::string::npos);
+    EXPECT_NE(facts->components[2].values.find("BoxCollider width=1 height=1"), std::string::npos);
 }
 
 TEST_F(SelectionGraphTest, Entity_MarksADisabledComponent) {
@@ -70,7 +74,7 @@ TEST_F(SelectionGraphTest, Entity_MarksADisabledComponent) {
     world.setComponentEnabled(player, box, false);
     const auto facts = graph.entity(world.idOf(player));
     ASSERT_TRUE(facts);
-    EXPECT_NE(facts->components[2].find("(disabled)"), std::string::npos);
+    EXPECT_NE(facts->components[2].values.find("(disabled)"), std::string::npos);
 }
 
 TEST_F(SelectionGraphTest, Entity_UnknownWithoutAWorldOrForAMissingEntity) {
@@ -100,6 +104,78 @@ TEST_F(SelectionGraphTest, SelectionChip_PutsTheComponentsIntoTheContextDocument
     EXPECT_NE(opening.find("\"Player\" has Position, RigidBody (Static), BoxCollider"),
               std::string::npos)
         << opening;
+}
+
+TEST_F(SelectionGraphTest, Entity_HasTagLayerParentChildrenAndDescriptions) {
+    const engine::Entity parent = world.createEntity();
+    const engine::Entity child = world.createEntity();
+    world.setParent(player, parent);
+    world.setParent(child, player);
+    world.get<engine::EntityInfoComponent>(player).tag = engine::TagId{2};
+    world.get<engine::EntityInfoComponent>(player).layer = 1;
+    editor::TagsAndLayers labels;
+    labels.layers[1] = "Actors";
+    graph.setLabels(labels);
+
+    const auto facts = graph.entity(world.idOf(player));
+
+    ASSERT_TRUE(facts && facts->details);
+    EXPECT_EQ(facts->details->tag, "Player");
+    EXPECT_EQ(facts->details->layer, "Actors");
+    EXPECT_EQ(facts->details->parent, world.idOf(parent));
+    EXPECT_EQ(facts->details->children, std::vector<engine::EntityId>{world.idOf(child)});
+    EXPECT_EQ(facts->components[1].description, types().find("RigidBody")->description);
+    EXPECT_FALSE(facts->components[1].description.empty());
+
+    aa::EvidenceSet evidence;
+    evidence.entities = {*facts};
+    const std::string text = aa::renderEvidence(evidence);
+    EXPECT_NE(text.find("tag \"Player\" layer \"Actors\""), std::string::npos) << text;
+    EXPECT_NE(text.find("description \"" + facts->components[1].description), std::string::npos);
+}
+
+// Citations repeat an entity's identity facts only, so its components must not make them differ.
+TEST_F(SelectionGraphTest, EntityCitation_OfALiveEntityIsSupported) {
+    const auto facts = graph.entity(world.idOf(player));
+    ASSERT_TRUE(facts);
+    aa::EvidenceSet evidence;
+    evidence.entities = {*facts};
+    const aa::DecodedCitation decoded =
+        aa::decodeCitation(aa::encodeCitation(aa::EntityCitation{*facts, std::nullopt}));
+    ASSERT_TRUE(decoded.succeeded());
+
+    EXPECT_TRUE(aa::checkCitation(evidence, *decoded.citation).supported);
+}
+
+TEST_F(SelectionGraphTest, TypesOf_NamesTheComponentsAndTheSystemsThatUseThem) {
+    world.systems().add(ecs_test::testSystem([](engine::SystemDescription& d) {
+        d.name("Mover")
+            .purpose("Moves entities.")
+            .phase(engine::TickPhase::GameplayInput)
+            .writes<engine::PositionComponent>();
+    }));
+    world.systems().add(ecs_test::testSystem([](engine::SystemDescription& d) {
+        d.name("Steer")
+            .purpose("Moves driven entities.")
+            .phase(engine::TickPhase::GameplayInput)
+            .writes<engine::PositionComponent, engine::VelocityComponent>();
+    }));
+    world.systems().add(ecs_test::testSystem([](engine::SystemDescription& d) {
+        d.name("Watch")
+            .purpose("Reads positions.")
+            .phase(engine::TickPhase::GameplayInput)
+            .reads<engine::PositionComponent>();
+    }));
+
+    const editor::EntityTypes found = graph.typesOf({world.idOf(player)});
+
+    EXPECT_EQ(found.components, (std::vector<std::string>{"BoxCollider", "Position", "RigidBody"}));
+    // The player has no Velocity, which Steer writes, and Watch writes nothing.
+    EXPECT_EQ(found.systems, (std::vector<editor::SystemUse>{{"Mover", {"Position"}, true},
+                                                             {"Steer", {"Position"}, false},
+                                                             {"Watch", {"Position"}, false}}));
+    EXPECT_TRUE(graph.typesOf({}).components.empty());
+    EXPECT_TRUE(graph.typesOf({engine::EntityId{999}}).systems.empty());
 }
 
 } // namespace

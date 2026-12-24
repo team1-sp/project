@@ -13,6 +13,7 @@ namespace aegis::assistant {
 namespace {
 
 constexpr std::string_view magic = "AEGIS_CHAT";
+constexpr std::string_view sentRequestHeader = "AEGIS_SENT_REQUEST 1";
 constexpr std::size_t maximumFieldBytes = 16U * 1024U * 1024U;
 constexpr std::size_t maximumItems = 100'000U;
 constexpr std::uintmax_t maximumChatBytes = 64U * 1024U * 1024U;
@@ -218,6 +219,43 @@ template <typename Enum>
     return {};
 }
 
+[[nodiscard]] SentRequestResult readSentRequest(std::istream& input) {
+    SentRequest request;
+    std::string error;
+    std::size_t count = 0;
+    if (!expectLine(input, sentRequestHeader, error) ||
+        !readNamedSize(input, "items", maximumItems, count, error)) {
+        return {{}, error};
+    }
+    for (std::size_t index = 0; index < count; ++index) {
+        DisclosedItem item;
+        if (!readString(input, "description", item.description, error) ||
+            !readNamedSize(input, "bytes", std::numeric_limits<std::size_t>::max(), item.bytes,
+                           error)) {
+            return {{}, error};
+        }
+        request.items.push_back(std::move(item));
+    }
+    if (!readString(input, "document", request.document, error) ||
+        !expectLine(input, "end_request", error)) {
+        return {{}, error};
+    }
+    return {std::move(request), {}};
+}
+
+[[nodiscard]] bool writeSentRequest(const SentRequest& request, const std::filesystem::path& path) {
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    output << sentRequestHeader << '\n' << "items " << request.items.size() << '\n';
+    for (const DisclosedItem& item : request.items) {
+        writeString(output, "description", item.description);
+        output << "bytes " << item.bytes << '\n';
+    }
+    writeString(output, "document", request.document);
+    output << "end_request\n";
+    output.flush();
+    return static_cast<bool>(output);
+}
+
 } // namespace
 
 std::filesystem::path ChatStore::chatFilePath(const std::string& chatId) const {
@@ -340,6 +378,64 @@ LoadResult ChatStore::load(const std::string& chatId) const {
         return {{}, "chat id does not match its file name"};
     }
     return result;
+}
+
+std::filesystem::path ChatStore::sentRequestPath(const std::string& chatId,
+                                                 std::size_t messageIndex) const {
+    const std::filesystem::path chat = chatFilePath(chatId);
+    if (chat.empty()) {
+        return {};
+    }
+    return chat.parent_path() / (chatId + ".sent") / (std::to_string(messageIndex) + ".request");
+}
+
+StoreResult ChatStore::saveSentRequest(const std::string& chatId, std::size_t messageIndex,
+                                       const SentRequest& request) const {
+    const std::filesystem::path destination = sentRequestPath(chatId, messageIndex);
+    if (destination.empty()) {
+        return {"invalid chat id"};
+    }
+    if (request.document.size() > maximumFieldBytes) {
+        return {"the request is too large to keep"};
+    }
+    std::error_code fileError;
+    std::filesystem::create_directories(destination.parent_path(), fileError);
+    if (fileError) {
+        return {"could not create the folder of the sent requests: " + fileError.message()};
+    }
+    const std::filesystem::path temporary = destination.string() + ".tmp";
+    if (!writeSentRequest(request, temporary)) {
+        std::filesystem::remove(temporary, fileError);
+        return {"could not write the record of the request"};
+    }
+    std::filesystem::rename(temporary, destination, fileError);
+    if (fileError) {
+        const std::string message = fileError.message();
+        std::filesystem::remove(temporary, fileError);
+        return {"could not keep the record of the request: " + message};
+    }
+    return {};
+}
+
+SentRequestResult ChatStore::loadSentRequest(const std::string& chatId,
+                                             std::size_t messageIndex) const {
+    const std::filesystem::path path = sentRequestPath(chatId, messageIndex);
+    std::ifstream input(path, std::ios::binary);
+    if (path.empty() || !input) {
+        return {{}, "no record of what this question sent was kept"};
+    }
+    return readSentRequest(input);
+}
+
+void ChatStore::removeSentRequest(const std::string& chatId,
+                                  std::size_t messageIndex) const noexcept {
+    try {
+        std::error_code ignored;
+        std::filesystem::remove(sentRequestPath(chatId, messageIndex), ignored);
+    } catch (...) {
+        // Out of memory while building the path; the next question overwrites the record.
+        return;
+    }
 }
 
 } // namespace aegis::assistant

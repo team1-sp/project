@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
 
 #include "aegis/assistant/chat.hpp"
+#include "aegis/assistant/grounded/sent_request.hpp"
 
 namespace aegis::assistant {
 
@@ -30,6 +32,13 @@ struct LoadResult {
     [[nodiscard]] bool succeeded() const noexcept { return chat.has_value() && error.empty(); }
 };
 
+struct SentRequestResult {
+    std::optional<SentRequest> request;
+    std::string error;
+
+    [[nodiscard]] bool succeeded() const noexcept { return request.has_value() && error.empty(); }
+};
+
 // Versioned, atomic chat persistence under <user-local>/assistant/chats. Existing corrupt or
 // unsupported files are never overwritten.
 class ChatStore {
@@ -41,7 +50,19 @@ public:
     [[nodiscard]] LoadResult load(const std::string& chatId) const;
     [[nodiscard]] std::filesystem::path chatFilePath(const std::string& chatId) const;
 
+    // What the question at `messageIndex` of the chat sent (srs.fr.33.43), one file per question
+    // under <chatId>.sent beside the chat file. Saving replaces an earlier record.
+    [[nodiscard]] StoreResult saveSentRequest(const std::string& chatId, std::size_t messageIndex,
+                                              const SentRequest& request) const;
+    [[nodiscard]] SentRequestResult loadSentRequest(const std::string& chatId,
+                                                    std::size_t messageIndex) const;
+    // Forgets the record of a question that was not sent after all.
+    void removeSentRequest(const std::string& chatId, std::size_t messageIndex) const noexcept;
+
 private:
+    [[nodiscard]] std::filesystem::path sentRequestPath(const std::string& chatId,
+                                                        std::size_t messageIndex) const;
+
     const UserProjectPaths& paths_;
 };
 

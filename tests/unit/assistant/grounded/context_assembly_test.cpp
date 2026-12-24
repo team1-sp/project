@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include "aegis/assistant/grounded/answer_format.hpp"
 #include "aegis/assistant/grounded/content_hash.hpp"
 #include "aegis/assistant/grounded/context_assembly.hpp"
 #include "demo_run.hpp"
@@ -222,6 +223,73 @@ TEST_F(ContextAssemblyTest, History_AllowedMessagesAreKeptWholeAndCarryTheirCate
     ASSERT_EQ(result.context->history.size(), 1U);
     EXPECT_FALSE(result.context->history[0].leftOut);
     EXPECT_EQ(result.context->dataCategories, std::vector<std::string>{"telemetry"});
+}
+
+// srs.fr.33.34: a selected event or finding is telemetry and carries no graph data.
+TEST_F(ContextAssemblyTest, Selection_EventAndFindingAreTelemetryRecords) {
+    RunEvidence run = grounded_test::baseRun();
+    run.events = {{41, 30, "UnlockFailedEvent", {engine::EntityId{2}}, {}}};
+    run.findings = {{"BF-1", "Stuck", {engine::EntityId{1}}, {{7, 60}}, "Player does not move"}};
+    sources.telemetry.run = run;
+    SelectionContext event;
+    event.event = RunEventReference{7, 41, 0};
+    SelectionContext finding;
+    finding.findingId = "BF-1";
+
+    const AssemblyResult withEvent = assemble({"q", {event}});
+    ASSERT_TRUE(withEvent.succeeded()) << withEvent.error;
+    EXPECT_EQ(withEvent.context->dataCategories,
+              std::vector<std::string>{std::string(telemetryCategory)});
+    EXPECT_NE(renderEvidence(withEvent.context->evidence)
+                  .find("selected run=7 tick 41 seq=30 event UnlockFailedEvent entity=2"),
+              std::string::npos);
+
+    const AssemblyResult withFinding = assemble({"q", {finding}});
+    ASSERT_TRUE(withFinding.succeeded()) << withFinding.error;
+    const std::string text = renderEvidence(withFinding.context->evidence);
+    EXPECT_NE(text.find("selected bug-finding BF-1 class=\"Stuck\" entity=1"), std::string::npos)
+        << text;
+    EXPECT_NE(text.find("occurred run=7 tick=60"), std::string::npos) << text;
+
+    policy.denied = {std::string(telemetryCategory)};
+    EXPECT_FALSE(assemble({"q", {event}}).succeeded());
+}
+
+TEST_F(ContextAssemblyTest, Selection_MissingEventNamesNoTick) {
+    SelectionContext event;
+    event.event = RunEventReference{7, 41, 0};
+    policy.denied = {std::string(telemetryCategory)};
+
+    const AssemblyResult result = assemble({"q", {event}});
+
+    ASSERT_TRUE(result.succeeded()) << result.error;
+    EXPECT_EQ(result.context->unavailable,
+              std::vector<std::string>{"the record of the selected event"});
+    EXPECT_TRUE(result.context->dataCategories.empty());
+}
+
+// srs.fr.33.35: the range limits only events and samples.
+TEST_F(ContextAssemblyTest, LastRun_KeepsReportFindingsHeaderSchemaAndCreationColliders) {
+    RunEvidence run = grounded_test::baseRun();
+    run.reportValues = {{"outcome", "Max ticks"}};
+    run.findings = {{"BF-1", "Stuck", {}, {{7, 60}}, "Player does not move"}};
+    run.header = {{"seed", "42"}};
+    run.schema = {"component Door: A door."};
+    run.creations[2].colliders = {grounded_test::crateCollider()};
+    run.events = {{41, 30, "UnlockFailedEvent", {}, {}}};
+    sources.telemetry.run = run;
+
+    const AssemblyResult result = assemble({"q", {LastRunContext{TickRange{100, 110}}}});
+
+    ASSERT_TRUE(result.succeeded()) << result.error;
+    const std::string text = renderEvidence(result.context->evidence);
+    for (const std::string_view expected :
+         {"report outcome=\"Max ticks\"", "bug-finding BF-1", "header seed=\"42\"",
+          "schema component Door: A door.",
+          "  collider box size=(2,2) offset=(0,0) sensor=false enabled=true"}) {
+        EXPECT_NE(text.find(expected), std::string::npos) << expected << "\n" << text;
+    }
+    EXPECT_EQ(text.find("UnlockFailedEvent"), std::string::npos) << text;
 }
 
 } // namespace

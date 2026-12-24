@@ -1,5 +1,9 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -31,9 +35,31 @@ private:
     void drawMessages();
     void drawAnswerProgress();
     void drawChips();
+    void drawSourceLimit();
+    void openChipPreview(ContextChipId id);
+    void drawChipPreview();
+    void drawRunTicks(ContextChipId id, const ContextPreview& preview);
+    void drawSourceFiles(const ContextChip& chip);
+    void drawQuestionActions(std::size_t messageIndex);
+    void drawSentRequest();
     void drawComposer(bool focusMessageBox, std::string_view sendDisabledReason);
 
+    // The content of the clicked chip, read again about once a second while it is shown.
+    struct ChipPreview {
+        ContextChipId chip = 0;
+        std::optional<ContextPreview> content;
+        double readAt = 0.0;
+        // The tick fields of a Last run chip.
+        std::array<std::int32_t, 2> ticks{};
+        std::string error;
+    };
+
     AssistantChat& chat_;
+    ChipPreview chipPreview_;
+    aegis::assistant::SentRequestResult sentRequest_;
+    // Popups are opened outside the lists that ask for them.
+    bool openChipPreview_ = false;
+    bool openSentRequest_ = false;
     // ImGui edits this buffer; it is copied to AssistantChat after each edit.
     std::string buffer_;
     // Set after a send so the box keeps keyboard focus in the next frame.

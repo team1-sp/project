@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -9,6 +10,7 @@
 #include "aegis/assistant/chat_store.hpp"
 #include "aegis/assistant/grounded/context_assembly.hpp"
 #include "aegis/assistant/grounded/evidence_sources.hpp"
+#include "aegis/assistant/grounded/scripts_folder_reader.hpp"
 #include "editor/selection_graph.hpp"
 
 // What the AI Assistant reads while the Editor has no project open, like NoProjectSimulation: an
@@ -66,15 +68,21 @@ public:
 };
 
 struct AssistantSources {
+    AssistantSources() = default;
+    // Reads scripts from the open project's Scripts folder (srs.fr.33.37).
+    explicit AssistantSources(const std::filesystem::path& projectRoot)
+        : scripts(std::make_unique<aegis::assistant::ScriptsFolderReader>(projectRoot)) {}
+
     // Reads the selected entity from the open scene's World once main() attaches it (DEC-484.1);
     // EmptyGraph stays for code that wants no entity at all.
     SelectionGraph graph;
     NoRuns telemetry;
     NoAssets assets;
-    NoScripts scripts;
+    std::unique_ptr<const aegis::assistant::ProjectSourceReader> scripts =
+        std::make_unique<NoScripts>();
 
     [[nodiscard]] aegis::assistant::GroundedSources view() const {
-        return {graph, telemetry, assets, scripts};
+        return {graph, telemetry, assets, *scripts};
     }
 };
 

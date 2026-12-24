@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -20,9 +21,19 @@ inline constexpr std::string_view semanticGraphCategory = "semantic-graph";
 inline constexpr std::string_view telemetryCategory = "telemetry";
 inline constexpr std::string_view sourceCodeCategory = "source-code";
 
-// srs.fr.33.34: selected entities.
+// An event of a recorded run.
+struct RunEventReference {
+    std::uint32_t runNumber = 0;
+    engine::Tick tick = 0;
+    // The event's index among the run's events.
+    std::uint64_t eventIndex = 0;
+};
+
+// srs.fr.33.34: the selected entities, or the selected event or bug finding, which are telemetry.
 struct SelectionContext {
     std::vector<engine::EntityId> entities;
+    std::optional<RunEventReference> event{};
+    std::optional<std::string> findingId{};
 };
 
 // srs.fr.33.35: the latest run. Without a range, the last 600 ticks of the run are included.

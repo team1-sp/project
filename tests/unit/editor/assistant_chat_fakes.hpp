@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "editor/assistant_chat.hpp"
@@ -66,7 +68,17 @@ public:
         return {found->second, {}};
     }
 
+    [[nodiscard]] aa::SentRequestResult loadSentRequest(const std::string&,
+                                                        std::size_t messageIndex) const override {
+        const auto found = sent.find(messageIndex);
+        if (found == sent.end()) {
+            return {std::nullopt, "no record"};
+        }
+        return {found->second, {}};
+    }
+
     std::map<std::string, aa::Chat> chats;
+    std::map<std::size_t, aa::SentRequest> sent;
 };
 
 class FakeItems final : public editor::IContextItemProvider {
@@ -77,7 +89,10 @@ public:
         return found == items.end() ? std::nullopt : std::optional(found->second);
     }
 
+    [[nodiscard]] std::vector<std::string> scriptFiles() const override { return scripts; }
+
     std::map<editor::ContextChipType, aa::ContextItem> items;
+    std::vector<std::string> scripts;
 };
 
 // Sizes by type: 100 bytes times (type index + 1).
@@ -87,6 +102,20 @@ public:
     requestBytes(const aa::ContextItem& item) const override {
         return 100U * (item.index() + 1U);
     }
+    [[nodiscard]] std::optional<editor::ContextPreview>
+    preview(const aa::ContextItem& item) const override {
+        editor::ContextPreview preview;
+        preview.text = editor::contextChipDetail(item);
+        if (const auto* run = std::get_if<aa::LastRunContext>(&item)) {
+            preview.ticks = run->ticks.value_or(aa::TickRange{301, 900});
+        }
+        return preview;
+    }
+    [[nodiscard]] std::size_t sourceBytes(const aa::SourceCodeContext& item) const override {
+        return item.files.size() * bytesPerSourceFile;
+    }
+
+    std::size_t bytesPerSourceFile = 500;
 };
 
 // One item of every US-11.1 context type, in ContextChipType order.

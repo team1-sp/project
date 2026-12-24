@@ -150,4 +150,30 @@ TEST_F(ChatStoreTest, Save_InvalidIdCannotEscapeUserLocalArea) {
     EXPECT_FALSE(std::filesystem::exists(root_ / "shared.chat"));
 }
 
+TEST_F(ChatStoreTest, SentRequest_RoundTripsAndIsReplacedAndRemoved) {
+    const FixedUserProjectPaths paths(root_);
+    const aegis::assistant::ChatStore store(paths);
+    const aegis::assistant::SentRequest first{{{"Your question", 4}, {"Line\nbreak", 0}}, "a\nb"};
+    const aegis::assistant::SentRequest second{{}, "other"};
+
+    ASSERT_TRUE(store.saveSentRequest("chat", 2, first).succeeded());
+    EXPECT_EQ(store.loadSentRequest("chat", 2).request, first);
+    ASSERT_TRUE(store.saveSentRequest("chat", 2, second).succeeded());
+    EXPECT_EQ(store.loadSentRequest("chat", 2).request, second);
+
+    store.removeSentRequest("chat", 2);
+    EXPECT_FALSE(store.loadSentRequest("chat", 2).succeeded());
+    EXPECT_FALSE(store.saveSentRequest("../chat", 2, first).succeeded());
+}
+
+TEST_F(ChatStoreTest, SentRequest_DamagedRecordIsAnError) {
+    const FixedUserProjectPaths paths(root_);
+    const aegis::assistant::ChatStore store(paths);
+    ASSERT_TRUE(store.saveSentRequest("chat", 0, {{{"Your question", 4}}, "text"}).succeeded());
+    const std::filesystem::path file = root_ / "assistant" / "chats" / "chat.sent" / "0.request";
+    std::filesystem::resize_file(file, std::filesystem::file_size(file) - 8);
+
+    EXPECT_FALSE(store.loadSentRequest("chat", 0).succeeded());
+}
+
 } // namespace

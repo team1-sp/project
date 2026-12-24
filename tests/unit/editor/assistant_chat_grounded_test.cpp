@@ -237,4 +237,59 @@ TEST(AssistantChatIds, GeneratedIdsAreAcceptedByTheChatStore) {
     EXPECT_EQ(id, "chat-1234-7");
 }
 
+// srs.fr.33.39: the preview is the text the item adds, character for character.
+TEST_F(AssistantChatGroundedTest, Preview_IsThePartOfTheSentDocumentTheChipAdds) {
+    grounded_test::FakeBridge bridge;
+    auto chat = makeChat(&bridge);
+    ASSERT_TRUE(chat->attach(ContextChipType::LastRun));
+    ASSERT_TRUE(chat->attach(ContextChipType::SourceCode));
+    std::vector<editor::ContextPreview> previews;
+    for (const editor::ContextChip& chip : chat->chips().chips()) {
+        previews.push_back(chat->preview(chip.id).value());
+        EXPECT_EQ(chip.requestBytes, previews.back().text.size());
+    }
+    chat->setDraft("Why?");
+    ASSERT_TRUE(chat->send()) << chat->lastError();
+    ASSERT_TRUE(waitForAnswer(*chat));
+
+    EXPECT_EQ(previews[0].dataCategories, std::vector<std::string>{"telemetry"});
+    EXPECT_EQ(previews[0].ticks, (aa::TickRange{0, 120}));
+    EXPECT_EQ(previews[1].dataCategories, std::vector<std::string>{"source-code"});
+    const std::string& document = bridge.requests.at(0).semanticGraphStructure;
+    for (const editor::ContextPreview& preview : previews) {
+        EXPECT_FALSE(preview.text.empty());
+        EXPECT_NE(document.find(preview.text), std::string::npos) << preview.text;
+    }
+}
+
+// srs.fr.33.43
+TEST_F(AssistantChatGroundedTest, SentRequest_IsStillThereAfterReopeningTheChat) {
+    grounded_test::FakeBridge bridge;
+    auto chat = makeChat(&bridge);
+    ASSERT_TRUE(chat->attach(ContextChipType::SourceCode));
+    chat->setDraft("Why?");
+    ASSERT_TRUE(chat->send()) << chat->lastError();
+    ASSERT_TRUE(waitForAnswer(*chat));
+    const std::string id = chat->currentChatId();
+    ASSERT_TRUE(chat->newChat());
+    EXPECT_FALSE(chat->sentRequest(0).succeeded());
+
+    ASSERT_TRUE(chat->openChat(id)) << chat->lastError();
+
+    const aa::SentRequestResult sent = chat->sentRequest(0);
+    ASSERT_TRUE(sent.succeeded()) << sent.error;
+    EXPECT_EQ(sent.request->document, bridge.requests.at(0).semanticGraphStructure);
+    EXPECT_EQ(sent.request->items[1].description, "Source code: Scripts/door.cpp");
+}
+
+TEST_F(AssistantChatGroundedTest, Preview_OverTheSourceLimitSaysWhyAndStillMeasures) {
+    sources.scripts.files["Scripts/door.cpp"] = std::string(aa::maximumSourceBytes + 1, 'x');
+    auto chat = makeChat(nullptr);
+    ASSERT_TRUE(chat->attach(ContextChipType::SourceCode));
+
+    EXPECT_EQ(chat->sourceSize().bytes, aa::maximumSourceBytes + 1);
+    EXPECT_EQ(chat->preview(chat->chips().chips().front().id)->error,
+              "context item Source code exceeds 200 KB");
+}
+
 } // namespace

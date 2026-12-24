@@ -34,6 +34,8 @@ struct TickRange {
 
 struct SelectionContext {
     EditorSelection selection;
+    // Every selected entity (srs.fr.33.34); empty means the one `selection` names.
+    std::vector<engine::EntityId> entities{};
 
     bool operator==(const SelectionContext&) const = default;
 };

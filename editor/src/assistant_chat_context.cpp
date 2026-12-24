@@ -41,6 +41,12 @@ constexpr double bytesPerKilobyte = 1024.0;
 }
 
 [[nodiscard]] std::string detailOf(const aa::SelectionContext& item) {
+    if (item.event) {
+        return "event at tick " + std::to_string(item.event->tick);
+    }
+    if (item.findingId) {
+        return shortened("finding " + *item.findingId);
+    }
     return countOf(item.entities.size(), "entity", "entities");
 }
 
@@ -81,6 +87,27 @@ constexpr double bytesPerKilobyte = 1024.0;
     char text[32] = {};
     std::snprintf(text, sizeof text, "%.1f %s", value, unit);
     return text;
+}
+
+[[nodiscard]] ContextChip makeChip(ContextChipId id, aa::ContextItem item,
+                                   const IContextSizeEstimator& sizes) {
+    const ContextChipType type = contextChipTypeOf(item);
+    ContextChip chip;
+    chip.id = id;
+    chip.type = type;
+    chip.label = contextChipTypeLabel(type);
+    chip.detail = contextChipDetail(item);
+    chip.requestBytes = sizes.requestBytes(item);
+    if (type == ContextChipType::Graph || type == ContextChipType::GraphNodes) {
+        if (const std::optional<ContextPreview> preview = sizes.preview(item)) {
+            chip.omittedNodes = preview->omittedNodes;
+        }
+    }
+    if (chip.omittedNodes > 0) {
+        chip.detail += ", " + countOf(chip.omittedNodes, "node", "nodes") + " left out";
+    }
+    chip.item = std::move(item);
+    return chip;
 }
 
 } // namespace
@@ -163,12 +190,7 @@ ContextChipSet ContextChipSet::with(aa::ContextItem item,
                                     const IContextSizeEstimator& sizes) const {
     ContextChipSet next = *this;
     const ContextChipType type = contextChipTypeOf(item);
-    ContextChip chip{next.nextId_++,
-                     type,
-                     std::string(contextChipTypeLabel(type)),
-                     contextChipDetail(item),
-                     sizes.requestBytes(item),
-                     std::move(item)};
+    ContextChip chip = makeChip(next.nextId_++, std::move(item), sizes);
     const auto existing =
         std::find_if(next.chips_.begin(), next.chips_.end(),
                      [type](const ContextChip& attached) { return attached.type == type; });
@@ -176,6 +198,17 @@ ContextChipSet ContextChipSet::with(aa::ContextItem item,
         *existing = std::move(chip);
     } else {
         next.chips_.push_back(std::move(chip));
+    }
+    return next;
+}
+
+ContextChipSet ContextChipSet::updated(ContextChipId id, aa::ContextItem item,
+                                       const IContextSizeEstimator& sizes) const {
+    ContextChipSet next = *this;
+    const auto chip = std::find_if(next.chips_.begin(), next.chips_.end(),
+                                   [id](const ContextChip& attached) { return attached.id == id; });
+    if (chip != next.chips_.end() && chip->type == contextChipTypeOf(item)) {
+        *chip = makeChip(id, std::move(item), sizes);
     }
     return next;
 }
@@ -195,16 +228,26 @@ std::vector<aa::ContextItem> ContextChipSet::items() const {
     return result;
 }
 
-std::optional<aa::ContextItem> selectionContextItem(const EditorSelection& selection) {
+std::optional<aa::ContextItem> selectionContextItem(const EditorSelection& selection,
+                                                    const std::vector<engine::EntityId>& entities) {
     if (const auto* entity = std::get_if<EntitySelection>(&selection)) {
-        return aa::SelectionContext{{entity->entity}};
+        return aa::SelectionContext{entities.empty() ? std::vector{entity->entity} : entities};
+    }
+    if (const auto* event = std::get_if<EventSelection>(&selection)) {
+        return aa::SelectionContext{
+            {},
+            aa::RunEventReference{static_cast<std::uint32_t>(event->runNumber), event->tick,
+                                  event->eventIndex}};
+    }
+    if (const auto* finding = std::get_if<FindingSelection>(&selection)) {
+        return aa::SelectionContext{{}, std::nullopt, finding->findingId};
     }
     return std::nullopt;
 }
 
 std::optional<aa::ContextItem> toContextItem(const AssistantContext& context) {
     if (const auto* selection = std::get_if<SelectionContext>(&context)) {
-        return selectionContextItem(selection->selection);
+        return selectionContextItem(selection->selection, selection->entities);
     }
     const auto& lastRun = std::get<LastRunContext>(context);
     return aa::LastRunContext{

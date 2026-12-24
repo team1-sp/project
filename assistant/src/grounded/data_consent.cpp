@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "aegis/assistant/grounded/answer_format.hpp"
-#include "aegis/assistant/grounded/diagnosis.hpp"
 
 namespace aegis::assistant {
 namespace {
@@ -102,17 +101,16 @@ constexpr std::size_t maximumExcerptCharacters = 80;
         return evidenceWithoutSourceCode(std::move(evidence));
     }
     evidence.run.reset();
+    evidence.selectedEvents.clear();
+    evidence.selectedFindings.clear();
     std::erase_if(evidence.logEntries,
                   [](const LogEntryFacts& entry) { return entry.loggedDuringRun; });
     return evidence;
 }
 
 // The bytes `evidence` adds to the request document, without the diagnosis derived from it.
-[[nodiscard]] std::size_t requestBytes(EvidenceSet evidence) {
-    AssembledContext context;
-    const std::size_t without = renderContextDocument(context, Diagnosis{}).size();
-    context.evidence = std::move(evidence);
-    return renderContextDocument(context, Diagnosis{}).size() - without;
+[[nodiscard]] std::size_t requestBytes(const EvidenceSet& evidence) {
+    return renderEvidence(evidence).size();
 }
 
 [[nodiscard]] std::size_t graphBytesOf(const GraphSlice& graph, std::string_view category) {
@@ -120,8 +118,8 @@ constexpr std::size_t maximumExcerptCharacters = 80;
     all.graphs = {graph};
     EvidenceSet rest;
     rest.graphs = {graphWithout(graph, category)};
-    const std::size_t allBytes = requestBytes(std::move(all));
-    const std::size_t restBytes = requestBytes(std::move(rest));
+    const std::size_t allBytes = requestBytes(all);
+    const std::size_t restBytes = requestBytes(rest);
     return allBytes > restBytes ? allBytes - restBytes : 0;
 }
 
@@ -137,14 +135,19 @@ constexpr std::size_t maximumExcerptCharacters = 80;
     return std::string(line.substr(0, maximumExcerptCharacters)) + "...";
 }
 
-[[nodiscard]] std::string describeRun(const RunEvidence& run) {
+} // namespace
+
+std::string describeRun(const RunEvidence& run) {
     std::string text = "Run " + std::to_string(run.runNumber);
     if (run.includedTicks) {
         text += ", Start and ticks " + std::to_string(run.includedTicks->first) + '-' +
                 std::to_string(run.includedTicks->last);
     }
-    const std::array<std::pair<bool, std::string_view>, 7> kinds = {{
-        {!run.report.empty(), "test report"},
+    const std::array<std::pair<bool, std::string_view>, 10> kinds = {{
+        {!run.report.empty() || !run.reportValues.empty(), "test report"},
+        {!run.findings.empty(), "bug findings"},
+        {!run.header.empty(), "recording header"},
+        {!run.schema.empty(), "recording schema"},
         {!run.injections.empty(), "debug injections"},
         {!run.creations.empty(), "creation records"},
         {!run.events.empty(), "events"},
@@ -160,6 +163,13 @@ constexpr std::size_t maximumExcerptCharacters = 80;
         }
     }
     return text;
+}
+
+namespace {
+
+[[nodiscard]] std::string describeEvent(const SelectedEventRecord& selected) {
+    return "Run " + std::to_string(selected.runNumber) + ", tick " +
+           std::to_string(selected.event.tick) + ": event " + selected.event.type;
 }
 
 // One entry per file name; a name on several nodes adds up.
@@ -191,7 +201,7 @@ void addSourceCode(std::vector<DisclosedItem>& items, const AssembledContext& co
     for (const AttachedSourceFile& file : context.evidence.sources) {
         EvidenceSet single;
         single.sources = {file};
-        items.push_back({file.path, requestBytes(std::move(single))});
+        items.push_back({file.path, requestBytes(single)});
     }
     for (const GraphSlice& graph : context.evidence.graphs) {
         addGraphFileNames(items, graph);
@@ -200,7 +210,7 @@ void addSourceCode(std::vector<DisclosedItem>& items, const AssembledContext& co
         if (asset.isScript || namesSourceFile(asset.path)) {
             EvidenceSet single;
             single.assets = {asset};
-            items.push_back({asset.path + " (asset details)", requestBytes(std::move(single))});
+            items.push_back({asset.path + " (asset details)", requestBytes(single)});
         }
     }
     for (const LogEntryFacts& entry : context.evidence.logEntries) {
@@ -220,10 +230,20 @@ void addSourceCode(std::vector<DisclosedItem>& items, const AssembledContext& co
 }
 
 void addTelemetry(std::vector<DisclosedItem>& items, const AssembledContext& context) {
+    for (const SelectedEventRecord& selected : context.evidence.selectedEvents) {
+        EvidenceSet single;
+        single.selectedEvents = {selected};
+        items.push_back({describeEvent(selected), requestBytes(single)});
+    }
+    for (const BugFindingRecord& finding : context.evidence.selectedFindings) {
+        EvidenceSet single;
+        single.selectedFindings = {finding};
+        items.push_back({"Bug finding " + finding.id, requestBytes(single)});
+    }
     if (context.evidence.run) {
         EvidenceSet single;
         single.run = context.evidence.run;
-        items.push_back({describeRun(*context.evidence.run), requestBytes(std::move(single))});
+        items.push_back({describeRun(*context.evidence.run), requestBytes(single)});
     }
     for (const GraphSlice& graph : context.evidence.graphs) {
         const GraphSlice rest = graphWithout(graph, telemetryCategory);
@@ -241,7 +261,7 @@ void addTelemetry(std::vector<DisclosedItem>& items, const AssembledContext& con
             single.logEntries = {entry};
             items.push_back({entry.tick ? "Log entry at tick " + std::to_string(*entry.tick)
                                         : std::string("Log entry of a run"),
-                             requestBytes(std::move(single))});
+                             requestBytes(single)});
         }
     }
 }

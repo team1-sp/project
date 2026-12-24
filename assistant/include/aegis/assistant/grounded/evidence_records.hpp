@@ -41,17 +41,43 @@ private:
     engine::Tick tick_ = 0;
 };
 
-// Identity facts of an entity, as an entity citation repeats them (srs.fr.11.4).
+// A component of an entity read from the live World (srs.fr.33.34).
+struct ComponentFacts {
+    // The type and its field values on one line, such as `RigidBody bodyType=Static mass=1`.
+    std::string values;
+    // The type's semantic description (srs.fr.2.12).
+    std::string description;
+
+    bool operator==(const ComponentFacts&) const = default;
+};
+
+// The entity's place in its scene (srs.fr.33.34).
+struct EntityDetails {
+    std::string tag;
+    std::string layer;
+    engine::EntityId parent = engine::noEntity;
+    std::vector<engine::EntityId> children;
+
+    bool operator==(const EntityDetails&) const = default;
+};
+
+// What is known about an entity. The first four members are its identity facts, as an entity
+// citation repeats them (srs.fr.11.4).
 struct EntityFacts {
     engine::EntityId id = engine::noEntity;
     std::string name;
     std::string sourceScene;
     bool createdAtRuntime = false;
-    // The entity's components and their field values, one line each, such as
-    // `RigidBody bodyType=Static mass=1`. Empty unless the graph source reads the live World: until
-    // the Semantic Graph (US-10.1, 10.3) exists, the Editor's selection reader fills it so that a
-    // Selection chip carries what is selected (DEC-484.1).
-    std::vector<std::string> components{};
+    // The entity's components. Empty unless the graph source reads the live World, as the
+    // Editor's selection reader does for a Selection chip (DEC-484.1).
+    std::vector<ComponentFacts> components{};
+    // Set by the same readers.
+    std::optional<EntityDetails> details{};
+
+    [[nodiscard]] bool sameIdentity(const EntityFacts& other) const {
+        return id == other.id && name == other.name && sourceScene == other.sourceScene &&
+               createdAtRuntime == other.createdAtRuntime;
+    }
 
     bool operator==(const EntityFacts&) const = default;
 };
@@ -127,14 +153,16 @@ enum class DebugFlag { NoCollider, UnlockWithoutItem, UnreachableObjective, OutO
 
 enum class ColliderKind { Box, Circle, Polygon };
 
-// A collider as the debug-injection record stores it (srs.fr.12.16): kind, size or vertices and
-// offset, in meters relative to the entity's position.
+// A collider as the debug-injection and creation records store it (srs.fr.12.16, 8.30): kind, size
+// or vertices and offset, in meters relative to the entity's position, and its flags.
 struct ColliderRecord {
     ColliderKind kind = ColliderKind::Box;
     engine::Vec2 offsetMeters;
     engine::Vec2 sizeMeters;
     float radiusMeters = 0.0f;
     std::vector<engine::Vec2> verticesMeters;
+    bool sensor = false;
+    bool enabled = true;
 
     bool operator==(const ColliderRecord&) const = default;
 };
@@ -169,6 +197,8 @@ struct CreationRecord {
     StatePoint at = StatePoint::start();
     std::uint64_t sequence = 0;
     engine::Vec2 positionMeters;
+    // The entity's colliders as they were at creation (srs.fr.8.30).
+    std::vector<ColliderRecord> colliders{};
 
     bool operator==(const CreationRecord&) const = default;
 };
@@ -182,6 +212,33 @@ struct EventRecord {
     std::vector<std::pair<std::string, std::string>> payload;
 
     bool operator==(const EventRecord&) const = default;
+};
+
+// An event of a run that the user selected (srs.fr.33.34).
+struct SelectedEventRecord {
+    std::uint32_t runNumber = 0;
+    EventRecord event;
+
+    bool operator==(const SelectedEventRecord&) const = default;
+};
+
+// Where a bug finding occurred. A session-level finding has no tick (srs.fr.9.25).
+struct FindingOccurrence {
+    std::uint32_t runNumber = 0;
+    std::optional<engine::Tick> tick;
+
+    bool operator==(const FindingOccurrence&) const = default;
+};
+
+// A bug finding as the Bug Report lists it (srs.fr.31.10).
+struct BugFindingRecord {
+    std::string id;
+    std::string bugClass;
+    std::vector<engine::EntityId> entities;
+    std::vector<FindingOccurrence> occurrences;
+    std::string description;
+
+    bool operator==(const BugFindingRecord&) const = default;
 };
 
 // A recorded field write by a system or event handler (srs.fr.8.27, srs.fr.8.28).
@@ -234,15 +291,23 @@ struct RunEvidence {
     std::uint32_t runNumber = 0;
     bool recorded = false;
     std::optional<engine::Tick> lastCompletedTick;
+    // The test report: its values as key and value, such as {"outcome", "Max ticks"}
+    // (srs.fr.7.11), its debug flag lines and the run's bug findings.
+    std::vector<std::pair<std::string, std::string>> reportValues;
     std::vector<DebugFlagReportLine> report;
+    std::vector<BugFindingRecord> findings;
+    // The recording's header as key and value (srs.fr.8.10), and its schema, one line per phase,
+    // type and system (srs.fr.8.29).
+    std::vector<std::pair<std::string, std::string>> header;
+    std::vector<std::string> schema;
     std::vector<DebugInjectionRecord> injections;
     std::vector<CreationRecord> creations;
     std::vector<EventRecord> events;
     std::vector<FieldWriteRecord> writes;
     std::vector<FieldSample> samples;
     std::vector<PositionSample> positions;
-    // The tick range the events, ticked writes and samples were limited to; Start records are
-    // always included (srs.fr.33.35).
+    // The tick range the events, ticked writes and samples were limited to; the report, header,
+    // schema and Start records are always included (srs.fr.33.35).
     std::optional<TickRange> includedTicks;
 
     bool operator==(const RunEvidence&) const = default;

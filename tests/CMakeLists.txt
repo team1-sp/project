@@ -94,7 +94,9 @@ add_executable(engine_tests
     unit/assistant/grounded/data_consent_test.cpp
     unit/assistant/grounded/diagnosis_test.cpp
     unit/assistant/grounded/evidence_test.cpp
+    unit/assistant/grounded/graph_neighbourhood_test.cpp
     unit/assistant/grounded/grounded_assistant_test.cpp
+    unit/assistant/grounded/script_definitions_test.cpp
     unit/physics/physics_adapter_test.cpp
     unit/physics-box2d/box2d_info_test.cpp
     unit/physics-box2d/box2d_physics_adapter_test.cpp
