@@ -266,7 +266,9 @@ void SceneWorkspace::saveAs() {
             {ToastKind::Error, "Could not save " + path.filename().string(), {*copied.problem}});
         return;
     }
-    const engine::SceneSaveResult written = engine::saveSceneFile(world_, newId, path);
+    const std::optional<engine::MapBounds> mapBounds = mapBounds_;
+    const engine::SceneSaveResult written =
+        engine::saveSceneFile(world_, newId, path, engine::noEntity, mapBounds);
     if (written.problem) {
         for (const engine::Entity root : copied.roots) {
             if (world_.isAlive(root)) {
@@ -287,6 +289,7 @@ void SceneWorkspace::saveAs() {
     for (const engine::EntityIdChange& change : copied.ids) {
         highestId_ = std::max(highestId_, change.to);
     }
+    mapBounds_ = mapBounds;
     recent_.add(assetName);
     sync();
     toasts_.push({ToastKind::Info, "Saved", {}});
@@ -346,6 +349,7 @@ void SceneWorkspace::unloadScene() {
     sceneName_.clear();
     sceneId_ = engine::noAsset;
     highestId_ = engine::noEntity;
+    mapBounds_.reset();
 }
 
 void SceneWorkspace::createNewScene() {
@@ -413,6 +417,7 @@ void SceneWorkspace::loadScene(const std::filesystem::path& path) {
     scenePath_ = path;
     sceneName_ = path.stem().string();
     highestId_ = loaded.highestId;
+    mapBounds_ = loaded.mapBounds;
     // Entities that got new IDs must be saved with them (srs.fr.2.65).
     unsaved_ = !loaded.changedIds.empty();
     recent_.add(assetName);
@@ -444,7 +449,8 @@ SceneWorkspace::WriteOutcome SceneWorkspace::writeScene(bool askForPath) {
     const engine::AssetId oldId = sceneId_;
     const engine::AssetId newId = engine::assetIdFromName(assetName);
     setSceneId(newId);
-    const engine::SceneSaveResult written = engine::saveSceneFile(world_, newId, path, highestId_);
+    const engine::SceneSaveResult written =
+        engine::saveSceneFile(world_, newId, path, highestId_, mapBounds_);
     if (written.problem) {
         setSceneId(oldId);
         // srs.fr.15.10: the reason, and the scene stays unsaved.
