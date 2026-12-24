@@ -750,7 +750,7 @@ SRS numbers follow the final SRS A (2026-11-14), and so does the companion event
 ## 14. Follow-ups this design creates
 
 - **Decision log:** ADR-001 (D-1), plus the D-2…D-25 choices once the team accepts them in PB-010.3. D-26 restates the human's scope decision of 2026-11-05 and should be logged with it.
-- **Agent bridge task (PB-065 follow-up):** the `Observation`/`Action` proto, `AgentObservationSystem` and the input path of §16.
+- **Agent bridge task (PB-065 follow-up):** done in US-9.18 (DEC-316.1): the `Observation`/`Action` proto, `AgentObservationSystem` and the input path of §16.
 - **Snapshot design:** a separate document for `WorldSnapshot` (D-24), Play mode and Editor undo.
 - **`coding-standards.md`:** done on 2026-11-05 (DEC-044): naming (D-19), tag rule (D-17), errors and randomness.
 - **`ecs-design.md`** and **`telemetry-and-events.md`:** done on 2026-11-05 (DEC-042): SRS component set, ticks, pushed events, rendering and telemetry outside the scheduler, schema record.
@@ -767,11 +767,12 @@ Entity table: create, destroy, stale handle, slot reuse with a new generation, `
 ADR-002 puts an `AgentBridge` between the engine and the Python agent: gRPC + protobuf first, an optional in-process pybind11 adapter later if profiling justifies it. The ECS does not know about the bridge (R-1); it gives the bridge three things.
 
 1. **Actions are input.** The bridge turns an `Action` into the same input stream headless mode already accepts (DEC-005). That input is applied in `InputApplication` into `InputStateComponent`, exactly like keyboard input. The bridge never writes to the `World`, so the access check, determinism and telemetry replay hold for agent runs too, and an agent run replays like a human one.
-2. **Observations come from a declared system.** `AgentObservationSystem` runs in `TelemetryRecording`, declares the components it reads, and fills an `ObservationBuffer` owned by the bridge seam (an engine-side interface with no transport types). The Semantic Graph therefore shows exactly what the agent can see.
+2. **Observations are declared by a system.** `AgentObservationSystem` (`engine/playtest`) declares, in `TelemetryRecording`, the components the agent sees, so the Semantic Graph shows them. It does nothing itself: a system runs before its phase's event dispatch and command playback, but srs.fr.9.51 wants the state after them. `BridgedAgent` reads that state with `observeEntities()` when the game loop asks for the next tick's input (DEC-316.1).
 3. **Exchange happens between ticks only.** The game loop calls the bridge after a tick ends and before the next one starts; nothing in a tick waits on Python.
 
 **Wire contract** (for the bridge task, not the ECS):
 
+- Built in US-9.18: the messages `Observation` and `Action` in `proto/agent_bridge.proto`, with the engine-side values in `engine/bridge/playtest_exchange.hpp`. Actions travel by name, as ordered down and up transitions.
 - A hand-written, narrow `Observation` / `Action` proto, as ADR-002 says. One message per component type is **not** generated: that would tie code generation to every component change.
 - One generic `EntityState { uint64 id; repeated ComponentState components; }` with `ComponentState { string type; repeated FieldState fields; }`, built from reflection, for the assistant's read-only questions ("where is the key?").
 - The `Schema` (§12) is sent once per session, so Python decodes component data by name and layout without generated code.
@@ -797,7 +798,7 @@ The team builds about 20 % of the whole project this semester (human decision, 2
 | Singletons | `single<T>()` for `InputStateComponent` | General singleton support |
 | Physics link | Write tracking for Position/Velocity, `writeUntracked`, `PhysicsSyncIn`/`PhysicsSyncOut` systems (DEC-040, DEC-041); built in US-3.1 and US-3.2, with `compose`/`localFromWorld` in `transform.hpp` (srs.fr.3.49) | — |
 | Time, randomness, errors | `fixedDeltaSeconds()`, `GameplayRandom` (PCG32), `RunError` | — |
-| Agent I/O and snapshot | Rules only: input is the only way in, no static state in systems, unmanaged built-ins | `AgentObservationSystem`, `snapshot()`/`restore()`, the bridge itself |
+| Agent I/O and snapshot | Rules only: input is the only way in, no static state in systems, unmanaged built-ins | `AgentObservationSystem` and the bridge (built in US-9.18); `snapshot()`/`restore()` |
 
 DEC-46.3 (2026-11-23) moved the hierarchy and the entity and component enabled flags into Phase 1, because the Increment 1 stories US-2.1 and US-2.2 require them (srs.fr.2.4, 2.5, 2.11).
 

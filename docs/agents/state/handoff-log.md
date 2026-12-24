@@ -4,21 +4,6 @@
 
 ---
 
-### HND-352.1 — US-16.3: rename, select all, frame and find from the keyboard
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #352 (US-16.3) on `feat/us-16.3-rename-select-frame-find`, stacked on US-35.2, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** edit with the standard keys (srs.fr.16.12 to 16.16)
-- **Result:** F2 opens the selected entity's name in its Hierarchy row, Ctrl+A selects every listed row while the Hierarchy is active, F centres the Scene view on the selection and Ctrl+F puts the cursor in the search box of the Hierarchy or the Console. The Project, Event Bus and Semantic Graph panels do not exist yet, so nothing covers them, and Project Settings still opens the settings built so far. The merge closes the issue, so reopen it afterwards for these.
-- **Files changed:** `editor/{main_menu,hierarchy_panel,scene_view_camera,main_window_view}`
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1292/1292 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** the same commands in the Project panel with US-23.1.
-- **Traps:** The active panel is the one that had the focus last, because opening a menu takes the focus.
-- **Records:** HND-352.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:39 to 21:41 UTC.
-
 ### HND-344.1 — US-14.6: keep shortcuts out of dialogs, the game and other panels
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,17 @@
 - **Traps:** none
 - **Records:** HND-380.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T22:13 to 22:14 UTC.
+
+### HND-316.1 — US-9.18: the Playtest Agent plays through the AgentBridge
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-9.18
+- **Work:** #316 (US-9.18) on `feat/us-9.18-agent-bridge`, on top of US-25.3 (PR #542, stack 490), on Arda Sarıtaş's computer.
+- **Goal:** Observations out, input in, the same for an agent in this process and in Python (srs.fr.9.51).
+- **Result:** Done, awaiting review. `BridgedAgent` (`engine/playtest`) is a run's input source over any `AgentBridge`; `InProcessAgentBridge` and the gRPC client carry it; `aegis_ai_services.playtest_service` serves a Python function as the agent.
+- **Files changed:** `engine/playtest/`, `engine/bridge/`, `proto/agent_bridge.proto`, `ai-services/`, their tests, docs named in DEC-316.1.
+- **Verified (macOS, Apple Clang):** `headless` preset: `ctest` 1312/1312 (18 new). With `AEGIS_WITH_GRPC_BRIDGE` and warnings as errors: `bridge_grpc_tests` 3/3. `macos-debug`: `editor` and `player` build. pytest 17/17, Ruff. By hand: a 600-tick run played by a Python agent ended at the same position, to the last bit, as in process; a killed and a missing agent ended the run with Error and the tick.
+- **Not verified:** Windows and Linux (CI).
+- **Next:** US-9.10 (Inventory and map bounds are missing in the engine), US-9.19 (Stop during an exchange, finalizing the report), US-9.1.
+- **Traps:** an unlocked entity's collider is reported as a sensor (srs.fr.12.8), but physics still blocks on it until US-12.3.
+- **Records:** DEC-316.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens 3.66M (input 26, output 0.05M, cache write 0.18M, cache read 3.42M); measured (session_effort.py)

@@ -68,7 +68,7 @@ Each tick runs the phases of srs.fr.1.12 in order. In each phase: systems run in
 | 5 | (dispatch) | `Collect` handler | `Collectible`, `PlayerInput` | `Inventory`; toggles enabled | handles `Collision`, publishes `ItemCollected` (srs.fr.6.2) |
 | 5 | (dispatch) | `Objective` handler | `Objective`, `PlayerInput` | — | handles `Collision`, publishes `ObjectiveReached` (srs.fr.6.5) |
 | 6 | GameplayRules | `Unlock` | `InputState`, `Position`, `PlayerInput`, `Inventory` | `Unlockable` | publishes `Unlocked`, `UnlockFailed` (srs.fr.6.3, 6.4, 6.8) |
-| 7 | TelemetryRecording | (later: `AgentObservation`, API §16) | — | — | — |
+| 7 | TelemetryRecording | `AgentObservation` (engine; only in runs the Playtest Agent plays, API §16) | what the agent sees (srs.fr.9.41); it declares and does nothing | — | — |
 
 `InputApplication` and `PlayerMovement` are built (US-6.2, `engine/ecs/input_systems.hpp`, added with `addInputSystems()`); `InputState` keeps the actions as three bit sets, `pressed`, `held` and `released`, with `moveX` and `moveY`, and `PlayerInput` speed defaults to 5 m/s. Only engine systems may read the tick's raw input (`ctx.tickInput()`); gameplay systems read `InputState` (srs.fr.6.5).
 

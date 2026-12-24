@@ -1,28 +1,14 @@
 #pragma once
 
 #include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <memory>
-#include <span>
 #include <string>
 #include <vector>
 
+#include "engine/bridge/playtest_exchange.hpp"
+
 namespace engine::bridge {
-
-// Engine-owned values at the transport seam. Protocol-library types must not cross this boundary.
-struct Observation {
-    std::uint64_t gameInstanceId = 0;
-    std::uint64_t sequence = 0;
-    std::span<const std::byte> payload;
-};
-
-struct Action {
-    std::uint64_t gameInstanceId = 0;
-    std::uint64_t sequence = 0;
-    std::int32_t actionId = 0;
-};
 
 struct ExchangeResult {
     Action action;

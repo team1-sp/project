@@ -1,6 +1,4 @@
 #include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -15,7 +13,7 @@ public:
     [[nodiscard]] engine::bridge::ExchangeResult
     exchange(const engine::bridge::Observation& observation,
              std::chrono::milliseconds /*timeout*/) override {
-        return {{observation.gameInstanceId, observation.sequence, 7}, {}};
+        return {{observation.gameInstanceId, observation.sequence, {{"Interact", true}}}, {}};
     }
 
     [[nodiscard]] engine::bridge::HealthCheckResult
@@ -38,8 +36,9 @@ public:
 } // namespace
 
 TEST(AgentBridge, Exchange_PreservesRequestAssociation) {
-    const std::vector<std::byte> payload(16, std::byte{0x2A});
-    const engine::bridge::Observation observation{42, 99, payload};
+    engine::bridge::Observation observation;
+    observation.gameInstanceId = 42;
+    observation.sequence = 99;
     EchoBridge bridge;
 
     const engine::bridge::ExchangeResult result =
@@ -48,5 +47,6 @@ TEST(AgentBridge, Exchange_PreservesRequestAssociation) {
     ASSERT_TRUE(result.succeeded());
     EXPECT_EQ(result.action.gameInstanceId, observation.gameInstanceId);
     EXPECT_EQ(result.action.sequence, observation.sequence);
-    EXPECT_EQ(result.action.actionId, 7);
+    EXPECT_EQ(result.action.transitions,
+              (std::vector<engine::bridge::ActionTransition>{{"Interact", true}}));
 }
