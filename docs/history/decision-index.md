@@ -192,6 +192,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-301.1 | US-9.3: demo mechanics as a script | Accepted | 2026-12-24 |
 | DEC-275.1 | US-7.2: run limits and report | Accepted | 2026-12-24 |
 | DEC-304.1 | US-9.6 and six more: agent rules | Accepted | 2026-12-24 |
+| DEC-302.1 | US-9.4: two bug checks | Accepted | 2026-12-24 |
 
 ## Archived
 

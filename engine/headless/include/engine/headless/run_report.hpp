@@ -9,6 +9,7 @@
 #include "engine/core/entity_id.hpp"
 #include "engine/core/run_options.hpp"
 #include "engine/core/tick.hpp"
+#include "engine/headless/bug_checks.hpp"
 
 namespace engine::headless {
 
@@ -49,6 +50,9 @@ struct RunReport {
     std::optional<Tick> errorTick;
     std::vector<EntityId> reachedObjectives; // in the order the game reported them
     std::vector<std::string> warnings;       // of a played recording (srs.fr.5.14, 5.20)
+    // Which bugs were looked for, and those found (srs.fr.9.8).
+    std::vector<BugClass> checkedBugClasses;
+    std::vector<DetectedBug> bugs;
     // What a reader must know to judge the run, such as inferred map bounds (srs.fr.9.19, 9.48).
     std::vector<std::string> notes;
     Tick ticksExecuted = 0;

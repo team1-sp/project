@@ -64,9 +64,21 @@ std::string runReportText(const RunReport& report) {
     }
     json["warnings"] = report.warnings;
     json["notes"] = report.notes;
-    // No bug class is checked yet (US-9.2), which an empty list of bugs alone would hide.
+    // An empty list of bugs means nothing without the classes that were looked for.
     json["checkedBugClasses"] = Json::array();
+    for (const BugClass checked : report.checkedBugClasses) {
+        json["checkedBugClasses"].push_back(bugClassName(checked));
+    }
     json["bugs"] = Json::array();
+    for (const DetectedBug& bug : report.bugs) {
+        Json entities = Json::array();
+        for (const EntityId entity : bug.entities) {
+            entities.push_back(static_cast<std::uint64_t>(entity));
+        }
+        json["bugs"].push_back(Json{{"class", bugClassName(bug.bugClass)},
+                                    {"tick", bug.tick},
+                                    {"entities", std::move(entities)}});
+    }
     json["settings"] = std::move(settings);
     // An error message can hold any bytes; those that are not UTF-8 are replaced.
     return json.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
