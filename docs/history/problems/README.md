@@ -34,3 +34,4 @@ Every problem actually hit, with its root cause and solution, so it takes minute
 | PRB-84.1 | Ctrl+\ (Grid snap) does nothing on a Turkish Q keyboard: shortcuts match physical keys | [editor](editor.md) | Solved | 2026-12-13 |
 | PRB-475.1 | Everything in a window is blurred on a macOS Retina display | [engine](engine.md) | Solved | 2026-12-14 |
 | PRB-477.1 | Text comes back in a Dear ImGui text box after the code empties it | [editor](editor.md) | Solved | 2026-12-14 |
+| PRB-316.1 | GCC 13 Release build fails with `stringop-overflow` on a vector's `push_back` | [build-and-tooling](build-and-tooling.md) | Solved | 2026-12-24 |
