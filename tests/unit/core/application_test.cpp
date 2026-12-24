@@ -645,12 +645,70 @@ TEST_F(ApplicationTest, StopWhileTheInputSourceWaits_CancelsTheWait_AndTheTickDo
     EXPECT_EQ(app.ticksExecuted(), 1u);
 }
 
+// srs.fr.7.8, 7.9, 7.16: the run ends at the tick that met a condition; the first in the order is
+// the outcome and the others are the secondary ones.
+TEST_F(ApplicationTest, EndConditionsOfATick_EndTheHeadlessRun_InTheOrderOfTheOutcomes) {
+    using engine::RunOutcome;
+    engine::Application app(simulation_);
+    engine::ApplicationConfig config = headlessConfig(3);
+    engine::RunEndConditions met;
+    bool stop = false;
+    config.afterHeadlessTick = [&] {
+        return app.ticksExecuted() >= 2 ? met : engine::RunEndConditions{};
+    };
+    simulation_.onTick = [&] {
+        if (stop && app.ticksExecuted() == 1) {
+            app.requestStop();
+        }
+    };
+    ASSERT_TRUE(app.init(config));
+
+    ASSERT_EQ(app.run(), 0);
+    EXPECT_EQ(app.outcome(), RunOutcome::MaxTicks);
+    EXPECT_TRUE(app.secondaryOutcomes().empty());
+
+    met.objectiveReached = true;
+    ASSERT_EQ(app.run(), 0);
+    EXPECT_EQ(app.outcome(), RunOutcome::ObjectiveReached);
+    EXPECT_EQ(app.ticksExecuted(), 2U);
+
+    met.failure = true;
+    ASSERT_EQ(app.run(), 0);
+    EXPECT_EQ(app.outcome(), RunOutcome::Failure);
+    EXPECT_EQ(app.secondaryOutcomes(), std::vector{RunOutcome::ObjectiveReached});
+
+    stop = true;
+    ASSERT_EQ(app.run(), 0);
+    EXPECT_EQ(app.outcome(), RunOutcome::Stopped);
+    EXPECT_EQ(app.secondaryOutcomes(),
+              (std::vector{RunOutcome::Failure, RunOutcome::ObjectiveReached}));
+}
+
+TEST_F(ApplicationTest, TickThatFails_KeepsItsOtherEndConditionsAndTheMessage) {
+    using engine::RunOutcome;
+    engine::Application app(simulation_);
+    engine::ApplicationConfig config = headlessConfig(1);
+    config.afterHeadlessTick = [] { return engine::RunEndConditions{false, true}; };
+    simulation_.onTick = [&] {
+        app.requestStop();
+        throw engine::RunError("invalid entity handle");
+    };
+    ASSERT_TRUE(app.init(config));
+    EXPECT_NE(app.run(), 0);
+    EXPECT_EQ(app.outcome(), RunOutcome::Error);
+    EXPECT_EQ(app.secondaryOutcomes(),
+              (std::vector{RunOutcome::Stopped, RunOutcome::ObjectiveReached}));
+    EXPECT_EQ(app.runError(), "invalid entity handle");
+}
+
 TEST(RunOutcomeName, EveryOutcome_HasItsReportName) {
     EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::NotRun), "Not run");
     EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::WindowClosed), "Window closed");
     EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::MaxTicks), "Max ticks");
     EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::Error), "Error");
     EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::Stopped), "Stopped");
+    EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::Failure), "Failure");
+    EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::ObjectiveReached), "Objective reached");
 }
 
 // US-1.3 (srs.fr.1.12 to 1.15): the tick phases and the input of every tick.

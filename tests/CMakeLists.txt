@@ -135,6 +135,8 @@ add_executable(engine_tests
     unit/physics-sync/physics_runtime_test.cpp
     unit/physics-sync/physics_systems_test.cpp
     unit/playtest/agent_observation_test.cpp
+    unit/headless/headless_run_test.cpp
+    unit/headless/run_files_test.cpp
     unit/playtest/bridged_agent_test.cpp
     unit/playtest/playtest_agent_test.cpp
     integration/playtest_session_test.cpp
@@ -157,6 +159,7 @@ target_link_libraries(engine_tests PRIVATE
     engine::physics
     engine::physics_box2d
     engine::physics_sync
+    engine::headless
     engine::playtest
     engine::rendering
     engine::scripting
@@ -218,7 +221,7 @@ add_test(NAME Playtest.ObjectiveSeeking_ReachesTheObjectiveInEveryRun
                  --scripts $<TARGET_FILE:test_scripts_demo_mechanics> --strategy objective --runs 2 --seed 4294967295 --max-ticks 600)
 set_tests_properties(Playtest.ObjectiveSeeking_ReachesTheObjectiveInEveryRun PROPERTIES
     PASS_REGULAR_EXPRESSION
-    "run 1 of 2: seed 4294967295, Max ticks, 600 ticks, objectives reached: 3[\r\n]+run 2 of 2: seed 0, Max ticks, 600 ticks, objectives reached: 3[\r\n]")
+    "run 1 of 2: seed 4294967295, Objective reached, [0-9]+ ticks, objectives reached: 3[\r\n]+run 2 of 2: seed 0, Objective reached, [0-9]+ ticks, objectives reached: 3[\r\n]+session: Completed, 2 of 2 runs")
 # US-9.3: it fetches the key, opens the door and reaches the Objective behind it.
 add_test(NAME Playtest.KeyAndDoor_ReachesTheObjectiveBehindTheDoor
          COMMAND aegis_playtest
@@ -226,7 +229,7 @@ add_test(NAME Playtest.KeyAndDoor_ReachesTheObjectiveBehindTheDoor
                  --scripts $<TARGET_FILE:test_scripts_demo_mechanics> --strategy objective
                  --max-ticks 900)
 set_tests_properties(Playtest.KeyAndDoor_ReachesTheObjectiveBehindTheDoor PROPERTIES
-    PASS_REGULAR_EXPRESSION "900 ticks, objectives reached: 6[\r\n]")
+    PASS_REGULAR_EXPRESSION "Objective reached, [0-9]+ ticks, objectives reached: 6[\r\n]")
 add_test(NAME Playtest.UnknownStrategy_ExitsNonZero
          COMMAND aegis_playtest any.scene --strategy clever)
 set_tests_properties(Playtest.UnknownStrategy_ExitsNonZero PROPERTIES WILL_FAIL TRUE)

@@ -10,13 +10,13 @@ Increment 1 (prototype): the Increment 1 stories (SRS B) are the issues in the I
 
 | Area | Where | State |
 | --- | --- | --- |
-| Engine core | `engine/core` | Fixed game loop with the seven tick phases, windowed and headless runs, pause/resume/step, input sources, structured logging. |
+| Engine core | `engine/core`, `engine/headless` | Fixed game loop with the seven tick phases, windowed and headless runs, pause/resume/step, input sources, structured logging. |
 | ECS | `engine/ecs`, `engine/scene` | Entities, components, systems, queries, `.scene` files; `EcsSimulation`. |
 | Physics | `engine/physics`, `-box2d`, `-sync` | Box2D adapter; sync, collisions, raycasts, pushes. |
-| Rendering | `engine/rendering`, `engine/rendering-raylib` | Window-free sprite draw list, screen mapping, active camera and Rendering settings (US-4.1, 4.2); raylib window, `SpriteRenderer`, the Game view's offscreen `GameViewRenderer` and the Scene view's `SceneViewRenderer`, never initialised headless. |
-| Telemetry | `engine/telemetry` | Records a run in memory: samples, events, lifecycle and field-write records, timing totals; no files, not connected to Play mode or headless runs yet. |
-| AgentBridge | `engine/bridge`, `engine/playtest`, `proto/` | gRPC contract to the Python AI service (localhost); the Playtest Agent and its exchange (US-9.1, 9.18). |
-| Editor | `editor/` | Dear ImGui + rlImGui (DEC-063): menus, toolbar, panels, status bar, Console, AI Assistant panel and AI and Privacy settings. Opens a project with `--project <folder>` (DEC-80.1); one ECS World and the File menu's scene commands (DEC-80.2); OS file pickers through nativefiledialog-extended (DEC-80.3). Undo/redo (DEC-82.1); Play, Pause, Step (DEC-85.1); Game view with resolution, scale, Stats and keyboard capture (DEC-94.1). Scene view with grid, sprites, collider outlines, camera bounds, pan and zoom (DEC-91.2). Build Settings and Build (DEC-109.1). |
+| Rendering | `engine/rendering`, `engine/rendering-raylib` | Window-free sprite draw list, screen mapping, active camera and Rendering settings; raylib window, `SpriteRenderer`, the Game view's offscreen `GameViewRenderer` and the Scene view's `SceneViewRenderer`, never initialised headless. |
+| Telemetry | `engine/telemetry` | Records a run in memory: samples, events, lifecycle and field-write records, timing totals; no files, not connected to runs yet. |
+| AgentBridge | `engine/bridge`, `engine/playtest`, `proto/` | gRPC contract to the Python AI service; the Playtest Agent. |
+| Editor | `editor/` | Dear ImGui + rlImGui (DEC-063): menus, toolbar, panels, status bar, Console, AI Assistant panel and AI and Privacy settings. Opens a project with `--project <folder>` (DEC-80.1); one ECS World and the File menu's scene commands (DEC-80.2); OS file pickers (DEC-80.3). Undo/redo (DEC-82.1); Play, Pause, Step (DEC-85.1); Game view with resolution, scale, Stats and keyboard capture (DEC-94.1). Scene view with grid, sprites, collider outlines, camera bounds, pan and zoom (DEC-91.2). Build Settings and Build (DEC-109.1). |
 | Assistant | `assistant/` | Read-only assistant core, grounded answers with typed citations, user-local chat history. |
 | AI service | `ai-services/` | Python 3.12 package (DEC-039). |
 | Game build | `engine/game`, `player/` | What the Editor and a built game share (standard types, Rendering settings JSON, `Data/game.json`); the Aegis player, which Build copies as `<Game>.exe` (DEC-109.1, `design/game-build.md`). |

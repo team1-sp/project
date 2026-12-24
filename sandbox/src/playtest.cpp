@@ -1,16 +1,17 @@
 // Lets the Playtest Agent play a scene file headless (US-9.1), until the Editor starts sessions
-// (US-31.x). A developer and CI tool, not a product: no run report
-// (US-7.2).
+// (US-31.x). A developer and CI tool, not a product.
 //
 // Usage: aegis_playtest SCENE [--scripts LIBRARY] [--strategy random|objective] [--runs N]
-//                       [--seed S] [--max-ticks N]
+//                       [--seed S] [--max-ticks N] [--runs-folder DIR]
 //   SCENE            a .scene file
 //   --scripts FILE   the project's built scripts library, with the game's own rules
 //   --strategy NAME  random (default): random exploration; objective: walk to the Objectives
 //   --runs N         1 to 10 000 runs (default 1); run k uses the seed S + k
 //   --seed S         the base seed (0 to 4 294 967 295, default 0)
 //   --max-ticks N    the ticks of a run (1 to 1 000 000, default 10 000)
-// Exit code: 0 when every run ended, 1 when the scene cannot be played, 2 for a wrong option.
+//   --runs-folder DIR  saves each run's report and input recording there (US-7.2)
+// Exit code: 0 when every run ended normally, 1 when the scene cannot be played, 2 for a wrong
+// option.
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
@@ -134,6 +135,12 @@ std::optional<std::string> parse(const std::vector<std::string_view>& args, Opti
             }
             options.scripts = std::string(value);
             ++i;
+        } else if (option == "--runs-folder") {
+            if (value.empty()) {
+                return "--runs-folder needs a folder";
+            }
+            options.session.runsFolder = std::string(value);
+            ++i;
         } else if (option == "--runs") {
             const char* const end = value.data() + value.size();
             const std::from_chars_result read =
@@ -156,6 +163,7 @@ std::optional<std::string> parse(const std::vector<std::string_view>& args, Opti
         return "--input-recording cannot be used: the agent gives the input";
     }
     engine::applyRunOptionDefaults(run);
+    options.session.scene = options.scene;
     options.session.baseSeed = run.seed;
     options.session.maxTicks = run.maxTicks;
     return std::nullopt;
@@ -163,13 +171,14 @@ std::optional<std::string> parse(const std::vector<std::string_view>& args, Opti
 
 void print(const engine::playtest::PlaytestRun& run, std::uint32_t runs) {
     std::string reached;
-    for (const engine::EntityId objective : run.reachedObjectives) {
+    for (const engine::EntityId objective : run.report.reachedObjectives) {
         reached += " " + std::to_string(static_cast<std::uint64_t>(objective));
     }
     std::printf("%s: seed %lu, %s, %llu ticks, objectives reached:%s\n",
                 engine::playtest::playtestRunName(run.index, runs).c_str(),
-                static_cast<unsigned long>(run.seed), engine::runOutcomeName(run.outcome),
-                static_cast<unsigned long long>(run.ticksExecuted),
+                static_cast<unsigned long>(run.report.settings.seed),
+                engine::runOutcomeName(run.report.outcome),
+                static_cast<unsigned long long>(run.report.ticksExecuted),
                 reached.empty() ? " none" : reached.c_str());
     std::fflush(stdout);
 }
@@ -202,11 +211,19 @@ int main(int argc, char** argv) {
     }
 
     options.session.logSink = &log;
-    const std::vector<engine::playtest::PlaytestRun> played = engine::playtest::runPlaytestSession(
-        options.session,
-        [&](std::uint32_t seed) {
-            return std::make_unique<SceneGame>(types, options.scene, seed, log);
-        },
+    engine::playtest::PlaytestSession session(options.session, [&](std::uint32_t seed) {
+        return std::make_unique<SceneGame>(types, options.scene, seed, log);
+    });
+    const engine::playtest::PlaytestSessionReport played = session.run(
         [&](const engine::playtest::PlaytestRun& run) { print(run, options.session.runs); });
-    return played.back().outcome == engine::RunOutcome::MaxTicks ? 0 : exitCodeCannotPlay;
+    std::printf("session: %s, %lu of %lu runs completed\n",
+                engine::playtest::sessionOutcomeName(played.outcome),
+                static_cast<unsigned long>(played.runsCompleted),
+                static_cast<unsigned long>(played.runsRequested));
+    if (played.problem) {
+        std::fprintf(stderr, "error: %s\n", played.problem->c_str());
+    }
+    return played.outcome == engine::playtest::SessionOutcome::Completed && !played.problem
+               ? 0
+               : exitCodeCannotPlay;
 }
