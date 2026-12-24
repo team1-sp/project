@@ -55,7 +55,9 @@ public:
                                     AiPrivacySettings defaults = {});
 
     [[nodiscard]] AiSettingsStoreResult save(const AiPrivacySettings& settings) const;
+    // The stored settings, or the defaults of a new project while nothing is stored.
     [[nodiscard]] AiSettingsLoadResult load() const;
+    [[nodiscard]] bool isNewProject() const;
     [[nodiscard]] std::filesystem::path filePath() const;
 
 private:

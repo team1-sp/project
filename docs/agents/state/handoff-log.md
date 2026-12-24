@@ -198,3 +198,17 @@
 - **Traps:** a new text field in `evidence_records.hpp` must be added to `visitProjectTexts()` in `data_consent.cpp`, or it is sent unclassified.
 - **Records:** DEC-420.1, HND-420.1.
 - **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent); tokens not available (no transcript in the cloud copy); estimated from thread timestamps
+
+### HND-421.1 — US-33.9: AI settings scope
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6, for arda
+- **Work:** #421 (US-33.9), branch `feat/us-33.9-settings-scope`, stacked on #561 (US-33.8), in a cloud copy
+- **Goal:** AI settings are personal, and a new project starts with the user's default AI service address.
+- **Result:** Done but for the Hub's field, awaiting review (DEC-421.1). The settings were already stored per user and project; the default address and tests are new.
+- **Files changed:** `editor/` (`editor_preferences`, `ai_privacy_settings`, `main.cpp`), their tests, docs.
+- **Verified:** Linux (GCC): `headless` and Raylib builds with their whole test suites, clang-format 19.1.7, doc checks.
+- **Not verified:** Windows and macOS.
+- **Next:** 1. Review #558 to #561, then this. 2. The Hub settings story edits `EditorPreferences::defaultAiServiceAddress`.
+- **Traps:** `main.cpp` now loads the preferences before it opens the project.
+- **Records:** DEC-421.1, HND-421.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens not available (no transcript in the cloud copy); estimated from thread timestamps

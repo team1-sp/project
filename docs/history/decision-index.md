@@ -142,14 +142,14 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-201.4 | Main window reopens at saved size, position and maximized state, fitted onto a monitor; never fullscreen | Accepted | 2026-12-08 |
 | DEC-201.5 | Edit ▸ Preferences: UI scale and auto-scale, per-user editor-settings.json; rest of US-27.7 later | Accepted | 2026-12-08 |
 | DEC-201.6 | srs.fr.27.31 (UI scale) moves from US-27.7 into US-14.7, built in PR #207 | Accepted | 2026-12-08 |
-| DEC-201.7 | Requirements PR #207 builds in full move to US-14.7 (srs.fr.16.18, 27.29, 27.31, RC-201.1) | Accepted | 2026-12-08 |
+| DEC-201.7 | Requirements PR #207 builds in full move to US-14.7 (RC-201.1) | Accepted | 2026-12-08 |
 | DEC-110.1 | US-28.2: background build via Temp staging, Build dialog, cancel until publish | Accepted | 2026-12-01 |
 | DEC-111.1 | US-28.3: aegis-build.json manifest; replace only listed files; else fail | Accepted | 2026-12-01 |
 | DEC-112.1 | US-28.4: back up to Temp/Build/Backup; failed copy puts it back | Accepted | 2026-12-01 |
 | DEC-91.1 | US-19.1: Hand-tool pan is a model input; the toolbar sets it with US-17.1 | Accepted | 2026-12-09 |
 | DEC-91.2 | US-19.1: window-free SceneViewModel, SceneViewRenderer, zoom 10–1000 % | Accepted | 2026-12-09 |
-| DEC-98.1 | US-22.1: tags and layers in aegis.project (Player after Obstacle); Inspector header, plain component foldouts | Accepted | 2026-12-09 |
-| DEC-211.1 | Earlier `?` handoff Effort lines (HND-201.1, 201.2) filled in from their project threads | Accepted | 2026-12-10 |
+| DEC-98.1 | US-22.1: tags and layers in aegis.project; Inspector header, plain foldouts | Accepted | 2026-12-09 |
+| DEC-211.1 | Earlier `?` handoff Effort lines (HND-201.1, 201.2) filled in | Accepted | 2026-12-10 |
 | DEC-212.1 | New story US-3.21 Physics in Play mode and built games (3 SP, Increment 1), not merged into US-3.4 | Accepted | 2026-12-09 |
 | DEC-214.1 | 240 later stories get issues | Accepted | 2026-12-10 |
 | DEC-214.2 | Story dependencies in dependencies.md; sync only adds links | Accepted | 2026-12-10 |
@@ -166,7 +166,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-56.1 | Gameplay pushes bodies via `PhysicsCommands`, applied in PhysicsSyncIn | Accepted | 2026-12-13 |
 | DEC-99.1 | Per-entity component order kept in scenes; needs lists; docs link | Accepted | 2026-12-13 |
 | DEC-100.1 | Asset kinds, colour fields, project sprites, Edit Collider | Accepted | 2026-12-13 |
-| DEC-92.1 | US-19.2: gizmo reads US-17.1's tool state; hidden/locked via US-18.3's pickable check | Accepted | 2026-12-13 |
+| DEC-92.1 | US-19.2: gizmo reads US-17.1's tool state; US-18.3's pickable check | Accepted | 2026-12-13 |
 | DEC-92.2 | US-19.2: gizmo, sprite, then box; one undo step per drag; no Play edits | Accepted | 2026-12-13 |
 | DEC-84.1 | US-17.1: Rect resizes the last selected entity's sprite | Accepted | 2026-12-13 |
 | DEC-84.2 | US-17.1: Rect keeps the opposite corner, never mirrors, no snap | Accepted | 2026-12-13 |
@@ -185,6 +185,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-419.1 | US-33.7: request preview asks for no consent | Accepted | 2026-12-24 |
 | DEC-417.1 | US-33.3: text marks make answer cards | Accepted | 2026-12-24 |
 | DEC-420.1 | US-33.8: only the field naming a file is source | Accepted | 2026-12-24 |
+| DEC-421.1 | US-33.9: default AI address in Editor settings | Accepted | 2026-12-24 |
 
 ## Archived
 
