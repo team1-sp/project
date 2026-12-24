@@ -2860,3 +2860,22 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `components.md`, `design/ecs-design.md` §2 and §3, `design/ecs-api-design.md` §16, `testing/test-checklists.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** items 2 and 3 of DEC-299.1; DEC-197.2, DEC-200.7, DEC-316.1.
+
+### DEC-275.1 — US-7.2: end conditions, run numbers and the test report in `engine/headless`
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-7.2 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Sarıtaş approved the work in the conversation; claude (US-7.2 session) the design, for review by the reviewer of the US-7.2 PR   **Recorded by:** claude-code/opus-5.6/us-7.2
+- **Human's words:** "go ahead implement"
+- **Context:** an agent's run could end only at its maximum number of ticks, and left no report. The session (US-9.x) and Stop on objective (srs.fr.9.42) need US-7.2, which is assigned to Işık Dönger; no branch or open PR existed for it.
+- **Decision:**
+  1. A new module `engine/headless` runs one World to its end: `HeadlessRun`. `Application` knows only that a tick met an end condition (`ApplicationConfig::afterHeadlessTick`) and sorts the outcomes (srs.fr.7.16).
+  2. Stop on objective recognises the event by its name, `ObjectiveReached`, as the agent does (DEC-301.1).
+  3. Stop on failure reacts to an error logged through the run's `RunLog`. The host also gives that log to the World and the physics.
+  4. The counter is `Runs/run-counter.txt`. A missing counter goes on after the highest run file; a damaged one stops the run from starting, because a guess could reuse a number. One process at a time takes numbers.
+  5. The report is `Runs/run-<n>.json`, version 1, described in `design/run-report-format.md`. `checkedBugClasses` is empty until US-9.2, so that an empty list of bugs does not read as "no bugs".
+  6. A run that cannot get a number does not start. If its input recording cannot be written, the run still plays and logs an error (srs.fr.5.21).
+  7. `PlaytestSession` replaces `runPlaytestSession()`: its outcome is Completed, Stopped or Error, and an interrupted run is listed but not counted as completed (srs.fr.9.39). Its runs have Stop on objective on and Stop on failure off (srs.fr.9.42).
+- **Consequences:** open in US-7.2: detected bugs in the report and as a failure (US-9.2), the Editor's display of the progress (srs.fr.7.13), run numbers for Play mode sessions, telemetry in headless runs.
+- **Docs updated:** `design/run-report-format.md` (new), `design/ecs-api-design.md` §16, `guidelines/repository-structure.md`, `testing/headless-testing.md`, `testing/test-checklists.md`, `docs/README.md`, `agents/state/current-status.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-299.1, DEC-301.1, DEC-317.1, DEC-61.1.

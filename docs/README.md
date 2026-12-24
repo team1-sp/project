@@ -47,6 +47,7 @@ docs/
 │   ├── ecs-design.md
 │   ├── input-recording-format.md   the input recording file (US-5.1)
 │   ├── physics-adapter-design.md
+│   ├── run-report-format.md       the test report of a headless run (US-7.2)
 │   ├── scene-file-format.md        the .scene file (US-2.4)
 │   ├── telemetry-and-events.md
 │   └── templates/design-doc-template.md

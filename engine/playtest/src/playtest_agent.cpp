@@ -126,6 +126,11 @@ std::optional<EntityId> entityField(const bridge::ObservedEvent& event, std::str
 
 } // namespace
 
+const char* agentStrategyName(AgentStrategy strategy) {
+    return strategy == AgentStrategy::RandomExploration ? "Random exploration"
+                                                        : "Objective-seeking";
+}
+
 std::optional<std::string> agentStartProblem(AgentStrategy strategy,
                                              const Observation& observation) {
     const ObservedEntity* player = playerOf(observation);
