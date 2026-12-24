@@ -1,3 +1,23 @@
+# The Playtest Agent on a scene file, from the command line (US-9.1). It opens no window.
+add_executable(aegis_playtest
+    src/playtest.cpp
+)
+target_link_libraries(aegis_playtest PRIVATE
+    engine::core
+    engine::ecs
+    engine::game
+    engine::physics_box2d
+    engine::physics_sync
+    engine::playtest
+    engine::scene
+)
+engine_set_warnings(aegis_playtest)
+
+# Everything below opens a window.
+if(NOT ENGINE_WITH_RAYLIB)
+    return()
+endif()
+
 # Sandbox app: the smallest application on the engine's game loop (PB-011). It opens the
 # window, or runs headless, and proves the build links raylib and Box2D (PB-002). It is not
 # the demo game, which the team has not chosen yet (Q-016).

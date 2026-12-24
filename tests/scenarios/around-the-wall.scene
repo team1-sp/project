@@ -1,0 +1,118 @@
+{
+  "format": "aegis-scene",
+  "version": 1,
+  "highestId": 3,
+  "mapBounds": {
+    "min": [
+      -5,
+      -4
+    ],
+    "max": [
+      5,
+      4
+    ]
+  },
+  "entities": [
+    {
+      "id": 1,
+      "name": "Player",
+      "tag": 2,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": -3,
+            "y": 0
+          }
+        },
+        {
+          "type": "Velocity",
+          "fields": {}
+        },
+        {
+          "type": "RigidBody",
+          "enabled": true,
+          "fields": {
+            "bodyType": "Dynamic",
+            "gravityScale": 0.0,
+            "fixedRotation": true
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 1,
+            "isSensor": false
+          }
+        },
+        {
+          "type": "PlayerInput",
+          "enabled": true,
+          "fields": {
+            "speed": 5.0
+          }
+        },
+        {
+          "type": "Inventory",
+          "enabled": true,
+          "fields": {
+            "items": []
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Wall",
+      "tag": 1,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": 0,
+            "y": -1
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 6,
+            "isSensor": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Goal",
+      "tag": 0,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": 3,
+            "y": 0
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 1,
+            "isSensor": true
+          }
+        },
+        {
+          "type": "Objective",
+          "enabled": true,
+          "fields": {}
+        }
+      ]
+    }
+  ]
+}

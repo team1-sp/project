@@ -30,16 +30,15 @@ include(EmbedFile)
 add_subdirectory(engine)
 add_subdirectory(assistant)
 
-# The editor and the sandbox open a window, so the headless preset builds neither (R-4, R-6).
+# The editor and the sandbox open a window, so the headless preset builds neither (R-4, R-6),
+# except sandbox/'s aegis_playtest, which has none.
 # editor/ is always added for its window-free logic, editor_core, which the tests use.
 # The Aegis player, which a built game runs (DEC-109.1), comes first so the editor can depend on it.
 if(ENGINE_WITH_RAYLIB)
     add_subdirectory(player)
 endif()
 add_subdirectory(editor)
-if(ENGINE_WITH_RAYLIB)
-    add_subdirectory(sandbox)
-endif()
+add_subdirectory(sandbox)
 
 if(ENGINE_BUILD_TESTS)
     enable_testing()
