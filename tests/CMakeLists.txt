@@ -136,6 +136,8 @@ add_executable(engine_tests
     unit/physics-sync/physics_systems_test.cpp
     unit/playtest/agent_observation_test.cpp
     unit/playtest/bridged_agent_test.cpp
+    unit/playtest/playtest_agent_test.cpp
+    integration/playtest_session_test.cpp
     unit/rendering/camera_view_test.cpp
     unit/rendering/game_camera_test.cpp
     unit/rendering/rendering_settings_test.cpp
@@ -177,7 +179,7 @@ target_compile_definitions(engine_tests PRIVATE
 )
 
 # PB-008 spike. The scene uses Box2D only, so these tests need no window; the target only
-# exists when raylib is on, because sandbox/ is not built in the headless preset.
+# exists when raylib is on.
 if(TARGET sandbox_falling_box)
     target_sources(engine_tests PRIVATE
         unit/sandbox/falling_box_scene_test.cpp
@@ -207,6 +209,17 @@ target_compile_definitions(sample_scripts_tests PRIVATE
     AEGIS_SCRIPT_SDK_FILE="${AEGIS_SCRIPT_SDK_DIR}/aegis-script-sdk.json"
     AEGIS_SAMPLE_PROJECT="${CMAKE_CURRENT_SOURCE_DIR}/scripting/edge-patrol-project")
 gtest_discover_tests(sample_scripts_tests PROPERTIES TIMEOUT 600)
+
+# US-9.1: the Playtest Agent walks around a wall to the Objective of a scene file, twice.
+add_test(NAME Playtest.ObjectiveSeeking_ReachesTheObjectiveInEveryRun
+         COMMAND aegis_playtest ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/around-the-wall.scene
+                 --strategy objective --runs 2 --seed 4294967295 --max-ticks 600)
+set_tests_properties(Playtest.ObjectiveSeeking_ReachesTheObjectiveInEveryRun PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "run 1 of 2: seed 4294967295, Max ticks, 600 ticks, objectives reached: 3[\r\n]+run 2 of 2: seed 0, Max ticks, 600 ticks, objectives reached: 3[\r\n]")
+add_test(NAME Playtest.UnknownStrategy_ExitsNonZero
+         COMMAND aegis_playtest any.scene --strategy clever)
+set_tests_properties(Playtest.UnknownStrategy_ExitsNonZero PROPERTIES WILL_FAIL TRUE)
 
 # PB-011.3: a headless sandbox run must exit with code 0 and, in MSVC Debug builds, without a C
 # runtime leak report (engine/core/leak_check.hpp). It opens no window, so it also runs in CI.
