@@ -56,8 +56,10 @@ struct AssemblyResult {
 
 // Builds the context of one question. It reads only what the attached items name, through the
 // const sources, and refuses (with an error naming the item) any item whose data category the
-// policy does not allow or whose source path is outside the Scripts folder. Earlier messages that
-// carry a disallowed category are replaced by "[earlier message left out: contains <category>]".
+// policy does not allow or whose source path is outside the Scripts folder. When source code is not
+// allowed, a field of another item that names a source file is left out alone. Earlier messages
+// that carry a disallowed category are replaced by "[earlier message left out: contains
+// <category>]".
 [[nodiscard]] AssemblyResult assembleContext(const GroundedQuestion& question, const Chat& chat,
                                              const GroundedSources& sources,
                                              const DataTransmissionPolicy& policy);

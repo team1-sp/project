@@ -2746,3 +2746,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** the Telemetry panel story implements `IRunNavigator` and passes it in `main.cpp`.
 - **Docs updated:** `architecture/ai-assistant-layer.md`, `design/ai-privacy-settings.md`, `testing/test-checklists.md`.
 - **Supersedes / Related:** DEC-067, DEC-070, DEC-418.1.
+
+### DEC-420.1 — US-33.8: a field that names a source file is source code, whatever record it is in
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-33.8 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude-code/opus-5.6 (US-33.8 session), for review in the US-33.8 PR   **Recorded by:** claude-code/opus-5.6 (US-33.8 session)
+- **Human's words:** "can you finish the rest while I'm away in cloud ?" (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.33.40 forbids file names and lines through any context item, but a component value, event or finding can hold one. Sending the field breaks the promise; removing the record loses data the user allowed.
+- **Options considered:** (a) only the listed source fields count; (b) the whole record counts as source code; (c) only the field that names the file does.
+- **Decision:**
+  1. (c). The field becomes "[left out: contains source-code]", and the consent dialog lists it.
+  2. "line 12" counts only in free text (log messages, finding descriptions, report reasons), because values such as a sign's "Go to line 3" are common.
+  3. Entity, tag, layer, type and system names count as neither: srs.fr.33.34 and 33.52 say those contexts hold no source code, and citations need the names. An entity named like a file is sent.
+  4. A log entry with a tick counts as telemetry even when it is not marked as logged during a run.
+  5. When policy does not allow source code, `assembleContext()` leaves out these fields instead of refusing the item. Items that are source code as a whole are still refused.
+- **Consequences:** a run whose texts name source files now also asks for source code consent.
+- **Docs updated:** `architecture/ai-assistant-layer.md`, `design/ai-privacy-settings.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** DEC-070, DEC-418.1, DEC-419.1.

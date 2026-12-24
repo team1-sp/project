@@ -12,6 +12,7 @@ namespace aegis::assistant {
 namespace {
 
 constexpr std::size_t maximumExcerptCharacters = 80;
+constexpr std::string_view sourceTextPlaceholder = "[left out: contains source-code]";
 constexpr std::array<std::string_view, 12> sourceExtensions = {
     ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl", ".ipp", ".lua", ".py"};
 
@@ -58,6 +59,124 @@ constexpr std::array<std::string_view, 12> sourceExtensions = {
     return false;
 }
 
+// A path in Scripts/ or a source file's name, without the "line N" that ordinary values may hold.
+[[nodiscard]] bool namesSourcePath(std::string_view text) {
+    const std::string lower = lowerCase(text);
+    return lower.find("scripts/") != std::string::npos ||
+           std::any_of(sourceExtensions.begin(), sourceExtensions.end(),
+                       [&lower](std::string_view extension) {
+                           return namesFileWithExtension(lower, extension);
+                       });
+}
+
+// How a text of the evidence can name source code (srs.fr.33.54).
+enum class TextKind {
+    // Free text, such as a bug finding's description, where "line 12" names a source line.
+    Prose,
+    // A value or description, where only a file name or path counts.
+    Value,
+    // A component's `Type field=value field=value` line.
+    ComponentLine,
+};
+
+[[nodiscard]] bool isSourceText(std::string_view text, TextKind kind) {
+    return kind == TextKind::Prose ? namesSourceFile(text) : namesSourcePath(text);
+}
+
+// Calls `visit(label, text, kind)` for every text of `evidence` that the project or a run fills in
+// and that may therefore name source code although its record is not source code. The parts that
+// are source code as a whole are not visited: attached files, script assets, stack traces and the
+// names in graph nodes. Neither are identity facts (names, tags, layers, type and system names)
+// and the fields of assets, which count as neither category (srs.fr.33.34, 33.50, 33.52).
+template <typename Evidence, typename Visit>
+void visitProjectTexts(Evidence& evidence, Visit visit) {
+    const auto visitFinding = [&visit](auto& finding) {
+        visit("Bug finding description", finding.description, TextKind::Prose);
+    };
+    const auto visitValues = [&visit](std::string_view label, auto& values) {
+        for (auto& [key, value] : values) {
+            visit(label, value, TextKind::Value);
+        }
+    };
+    for (auto& entity : evidence.entities) {
+        for (auto& component : entity.components) {
+            visit("Component values", component.values, TextKind::ComponentLine);
+            visit("Component description", component.description, TextKind::Value);
+        }
+    }
+    for (auto& type : evidence.componentTypes) {
+        visit("Component description", type.semanticDescription, TextKind::Value);
+        for (auto& field : type.fields) {
+            visit("Component field", field, TextKind::Value);
+        }
+    }
+    for (auto& selected : evidence.selectedEvents) {
+        visitValues("Event data", selected.event.payload);
+    }
+    for (auto& finding : evidence.selectedFindings) {
+        visitFinding(finding);
+    }
+    if (!evidence.run) {
+        return;
+    }
+    auto& run = *evidence.run;
+    visitValues("Test report value", run.reportValues);
+    for (auto& line : run.report) {
+        visit("Test report reason", line.reason, TextKind::Prose);
+    }
+    for (auto& finding : run.findings) {
+        visitFinding(finding);
+    }
+    visitValues("Recording header value", run.header);
+    for (auto& line : run.schema) {
+        visit("Recording schema", line, TextKind::Value);
+    }
+    for (auto& event : run.events) {
+        visitValues("Event data", event.payload);
+    }
+    for (auto& write : run.writes) {
+        visit("Recorded field value", write.value, TextKind::Value);
+    }
+    for (auto& sample : run.samples) {
+        visit("Recorded field value", sample.value, TextKind::Value);
+    }
+}
+
+// The start of the next ` name=` in a component line at or after `from`, or its end.
+[[nodiscard]] std::size_t nextField(std::string_view line, std::size_t from) {
+    for (std::size_t at = line.find(' ', from); at != std::string_view::npos;
+         at = line.find(' ', at + 1)) {
+        std::size_t end = at + 1;
+        while (end < line.size() && isWordCharacter(line[end])) {
+            ++end;
+        }
+        if (end > at + 1 && end < line.size() && line[end] == '=') {
+            return at;
+        }
+    }
+    return line.size();
+}
+
+// A component line with only the values that name source code replaced.
+[[nodiscard]] std::string componentLineWithoutSource(std::string_view line) {
+    std::size_t at = nextField(line, 0);
+    std::string kept(line.substr(0, at));
+    while (at < line.size()) {
+        const std::size_t value = line.find('=', at) + 1;
+        std::size_t end = nextField(line, value);
+        // A quoted value ends at a quote, so " name=" inside it does not split it.
+        while (value < line.size() && line[value] == '"' && end < line.size() &&
+               (end < value + 2 || line[end - 1] != '"')) {
+            end = nextField(line, end + 1);
+        }
+        kept += line.substr(at, value - at);
+        const std::string_view text = line.substr(value, end - value);
+        kept += namesSourcePath(text) ? sourceTextPlaceholder : text;
+        at = end;
+    }
+    return namesSourcePath(kept) ? std::string(sourceTextPlaceholder) : kept;
+}
+
 [[nodiscard]] bool nodeNamesSourceFile(const GraphNode& node) {
     return namesSourceFile(node.id) || namesSourceFile(node.label);
 }
@@ -98,6 +217,12 @@ constexpr std::array<std::string_view, 12> sourceExtensions = {
             entry.message = "[message left out: contains source-code]";
         }
     }
+    visitProjectTexts(evidence, [](std::string_view, std::string& text, TextKind kind) {
+        if (isSourceText(text, kind)) {
+            text = kind == TextKind::ComponentLine ? componentLineWithoutSource(text)
+                                                   : std::string(sourceTextPlaceholder);
+        }
+    });
     return evidence;
 }
 
@@ -111,8 +236,7 @@ constexpr std::array<std::string_view, 12> sourceExtensions = {
     evidence.run.reset();
     evidence.selectedEvents.clear();
     evidence.selectedFindings.clear();
-    std::erase_if(evidence.logEntries,
-                  [](const LogEntryFacts& entry) { return entry.loggedDuringRun; });
+    std::erase_if(evidence.logEntries, isRunLogEntry);
     return evidence;
 }
 
@@ -180,6 +304,19 @@ namespace {
            std::to_string(selected.event.tick) + ": event " + selected.event.type;
 }
 
+// One item per description; the bytes of equal ones add up.
+void addOrGrow(std::vector<DisclosedItem>& items, std::string description, std::size_t bytes) {
+    const auto known =
+        std::find_if(items.begin(), items.end(), [&description](const DisclosedItem& item) {
+            return item.description == description;
+        });
+    if (known == items.end()) {
+        items.push_back({std::move(description), bytes});
+    } else {
+        known->bytes += bytes;
+    }
+}
+
 // One entry per file name; a name on several nodes adds up.
 void addGraphFileNames(std::vector<DisclosedItem>& items, const GraphSlice& graph) {
     std::vector<DisclosedItem> names;
@@ -187,20 +324,11 @@ void addGraphFileNames(std::vector<DisclosedItem>& items, const GraphSlice& grap
         if (node.sourceFile.empty() && !nodeNamesSourceFile(node)) {
             continue;
         }
-        const std::string description =
+        std::string description =
             (node.sourceFile.empty() ? node.label : node.sourceFile) + " (name in the graph)";
         GraphSlice single;
         single.nodes = {node};
-        const std::size_t bytes = graphBytesOf(single, sourceCodeCategory);
-        const auto known =
-            std::find_if(names.begin(), names.end(), [&description](const DisclosedItem& item) {
-                return item.description == description;
-            });
-        if (known == names.end()) {
-            names.push_back({description, bytes});
-        } else {
-            known->bytes += bytes;
-        }
+        addOrGrow(names, std::move(description), graphBytesOf(single, sourceCodeCategory));
     }
     items.insert(items.end(), names.begin(), names.end());
 }
@@ -230,6 +358,14 @@ void addSourceCode(std::vector<DisclosedItem>& items, const AssembledContext& co
                 {"Log entry stack trace: " + excerpt(entry.stackTrace), entry.stackTrace.size()});
         }
     }
+    std::vector<DisclosedItem> texts;
+    visitProjectTexts(
+        context.evidence, [&texts](std::string_view label, const std::string& text, TextKind kind) {
+            if (isSourceText(text, kind)) {
+                addOrGrow(texts, std::string(label) + ": " + excerpt(text), text.size());
+            }
+        });
+    items.insert(items.end(), texts.begin(), texts.end());
     for (const std::string& missing : context.unavailable) {
         if (namesSourceFile(missing)) {
             items.push_back({missing, missing.size()});
@@ -264,7 +400,7 @@ void addTelemetry(std::vector<DisclosedItem>& items, const AssembledContext& con
         }
     }
     for (const LogEntryFacts& entry : context.evidence.logEntries) {
-        if (entry.loggedDuringRun) {
+        if (isRunLogEntry(entry)) {
             EvidenceSet single;
             single.logEntries = {entry};
             items.push_back({entry.tick ? "Log entry at tick " + std::to_string(*entry.tick)
@@ -335,13 +471,12 @@ bool isScriptAsset(const AssetFacts& asset) {
                        [&path](std::string_view extension) { return path.ends_with(extension); });
 }
 
+bool isRunLogEntry(const LogEntryFacts& entry) {
+    return entry.loggedDuringRun || entry.tick.has_value();
+}
+
 bool namesSourceFile(std::string_view text) {
-    const std::string lower = lowerCase(text);
-    return lower.find("scripts/") != std::string::npos || namesLine(lower) ||
-           std::any_of(sourceExtensions.begin(), sourceExtensions.end(),
-                       [&lower](std::string_view extension) {
-                           return namesFileWithExtension(lower, extension);
-                       });
+    return namesSourcePath(text) || namesLine(lowerCase(text));
 }
 
 std::string leftOutPlaceholder(std::string_view category) {

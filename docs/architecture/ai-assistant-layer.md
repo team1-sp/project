@@ -199,3 +199,20 @@ belong to, so a reopened chat asks for consent like any other question.
 
 An entity citation that matches no current entity shows "no longer exists". Opening its run's replay
 instead (srs.fr.35.20) is US-33.10.
+
+## 15. Implemented US-33.8 field-level classification
+
+`data_consent.cpp` classifies each field of the assembled context, and the dialog, the previews and
+the removal all use it, so they agree.
+
+| Fields | Category |
+| --- | --- |
+| Attached files, stack traces, script assets, file names in graph nodes | Source code |
+| Run records, selected events and findings, event nodes and relations, log entries with a tick | Telemetry |
+| Text the project or a run fills in: component values and descriptions, event data, report, header, schema, recorded values, finding descriptions, log messages | Also source code when the text names a source file, or in free text a line |
+| Names, tags, layers, types and other assets | Neither |
+
+Without consent a field is replaced by "[left out: contains source-code]" and the rest of its record
+is sent. In a component line only the value that names the file is replaced. When policy does not
+allow source code, `assembleContext()` does the same instead of refusing the item (DEC-420.1).
+Earlier messages are kept or left out whole, and their attachments are never sent again.

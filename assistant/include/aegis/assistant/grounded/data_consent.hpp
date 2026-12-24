@@ -39,6 +39,10 @@ struct CategoryDisclosure {
 // it looks only at the file itself, so "Assets/line 2.png" and "Assets/door.h.png" do not count.
 [[nodiscard]] bool isScriptAsset(const AssetFacts& asset);
 
+// srs.fr.33.51, 33.55: an entry logged during a run, which is telemetry as a whole. A tick number
+// is telemetry too, so an entry that has one counts.
+[[nodiscard]] bool isRunLogEntry(const LogEntryFacts& entry);
+
 // "Run 7, Start and ticks 0-120: events, field writes".
 [[nodiscard]] std::string describeRun(const RunEvidence& run);
 

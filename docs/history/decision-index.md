@@ -119,9 +119,9 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-59.1 | US-4.2: draw through the active camera's view; Camera component; Rendering settings in aegis.project | Accepted | 2026-12-01 |
 | DEC-87.1 | US-18.1: window-free Hierarchy model; rows start expanded; t: and id: give flat lists | Accepted | 2026-12-01 |
 | DEC-88.1 | US-18.2: multi-entity selection in EntityNavigation; editor-only Scene view camera for double-click | Accepted | 2026-12-01 |
-| DEC-96.1 | US-21.1: Entity menu creation via SceneWorkspace, one undo step; Demo component sets; row rename | Accepted | 2026-12-01 |
+| DEC-96.1 | US-21.1: Entity menu creation via SceneWorkspace, one undo step; row rename | Accepted | 2026-12-01 |
 | DEC-89.1 | US-18.4: saved top-level (root) order; Hierarchy drag and drop, + button, E-01/E-02 menus | Accepted | 2026-12-01 |
-| DEC-94.1 | US-20.1: Game view drawn offscreen with window-free controls; keyboard to the game only while captured | Accepted | 2026-12-01 |
+| DEC-94.1 | US-20.1: Game view drawn offscreen; keyboard to the game only while captured | Accepted | 2026-12-01 |
 | DEC-109.1 | US-28.1: a build is the Aegis player + Data/game.json + scenes; settings in aegis.project and .aegis/user | Accepted | 2026-12-01 |
 | DEC-195.1 | `requirements/stories.md`: one row per story with points, milestone and issue | Accepted | 2026-12-02 |
 | DEC-195.2 | Stories change through change files; story ids stay continuous | Accepted | 2026-12-02 |
@@ -184,6 +184,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-418.1 | US-33.6: chip contents; sent requests kept by the chat | Accepted | 2026-12-24 |
 | DEC-419.1 | US-33.7: request preview asks for no consent | Accepted | 2026-12-24 |
 | DEC-417.1 | US-33.3: text marks make answer cards | Accepted | 2026-12-24 |
+| DEC-420.1 | US-33.8: only the field naming a file is source | Accepted | 2026-12-24 |
 
 ## Archived
 
