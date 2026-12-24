@@ -119,7 +119,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] Every creation, destruction and enabled-state change is recorded with who asked for it, from the initial state on (8.18)
 - [ ] Every `ctx.set()` in an event handler is recorded with its event, order and old and new values (8.19)
 - [ ] The records of a tick have one order with the sample last, and the initial state is "Start", before tick 0 (8.26, 8.27)
-- [ ] Tick time and telemetry phase time are totalled for every completed tick (8.7)
+- [x] Tick time and telemetry phase time are totalled for every completed tick, with the writing of its records; the final write is kept apart (8.7, 8.25) — `TelemetryRecorder.Totals_*`, `TickTiming.*`
 - [ ] A run computes the same with and without recording (R-6)
 - [ ] Recording can be switched off (ip.fr.8.5); off ⇒ no overhead/alloc
 - [ ] Export file matches documented schema (ip.fr.8.4)

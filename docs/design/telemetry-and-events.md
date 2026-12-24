@@ -31,6 +31,8 @@ recorder.recording().samples();                             // events(), totals(
 - A `LifecycleRecord` (US-8.4, srs.fr.8.18) is one creation, destruction or enabled-state change, whatever N, with the system that asked for it or the part of the Engine (`World::requester()`, `RequesterScope`). Entities that exist when the recorder is made get creation records without a tick: the run's initial state. A creation record is made once the entity is complete, at the end of the phase's command playback, with its name, source scene, runtime flag, enabled flag and world position and rotation. A change between two ticks belongs to the later one.
 - A `FieldWriteRecord` (US-8.4, srs.fr.8.19) is one component field written with `ctx.set(entity, &Component::field, value)` while an event handler ran, with its cause and its old and new values. Writes through references from `get()`, `tryGet()`, `single()` or `each()` are not recorded (DEC-290.1).
 - Every record has a `RecordSequence`, one increasing numbering for all kinds over the whole recording (srs.fr.8.27). It is not the event's `seq`. Numbers can be missing, because a tick that is not sampled leaves out its sample's number.
+- Tick time and telemetry phase time are measured last, after the tick's records are written (US-8.7, srs.fr.8.25). Every sample has its telemetry phase time, whatever the sample fields.
+- An `IRecordingWriter` given to the recorder writes the records at the end of each tick and once more at `finish()`, so writing counts as recording cost. A tick's times are known only after its write, so its sample is written with the next tick. `summary()` closes the recording with both totals and the time of the final write (DEC-293.1). Nothing implements the writer yet (US-8.2).
 
 **State at a tick (US-8.8, srs.fr.8.26, DEC-294.1).** Recorded state is always state at a **tick boundary** (`TickBoundary`): after tick N completed, or "Start" (`runStart`), the initial state before tick 0. Replay (US-30.3), samples and records all use this meaning.
 
@@ -100,5 +102,6 @@ Later: final event status records (`eventStatus`, srs.fr.2.82, 2.83), Play-mode 
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-24 | Times cover the write, the writer interface and the closing summary (US-8.7, DEC-293.1) | claude-code/opus-5.6/us-8.7 |
 | 2026-12-22 | The recorder lives in `engine/telemetry`, not `semantic/`; what US-8.1, US-8.4 and US-8.8 built (DEC-287.1, DEC-290.1, DEC-294.1) | claude-code/opus-5.6/implementation-stack |
 | 2026-11-05 | Rewritten for DEC-042: ticks instead of frames, recorder instead of TelemetrySystem, schema and entity records, SRS event names and bug classes | claude (PR #28 review) |

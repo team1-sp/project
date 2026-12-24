@@ -12,6 +12,7 @@
 #include "engine/ecs/system_scheduler.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/ecs/world_transform.hpp"
+#include "engine/telemetry/recording_writer.hpp"
 
 namespace engine::telemetry {
 
@@ -25,10 +26,11 @@ double millisecondsBetween(std::chrono::steady_clock::time_point start,
 } // namespace
 
 TelemetryRecorder::TelemetryRecorder(World& world, EcsSimulation& simulation,
-                                     const TelemetrySettings& settings)
+                                     const TelemetrySettings& settings, IRecordingWriter* writer)
     : world_(world)
     , simulation_(simulation)
-    , recording_(settings, world.types()) {
+    , recording_(settings, world.types())
+    , writer_(writer) {
     if (settings.sampleEveryTicks == 0) {
         throw RunError("telemetry: \"Sample every N ticks\" must be at least 1");
     }
@@ -58,6 +60,15 @@ void TelemetryRecorder::finish() {
         recording_.samples_.push_back(sample_);
         sampleWaiting_ = false;
     }
+    RecordingSummary summary;
+    summary.totals = recording_.totals_;
+    if (writer_ != nullptr) {
+        const Clock::time_point start = Clock::now();
+        writer_->writeRecords(recording_);
+        summary.finalWriteMilliseconds = millisecondsBetween(start, Clock::now());
+        writer_->writeSummary(summary);
+    }
+    recording_.summary_ = summary;
 }
 
 void TelemetryRecorder::detach() {
@@ -213,15 +224,22 @@ void TelemetryRecorder::onPhaseEnded(TickPhase phase, const TickContext& context
     }
     sampleWaiting_ = !sampled;
 
-    // srs.fr.8.7: measured last, so the sampling above counts as recording cost.
+    if (writer_ != nullptr) {
+        writer_->writeRecords(recording_);
+    }
+
+    // srs.fr.8.25: measured last, so the sampling and the writing above count as recording cost.
     const Clock::time_point end = Clock::now();
     const double tickMilliseconds = millisecondsBetween(tickStart_, end);
+    const double telemetryMilliseconds = millisecondsBetween(telemetryStart_, end);
     TelemetryTotals& totals = recording_.totals_;
     ++totals.ticks;
     totals.tickMilliseconds += tickMilliseconds;
-    totals.telemetryMilliseconds += millisecondsBetween(telemetryStart_, end);
+    totals.telemetryMilliseconds += telemetryMilliseconds;
+    TickSample& sample = sampled ? recording_.samples_.back() : sample_;
+    sample.telemetryMilliseconds = telemetryMilliseconds;
     if (settings.tickTime) {
-        (sampled ? recording_.samples_.back() : sample_).tickMilliseconds = tickMilliseconds;
+        sample.tickMilliseconds = tickMilliseconds;
     }
     tick_ = context.tick + 1; // what changes from here on is not in this tick's state
 }
@@ -232,6 +250,8 @@ void TelemetryRecorder::takeSample(Tick tick) {
     sample_.transforms.clear();
     sample_.velocities.clear();
     sample_.systemTimes.clear();
+    sample_.tickMilliseconds.reset(); // measured after the write
+    sample_.telemetryMilliseconds = 0.0;
     if (settings.position) {
         const ComponentPool<PositionComponent>& positions = world_.pool<PositionComponent>();
         for (std::size_t pos = 0; pos < positions.size(); ++pos) {

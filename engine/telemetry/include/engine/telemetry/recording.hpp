@@ -67,6 +67,8 @@ struct TickSample {
     std::vector<TransformSample> transforms;
     std::vector<VelocitySample> velocities;
     std::optional<double> tickMilliseconds;
+    // The tick's TelemetryRecording phase. Not a sample field: always stored (srs.fr.8.25).
+    double telemetryMilliseconds = 0.0;
     std::optional<double> physicsMilliseconds;
     std::vector<SystemTimeSample> systemTimes; // the systems that ran in this tick
 };
@@ -164,6 +166,14 @@ struct TelemetryTotals {
     }
 };
 
+// What closes a recording (srs.fr.8.25).
+struct RecordingSummary {
+    TelemetryTotals totals;
+    // The write after the last tick. It belongs to no tick, so it is in neither total; 0 when the
+    // recording is not written anywhere.
+    double finalWriteMilliseconds = 0.0;
+};
+
 // Everything recorded about one run, in memory. It keeps its own copy of names and event types, so
 // it can be read after its World and type registry are gone. A TelemetryRecorder fills it; readers
 // may look at it between ticks while the run goes on. Files are US-8.2 and US-8.3.
@@ -174,6 +184,8 @@ public:
     // The settings the recording was made with.
     [[nodiscard]] const TelemetrySettings& settings() const { return settings_; }
     [[nodiscard]] const TelemetryTotals& totals() const { return totals_; }
+    // Nothing until TelemetryRecorder::finish().
+    [[nodiscard]] const std::optional<RecordingSummary>& summary() const { return summary_; }
 
     // The samples in tick order.
     [[nodiscard]] std::span<const TickSample> samples() const { return samples_; }
@@ -219,6 +231,7 @@ private:
 
     TelemetrySettings settings_;
     TelemetryTotals totals_;
+    std::optional<RecordingSummary> summary_;
     std::vector<TickSample> samples_;
     std::uint64_t lastSequence_ = 0;
     std::vector<EventRecord> events_;
