@@ -14,6 +14,9 @@
 
 namespace aegis::assistant {
 
+// The diagnosis and the exact request document of an assembled context (srs.fr.33.47).
+[[nodiscard]] std::shared_ptr<const GroundedTurn> prepareTurn(AssembledContext context);
+
 struct PrepareResult {
     std::shared_ptr<const GroundedTurn> turn;
     std::string error;

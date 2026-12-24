@@ -12,6 +12,16 @@ namespace aegis::assistant {
 namespace {
 
 constexpr std::size_t maximumExcerptCharacters = 80;
+constexpr std::array<std::string_view, 12> sourceExtensions = {
+    ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl", ".ipp", ".lua", ".py"};
+
+[[nodiscard]] std::string lowerCase(std::string_view text) {
+    std::string lower(text);
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char character) {
+        return static_cast<char>(std::tolower(character));
+    });
+    return lower;
+}
 
 [[nodiscard]] bool isWordCharacter(char character) {
     return std::isalnum(static_cast<unsigned char>(character)) != 0 || character == '_';
@@ -81,9 +91,7 @@ constexpr std::size_t maximumExcerptCharacters = 80;
 
 [[nodiscard]] EvidenceSet evidenceWithoutSourceCode(EvidenceSet evidence) {
     evidence.sources.clear();
-    std::erase_if(evidence.assets, [](const AssetFacts& asset) {
-        return asset.isScript || namesSourceFile(asset.path);
-    });
+    std::erase_if(evidence.assets, isScriptAsset);
     for (LogEntryFacts& entry : evidence.logEntries) {
         entry.stackTrace.clear();
         if (namesSourceFile(entry.message)) {
@@ -207,7 +215,7 @@ void addSourceCode(std::vector<DisclosedItem>& items, const AssembledContext& co
         addGraphFileNames(items, graph);
     }
     for (const AssetFacts& asset : context.evidence.assets) {
-        if (asset.isScript || namesSourceFile(asset.path)) {
+        if (isScriptAsset(asset)) {
             EvidenceSet single;
             single.assets = {asset};
             items.push_back({asset.path + " (asset details)", requestBytes(single)});
@@ -320,17 +328,20 @@ AssembledContext withoutCategory(AssembledContext context, std::string_view cate
     return context;
 }
 
+bool isScriptAsset(const AssetFacts& asset) {
+    const std::string path = lowerCase(asset.path);
+    return asset.isScript || path.starts_with("scripts/") ||
+           std::any_of(sourceExtensions.begin(), sourceExtensions.end(),
+                       [&path](std::string_view extension) { return path.ends_with(extension); });
+}
+
 bool namesSourceFile(std::string_view text) {
-    constexpr std::array<std::string_view, 12> extensions = {
-        ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl", ".ipp", ".lua", ".py"};
-    std::string lower(text);
-    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char character) {
-        return static_cast<char>(std::tolower(character));
-    });
+    const std::string lower = lowerCase(text);
     return lower.find("scripts/") != std::string::npos || namesLine(lower) ||
-           std::any_of(extensions.begin(), extensions.end(), [&lower](std::string_view extension) {
-               return namesFileWithExtension(lower, extension);
-           });
+           std::any_of(sourceExtensions.begin(), sourceExtensions.end(),
+                       [&lower](std::string_view extension) {
+                           return namesFileWithExtension(lower, extension);
+                       });
 }
 
 std::string leftOutPlaceholder(std::string_view category) {

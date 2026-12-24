@@ -35,6 +35,10 @@ struct CategoryDisclosure {
 // once too often over sending a name unasked.
 [[nodiscard]] bool namesSourceFile(std::string_view text);
 
+// srs.fr.33.50: whether an asset's name and path count as source code. Unlike namesSourceFile(),
+// it looks only at the file itself, so "Assets/line 2.png" and "Assets/door.h.png" do not count.
+[[nodiscard]] bool isScriptAsset(const AssetFacts& asset);
+
 // "Run 7, Start and ticks 0-120: events, field writes".
 [[nodiscard]] std::string describeRun(const RunEvidence& run);
 

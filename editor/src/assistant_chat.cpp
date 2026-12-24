@@ -77,6 +77,19 @@ bool AssistantChat::canSend() const {
            !sourceSize_.overLimit();
 }
 
+bool AssistantChat::canPreviewRequest() const {
+    // The answering thread writes into the chat, which the preview reads.
+    return !isAnswering() && !awaitingConsent_ && !isBlankMessage(draft_);
+}
+
+RequestPreview
+AssistantChat::previewRequest(const std::vector<std::string>& shownCategories) const {
+    if (!canPreviewRequest()) {
+        return {{}, {}, "There is no question to preview."};
+    }
+    return sender_.previewRequest(*chat_, {draft_, chips_.items()}, shownCategories);
+}
+
 bool AssistantChat::send() {
     measureSources();
     if (!canSend()) {

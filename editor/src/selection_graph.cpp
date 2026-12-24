@@ -134,6 +134,35 @@ std::optional<aegis::assistant::EntityFacts> SelectionGraph::entity(engine::Enti
     return facts;
 }
 
+std::optional<aegis::assistant::ComponentTypeFacts>
+SelectionGraph::componentType(std::string_view typeName) const {
+    const engine::ComponentTypeInfo* type =
+        world_ != nullptr ? world_->types().find(typeName) : nullptr;
+    if (type == nullptr) {
+        return std::nullopt;
+    }
+    aegis::assistant::ComponentTypeFacts facts;
+    facts.name = type->name;
+    facts.semanticDescription = type->description;
+    for (const engine::FieldInfo& field : type->fields) {
+        std::string line = field.name + ' ';
+        line += field.type == engine::FieldType::Enum ? field.enumType
+                                                      : engine::fieldTypeName(field.type);
+        if (field.unit != engine::Unit::None) {
+            line += std::string(" ") + engine::unitName(field.unit);
+        }
+        facts.fields.push_back(line + " \"" + field.description + '"');
+    }
+    const engine::Schema schema = engine::buildSchema(*world_);
+    const auto usersOf = [&](const std::map<std::string, std::vector<std::string>>& users) {
+        const auto found = users.find(type->name);
+        return found == users.end() ? std::vector<std::string>{} : found->second;
+    };
+    facts.readingSystems = usersOf(schema.readBy);
+    facts.writingSystems = usersOf(schema.writtenBy);
+    return facts;
+}
+
 EntityTypes SelectionGraph::typesOf(const std::vector<engine::EntityId>& entities) const {
     EntityTypes types;
     if (world_ == nullptr) {

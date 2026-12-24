@@ -472,4 +472,97 @@ TEST_F(QuestionConsentTest, OtherAnswerFailuresLeaveTheServiceConnected) {
     expectUnavailableToasts(0);
 }
 
+// srs.fr.33.47: the preview leaves out what the user has not allowed, and equals what is sent.
+TEST_F(QuestionConsentTest, PreviewRequest_IsExactlyWhatDenyThenAllowOnceSends) {
+    connect();
+    attachBoth();
+    chat->setDraft("Why? See Scripts/mine.cpp, line 3, tick 41.");
+    const editor::RequestPreview bare = chat->previewRequest({});
+    const editor::RequestPreview telemetry = chat->previewRequest({"telemetry"});
+    const editor::RequestPreview both = chat->previewRequest({"source-code", "telemetry"});
+
+    EXPECT_EQ(bare.askedCategories, (std::vector<std::string>{"source-code", "telemetry"}));
+    EXPECT_EQ(bare.request.document.find("Scripts/door.cpp"), std::string::npos);
+    EXPECT_EQ(bare.request.document.find("RUN 7"), std::string::npos);
+    // srs.fr.33.44: the typed text stays as typed, whatever it names.
+    EXPECT_NE(bare.request.document.find("QUESTION\nWhy? See Scripts/mine.cpp, line 3, tick 41.\n"),
+              std::string::npos);
+    EXPECT_EQ(bare.request.items.front().description, "Your own text, as you typed it");
+    EXPECT_NE(both.request.document.find("Scripts/door.cpp"), std::string::npos);
+    EXPECT_TRUE(bridge.requests.empty());
+    EXPECT_EQ(consent->request(), nullptr);
+
+    EXPECT_FALSE(chat->send());
+    expectAsks(ProjectDataCategory::SourceCode);
+    consent->deny();
+    consent->allowOnce();
+    finishAnswer();
+
+    ASSERT_EQ(bridge.requests.size(), 1U);
+    EXPECT_EQ(sentDocument(), telemetry.request.document);
+    // Show what was sent shows the same content afterwards.
+    const aa::SentRequestResult sent = chat->sentRequest(0);
+    ASSERT_TRUE(sent.succeeded()) << sent.error;
+    EXPECT_EQ(*sent.request, telemetry.request);
+}
+
+TEST_F(QuestionConsentTest, PreviewRequest_IncludesAllowedCategoriesAndWorksOffline) {
+    settings->allowAlways(ProjectDataCategory::Telemetry);
+    attachBoth();
+    EXPECT_FALSE(chat->canPreviewRequest());
+    chat->setDraft("Why?");
+    ASSERT_TRUE(chat->canPreviewRequest());
+
+    const editor::RequestPreview preview = chat->previewRequest({});
+
+    EXPECT_EQ(preview.askedCategories, std::vector<std::string>{"source-code"});
+    EXPECT_NE(preview.request.document.find("RUN 7"), std::string::npos);
+    EXPECT_TRUE(toasts.takePending().empty());
+}
+
+// srs.fr.33.48
+TEST_F(QuestionConsentTest, ReopenedChat_SendsItsEarlierDataOnlyAfterConsent) {
+    aa::Chat stored{aa::chatFormatVersion, "stored", {}};
+    stored.messages = {{aa::MessageRole::Question,
+                        aa::MessageState::Complete,
+                        {},
+                        "Earlier?",
+                        {},
+                        {"question", "telemetry"}},
+                       {aa::MessageRole::Answer,
+                        aa::MessageState::Complete,
+                        {},
+                        "At tick 41.",
+                        {},
+                        {"question", "telemetry"}}};
+    ASSERT_TRUE(chats.save(stored).succeeded());
+    connect();
+    ASSERT_TRUE(chat->openChat("stored")) << chat->lastError();
+    EXPECT_TRUE(bridge.requests.empty());
+    chat->setDraft("And now?");
+
+    EXPECT_FALSE(chat->send());
+    expectAsks(ProjectDataCategory::Telemetry);
+    EXPECT_TRUE(bridge.requests.empty());
+    consent->deny();
+    finishAnswer();
+
+    ASSERT_EQ(bridge.requests.size(), 1U);
+    EXPECT_EQ(sentDocument().find("At tick 41."), std::string::npos);
+    EXPECT_NE(sentDocument().find("[earlier message left out: contains telemetry]"),
+              std::string::npos);
+}
+
+// srs.fr.33.49
+TEST_F(QuestionConsentTest, NewServiceAddress_AsksAgainForACategoryAllowedForTheOldOne) {
+    settings->allowAlways(ProjectDataCategory::Telemetry);
+    settings->setAddressDraft("localhost:50052");
+    ASSERT_TRUE(settings->commitAddressOnFocusLoss());
+    settings->poll();
+    ASSERT_TRUE(chat->attach(ContextChipType::LastRun));
+    chat->setDraft("Why?");
+
+    EXPECT_EQ(chat->previewRequest({}).askedCategories, std::vector<std::string>{"telemetry"});
+}
+
 } // namespace

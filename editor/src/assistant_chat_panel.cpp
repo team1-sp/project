@@ -31,6 +31,7 @@ constexpr float scrollEndTolerance = 1.0F;
 
 constexpr const char* chipPreviewPopup = "ChipPreview";
 constexpr const char* sentRequestPopup = "SentRequest";
+constexpr const char* requestPreviewPopup = "RequestPreview";
 constexpr float previewWidthInFontSizes = 34.0F;
 constexpr float previewLines = 16.0F;
 // How long a shown preview is used before its content is read again.
@@ -48,6 +49,28 @@ void drawReadOnlyText(const char* id, const std::string& text) {
     ImGui::InputTextMultiline(id, buffer.data(), buffer.size() + 1,
                               ImVec2(-FLT_MIN, ImGui::GetTextLineHeight() * previewLines),
                               ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_WordWrap);
+}
+
+// The same view for Preview Request and Show what was sent (srs.fr.33.47).
+void drawRequest(const aa::SentRequest& request) {
+    if (ImGui::BeginTable("##RequestItems", 2, ImGuiTableFlags_RowBg)) {
+        ImGui::TableSetupColumn("Data", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed);
+        const auto drawRow = [](const std::string& data, std::size_t bytes) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextWrapped("%s", data.c_str());
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(formatRequestSize(bytes).c_str());
+        };
+        for (const aa::DisclosedItem& item : request.items) {
+            drawRow(item.description, item.bytes);
+        }
+        drawRow("Total", request.document.size());
+        ImGui::EndTable();
+    }
+    ImGui::TextDisabled("The exact request. Your own text follows QUESTION:");
+    drawReadOnlyText("##Request", request.document);
 }
 
 struct ComposerCallbackData {
@@ -147,6 +170,7 @@ void AssistantChatPanel::draw(bool focusMessageBox, const AssistantServiceView& 
     drawComposer(focusMessageBox, service.sendDisabledReason);
     drawChipPreview();
     drawSentRequest();
+    drawRequestPreview();
 }
 
 void AssistantChatPanel::drawToolbar(bool serviceConnected) {
@@ -415,21 +439,53 @@ void AssistantChatPanel::drawSentRequest() {
     }
     if (!sentRequest_.succeeded()) {
         ImGui::TextWrapped("Not available: %s", sentRequest_.error.c_str());
-    } else if (ImGui::BeginTable("##SentItems", 2, ImGuiTableFlags_RowBg)) {
-        ImGui::TableSetupColumn("Data", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed);
-        const auto drawRow = [](const std::string& data, std::size_t bytes) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::TextWrapped("%s", data.c_str());
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(formatRequestSize(bytes).c_str());
-        };
-        for (const aa::DisclosedItem& item : sentRequest_.request->items) {
-            drawRow(item.description, item.bytes);
+    } else {
+        drawRequest(*sentRequest_.request);
+    }
+    ImGui::EndPopup();
+}
+
+// srs.fr.33.44, srs.fr.33.47
+void AssistantChatPanel::drawRequestPreview() {
+    if (openRequestPreview_) {
+        ImGui::OpenPopup(requestPreviewPopup);
+        openRequestPreview_ = false;
+    }
+    ImGui::SetNextWindowSizeConstraints(
+        ImVec2(ImGui::GetFontSize() * previewWidthInFontSizes, 0.0F),
+        ImGui::GetMainViewport()->WorkSize);
+    if (!ImGui::BeginPopup(requestPreviewPopup)) {
+        return;
+    }
+    if (!requestPreview_.content || ImGui::GetTime() - requestPreview_.readAt > previewSeconds) {
+        requestPreview_.content = chat_.previewRequest(requestPreview_.shownCategories);
+        requestPreview_.readAt = ImGui::GetTime();
+    }
+    if (!requestPreview_.content->error.empty()) {
+        ImGui::TextColored(errorColor, "%s", requestPreview_.content->error.c_str());
+        ImGui::EndPopup();
+        return;
+    }
+    ImGui::TextUnformatted("Send would send this. Your own text is always sent as you typed it.");
+    // A checkbox changes the list only after it is drawn.
+    std::vector<std::string>& shown = requestPreview_.shownCategories;
+    bool changed = false;
+    for (const std::string& category : requestPreview_.content->askedCategories) {
+        const char* name = category == aa::sourceCodeCategory ? "source code" : category.c_str();
+        ImGui::TextWrapped("It also has %s, left out here until you allow it on Send.", name);
+        bool show = std::ranges::find(shown, category) != shown.end();
+        if (ImGui::Checkbox((std::string("Show it with ") + name).c_str(), &show)) {
+            if (show) {
+                shown.push_back(category);
+            } else {
+                std::erase(shown, category);
+            }
+            changed = true;
         }
-        drawRow("Total", sentRequest_.request->document.size());
-        ImGui::EndTable();
+    }
+    drawRequest(requestPreview_.content->request);
+    if (changed) {
+        requestPreview_.content.reset();
     }
     ImGui::EndPopup();
 }
@@ -468,6 +524,14 @@ void AssistantChatPanel::drawComposer(bool focusMessageBox, std::string_view sen
         const std::string reason(sendDisabledReason);
         ImGui::SetTooltip("%s", reason.c_str());
     }
+
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!chat_.canPreviewRequest());
+    if (ImGui::Button("Preview Request")) {
+        requestPreview_ = {};
+        openRequestPreview_ = true;
+    }
+    ImGui::EndDisabled();
 
     // Both keep the draft when the send is rejected; the next frame shows the draft they leave.
     if (enterPressed) {

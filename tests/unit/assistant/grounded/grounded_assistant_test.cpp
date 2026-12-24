@@ -417,7 +417,7 @@ TEST_F(GroundedAssistantTest, Ask_KeepsWhatWasSentBesideTheChat) {
         total += item.bytes;
     }
     EXPECT_EQ(names, (std::vector<std::string>{
-                         "Your question", "Selection: Player (ID 1)",
+                         "Your own text, as you typed it", "Selection: Player (ID 1)",
                          "Last run: Run 7, Start and ticks 10-60: creation records, events",
                          "Source code: Scripts/door.cpp", "2 earlier messages of this chat",
                          "Instructions and findings the Editor added"}));
