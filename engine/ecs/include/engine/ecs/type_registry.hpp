@@ -357,6 +357,11 @@ FieldInfo TypeRegistry::makeField(std::string_view owner, std::string_view name,
                       "FixedString<N> must be N chars followed by its length byte");
         entry.count = static_cast<std::uint32_t>(M::capacity);
     }
+    if constexpr (type == FieldType::FixedArray) {
+        static_assert(std::is_standard_layout_v<M> && sizeof(M) == (M::capacity + 1) * 8,
+                      "FixedArray<T, N> must be N values followed by their count");
+        entry.count = static_cast<std::uint32_t>(M::capacity);
+    }
     if constexpr (type == FieldType::Enum) {
         const std::string* enumName = enumNameOf(typeid(M));
         if (enumName == nullptr) {
@@ -444,7 +449,8 @@ ComponentBuilder<T>& ComponentBuilder<T>::needsOneOf() {
 template <ComponentType T>
 ComponentBuilder<T>& ComponentBuilder<T>::assetKind(AssetKind kind) {
     registry_.checkOpen("ComponentBuilder::assetKind");
-    if (info().fields.empty() || info().fields.back().type != FieldType::AssetRef) {
+    if (info().fields.empty() || (info().fields.back().type != FieldType::AssetRef &&
+                                  info().fields.back().type != FieldType::FixedArray)) {
         throw RunError("ComponentBuilder::assetKind: the last field of " + info().name +
                        " is not an asset reference");
     }

@@ -63,9 +63,9 @@ void BridgedAgent::onPublished(const EventInfo& info, const void* payload) {
 void BridgedAgent::decide(Tick tick, std::vector<InputTransition>& transitions) {
     // The game loop asks before the tick's first phase, so the World is still as the last tick's
     // finalization left it (srs.fr.8.28).
-    const bridge::Observation observation{config_.gameInstanceId, tick, observeEntities(world_),
-                                          std::exchange(events_, {}),
-                                          actionNames(config_.inputMap)};
+    const bridge::Observation observation{config_.gameInstanceId,        tick,
+                                          observeEntities(world_),       std::exchange(events_, {}),
+                                          actionNames(config_.inputMap), config_.mapBounds};
     const bridge::ExchangeResult result =
         bridge_.exchange(observation, config_.timeout, cancellation_);
     if (result.cancelled) {

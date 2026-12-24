@@ -194,6 +194,19 @@ TEST_F(BridgedAgentTest, Events_AreThoseOfTheLastTickOnly) {
     EXPECT_EQ(event.fields[3].value, engine::bridge::ObservedValue{true});
 }
 
+// srs.fr.9.19: read once when the run starts, and the same in every observation.
+TEST_F(BridgedAgentTest, MapBounds_AreInEveryObservation) {
+    const std::vector<engine::bridge::ObservedBounds> bounds{{{0.0F, 0.0F}, {4.0F, 3.0F}}};
+    InProcessAgentBridge bridge = watching();
+    BridgedAgent agent(world, bridge, {.mapBounds = bounds});
+
+    EXPECT_EQ(run(agent, 2), 0);
+
+    ASSERT_EQ(observations.size(), 2U);
+    EXPECT_EQ(observations[0].mapBounds, bounds);
+    EXPECT_EQ(observations[1].mapBounds, bounds);
+}
+
 TEST_F(BridgedAgentTest, Exchange_UsesTheContractsDeadline) {
     FixedBridge bridge({{0, 0, {}}, {}});
     BridgedAgent agent(world, bridge);

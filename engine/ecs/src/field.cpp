@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <limits>
+#include <vector>
 
 namespace engine {
 
@@ -96,6 +97,8 @@ const char* fieldTypeName(FieldType type) {
         return "tag";
     case FieldType::FixedString:
         return "fixedString";
+    case FieldType::FixedArray:
+        return "fixedArray";
     }
     return "unknown";
 }
@@ -153,6 +156,15 @@ FieldValue readField(const FieldInfo& field, const void* component) {
         // FixedString<N> is N chars followed by its length byte (fixed_string.hpp).
         const std::uint8_t length = readAs<std::uint8_t>(at + field.count);
         return std::string(reinterpret_cast<const char*>(at), length);
+    }
+    case FieldType::FixedArray: {
+        // FixedArray<AssetId, N> is N IDs followed by their count (fixed_array.hpp).
+        const auto count = readAs<std::uint64_t>(at + field.count * sizeof(AssetId));
+        std::vector<AssetId> ids(static_cast<std::size_t>(count));
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+            ids[i] = readAs<AssetId>(at + i * sizeof(AssetId));
+        }
+        return ids;
     }
     }
     return false;
@@ -217,6 +229,21 @@ std::optional<std::string> writeField(const FieldInfo& field, void* component,
         std::memset(at, 0, field.count);
         std::memcpy(at, text->data(), text->size());
         writeAs(at + field.count, static_cast<std::uint8_t>(text->size()));
+        return std::nullopt;
+    }
+    case FieldType::FixedArray: {
+        const auto* ids = std::get_if<std::vector<AssetId>>(&value);
+        if (ids == nullptr) {
+            return "field " + field.name + " expects a list of assets";
+        }
+        if (ids->size() > field.count) {
+            return "field " + field.name + " holds at most " + std::to_string(field.count) +
+                   " assets";
+        }
+        for (std::size_t i = 0; i < field.count; ++i) {
+            writeAs(at + i * sizeof(AssetId), i < ids->size() ? (*ids)[i] : noAsset);
+        }
+        writeAs(at + field.count * sizeof(AssetId), static_cast<std::uint64_t>(ids->size()));
         return std::nullopt;
     }
     }

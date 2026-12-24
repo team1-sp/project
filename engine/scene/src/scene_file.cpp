@@ -1,6 +1,7 @@
 #include "engine/scene/scene_file.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -11,6 +12,7 @@
 #include <sstream>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "engine/core/entity_id.hpp"
 #include "engine/core/vec2.hpp"
@@ -99,6 +101,18 @@ const EnumValueInfo* enumValue(const TypeRegistry& types, const FieldInfo& field
     return nullptr;
 }
 
+Json toJson(Vec2 vector) {
+    return Json::array({shortest(vector.x), shortest(vector.y)});
+}
+
+std::optional<Vec2> vec2FromJson(const Json& json) {
+    if (!json.is_array() || json.size() != 2 || !json[0].is_number() || !json[1].is_number()) {
+        return std::nullopt;
+    }
+    return Vec2{static_cast<float>(json[0].get<double>()),
+                static_cast<float>(json[1].get<double>())};
+}
+
 Json toJson(const TypeRegistry& types, const FieldInfo& field, const FieldValue& fieldValue) {
     switch (field.type) {
     case FieldType::Bool:
@@ -114,10 +128,8 @@ Json toJson(const TypeRegistry& types, const FieldInfo& field, const FieldValue&
         return shortest(std::get<float>(fieldValue));
     case FieldType::Double:
         return std::get<double>(fieldValue);
-    case FieldType::Vec2: {
-        const Vec2 vector = std::get<Vec2>(fieldValue);
-        return Json::array({shortest(vector.x), shortest(vector.y)});
-    }
+    case FieldType::Vec2:
+        return toJson(std::get<Vec2>(fieldValue));
     case FieldType::Enum: {
         const std::int64_t number = std::get<std::int64_t>(fieldValue);
         if (const EnumValueInfo* known = enumValue(types, field, number)) {
@@ -133,6 +145,13 @@ Json toJson(const TypeRegistry& types, const FieldInfo& field, const FieldValue&
         return static_cast<std::uint32_t>(std::get<TagId>(fieldValue));
     case FieldType::FixedString:
         return std::get<std::string>(fieldValue);
+    case FieldType::FixedArray: {
+        Json ids = Json::array();
+        for (const AssetId id : std::get<std::vector<AssetId>>(fieldValue)) {
+            ids.push_back(hexOf(id));
+        }
+        return ids;
+    }
     }
     return nullptr;
 }
@@ -178,9 +197,8 @@ std::optional<FieldValue> fromJson(const TypeRegistry& types, const FieldInfo& f
         }
         break;
     case FieldType::Vec2:
-        if (json.is_array() && json.size() == 2 && json[0].is_number() && json[1].is_number()) {
-            return FieldValue{Vec2{static_cast<float>(json[0].get<double>()),
-                                   static_cast<float>(json[1].get<double>())}};
+        if (const std::optional<Vec2> vector = vec2FromJson(json)) {
+            return FieldValue{*vector};
         }
         break;
     case FieldType::Enum:
@@ -222,8 +240,38 @@ std::optional<FieldValue> fromJson(const TypeRegistry& types, const FieldInfo& f
             return FieldValue{json.get<std::string>()};
         }
         break;
+    case FieldType::FixedArray:
+        if (json.is_array()) {
+            std::vector<AssetId> ids;
+            for (const Json& item : json) {
+                const std::optional<AssetId> asset =
+                    item.is_string() ? assetFromHex(item.get<std::string>()) : std::nullopt;
+                if (!asset) {
+                    return std::nullopt;
+                }
+                ids.push_back(*asset);
+            }
+            return FieldValue{std::move(ids)};
+        }
+        break;
     }
     return std::nullopt;
+}
+
+// The Map Bounds the JSON holds, or nothing when they are not a rectangle (srs.fr.22.56).
+std::optional<MapBounds> mapBoundsFromJson(const Json& json) {
+    const Json* minimum = json.is_object() ? member(json, "min") : nullptr;
+    const Json* maximum = json.is_object() ? member(json, "max") : nullptr;
+    if (minimum == nullptr || maximum == nullptr) {
+        return std::nullopt;
+    }
+    const std::optional<Vec2> min = vec2FromJson(*minimum);
+    const std::optional<Vec2> max = vec2FromJson(*maximum);
+    if (!min || !max || !std::isfinite(min->x) || !std::isfinite(min->y) ||
+        !std::isfinite(max->x) || !std::isfinite(max->y) || min->x >= max->x || min->y >= max->y) {
+        return std::nullopt;
+    }
+    return MapBounds{*min, *max};
 }
 
 // Why `document` is not a scene file this build reads, or nothing.
@@ -400,7 +448,8 @@ void loadComponents(World& world, Entity e, EntityId id, const Json& list, const
 
 } // namespace
 
-SceneSaveResult saveScene(const World& world, AssetId scene, EntityId highestUsed) {
+SceneSaveResult saveScene(const World& world, AssetId scene, EntityId highestUsed,
+                          const std::optional<MapBounds>& mapBounds) {
     SceneSaveResult result;
     const TypeRegistry& types = world.types();
 
@@ -519,6 +568,9 @@ SceneSaveResult saveScene(const World& world, AssetId scene, EntityId highestUse
     document["format"] = std::string(formatName);
     document["version"] = sceneFormatVersion;
     document["highestId"] = value(highest);
+    if (mapBounds) {
+        document["mapBounds"] = {{"min", toJson(mapBounds->min)}, {"max", toJson(mapBounds->max)}};
+    }
     document["entities"] = std::move(entities);
     // Text that is not valid UTF-8 is replaced instead of failing the save.
     result.text = document.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
@@ -615,6 +667,13 @@ SceneLoadResult loadScene(World& world, std::string_view sceneText, AssetId scen
                                           ", because a loaded entity already uses its ID");
         }
     }
+    if (const Json* bounds = member(document, "mapBounds")) {
+        result.mapBounds = mapBoundsFromJson(*bounds);
+        if (!result.mapBounds) {
+            warnings.addFor(noEntity, "mapBounds is not a rectangle with min below max; the scene "
+                                      "has no Map Bounds");
+        }
+    }
     // 1. The entities, with their name, flags, tag and layer.
     for (const Entry& entry : entries) {
         const Entity e = world.createEntity(entry.id);
@@ -697,8 +756,8 @@ std::optional<EntityId> sceneHighestId(std::string_view sceneText) {
 }
 
 SceneSaveResult saveSceneFile(const World& world, AssetId scene, const std::filesystem::path& path,
-                              EntityId highestUsed) {
-    SceneSaveResult result = saveScene(world, scene, highestUsed);
+                              EntityId highestUsed, const std::optional<MapBounds>& mapBounds) {
+    SceneSaveResult result = saveScene(world, scene, highestUsed, mapBounds);
     if (result.problem) {
         return result;
     }
@@ -756,7 +815,7 @@ std::string fieldTypeText(const FieldInfo& field) {
     if (field.type == FieldType::Enum) {
         return std::string(fieldTypeName(field.type)) + " " + field.enumType;
     }
-    if (field.type == FieldType::FixedString) {
+    if (field.type == FieldType::FixedString || field.type == FieldType::FixedArray) {
         return std::string(fieldTypeName(field.type)) + "<" + std::to_string(field.count) + ">";
     }
     return std::string(fieldTypeName(field.type));

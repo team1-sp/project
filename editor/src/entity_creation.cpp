@@ -167,6 +167,7 @@ void buildNewEntity(engine::World& world, engine::EntityId id, NewEntityKind kin
         world.add(e, player);
         world.add(e, engine::BoxColliderComponent{});
         world.add(e, engine::PlayerInputComponent{});
+        world.add(e, engine::InventoryComponent{});
         break;
     }
     case NewEntityKind::DemoObstacle:

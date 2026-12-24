@@ -14,6 +14,7 @@
 #include "editor/selection_graph.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
+#include "engine/ecs/gameplay_components.hpp"
 #include "engine/ecs/physics_components.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
@@ -27,6 +28,7 @@ const engine::TypeRegistry& types() {
         engine::TypeRegistry r;
         engine::registerCoreComponents(r);
         engine::registerPhysicsComponents(r);
+        engine::registerGameplayComponents(r);
         r.finalize();
         return r;
     }();
@@ -63,6 +65,17 @@ TEST_F(SelectionGraphTest, Entity_HasNameAndEachComponentWithItsValues) {
     EXPECT_EQ(facts->components[1],
               "RigidBody bodyType=Static mass=1 gravityScale=1 linearDamping=0 fixedRotation=true");
     EXPECT_NE(facts->components[2].find("BoxCollider width=1 height=1"), std::string::npos);
+}
+
+TEST_F(SelectionGraphTest, Entity_ListsTheItemsOfItsInventory) {
+    engine::InventoryComponent inventory;
+    world.add(player, inventory);
+    EXPECT_EQ(graph.entity(world.idOf(player))->components.at(3), "Inventory items=[]");
+    ASSERT_TRUE(inventory.items.add(engine::AssetId{5}));
+    ASSERT_TRUE(inventory.items.add(engine::AssetId{6}));
+    world.get<engine::InventoryComponent>(player) = inventory;
+    EXPECT_EQ(graph.entity(world.idOf(player))->components.at(3),
+              "Inventory items=[0x0000000000000005, 0x0000000000000006]");
 }
 
 TEST_F(SelectionGraphTest, Entity_MarksADisabledComponent) {

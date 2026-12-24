@@ -898,6 +898,17 @@ void MainWindowView::drawFieldValue(const EntityHeader& header,
         }
         return;
     }
+    case engine::FieldType::FixedArray: {
+        // Shown only: the + and - buttons of a list (srs.fr.22.31) are not built yet.
+        std::string list = shared ? "" : "—";
+        if (shared) {
+            for (const engine::AssetId id : std::get<std::vector<engine::AssetId>>(*shared)) {
+                list += (list.empty() ? "" : ", ") + assetLabel(assets_, id);
+            }
+        }
+        ImGui::TextDisabled("%s", list.empty() ? "Empty" : list.c_str());
+        return;
+    }
     case engine::FieldType::Tag:
         ImGui::TextDisabled("Tag");
         return;

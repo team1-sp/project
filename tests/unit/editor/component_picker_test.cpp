@@ -67,8 +67,8 @@ protected:
     std::vector<ComponentCategory> catalog_ = editor::componentCatalog(types_);
 };
 
-// srs.fr.22.53: the menu's categories and components, in order; Audio Source and Inventory come
-// with their own stories and have no type yet. Tag is not a component.
+// srs.fr.22.53: the menu's categories and components, in order; Audio Source comes
+// with its own story and has no type yet. Tag is not a component.
 TEST_F(ComponentPickerTest, MenuCategories_FollowTheRequirementOrder) {
     const std::vector<ComponentCategory> categories = editor::componentMenuCategories(types_);
 
@@ -86,7 +86,7 @@ TEST_F(ComponentPickerTest, MenuCategories_FollowTheRequirementOrder) {
                          "Audio: Audio Source*",
                          "Physics: RigidBody Box Collider Circle Collider Polygon Collider",
                          "Input: Player Input",
-                         "Gameplay: Inventory* Collectible Unlockable Objective",
+                         "Gameplay: Inventory Collectible Unlockable Objective",
                      }));
     // srs.fr.22.50: each built component carries its semantic description.
     EXPECT_FALSE(categories[3].components[1].description.empty());
@@ -245,7 +245,7 @@ TEST_F(ComponentPickerTest, Description_ExplainsRows) {
     EXPECT_NE(position.find("Where the entity is"), std::string::npos);
     EXPECT_NE(position.find("already have this component"), std::string::npos);
 
-    picker.openCategory("Gameplay");
+    picker.openCategory("Audio");
     EXPECT_NE(editor::pickerDescription(picker.rows(world_, catalog_)[0], catalog_)
                   .find("not available yet"),
               std::string::npos);

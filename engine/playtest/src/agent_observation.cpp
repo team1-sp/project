@@ -112,6 +112,13 @@ void observeRoles(const World& world, Entity e, ObservedEntity& seen) {
         seen.playerInput = bridge::ObservedPlayerInput{
             world.isComponentEnabled<PlayerInputComponent>(e), player->speedMetersPerSecond};
     }
+    if (const auto* inventory = world.tryGet<InventoryComponent>(e)) {
+        seen.inventory =
+            bridge::ObservedInventory{world.isComponentEnabled<InventoryComponent>(e), {}};
+        for (const AssetId item : inventory->items.view()) {
+            seen.inventory->itemIds.push_back(static_cast<std::uint64_t>(item));
+        }
+    }
     if (const auto* collectible = world.tryGet<CollectibleComponent>(e)) {
         seen.collectible =
             bridge::ObservedCollectible{world.isComponentEnabled<CollectibleComponent>(e),
@@ -176,6 +183,12 @@ bridge::ObservedValue observedValue(const TypeRegistry& types, const FieldInfo& 
                 return static_cast<std::uint64_t>(v);
             } else if constexpr (std::is_same_v<V, float>) {
                 return static_cast<double>(v);
+            } else if constexpr (std::is_same_v<V, std::vector<AssetId>>) {
+                std::vector<std::uint64_t> ids;
+                for (const AssetId id : v) {
+                    ids.push_back(static_cast<std::uint64_t>(id));
+                }
+                return ids;
             } else {
                 return v;
             }
@@ -209,14 +222,42 @@ bridge::ObservedEvent observeEvent(const TypeRegistry& types, const EventInfo& i
     return event;
 }
 
+RunMapBounds findMapBounds(const World& world, std::span<const MapBounds> scenes) {
+    RunMapBounds found;
+    for (const MapBounds& scene : scenes) {
+        found.rectangles.push_back({scene.min, scene.max});
+    }
+    if (!found.rectangles.empty()) {
+        return found;
+    }
+    std::vector<Vec2> corners;
+    for (const ObservedEntity& entity : observeEntities(world)) {
+        if (!entity.enabled || entity.tag != static_cast<std::uint32_t>(obstacleTag)) {
+            continue;
+        }
+        for (const ObservedCollider& collider : entity.colliders) {
+            const ObservedBounds& box = collider.bounds;
+            if (collider.enabled && box.min.x < box.max.x && box.min.y < box.max.y) {
+                corners.push_back(box.min);
+                corners.push_back(box.max);
+            }
+        }
+    }
+    if (!corners.empty()) {
+        found.rectangles.push_back(boundsOf(corners, WorldTransform{}));
+        found.inferred = true;
+    }
+    return found;
+}
+
 void AgentObservationSystem::describe(SystemDescription& d) const {
     d.name("AgentObservation")
         .purpose("Declares what the Playtest Agent sees of the state after every tick.")
         .phase(TickPhase::TelemetryRecording)
         .reads<NameComponent, EntityInfoComponent, HierarchyComponent, PositionComponent,
                RigidBodyComponent, BoxColliderComponent, CircleColliderComponent,
-               PolygonColliderComponent, PlayerInputComponent, CollectibleComponent,
-               UnlockableComponent, ObjectiveComponent>();
+               PolygonColliderComponent, PlayerInputComponent, InventoryComponent,
+               CollectibleComponent, UnlockableComponent, ObjectiveComponent>();
 }
 
 } // namespace engine::playtest

@@ -13,6 +13,7 @@
 #include "editor/project_paths.hpp"
 #include "editor/toast.hpp"
 #include "engine/core/entity_id.hpp"
+#include "engine/core/map_bounds.hpp"
 #include "engine/ecs/asset_id.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/scene/editor_ids.hpp"
@@ -173,6 +174,7 @@ private:
     engine::AssetId sceneId_ = engine::noAsset;
     // The highest Editor ID the scene has used (srs.fr.2.63), passed back to each save.
     engine::EntityId highestId_ = engine::noEntity;
+    std::optional<engine::MapBounds> mapBounds_; // of the scene (srs.fr.2.87), kept for each save
     unsigned int untitledCount_ = 0;
 
     std::optional<std::vector<std::string>> prompt_;

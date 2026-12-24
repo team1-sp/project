@@ -8,6 +8,7 @@
 #include <type_traits>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "agent_bridge.grpc.pb.h"
 #include "grpc/health/v1/health.grpc.pb.h"
@@ -128,6 +129,12 @@ void write(protocol::ObservedEntity& message, const ObservedEntity& entity) {
         message.mutable_player_input()->set_enabled(entity.playerInput->enabled);
         message.mutable_player_input()->set_speed(entity.playerInput->speedMetersPerSecond);
     }
+    if (entity.inventory) {
+        message.mutable_inventory()->set_enabled(entity.inventory->enabled);
+        for (const std::uint64_t item : entity.inventory->itemIds) {
+            message.mutable_inventory()->add_item_ids(item);
+        }
+    }
     if (entity.collectible) {
         message.mutable_collectible()->set_enabled(entity.collectible->enabled);
         message.mutable_collectible()->set_item_id(entity.collectible->itemId);
@@ -163,6 +170,11 @@ void write(protocol::ObservedEvent& message, const ObservedEvent& event) {
                     out.set_number(value);
                 } else if constexpr (std::is_same_v<V, Vec2>) {
                     write(*out.mutable_vector(), value);
+                } else if constexpr (std::is_same_v<V, std::vector<std::uint64_t>>) {
+                    protocol::IdList& ids = *out.mutable_ids(); // set even when it is empty
+                    for (const std::uint64_t id : value) {
+                        ids.add_ids(id);
+                    }
                 } else {
                     out.set_text(value);
                 }
@@ -288,6 +300,11 @@ public:
         }
         for (const std::string& action : observation.inputActions) {
             request.add_input_actions(action);
+        }
+        for (const ObservedBounds& bounds : observation.mapBounds) {
+            protocol::Bounds& out = *request.add_map_bounds();
+            write(*out.mutable_min(), bounds.min);
+            write(*out.mutable_max(), bounds.max);
         }
 
         protocol::Action response;
