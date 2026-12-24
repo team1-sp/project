@@ -82,13 +82,14 @@ Small developer programs used to hand-test engine features until the editor can 
 
 ## Python AI services
 
-`ai-services/` is the Python package for the AI layer. Today it holds the project setup and its tests; the editor does not start or talk to a Python service yet (the editor-to-service link will be localhost-only gRPC, built with the CMake option `AEGIS_WITH_GRPC_BRIDGE`, which is off by default). To install it and run its checks:
+`ai-services/` is the Python package for the AI layer. Today it holds a **demo AI service with scripted answers** (#472): it answers the Editor's health check, model list and questions over localhost gRPC, without a language model. The Editor only talks to it when built with the CMake option `AEGIS_WITH_GRPC_BRIDGE` (off by default; on Windows use the `windows-debug-ai` or `windows-release-ai` preset; `windows-release` alone cannot connect).
 
 ```powershell
 cd ai-services
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 .venv\Scripts\python -m pytest
+.venv\Scripts\python -m aegis_ai_services.demo_service --port 50051
 ```
 
 Details: [ai-services/README.md](ai-services/README.md).

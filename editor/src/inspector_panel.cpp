@@ -842,7 +842,6 @@ void MainWindowView::drawComponentMenu(const EntityHeader& header,
     // srs.fr.22.20: about the first shown entity, through the consent-aware sender.
     if (ImGui::MenuItem(ICON_FA_WAND_MAGIC " Ask AI about Component")) {
         assistant_.askAboutEntity(header.ids.front(), componentQuestion(component.name));
-        assistantChat_.importEntryPoint(assistant_.messageDraft(), assistant_.attachedContexts());
     }
     // srs.fr.22.21.
     if (ImGui::MenuItem("Open Documentation", nullptr, false, launcher_ != nullptr)) {

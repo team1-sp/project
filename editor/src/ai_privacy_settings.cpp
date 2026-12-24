@@ -14,6 +14,11 @@ namespace {
 
 constexpr std::string_view settingsHeader = "AEGIS_AI_PRIVACY 1";
 constexpr std::uintmax_t maximumSettingsBytes = 64U * 1024U;
+// The failure an Editor built without the gRPC AgentBridge (AEGIS_WITH_GRPC_BRIDGE off) reports,
+// and what Test Connection shows for it, so it is not mistaken for a stopped service (#481).
+constexpr std::string_view noBridgeFailure = "AI service bridge is unavailable";
+constexpr std::string_view noBridgeText =
+    "This Editor build has no AI connection: build it with an -ai preset (windows-release-ai)";
 
 [[nodiscard]] bool parsePort(std::string_view text) {
     if (text.empty()) {
@@ -394,16 +399,24 @@ bool AiPrivacySettingsController::commitAddressOnFocusLoss() {
     models_.clear();
     modelListState_ = ModelListState::NotRequested;
     modelsError_.clear();
+    serviceConnected_ = false;
     connectionState_ = ConnectionState::Offline;
     connectionText_.clear();
     healthRequestId_.reset();
     modelsRequestId_.reset();
     persist();
+    startHealthCheck();
     return true;
 }
 
 void AiPrivacySettingsController::openTab() {
     requestModels();
+}
+
+void AiPrivacySettingsController::projectOpened() {
+    if (!settings_.serviceAddress.empty()) {
+        startHealthCheck();
+    }
 }
 
 void AiPrivacySettingsController::testConnection() {
@@ -412,9 +425,14 @@ void AiPrivacySettingsController::testConnection() {
             connectionState_ = ConnectionState::Failed;
             connectionText_ = "Address not valid";
             healthRequestId_.reset();
-            return;
         }
+        // A committed new address is already being checked.
+        return;
     }
+    startHealthCheck();
+}
+
+void AiPrivacySettingsController::startHealthCheck() {
     if (!isValidServiceAddress(settings_.serviceAddress)) {
         connectionState_ = ConnectionState::Failed;
         connectionText_ = "Address not valid";
@@ -464,7 +482,8 @@ AiPrivacySettingsController::failureText(const engine::bridge::ServiceFailure& f
     case ServiceFailureKind::None:
         return {};
     case ServiceFailureKind::Unavailable:
-        return "Service not reachable";
+        return failure.message == noBridgeFailure ? std::string(noBridgeText)
+                                                  : std::string("Service not reachable");
     case ServiceFailureKind::DeadlineExceeded:
         return "Deadline exceeded";
     case ServiceFailureKind::RemoteStatus:
@@ -473,8 +492,20 @@ AiPrivacySettingsController::failureText(const engine::bridge::ServiceFailure& f
     return "Unknown service failure";
 }
 
+void AiPrivacySettingsController::reportUnreachable(std::string_view address) {
+    if (address != settings_.serviceAddress || !serviceConnected_) {
+        return;
+    }
+    serviceConnected_ = false;
+    if (connectionState_ == ConnectionState::Connected) {
+        connectionState_ = ConnectionState::Offline;
+        connectionText_.clear();
+    }
+}
+
 void AiPrivacySettingsController::applyHealth(const AiServiceResponse& response) {
     healthRequestId_.reset();
+    serviceConnected_ = response.health.isServing();
     if (response.health.failure.failed()) {
         connectionState_ = ConnectionState::Failed;
         connectionText_ = failureText(response.health.failure);
@@ -559,6 +590,12 @@ void AiPrivacySettingsController::requestAllow(ProjectDataCategory category, boo
     pendingConfirmation_ = category == ProjectDataCategory::SourceCode
                                ? PrivacyConfirmation::SourceCode
                                : PrivacyConfirmation::Telemetry;
+}
+
+void AiPrivacySettingsController::allowAlways(ProjectDataCategory category) {
+    (category == ProjectDataCategory::SourceCode ? settings_.allowSourceCode
+                                                 : settings_.allowTelemetry) = true;
+    persist();
 }
 
 std::string AiPrivacySettingsController::confirmationText() const {

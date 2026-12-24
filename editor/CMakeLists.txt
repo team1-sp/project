@@ -6,6 +6,7 @@ add_library(editor_core STATIC
     src/assistant_chat.cpp
     src/assistant_chat_context.cpp
     src/assistant_chat_services.cpp
+    src/chat_auto_scroll.cpp
     src/assistant_entry_points.cpp
     src/build_controller.cpp
     src/build_job.cpp
@@ -31,6 +32,7 @@ add_library(editor_core STATIC
     src/play_mode.cpp
     src/process_launcher.cpp
     src/project_paths.cpp
+    src/question_consent.cpp
     src/scene_edit_controller.cpp
     src/scene_picking.cpp
     src/scene_state.cpp
@@ -39,6 +41,7 @@ add_library(editor_core STATIC
     src/scene_workspace.cpp
     src/script_host.cpp
     src/scripts_build.cpp
+    src/selection_graph.cpp
     src/status_bar.cpp
     src/transform_gizmo.cpp
     src/undo_history.cpp
@@ -71,9 +74,17 @@ if(ENGINE_WITH_RAYLIB)
     target_link_libraries(editor_ui_style PUBLIC imgui)
     engine_set_warnings(editor_ui_style)
 
+    # The AI Assistant panel (US-33.2). Like the style, it needs Dear ImGui but no window, so the
+    # tests type into it and press its keys.
+    add_library(editor_assistant_panel STATIC src/assistant_chat_panel.cpp)
+    add_library(editor::assistant_panel ALIAS editor_assistant_panel)
+    target_include_directories(editor_assistant_panel PUBLIC src)
+    target_link_libraries(editor_assistant_panel PUBLIC editor::core imgui PRIVATE rlimgui_icons)
+    engine_set_warnings(editor_assistant_panel)
+
     add_executable(editor
-        src/assistant_chat_panel.cpp
         src/component_picker_panel.cpp
+        src/consent_dialog.cpp
         src/inspector_panel.cpp
         src/main.cpp
         src/main_window_view.cpp
@@ -81,6 +92,7 @@ if(ENGINE_WITH_RAYLIB)
         src/theme.cpp
     )
     target_link_libraries(editor PRIVATE
+        editor::assistant_panel
         editor::core
         editor::ui_style
         engine::core

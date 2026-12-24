@@ -2684,3 +2684,35 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** #377 can close with US-24.2. US-30.2 passes the real "has a recording" value to `logEntryMenu()` and fills in the Jump to Tick action in `MainWindowView` (RC-377.1).
 - **Docs updated:** `requirements/changes/377.md`, `design/console-logging.md`, `testing/test-checklists.md`.
 - **Supersedes / Related:** DEC-068.
+
+### DEC-120.1 — US-33.4: consent works on one assembled context; denied data is removed from it
+- **Date:** 2026-12-14
+- **Status:** Accepted (carried by the US-33.4 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude-code/opus-5.5 (US-33.4 session), for review in the US-33.4 PR   **Recorded by:** claude-code/opus-5.5 (US-33.4 session)
+- **Human's words:** "implement" with the link to #120 (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.33.23 to 33.27 need a dialog that lists exactly what would be sent, and a Deny that still sends the question. DEC-070 refuses a whole question when an attached item is denied, and the dialog stays open over many frames while files and runs can change.
+- **Options considered:** (a) assemble once, list from that context, remove denied categories from it and send it; (b) filter the sources and assemble again after the answers. (b) can send data the dialog did not list.
+- **Decision:**
+  1. (a). `GroundedAssistant::ask()` keeps DEC-070's refusal; the Editor sends through the new `askAssembled()`. A category is denied until the user or the settings allow it, and `ReadOnlyAssistant` still checks it before the request.
+  2. Earlier messages that carry a category count as that category's data: they are listed ("2 earlier messages of this chat") and need consent again, also after Allow Once.
+  3. A log message, graph node or missing asset that names a source file or "line N" counts as source code. This can ask once too often, never too rarely. It covers the part of srs.fr.33.40 and 33.55 that Deny needs.
+  4. The note that an answer may be limited is the first line of the answer, like DEC-070's citation note, so the chat file format does not change and the note is there when the chat is reopened.
+  5. The toast appears when a question is blocked because the service is offline and when a question's failure takes it offline, not for failed health checks, which the settings tab and the dot show.
+  6. The sizes are the bytes an item adds to the request, as on the context chips.
+- **Rationale:** what the user reads in the dialog is the data that is sent; the rules are testable without a window.
+- **Consequences:** US-33.6 to US-33.8 (#418 and later) can build request preview and Show what was sent on the same context. srs.fr.33.41 and 33.42 are already met for sending.
+- **Docs updated:** `design/ai-privacy-settings.md`, `architecture/ai-assistant-layer.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** DEC-069, DEC-070, DEC-071.
+
+### DEC-484.1 — The Editor's AI Assistant reads the selected entities from the live World (part of srs.fr.33.34, ahead of US-33.6)
+- **Date:** 2026-12-21
+- **Status:** Accepted (decided in the conversation; carried by the #484 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger   **Recorded by:** claude (advisor demo thread)
+- **Human's words:** "What if we dont make it like semantic graph, we just make it be able to read the selection, and explain our semantic graph would solve it being able to offer this in big projects." Then chose "Yes, build selection reading".
+- **Context:** the Editor passes `no_project::EmptyGraph` as the assistant's `SemanticGraphQuery`, so a Selection chip carries only "not in the Semantic Graph" and the demo cannot show a project-aware answer. The Semantic Graph is US-10.1/10.3 (Increment 2).
+- **Decision:** `editor::SelectionGraph` implements `SemanticGraphQuery::entity()` from the open World: name, source scene, runtime flag and each non-built-in component as one line `Name field=value ...` (enums by name, `(disabled)` for a disabled component). `EntityFacts` gets `components`; the context document writes them as `  component ...` lines, and the diagnosis opens with what the selected entity has instead of the "context does not contain" note. `neighbourhood`, `nodes` and `componentType` stay empty, so Graph chips stay disabled (HND-479.1). The demo service's answers can require (`context`) or exclude (`without`) text in the context and name the entity with `{name}`.
+- **Rationale:** srs.fr.33.34 (US-33.6) already says the Selection context carries every component with its field values, so this builds part of it early and needs no SRS change. Still missing for 33.34: tag, layer, parent and children IDs, semantic descriptions, and selected events or bug findings. The Graph context (srs.fr.33.36, EP-10) adds relations and whole-project reach, which the demo explains as the next step.
+- **Consequences:** EP-10 replaces `SelectionGraph` with the real graph in `main.cpp` (same `SemanticGraphQuery`). Component lines are not budgeted per field; a component with many fields makes a long line.
+- **Docs updated:** `ai-services/README.md`.
+- **Supersedes / Related:** HND-479.1, US-10.1, US-10.3, US-33.6.
+

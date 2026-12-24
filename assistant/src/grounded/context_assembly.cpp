@@ -8,6 +8,7 @@
 #include <variant>
 
 #include "aegis/assistant/grounded/content_hash.hpp"
+#include "aegis/assistant/grounded/data_consent.hpp"
 
 namespace aegis::assistant {
 namespace {
@@ -44,7 +45,7 @@ void addUnique(std::vector<std::string>& values, std::string_view value) {
         if (node.kind == GraphNodeKind::Event) {
             addUnique(categories, telemetryCategory);
         }
-        if (!node.sourceFile.empty()) {
+        if (!node.sourceFile.empty() || namesSourceFile(node.id) || namesSourceFile(node.label)) {
             addUnique(categories, sourceCodeCategory);
         }
     }
@@ -75,11 +76,10 @@ public:
                 message.dataCategories.begin(), message.dataCategories.end(),
                 [this](const std::string& category) { return !policy_.allows(category); });
             if (denied != message.dataCategories.end()) {
-                context_.history.push_back(
-                    {message.role, "[earlier message left out: contains " + *denied + "]", true});
+                context_.history.push_back({message.role, leftOutPlaceholder(*denied), true, {}});
                 continue;
             }
-            context_.history.push_back({message.role, message.text, false});
+            context_.history.push_back({message.role, message.text, false, message.dataCategories});
             for (const std::string& category : message.dataCategories) {
                 if (category != questionCategory) {
                     addUnique(context_.dataCategories, category);
@@ -194,16 +194,16 @@ private:
 
     [[nodiscard]] std::string attachItem(const AssetContext& item) {
         std::optional<AssetFacts> asset = sources_.assets.asset(item.path);
-        if (!asset) {
-            context_.unavailable.push_back("asset " + item.path + " is not in the project");
-            return {};
-        }
         std::vector<std::string> categories;
-        if (asset->isScript) {
+        if ((asset && asset->isScript) || namesSourceFile(item.path)) {
             categories.emplace_back(sourceCodeCategory);
         }
         if (std::string error = requireCategories("Asset", categories); !error.empty()) {
             return error;
+        }
+        if (!asset) {
+            context_.unavailable.push_back("asset " + item.path + " is not in the project");
+            return {};
         }
         context_.evidence.assets.push_back(std::move(*asset));
         return {};
@@ -211,7 +211,7 @@ private:
 
     [[nodiscard]] std::string attachItem(const LogEntryContext& item) {
         std::vector<std::string> categories;
-        if (!item.entry.stackTrace.empty()) {
+        if (!item.entry.stackTrace.empty() || namesSourceFile(item.entry.message)) {
             categories.emplace_back(sourceCodeCategory);
         }
         if (item.entry.loggedDuringRun) {

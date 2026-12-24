@@ -44,6 +44,8 @@ public:
 struct SendOutcome {
     std::unique_ptr<IActiveAnswer> answer;
     std::string error;
+    // The question waits for the user's consent; takeDeferred() returns the final outcome.
+    bool deferred = false;
 
     [[nodiscard]] bool succeeded() const noexcept { return answer != nullptr && error.empty(); }
 };
@@ -55,6 +57,17 @@ public:
     virtual ~IChatQuestionSender() = default;
     [[nodiscard]] virtual SendOutcome send(aegis::assistant::Chat& chat,
                                            const aegis::assistant::GroundedQuestion& question) = 0;
+
+    // The final outcome of a deferred send, once the user has decided. An outcome with neither an
+    // answer nor an error means that nothing was sent and the user already knows why.
+    [[nodiscard]] virtual std::optional<SendOutcome> takeDeferred(aegis::assistant::Chat& chat) {
+        static_cast<void>(chat);
+        return std::nullopt;
+    }
+    // Called once with the result of every answer this sender started.
+    virtual void answerFinished(const aegis::assistant::AnswerResult& result) {
+        static_cast<void>(result);
+    }
 };
 
 // Reads a saved chat back (US-11.2's ChatStore in production).
@@ -91,7 +104,8 @@ public:
     // Composer.
     [[nodiscard]] const std::string& draft() const noexcept { return draft_; }
     void setDraft(std::string draft);
-    // srs.fr.33.6: false while the message is empty or an answer is running.
+    // srs.fr.33.6: false while the message is empty, an answer is running or the question waits
+    // for consent. Whether the AI service can take it is the sender's decision (US-33.4).
     [[nodiscard]] bool canSend() const;
     // srs.fr.33.6. On success the draft is cleared and the chips are kept for the next question; on
     // a rejected send the draft, chips and chat are unchanged and lastError() says why.
@@ -101,12 +115,16 @@ public:
     // The last rejection or answer failure; cleared by the next successful send.
     [[nodiscard]] const std::string& lastError() const noexcept { return lastError_; }
 
+    // The sent question waits for the AI data consent dialog (US-33.4). Until it is decided the
+    // draft and chips stay, and the chat cannot be switched.
+    [[nodiscard]] bool isAwaitingConsent() const noexcept { return awaitingConsent_; }
+
     // Answer progress (srs.fr.33.7, srs.fr.33.8).
     [[nodiscard]] bool isAnswering() const noexcept { return answer_ != nullptr; }
     [[nodiscard]] bool canStop() const noexcept { return isAnswering() && !stopRequested_; }
     // Cancels the running answer once; the part received so far stays, marked Stopped.
     void stop();
-    // Call once per frame: collects a finished answer.
+    // Call once per frame: collects a finished answer and the outcome of a decided consent.
     void update();
 
     // The messages the panel may draw now: every message, except the answer still being written by
@@ -120,17 +138,21 @@ public:
     [[nodiscard]] std::vector<ContextChipType> addableChipTypes() const;
     [[nodiscard]] bool canAttach(ContextChipType type) const;
     bool attach(ContextChipType type);
-    // Takes the draft and contexts a US-33.1 entry point (Ask about selection) prepared.
+    // Takes the draft and contexts a US-33.1 entry point (Ask about selection) prepared. Ignored
+    // while a question waits for consent, which it would replace.
     void importEntryPoint(std::string draft, const std::vector<AssistantContext>& contexts);
 
     // Chats (srs.fr.33.11, srs.fr.33.12). Switching waits until no answer is running.
-    [[nodiscard]] bool canSwitchChat() const noexcept { return !isAnswering(); }
+    [[nodiscard]] bool canSwitchChat() const noexcept {
+        return !isAnswering() && !awaitingConsent_;
+    }
     bool newChat();
     // Earlier chats, most recent first; the open chat is not listed.
     [[nodiscard]] const std::vector<ChatHistoryEntry>& history() const noexcept { return history_; }
     bool openChat(const std::string& chatId);
 
 private:
+    bool finishSend(SendOutcome outcome);
     void collectFinishedAnswer();
     void keepCurrentChatInHistory();
 
@@ -148,6 +170,7 @@ private:
     std::unique_ptr<IActiveAnswer> answer_;
     std::size_t answerIndex_ = 0;
     bool stopRequested_ = false;
+    bool awaitingConsent_ = false;
     std::string lastError_;
 };
 

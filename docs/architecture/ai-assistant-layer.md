@@ -2,8 +2,8 @@
 
 Uses the semantic graph and project data to explain, diagnose and help with design. Sub-layers: **Architecture reading → LLM model → User assistant**.
 
-Status: **US-11.2 core, US-33.5 AI/privacy settings, US-11.1 grounded answers and the US-33.2 chat
-state implemented**; consent dialogs and offline handling remain planned.
+Status: **US-11.2 core, US-33.5 AI/privacy settings, US-11.1 grounded answers, the US-33.2 chat
+state and the US-33.4 service state and consent implemented**.
 The Semantic layer has no query implementation yet, so US-11.2 depends only on the minimal
 read-only `SemanticGraphView` structure seam (DEC-067).
 
@@ -102,7 +102,7 @@ from a window-free controller. It extends the transport-neutral bridge with the 
 check and model discovery, keeps transport work off the UI thread, and persists no secrets under the
 injected user-local project settings area. See
 [`design/ai-privacy-settings.md`](../design/ai-privacy-settings.md). The per-question consent dialog
-remains #120; citation interpretation and grounded diagnosis are US-11.1 (§9).
+is US-33.4 (§11); citation interpretation and grounded diagnosis are US-11.1 (§9).
 
 ## 9. Implemented US-11.1 grounded answers
 
@@ -122,8 +122,7 @@ The concrete Semantic Graph, telemetry recording, asset catalogue and the EP-33 
 not built yet; they implement these seams in their own stories. Tests use deterministic fakes and no
 network or model. The production `DataTransmissionPolicy` is US-33.5's `AiPrivacySettings`;
 `GroundedAgentBridge` forwards `checkHealth()` and `listModels()` unchanged to the bridge it wraps.
-Consent dialogs, field-by-field removal of denied data (srs.fr.33.54) and request preview remain
-#120 and EP-33; the chat panel is US-33.2 (§10).
+Consent dialogs are US-33.4 (§11); request preview remains EP-33; the chat panel is US-33.2 (§10).
 
 ## 10. Implemented US-33.2 chat panel state
 
@@ -133,8 +132,8 @@ headlessly; `assistant_chat_panel.cpp` only draws it with Dear ImGui.
 | Unit | What it does |
 | --- | --- |
 | `AssistantChat` | Composer draft (Enter sends, Shift+Enter is a new line, whitespace-only is empty), Send/Stop state, one running answer at a time, New Chat and History. A rejected send keeps the draft and chips; a successful one clears the draft and keeps the chips. |
-| `ContextChipSet`, `ContextChip` | One chip per US-11.1 `ContextItem` type with a stable id, label, detail and the bytes it adds to the request; changes return a new set. The + menu lists only types not attached. |
-| `IChatQuestionSender` | The only sending seam, so US-33.3 can add consent and offline rules around it. `GroundedChatQuestionSender` calls `GroundedAssistant::ask()` and runs US-11.2's `AnswerOperation::run()` on a worker thread; Stop calls `AnswerOperation::cancel()` once. |
+| `ContextChipSet`, `ContextChip` | One chip per US-11.1 `ContextItem` type with a stable id, label, detail and the bytes it adds to the request; changes return a new set. The + menu lists only types not attached. `fittedChipText()` shortens the detail to the panel's width. |
+| `IChatQuestionSender` | The only sending seam, so US-33.4 adds consent and offline rules around it (§11). `GroundedChatQuestionSender` calls `GroundedAssistant::ask()` and runs US-11.2's `AnswerOperation::run()` on a worker thread; Stop calls `AnswerOperation::cancel()` once. |
 | `ChatStoreLoader` | History reopens chats through US-11.2's `ChatStore::load()`; citations stay `{kind, payload}` and are decoded with `decodeCitation()` only for display. |
 | `GroundedContextSizeEstimator` | A chip's size is the length of the `renderContextDocument()` output with the item minus without it, both without a diagnosis; it reads only the const sources. |
 | `EditorContextItemProvider` | Selection, Graph, Last run and the selected Console entry; the other types have no Editor source yet. |
@@ -143,3 +142,19 @@ While an answer runs, the panel draws every message except the one the worker th
 the whole chat once the operation has finished; switching chats waits for the answer to end. The
 History list holds the chats opened in this Editor session; `ChatStore` has no listing operation, so
 chats saved in earlier sessions are not listed yet.
+
+## 11. Implemented US-33.4 service state and consent
+
+Every question, typed or from an entry point, passes `ConsentingQuestionSender` in `editor_core`
+(DEC-120.1). The flow is in [`design/ai-privacy-settings.md`](../design/ai-privacy-settings.md).
+
+| Unit | What it does |
+| --- | --- |
+| `discloseCategory()`, `withoutCategory()` (`grounded/data_consent.hpp`) | List what an assembled context holds of source code or telemetry, and remove it: files, stack traces, file names in graph nodes, script assets and log messages that name a file; runs, event nodes and relations, and entries logged during a run; earlier messages whole. |
+| `GroundedAssistant::askAssembled()` | Sends an approved context without reading the sources again; the policy still refuses a category it does not allow. `ask()` keeps refusing a question with a denied item (DEC-070). |
+| `AssistantStreamResult::failure`, `AnswerResult::failure` | The transport's failure kind, so an unreachable service or a passed deadline takes the service offline. |
+| `ConsentingQuestionSender`, `ServiceQuestionSender` | The offline and consent rules, and sending to the address and model of the project's settings. |
+| `ChatEntryPointSender` | Puts an entry point's question in the message box and sends it as Send does. |
+
+With today's Editor sources only a Console log entry can carry source code or telemetry: the
+Semantic Graph, run telemetry and script chips have no production source yet.

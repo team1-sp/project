@@ -2,15 +2,21 @@
 
 #include <chrono>
 #include <cstddef>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 
 #include "aegis/assistant/chat_store.hpp"
 #include "aegis/assistant/grounded/context_assembly.hpp"
+#include "aegis/assistant/grounded/evidence_sources.hpp"
+#include "aegis/assistant/grounded/grounded_assistant.hpp"
 #include "aegis/assistant/read_only_assistant.hpp"
+#include "editor/ai_privacy_settings.hpp"
 #include "editor/assistant_chat.hpp"
 #include "editor/assistant_chat_context.hpp"
 #include "editor/console_model.hpp"
+#include "editor/question_consent.hpp"
 #include "editor/selection.hpp"
 #include "engine/bridge/agent_bridge.hpp"
 
@@ -37,13 +43,41 @@ public:
 
     [[nodiscard]] SendOutcome send(aegis::assistant::Chat& chat,
                                    const aegis::assistant::GroundedQuestion& question) override;
+    // Sends an already assembled context without reading the sources again (US-33.4).
+    [[nodiscard]] SendOutcome sendAssembled(aegis::assistant::Chat& chat,
+                                            aegis::assistant::AssembledContext context);
 
 private:
+    [[nodiscard]] aegis::assistant::GroundedAssistant assistantFor(aegis::assistant::Chat& chat);
+
     aegis::assistant::ChatStore& store_;
     engine::bridge::AgentBridge* bridge_;
     aegis::assistant::GroundedSources sources_;
     const aegis::assistant::DataTransmissionPolicy& policy_;
     GroundedAnswerSettings settings_;
+};
+
+// Sends approved questions to the Service address and Model of the project's AI settings as they
+// are when the question is sent (US-33.4). `settings` is null while no project is open.
+class ServiceQuestionSender final : public IApprovedQuestionSender {
+public:
+    using BridgeFactory = AgentBridgeRequestRunner::BridgeFactory;
+
+    ServiceQuestionSender(aegis::assistant::ChatStore& store,
+                          const AiPrivacySettingsController* settings,
+                          aegis::assistant::GroundedSources sources, BridgeFactory bridgeFactory);
+
+    [[nodiscard]] SendOutcome
+    sendApproved(aegis::assistant::Chat& chat, aegis::assistant::AssembledContext context,
+                 const aegis::assistant::DataTransmissionPolicy& policy) override;
+
+private:
+    aegis::assistant::ChatStore& store_;
+    const AiPrivacySettingsController* settings_;
+    aegis::assistant::GroundedSources sources_;
+    BridgeFactory bridgeFactory_;
+    // Kept while its answer runs; the chat runs one answer at a time.
+    std::unique_ptr<engine::bridge::AgentBridge> bridge_;
 };
 
 class ChatStoreLoader final : public IChatLoader {
@@ -73,13 +107,15 @@ private:
 };
 
 // Builds items from the Editor's state. Selection and Graph come from the current entity
-// selection, Last run from the latest run, Log entry from the Console's selected entry. Graph
-// nodes, Source code, Asset and Component type have no Editor selection yet (their panels belong
-// to later stories), so they return nothing.
+// selection, Last run from the latest run, Log entry from the Console's selected entry. Graph is
+// offered only when the Semantic Graph has nodes for it, so not before EP-10 fills it. Graph nodes,
+// Source code, Asset and Component type have no Editor selection yet (their panels belong to later
+// stories), so they return nothing.
 class EditorContextItemProvider final : public IContextItemProvider {
 public:
     EditorContextItemProvider(const ISelectionSource& selection, const ILatestRunSource& latestRun,
-                              const ConsoleModel& console);
+                              const ConsoleModel& console,
+                              const aegis::assistant::SemanticGraphQuery& graph);
 
     [[nodiscard]] std::optional<aegis::assistant::ContextItem>
     itemFor(ContextChipType type) const override;
@@ -88,6 +124,7 @@ private:
     const ISelectionSource& selection_;
     const ILatestRunSource& latestRun_;
     const ConsoleModel& console_;
+    const aegis::assistant::SemanticGraphQuery& graph_;
 };
 
 // "chat-<milliseconds since epoch>-<counter>", accepted by ChatStore.

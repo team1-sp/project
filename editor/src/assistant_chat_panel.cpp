@@ -1,8 +1,10 @@
 #include "assistant_chat_panel.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cfloat>
 #include <cstddef>
+#include <span>
 #include <string>
 
 #include <imgui.h>
@@ -19,6 +21,8 @@ namespace {
 
 constexpr float messageBoxHeight = 90.0F;
 constexpr double spinnerFramesPerSecond = 8.0;
+// How close to its end, in pixels, the message list counts as scrolled to the end.
+constexpr float scrollEndTolerance = 1.0F;
 
 struct ComposerCallbackData {
     std::string* buffer = nullptr;
@@ -79,18 +83,46 @@ void drawMessage(const aa::ChatMessage& message) {
     ImGui::Spacing();
 }
 
+[[nodiscard]] float textWidth(const std::string& text) {
+    return ImGui::CalcTextSize(text.c_str()).x;
+}
+
+[[nodiscard]] float smallButtonWidth(const char* label) {
+    return ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0F;
+}
+
+// After SameLine(): goes to the next row when an item of `width` does not fit in this one.
+void startNewRowUnlessFits(float width) {
+    if (ImGui::GetContentRegionAvail().x < width) {
+        ImGui::NewLine();
+    }
+}
+
+// srs.fr.33.21: a green dot when connected, a grey dot when offline.
+void drawServiceState(bool connected) {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(connected ? ImVec4(0.28F, 0.82F, 0.45F, 1.0F)
+                                 : ImVec4(0.55F, 0.55F, 0.55F, 1.0F),
+                       ICON_FA_CIRCLE);
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", connected ? "AI service connected" : "AI service offline");
+    }
+}
+
 } // namespace
 
-void AssistantChatPanel::draw(bool focusMessageBox) {
-    drawToolbar();
+void AssistantChatPanel::draw(bool focusMessageBox, const AssistantServiceView& service) {
+    drawToolbar(service.connected);
     ImGui::Separator();
     drawMessages();
     ImGui::Separator();
     drawChips();
-    drawComposer(focusMessageBox);
+    drawComposer(focusMessageBox, service.sendDisabledReason);
 }
 
-void AssistantChatPanel::drawToolbar() {
+void AssistantChatPanel::drawToolbar(bool serviceConnected) {
+    drawServiceState(serviceConnected);
+    ImGui::SameLine();
     ImGui::BeginDisabled(!chat_.canSwitchChat());
     if (ImGui::Button(ICON_FA_PLUS " New Chat")) {
         static_cast<void>(chat_.newChat());
@@ -117,12 +149,20 @@ void AssistantChatPanel::drawToolbar() {
 void AssistantChatPanel::drawMessages() {
     const float reserved = messageBoxHeight + ImGui::GetFrameHeightWithSpacing() * 3.0F;
     if (ImGui::BeginChild("##AssistantMessages", ImVec2(0.0F, -reserved))) {
-        for (const aa::ChatMessage& message : chat_.settledMessages()) {
+        // Before drawing: the range is still the one of the previous frame's content.
+        const bool atEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - scrollEndTolerance;
+        const std::span<const aa::ChatMessage> messages = chat_.settledMessages();
+        for (const aa::ChatMessage& message : messages) {
             drawMessage(message);
         }
         drawAnswerProgress();
         if (!chat_.lastError().empty()) {
             ImGui::TextColored(ImVec4(1.0F, 0.45F, 0.4F, 1.0F), "%s", chat_.lastError().c_str());
+        }
+        const auto questions =
+            std::ranges::count(messages, aa::MessageRole::Question, &aa::ChatMessage::role);
+        if (autoScroll_.update(chat_.currentChatId(), static_cast<std::size_t>(questions), atEnd)) {
+            ImGui::SetScrollHereY(1.0F);
         }
     }
     ImGui::EndChild();
@@ -145,11 +185,16 @@ void AssistantChatPanel::drawAnswerProgress() {
 
 void AssistantChatPanel::drawChips() {
     std::optional<ContextChipId> removed;
+    const float rowWidth = ImGui::GetContentRegionAvail().x;
     for (const ContextChip& chip : chat_.chips().chips()) {
         ImGui::PushID(static_cast<int>(chip.id));
-        const std::string text =
-            chip.label + ": " + chip.detail + " (" + formatRequestSize(chip.requestBytes) + ")";
+        const float removeWidth = ImGui::GetStyle().ItemSpacing.x + smallButtonWidth(ICON_FA_XMARK);
+        const std::string text = fittedChipText(chip, rowWidth - removeWidth, textWidth);
+        startNewRowUnlessFits(textWidth(text) + removeWidth);
         ImGui::TextUnformatted(text.c_str());
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", chipText(chip).c_str());
+        }
         ImGui::SameLine();
         if (ImGui::SmallButton(ICON_FA_XMARK)) {
             removed = chip.id;
@@ -161,6 +206,7 @@ void AssistantChatPanel::drawChips() {
         chat_.removeChip(*removed);
     }
 
+    startNewRowUnlessFits(smallButtonWidth(ICON_FA_PLUS));
     const std::vector<ContextChipType> addable = chat_.addableChipTypes();
     ImGui::BeginDisabled(addable.empty());
     if (ImGui::SmallButton(ICON_FA_PLUS "##AddContext")) {
@@ -178,12 +224,18 @@ void AssistantChatPanel::drawChips() {
     }
 }
 
-void AssistantChatPanel::drawComposer(bool focusMessageBox) {
-    // Mirror model-side changes (an entry point's draft, a cleared draft after Send) when the box
-    // is not being edited, or after a send cleared it.
+void AssistantChatPanel::drawComposer(bool focusMessageBox, std::string_view sendDisabledReason) {
+    // Mirror model-side changes: an entry point's draft, or the draft a send cleared. Every edit
+    // below goes to the model in the same frame, so a difference never comes from typing. While the
+    // box is edited, ImGui uses its own copy of the text until it is told to read the buffer again;
+    // taking the focus away instead makes it write the old text back.
     const ImGuiID boxId = ImGui::GetID("##AssistantMessage");
-    if (chat_.draft() != buffer_ && ImGui::GetActiveID() != boxId) {
+    if (chat_.draft() != buffer_) {
         buffer_ = chat_.draft();
+        if (ImGuiInputTextState* state = ImGui::GetInputTextState(boxId);
+            state != nullptr && ImGui::GetActiveID() == boxId) {
+            state->ReloadUserBufAndMoveToEnd();
+        }
     }
     if (focusMessageBox || refocusMessageBox_) {
         ImGui::SetKeyboardFocusHere();
@@ -199,21 +251,19 @@ void AssistantChatPanel::drawComposer(bool focusMessageBox) {
         chat_.setDraft(buffer_);
     }
 
-    ImGui::BeginDisabled(!chat_.canSend());
+    ImGui::BeginDisabled(!chat_.canSend() || !sendDisabledReason.empty());
     const bool sendClicked = ImGui::Button(ICON_FA_PAPER_PLANE " Send");
     ImGui::EndDisabled();
-
-    bool sent = false;
-    if (enterPressed) {
-        // pressEnter() sends unless the message is empty; a rejected send keeps the draft.
-        sent = chat_.pressEnter(false) == EnterKeyAction::Send && chat_.isAnswering();
-    } else if (sendClicked) {
-        sent = chat_.send();
+    if (!sendDisabledReason.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        const std::string reason(sendDisabledReason);
+        ImGui::SetTooltip("%s", reason.c_str());
     }
-    if (sent) {
-        // Drop ImGui's copy of the sent text and keep typing in the box.
-        ImGui::ClearActiveID();
-        buffer_.clear();
+
+    // Both keep the draft when the send is rejected; the next frame shows the draft they leave.
+    if (enterPressed) {
+        static_cast<void>(chat_.pressEnter(false));
+    } else if (sendClicked && chat_.send()) {
+        // The button took the focus; keep typing in the box.
         refocusMessageBox_ = true;
     }
 }

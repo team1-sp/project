@@ -73,13 +73,13 @@ Statuses: `Proposed` (waiting for an answer; binds nobody) · `Accepted` (bindin
 | DEC-066 | US-14.2: the status bar is built from a window-free `EditorStatus` model in `editor_core` | Accepted | 2026-11-17 |
 | DEC-067 | US-11.2: read-only assistant core with AgentBridge streaming, cancellable answers, user-local chats | Accepted | 2026-11-22 |
 | DEC-068 | US-24.1: structured logs owned by a window-free Console model; non-mutating projection, injected seams | Accepted | 2026-11-22 |
-| DEC-069 | US-33.5: AI/privacy settings via a window-free controller and AgentBridge health and model operations | Accepted | 2026-11-22 |
+| DEC-069 | US-33.5: window-free AI settings; AgentBridge health and models | Accepted | 2026-11-22 |
 | DEC-070 | US-11.1: grounded answers with evidence seams, typed citations and a citation-checking AgentBridge decorator | Accepted | 2026-11-22 |
-| DEC-071 | US-33.2: AI chat state is a window-free model with an injectable sender; answers run on a worker thread | Accepted | 2026-11-22 |
+| DEC-071 | US-33.2: window-free AI chat state, injectable sender, answers on a worker thread | Accepted | 2026-11-22 |
 | DEC-148.1 | Record ids are `<PREFIX>-<GitHub #>.<counter>`; append-only logs merge with `union` | Accepted | 2026-11-22 |
 | DEC-149.1 | Task board retired: tasks are GitHub issues, assignee is the claim; `current-status.md` is increment-level | Accepted | 2026-11-22 |
 | DEC-151.1 | Işık Dönger is the only code owner and approver; the advisor is no longer a code owner | Accepted | 2026-11-22 |
-| DEC-152.1 | Agents read a one-line decision index; handoffs rotate; problems split by area; closed records are archived | Accepted | 2026-11-24 |
+| DEC-152.1 | One-line decision index; handoffs rotate; problems split by area; closed records archived | Accepted | 2026-11-24 |
 | DEC-152.2 | The project owns the requirements (`docs/requirements/`); the docs repo rebuilds deliverables from it | Accepted | 2026-11-24 |
 | DEC-152.3 | Requirement ids stay continuous; `tools/renumber_requirements.py` renumbers ids and references | Accepted | 2026-11-24 |
 | DEC-152.4 | Docs-repo requirement edits come back as a project PR made by `propose_to_project.py` | Accepted | 2026-11-24 |
@@ -151,9 +151,9 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-98.1 | US-22.1: tags and layers in aegis.project (Player after Obstacle); Inspector header, plain component foldouts | Accepted | 2026-12-09 |
 | DEC-211.1 | Earlier `?` handoff Effort lines (HND-201.1, 201.2) filled in from their project threads | Accepted | 2026-12-10 |
 | DEC-212.1 | New story US-3.21 Physics in Play mode and built games (3 SP, Increment 1), not merged into US-3.4 | Accepted | 2026-12-09 |
-| DEC-214.1 | 240 later stories get issues: 140 in Increment 2 (engine, run, AI epics), 100 in Final Product (Editor epics) | Accepted | 2026-12-10 |
-| DEC-214.2 | Story dependencies in requirements/dependencies.md; the story sync adds missing blocked-by links, removes none | Accepted | 2026-12-10 |
-| DEC-214.3 | Story sync pauses ~1.2 s after each write and retries 403/429 rate limits (Retry-After, reset, backoff) | Accepted | 2026-12-10 |
+| DEC-214.1 | 240 later stories get issues: 140 Increment 2, 100 Final Product | Accepted | 2026-12-10 |
+| DEC-214.2 | Story dependencies in dependencies.md; sync adds blocked-by links, removes none | Accepted | 2026-12-10 |
+| DEC-214.3 | Story sync pauses ~1.2 s after each write and retries 403/429 rate limits | Accepted | 2026-12-10 |
 | DEC-214.4 | US-15.6, 15.7 move to Increment 2; US-18.5, 33.10 to Final Product (no story waits for a later milestone) | Accepted | 2026-12-10 |
 | DEC-200.1 | Project scripts: one module library beside the engine; reload = save scene, World::reset, migrate, load | Accepted | 2026-12-09 |
 | DEC-200.2 | Scripts build at project open and after each saved Scripts/ file, no new UI; results in the Console | Accepted | 2026-12-09 |
@@ -180,6 +180,8 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-465.2 | US-3.21: default Physics settings until US-27.2 | Accepted | 2026-12-13 |
 | DEC-101.1 | US-22.5: menu and picker share one catalog; Custom category | Accepted | 2026-12-13 |
 | DEC-377.1 | US-24.2: Jump to Tick disabled until recordings | Accepted | 2026-12-14 |
+| DEC-120.1 | US-33.4: consent on one assembled context | Accepted | 2026-12-14 |
+| DEC-484.1 | Assistant reads the selection (part of srs.fr.33.34) | Accepted | 2026-12-21 |
 
 ## Archived
 

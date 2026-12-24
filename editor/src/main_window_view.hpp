@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "assistant_chat_panel.hpp"
+#include "consent_dialog.hpp"
 #include "editor/ai_privacy_settings.hpp"
 #include "editor/assistant_chat.hpp"
 #include "editor/assistant_entry_points.hpp"
@@ -30,6 +31,7 @@
 #include "editor/main_menu.hpp"
 #include "editor/play_mode.hpp"
 #include "editor/process_launcher.hpp"
+#include "editor/question_consent.hpp"
 #include "editor/scene_edit_controller.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/scene_view_camera.hpp"
@@ -74,6 +76,9 @@ public:
     // The open project's scenes (US-15.1); null while no project is open. `toasts` is where the
     // Editor's toasts come from. Both must outlive the view.
     void setScenes(SceneWorkspace* scenes, ToastQueue* toasts);
+    // The service state and consent rules in front of every question (US-33.4). Must outlive the
+    // view; null: the AI service is offline.
+    void setConsent(ConsentingQuestionSender* consent) { consent_ = consent; }
     // The undo history of the open project's scenes (US-16.1); null while no project is open.
     void setUndoHistory(UndoHistory* history) { history_ = history; }
     // Play mode of the open project's scenes (US-17.2); null while no project is open.
@@ -292,6 +297,8 @@ private:
     IExternalCodeEditor& externalEditor_;
     IEntityNavigator& entityNavigator_;
     AiPrivacySettingsController* aiSettings_;
+    ConsentingQuestionSender* consent_ = nullptr;
+    ConsentDialog consentDialog_;
     SceneWorkspace* scenes_ = nullptr;
     ToastQueue* toasts_ = nullptr;
     UndoHistory* history_ = nullptr;

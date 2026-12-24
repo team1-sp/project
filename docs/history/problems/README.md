@@ -32,3 +32,5 @@ Every problem actually hit, with its root cause and solution, so it takes minute
 | PRB-007 | Chip sizes missing or zero: empty question refused, then diagnosis text cancelled the item's bytes | [editor](editor.md) | Solved | 2026-11-22 |
 | PRB-58.1 | Pre-commit hook fails on Windows: `python3` is the Microsoft Store alias | [build-and-tooling](build-and-tooling.md) | Workaround | 2026-12-01 |
 | PRB-84.1 | Ctrl+\ (Grid snap) does nothing on a Turkish Q keyboard: shortcuts match physical keys | [editor](editor.md) | Solved | 2026-12-13 |
+| PRB-475.1 | Everything in a window is blurred on a macOS Retina display | [engine](engine.md) | Solved | 2026-12-14 |
+| PRB-477.1 | Text comes back in a Dear ImGui text box after the code empties it | [editor](editor.md) | Solved | 2026-12-14 |

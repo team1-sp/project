@@ -9,13 +9,12 @@
 #include "aegis/assistant/chat_store.hpp"
 #include "aegis/assistant/grounded/context_assembly.hpp"
 #include "aegis/assistant/grounded/evidence_sources.hpp"
-#include "aegis/assistant/read_only_assistant.hpp"
+#include "editor/selection_graph.hpp"
 
 // What the AI Assistant reads while the Editor has no project open, like NoProjectSimulation: an
-// empty Semantic Graph, no run, no assets or scripts, no user-local chat area and no permission to
-// send any data category. The Project Hub (US-13.x), the Semantic Graph, telemetry recording and
-// the AI service settings (US-33.5) replace these in their stories; until then sending is refused
-// before anything reaches AgentBridge, and nothing is written.
+// empty Semantic Graph, no run, no assets or scripts and no user-local chat area. The Project Hub
+// (US-13.x), the Semantic Graph and telemetry recording replace these in their stories. Without a
+// project the AI service is offline (US-33.4), so nothing is sent or written.
 namespace editor::no_project {
 
 class EmptyGraph final : public aegis::assistant::SemanticGraphQuery {
@@ -59,11 +58,6 @@ public:
     }
 };
 
-class SendNothing final : public aegis::assistant::DataTransmissionPolicy {
-public:
-    [[nodiscard]] bool allows(std::string_view) const override { return false; }
-};
-
 // ChatStore needs a user-local area; with no project there is none, and with no AI service no chat
 // is ever saved or loaded.
 class NoUserArea final : public aegis::assistant::UserProjectPaths {
@@ -72,7 +66,9 @@ public:
 };
 
 struct AssistantSources {
-    EmptyGraph graph;
+    // Reads the selected entity from the open scene's World once main() attaches it (DEC-484.1);
+    // EmptyGraph stays for code that wants no entity at all.
+    SelectionGraph graph;
     NoRuns telemetry;
     NoAssets assets;
     NoScripts scripts;

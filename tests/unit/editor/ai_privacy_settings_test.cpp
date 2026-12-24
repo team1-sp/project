@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -240,6 +241,25 @@ TEST_F(AiPrivacySettingsTest, TestConnectionMapsTimeoutServingLatencyAndSpecific
     EXPECT_EQ(controller_->connectionText(), "UNAUTHENTICATED: bad key");
 }
 
+// An Editor built without the gRPC AgentBridge has no bridge to make; Test Connection says so
+// instead of reporting a running service as not reachable (#481).
+TEST_F(AiPrivacySettingsTest, BuildWithoutTheBridgeSaysSoOnTestConnection) {
+    editor::AgentBridgeRequestRunner noBridge(
+        [](const std::string&) { return std::unique_ptr<engine::bridge::AgentBridge>(); });
+    editor::AiPrivacySettingsController controller(*store_, noBridge);
+    controller.testConnection();
+    for (int attempt = 0;
+         attempt < 500 && controller.connectionState() != editor::ConnectionState::Failed;
+         ++attempt) {
+        std::this_thread::sleep_for(1ms);
+        controller.poll();
+    }
+    EXPECT_EQ(controller.connectionState(), editor::ConnectionState::Failed);
+    EXPECT_EQ(controller.connectionText(),
+              "This Editor build has no AI connection: build it with an -ai preset "
+              "(windows-release-ai)");
+}
+
 TEST_F(AiPrivacySettingsTest, PrivacySettingsDefaultOffAndConfirmIndependently) {
     EXPECT_FALSE(controller_->settings().allowSourceCode);
     EXPECT_FALSE(controller_->settings().allowTelemetry);
@@ -301,7 +321,8 @@ TEST_F(AiPrivacySettingsTest, AddressChangeIgnoresStaleAsynchronousResponses) {
     EXPECT_EQ(controller_->modelListState(), editor::ModelListState::Loading);
     EXPECT_TRUE(controller_->models().empty());
 
-    requests_.completeModels(1, {{{"new", "New address model"}}, {}});
+    // Request 1 is the health check the address change started.
+    requests_.completeModels(2, {{{"new", "New address model"}}, {}});
     controller_->poll();
     ASSERT_EQ(controller_->models().size(), 1U);
     EXPECT_EQ(controller_->models()[0].identifier, "new");
@@ -323,6 +344,89 @@ TEST_F(AiPrivacySettingsTest, NewerHealthRequestWinsWhenResponsesCompleteOutOfOr
     controller_->poll();
     EXPECT_EQ(controller_->connectionState(), editor::ConnectionState::Failed);
     EXPECT_EQ(controller_->connectionText(), "Service not reachable");
+}
+
+// srs.fr.33.21.
+TEST_F(AiPrivacySettingsTest, ServiceIsOfflineOnOpenUntilTheAutomaticCheckAnswersServing) {
+    EXPECT_FALSE(controller_->isServiceConnected());
+
+    controller_->projectOpened();
+    ASSERT_EQ(requests_.requests.size(), 1U);
+    EXPECT_EQ(requests_.requests[0].kind, editor::AiServiceRequestKind::Health);
+    EXPECT_EQ(requests_.requests[0].address, "localhost:50051");
+    EXPECT_EQ(requests_.requests[0].timeout, 5s);
+    EXPECT_FALSE(controller_->isServiceConnected());
+
+    requests_.completeHealth(0, {engine::bridge::HealthServingStatus::Serving, {}}, 4ms);
+    controller_->poll();
+    EXPECT_TRUE(controller_->isServiceConnected());
+}
+
+TEST_F(AiPrivacySettingsTest, ProjectWithoutAServiceAddressOpensOfflineWithoutACheck) {
+    editor::AiPrivacySettingsStore store(root_ / "no-address");
+    editor::AiPrivacySettingsController controller(store, requests_);
+
+    controller.projectOpened();
+
+    EXPECT_TRUE(requests_.requests.empty());
+    EXPECT_FALSE(controller.isServiceConnected());
+    EXPECT_TRUE(controller.connectionText().empty());
+}
+
+TEST_F(AiPrivacySettingsTest, AddressChangeGoesOfflineAndChecksTheNewAddressOnce) {
+    controller_->projectOpened();
+    requests_.completeHealth(0, {engine::bridge::HealthServingStatus::Serving, {}}, 4ms);
+    controller_->poll();
+    requests_.requests.clear();
+
+    controller_->setAddressDraft("other.example:50052");
+    controller_->testConnection();
+
+    EXPECT_FALSE(controller_->isServiceConnected());
+    ASSERT_EQ(requests_.requests.size(), 1U);
+    EXPECT_EQ(requests_.requests[0].kind, editor::AiServiceRequestKind::Health);
+    EXPECT_EQ(requests_.requests[0].address, "other.example:50052");
+}
+
+TEST_F(AiPrivacySettingsTest, ConnectedServiceStaysConnectedDuringACheckAndDropsWhenItFails) {
+    controller_->testConnection();
+    requests_.completeHealth(0, {engine::bridge::HealthServingStatus::Serving, {}}, 4ms);
+    controller_->poll();
+
+    controller_->testConnection();
+    EXPECT_EQ(controller_->connectionState(), editor::ConnectionState::Checking);
+    EXPECT_TRUE(controller_->isServiceConnected());
+
+    requests_.completeHealth(2, {engine::bridge::HealthServingStatus::NotServing, {}}, 4ms);
+    controller_->poll();
+    EXPECT_FALSE(controller_->isServiceConnected());
+}
+
+TEST_F(AiPrivacySettingsTest, UnreachableQuestionTakesOnlyItsOwnAddressOfflineUntilATestSucceeds) {
+    controller_->testConnection();
+    requests_.completeHealth(0, {engine::bridge::HealthServingStatus::Serving, {}}, 4ms);
+    controller_->poll();
+
+    controller_->reportUnreachable("old.example:1");
+    EXPECT_TRUE(controller_->isServiceConnected());
+    controller_->reportUnreachable("localhost:50051");
+    EXPECT_FALSE(controller_->isServiceConnected());
+    EXPECT_TRUE(controller_->connectionText().empty());
+
+    controller_->testConnection();
+    requests_.completeHealth(2, {engine::bridge::HealthServingStatus::Serving, {}}, 4ms);
+    controller_->poll();
+    EXPECT_TRUE(controller_->isServiceConnected());
+}
+
+// srs.fr.33.26.
+TEST_F(AiPrivacySettingsTest, AllowAlwaysTurnsOnAndStoresOnlyThatCategory) {
+    controller_->allowAlways(editor::ProjectDataCategory::Telemetry);
+
+    const editor::AiSettingsLoadResult stored = store_->load();
+    EXPECT_TRUE(stored.settings.allowTelemetry);
+    EXPECT_FALSE(stored.settings.allowSourceCode);
+    EXPECT_EQ(controller_->pendingConfirmation(), editor::PrivacyConfirmation::None);
 }
 
 TEST_F(AiPrivacySettingsTest, ProjectSettingsRoundTripUsesUserLocalSettingsArea) {

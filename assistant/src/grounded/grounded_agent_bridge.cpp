@@ -64,7 +64,8 @@ public:
 private:
     [[nodiscard]] AssistantChunk openingChunk() const {
         AssistantChunk chunk;
-        chunk.text = formatDiagnosis(turn_->diagnosis) + '\n';
+        chunk.text = withheldDataNote(turn_->context.withheldCategories) +
+                     formatDiagnosis(turn_->diagnosis) + '\n';
         for (const GroundedCitation& citation : diagnosisCitations(turn_->diagnosis)) {
             if (checkCitation(turn_->context.evidence, citation).supported) {
                 chunk.citations.push_back(toBridge(citation));

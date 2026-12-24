@@ -169,6 +169,15 @@ and `tests/unit/core/application_test.cpp` and run in the headless preset.
   (srs.fr.33.31–33.33) — `AiPrivacySettingsTest.Privacy*`, `*AskBeforeEverySend*`
 - [x] Per-user project settings round trip outside shared settings —
   `AiPrivacySettingsTest.ProjectSettingsRoundTripUsesUserLocalSettingsArea`
+- [x] The AI service is offline on open and after an address change, is checked at once, and goes
+  offline when a check or a question fails as unreachable or too slow (srs.fr.33.21) —
+  `AiPrivacySettingsTest.Service*`, `*AddressChangeGoesOffline*`, `*UnreachableQuestion*`,
+  `Kinds/UnreachableAnswerTest.*`
+- [x] Offline, no way of sending sends anything, and the question and chips stay (srs.fr.33.22) —
+  `QuestionConsentTest.Offline*`
+- [x] Source code and telemetry are asked about separately and listed exactly; Allow Once, Always
+  Allow, Deny and closing the dialog (srs.fr.33.23–33.27) — `QuestionConsentTest.*`,
+  `DataConsentTest.*`
 - [x] Natural-language questions with attached context items through the chat-facing API, routed
   over AgentBridge with fakes (srs.fr.11.1) — `GroundedAssistantTest.Ask_*`
 - [x] State answers from Semantic Graph and run records, e.g. why an unlock failed (srs.fr.11.2) —

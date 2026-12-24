@@ -5,6 +5,7 @@ add_library(aegis_assistant STATIC
     src/grounded/citations.cpp
     src/grounded/content_hash.cpp
     src/grounded/context_assembly.cpp
+    src/grounded/data_consent.cpp
     src/grounded/diagnosis.cpp
     src/grounded/evidence.cpp
     src/grounded/grounded_agent_bridge.cpp

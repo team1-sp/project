@@ -27,6 +27,8 @@ struct HistoryMessage {
     MessageRole role = MessageRole::Question;
     std::string text;
     bool leftOut = false;
+    // The categories an included message carries (srs.fr.33.59); none when it is left out.
+    std::vector<std::string> dataCategories{};
 
     bool operator==(const HistoryMessage&) const = default;
 };
@@ -41,6 +43,8 @@ struct AssembledContext {
     std::vector<std::string> dataCategories;
     // What an attached item asked for but the sources do not have, e.g. "no recorded run".
     std::vector<std::string> unavailable;
+    // Categories the user denied for this question (srs.fr.33.27); the answer says so.
+    std::vector<std::string> withheldCategories;
 };
 
 struct AssemblyResult {

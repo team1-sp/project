@@ -83,6 +83,12 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
     if (config.resizable) {
         SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     }
+#if defined(__APPLE__)
+    // Without this flag macOS draws the window at its size in points and stretches the image to
+    // the pixels of a Retina display, so everything looks blurred. Only macOS needs it: there,
+    // window sizes and the mouse stay in points, so saved placements keep their meaning.
+    SetConfigFlags(FLAG_WINDOW_HIGHDPI);
+#endif
     // A window with a saved placement opens hidden, so it does not flash at the centre of the
     // primary monitor before it moves (DEC-201.4).
     const bool placed = config.placement.has_value() && !config.fullscreen;

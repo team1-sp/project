@@ -12,7 +12,6 @@ namespace {
 
 constexpr std::size_t maximumTitleCharacters = 60;
 constexpr std::string_view failedAnswerMessage = "The answer could not be completed.";
-constexpr std::string_view rejectedSendMessage = "The question could not be sent.";
 
 [[nodiscard]] std::string chatTitle(const aa::Chat& chat) {
     const auto question = std::find_if(
@@ -73,7 +72,7 @@ void AssistantChat::setDraft(std::string draft) {
 }
 
 bool AssistantChat::canSend() const {
-    return !isAnswering() && !isBlankMessage(draft_);
+    return !isAnswering() && !awaitingConsent_ && !isBlankMessage(draft_);
 }
 
 bool AssistantChat::send() {
@@ -82,8 +81,17 @@ bool AssistantChat::send() {
     }
     const aa::GroundedQuestion question{draft_, chips_.items()};
     SendOutcome outcome = sender_.send(*chat_, question);
+    if (outcome.deferred) {
+        awaitingConsent_ = true;
+        lastError_.clear();
+        return false;
+    }
+    return finishSend(std::move(outcome));
+}
+
+bool AssistantChat::finishSend(SendOutcome outcome) {
     if (!outcome.succeeded()) {
-        lastError_ = outcome.error.empty() ? std::string(rejectedSendMessage) : outcome.error;
+        lastError_ = std::move(outcome.error);
         return false;
     }
     // The sender appended the question and the Streaming answer before starting it; the answering
@@ -123,6 +131,12 @@ void AssistantChat::update() {
     if (answer_ != nullptr && answer_->finished()) {
         collectFinishedAnswer();
     }
+    if (awaitingConsent_) {
+        if (std::optional<SendOutcome> outcome = sender_.takeDeferred(*chat_)) {
+            awaitingConsent_ = false;
+            static_cast<void>(finishSend(std::move(*outcome)));
+        }
+    }
 }
 
 void AssistantChat::collectFinishedAnswer() {
@@ -132,6 +146,7 @@ void AssistantChat::collectFinishedAnswer() {
     if (result.state == aa::MessageState::Failed) {
         lastError_ = result.error.empty() ? std::string(failedAnswerMessage) : result.error;
     }
+    sender_.answerFinished(result);
 }
 
 std::span<const aa::ChatMessage> AssistantChat::settledMessages() const {
@@ -165,6 +180,9 @@ bool AssistantChat::attach(ContextChipType type) {
 
 void AssistantChat::importEntryPoint(std::string draft,
                                      const std::vector<AssistantContext>& contexts) {
+    if (awaitingConsent_) {
+        return;
+    }
     draft_ = std::move(draft);
     for (const AssistantContext& context : contexts) {
         if (std::optional<aa::ContextItem> item = toContextItem(context)) {

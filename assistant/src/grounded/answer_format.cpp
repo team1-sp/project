@@ -67,6 +67,9 @@ void writeGraph(std::ostream& out, const EvidenceSet& evidence) {
     for (const EntityFacts& facts : evidence.entities) {
         writeEntity(out, facts);
         out << '\n';
+        for (const std::string& component : facts.components) {
+            out << "  component " << component << '\n';
+        }
     }
     for (const GraphSlice& graph : evidence.graphs) {
         out << "GRAPH nodes=" << graph.nodes.size() << " omitted=" << graph.omittedNodes << '\n';
@@ -200,6 +203,19 @@ std::string formatDiagnosis(const Diagnosis& diagnosis) {
             << '\n';
     }
     return out.str();
+}
+
+std::string withheldDataNote(const std::vector<std::string>& withheldCategories) {
+    if (withheldCategories.empty()) {
+        return {};
+    }
+    std::string names;
+    for (const std::string& category : withheldCategories) {
+        names += names.empty() ? "" : " and ";
+        names += category == sourceCodeCategory ? "source code" : category;
+    }
+    return "Note: " + names + (withheldCategories.size() == 1 ? " was" : " were") +
+           " not sent, so this answer may be limited.\n\n";
 }
 
 std::vector<GroundedCitation> diagnosisCitations(const Diagnosis& diagnosis) {

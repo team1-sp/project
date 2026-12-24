@@ -52,6 +52,7 @@ add_executable(engine_tests
     unit/scene/scene_migration_test.cpp
     unit/ecs/write_tracking_test.cpp
     unit/editor/build_controller_test.cpp
+    unit/editor/selection_graph_test.cpp
     unit/editor/build_job_test.cpp
     unit/editor/build_output_test.cpp
     unit/editor/build_settings_test.cpp
@@ -80,15 +81,18 @@ add_executable(engine_tests
     unit/editor/assistant_chat_context_test.cpp
     unit/editor/assistant_chat_grounded_test.cpp
     unit/editor/assistant_chat_test.cpp
+    unit/editor/chat_auto_scroll_test.cpp
     unit/editor/assistant_entry_points_test.cpp
     unit/editor/console_model_test.cpp
     unit/editor/log_entry_menu_test.cpp
+    unit/editor/question_consent_test.cpp
     unit/editor/status_bar_test.cpp
     unit/bridge/agent_bridge_test.cpp
     unit/assistant/chat_store_test.cpp
     unit/assistant/read_only_assistant_test.cpp
     unit/assistant/grounded/citations_test.cpp
     unit/assistant/grounded/context_assembly_test.cpp
+    unit/assistant/grounded/data_consent_test.cpp
     unit/assistant/grounded/diagnosis_test.cpp
     unit/assistant/grounded/evidence_test.cpp
     unit/assistant/grounded/grounded_assistant_test.cpp
@@ -143,11 +147,15 @@ if(TARGET sandbox_falling_box)
     )
     target_link_libraries(engine_tests PRIVATE sandbox_falling_box)
 endif()
-# The Editor's UI style and its scaling (DEC-201.3) need Dear ImGui but no window; the library
-# only exists when raylib is on, because the headless preset does not fetch Dear ImGui.
+# The Editor's UI style and its scaling (DEC-201.3) and the AI Assistant panel need Dear ImGui but
+# no window; the libraries only exist when raylib is on, because the headless preset does not fetch
+# Dear ImGui.
 if(TARGET editor_ui_style)
-    target_sources(engine_tests PRIVATE unit/editor/ui_style_test.cpp)
-    target_link_libraries(engine_tests PRIVATE editor::ui_style)
+    target_sources(engine_tests PRIVATE
+        unit/editor/assistant_chat_panel_test.cpp
+        unit/editor/ui_style_test.cpp
+    )
+    target_link_libraries(engine_tests PRIVATE editor::assistant_panel editor::ui_style)
 endif()
 gtest_discover_tests(engine_tests)
 

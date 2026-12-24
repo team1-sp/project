@@ -2,7 +2,10 @@
 #include <cstddef>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -66,6 +69,45 @@ TEST(AssistantContextChips, RequestSizesAreFormattedForReading) {
     EXPECT_EQ(editor::formatRequestSize(1023), "1023 B");
     EXPECT_EQ(editor::formatRequestSize(1536), "1.5 KB");
     EXPECT_EQ(editor::formatRequestSize(2U * 1024U * 1024U), "2.0 MB");
+}
+
+// Every byte is one unit wide, so the expected texts can be counted.
+float byteWidth(const std::string& text) {
+    return static_cast<float>(text.size());
+}
+
+editor::ContextChip logChip(std::string detail) {
+    editor::ContextChip chip;
+    chip.label = "Log entry";
+    chip.detail = std::move(detail);
+    chip.requestBytes = 109;
+    return chip;
+}
+
+TEST(ContextChipText, TextThatFitsIsShownInFull) {
+    const editor::ContextChip chip = logChip("door.cpp");
+    const std::string full = "Log entry: door.cpp (109 B)";
+
+    EXPECT_EQ(editor::chipText(chip), full);
+    EXPECT_EQ(editor::fittedChipText(chip, byteWidth(full), byteWidth), full);
+}
+
+TEST(ContextChipText, LongDetailIsCutToTheWidthAndKeepsLabelAndSize) {
+    const editor::ContextChip chip = logChip("/a/long/path/Scripts/door.cpp");
+
+    EXPECT_EQ(editor::fittedChipText(chip, 28.0F, byteWidth), "Log entry: /a/lon... (109 B)");
+}
+
+TEST(ContextChipText, CutNeverSplitsACharacter) {
+    // Each "\xC5\x9F" is one two-byte character; the width leaves room for three bytes of detail.
+    const editor::ContextChip chip = logChip("\xC5\x9F\xC5\x9F\xC5\x9F\xC5\x9F\xC5\x9F");
+
+    EXPECT_EQ(editor::fittedChipText(chip, 25.0F, byteWidth), "Log entry: \xC5\x9F... (109 B)");
+}
+
+TEST(ContextChipText, NarrowPanelStillShowsLabelAndSize) {
+    EXPECT_EQ(editor::fittedChipText(logChip("door.cpp"), 0.0F, byteWidth),
+              "Log entry: ... (109 B)");
 }
 
 TEST(AssistantContextChips, DetailsDescribeRangesFocusAndCounts) {
@@ -155,12 +197,35 @@ public:
     std::optional<editor::LatestRun> run;
 };
 
+// Answers every graph query with `slice`.
+class FixedGraph final : public aa::SemanticGraphQuery {
+public:
+    [[nodiscard]] std::optional<aa::EntityFacts> entity(engine::EntityId) const override {
+        return std::nullopt;
+    }
+    [[nodiscard]] aa::GraphSlice neighbourhood(std::span<const engine::EntityId>, unsigned int,
+                                               std::size_t) const override {
+        return slice;
+    }
+    [[nodiscard]] aa::GraphSlice nodes(std::span<const std::string>) const override {
+        return slice;
+    }
+    [[nodiscard]] std::optional<aa::ComponentTypeFacts>
+    componentType(std::string_view) const override {
+        return std::nullopt;
+    }
+
+    aa::GraphSlice slice;
+};
+
 TEST(AssistantContextProvider, BuildsItemsFromTheEditorsSelectionRunAndConsole) {
     editor::EntityNavigation selection;
     OneRun runs;
     editor::EditorStatus status;
     editor::ConsoleModel console(status);
-    const editor::EditorContextItemProvider provider(selection, runs, console);
+    FixedGraph graph;
+    graph.slice.nodes.emplace_back();
+    const editor::EditorContextItemProvider provider(selection, runs, console, graph);
 
     EXPECT_FALSE(provider.itemFor(ContextChipType::Selection).has_value());
     EXPECT_FALSE(provider.itemFor(ContextChipType::LastRun).has_value());
@@ -189,6 +254,22 @@ TEST(AssistantContextProvider, BuildsItemsFromTheEditorsSelectionRunAndConsole) 
     EXPECT_EQ(logEntry.entry.message, "Door is locked");
     EXPECT_EQ(logEntry.entry.tick, std::optional<engine::Tick>(41));
     EXPECT_TRUE(logEntry.entry.loggedDuringRun);
+}
+
+TEST(AssistantContextProvider, GraphWithoutNodes_CannotBeAttached) {
+    editor::EntityNavigation selection;
+    const OneRun runs;
+    editor::EditorStatus status;
+    const editor::ConsoleModel console(status);
+    FixedGraph graph;
+    const editor::EditorContextItemProvider provider(selection, runs, console, graph);
+
+    EXPECT_FALSE(provider.itemFor(ContextChipType::Graph).has_value());
+    selection.navigateTo(engine::EntityId{4});
+    EXPECT_FALSE(provider.itemFor(ContextChipType::Graph).has_value());
+
+    graph.slice.nodes.emplace_back();
+    EXPECT_TRUE(provider.itemFor(ContextChipType::Graph).has_value());
 }
 
 } // namespace

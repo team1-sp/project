@@ -1,0 +1,48 @@
+#pragma once
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "aegis/assistant/grounded/context_assembly.hpp"
+
+// What a question would send of one data category, and the same question without it (US-33.4,
+// srs.fr.33.24, 33.27 and 33.40). Both work on one assembled context, so the consent dialog lists
+// exactly the data that is sent or removed afterwards, even if the project changes meanwhile.
+namespace aegis::assistant {
+
+struct DisclosedItem {
+    // For example "Scripts/door.cpp" or "Run 7, Start and ticks 0-120: events, field writes".
+    std::string description;
+    // The bytes it adds to the request, as the context chips count them.
+    std::size_t bytes = 0;
+
+    bool operator==(const DisclosedItem&) const = default;
+};
+
+struct CategoryDisclosure {
+    std::string category;
+    std::vector<DisclosedItem> items;
+
+    [[nodiscard]] std::size_t totalBytes() const noexcept;
+};
+
+// Everything in `context` that belongs to `category` (sourceCodeCategory or telemetryCategory),
+// including earlier messages that carry it. No items means the question sends none of it.
+[[nodiscard]] CategoryDisclosure discloseCategory(const AssembledContext& context,
+                                                  std::string_view category);
+
+// `context` without any data of `category` (srs.fr.33.40). Structured evidence loses only the
+// fields of the category; an earlier message that carries it is replaced whole by its
+// placeholder. The typed question always stays.
+[[nodiscard]] AssembledContext withoutCategory(AssembledContext context, std::string_view category);
+
+// Whether free text names a source file or line, so it counts as source code (srs.fr.33.40,
+// 33.55): a path in Scripts/, a C, C++, Lua or Python file name, or "line N". It prefers asking
+// once too often over sending a name unasked.
+[[nodiscard]] bool namesSourceFile(std::string_view text);
+
+[[nodiscard]] std::string leftOutPlaceholder(std::string_view category);
+
+} // namespace aegis::assistant
