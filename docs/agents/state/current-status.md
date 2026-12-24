@@ -4,7 +4,7 @@ Increment-level snapshot of the project (DEC-149.1). **Edit it only when your ch
 
 ## Phase
 
-Increment 1 (prototype): the Increment 1 stories (SRS B) are the issues in the Increment 1 milestone (DEC-050). The C++ skeleton builds on Windows, macOS and headless Linux. For which stories are done, in review or next, read the project board, the milestone and the last handoff entries.
+Increment 1 (prototype): the Increment 1 stories (SRS B) are the issues in the Increment 1 milestone (DEC-050). The C++ skeleton builds on Windows, macOS and headless Linux.
 
 ## What exists
 
@@ -15,7 +15,7 @@ Increment 1 (prototype): the Increment 1 stories (SRS B) are the issues in the I
 | Physics | `engine/physics`, `-box2d`, `-sync` | Box2D adapter; sync, collisions, raycasts, pushes. |
 | Rendering | `engine/rendering`, `engine/rendering-raylib` | Window-free sprite draw list and screen mapping (US-4.1); active camera, view transform and Rendering settings (US-4.2); raylib window, `SpriteRenderer`, the Game view's offscreen `GameViewRenderer` (US-20.1) and the Scene view's `SceneViewRenderer` (US-19.1) behind the rendering abstraction, never initialised headless. |
 | Telemetry | `engine/telemetry` | Records a run in memory: samples, events, lifecycle and field-write records, timing totals (US-8.1, 8.4, 8.8); no files, not connected to Play mode or headless runs yet. |
-| AgentBridge | `engine/bridge`, `proto/` | Engine side of the gRPC/protobuf contract to the Python AI service (localhost only for the prototype). |
+| AgentBridge | `engine/bridge`, `engine/playtest`, `proto/` | gRPC contract to the Python AI service (localhost); the Playtest Agent's exchange (US-9.18). |
 | Editor | `editor/` | Hosts `Application` and owns the main window (DEC-048). Dear ImGui + rlImGui (DEC-063): menus, toolbar, panels, status bar, Console, AI Assistant panel and AI and Privacy settings. Opens a project with `--project <folder>` (DEC-80.1); one ECS World and the File menu's scene commands (DEC-80.2); OS file pickers through nativefiledialog-extended (DEC-80.3). Undo/redo (DEC-82.1); Play, Pause, Step (DEC-85.1); Game view with resolution, scale, Stats and keyboard capture (DEC-94.1). Scene view with grid, sprites, collider outlines, camera bounds, pan and zoom (DEC-91.2). Build Settings and Build (DEC-109.1). |
 | Assistant | `assistant/` | Read-only assistant core, grounded answers with typed citations, user-local chat history. |
 | AI service | `ai-services/` | Python 3.12 package (DEC-039). |
