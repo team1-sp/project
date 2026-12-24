@@ -1,0 +1,193 @@
+// Lets the Playtest Agent play a scene file headless (US-9.1), until the Editor starts sessions
+// (US-31.x). A developer and CI tool, not a product: standard component types only, no project
+// scripts, no run report (US-7.2).
+//
+// Usage: aegis_playtest SCENE [--strategy random|objective] [--runs N] [--seed S] [--max-ticks N]
+//   SCENE            a .scene file
+//   --strategy NAME  random (default): random exploration; objective: walk to the Objectives
+//   --runs N         1 to 10 000 runs (default 1); run k uses the seed S + k
+//   --seed S         the base seed (0 to 4 294 967 295, default 0)
+//   --max-ticks N    the ticks of a run (1 to 1 000 000, default 10 000)
+// Exit code: 0 when every run ended, 1 when the scene cannot be played, 2 for a wrong option.
+#include <charconv>
+#include <cstdint>
+#include <cstdio>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+#include "engine/core/logging.hpp"
+#include "engine/core/run_options.hpp"
+#include "engine/ecs/asset_id.hpp"
+#include "engine/ecs/ecs_simulation.hpp"
+#include "engine/ecs/input_systems.hpp"
+#include "engine/ecs/type_registry.hpp"
+#include "engine/ecs/world.hpp"
+#include "engine/game/standard_types.hpp"
+#include "engine/physics_box2d/box2d_physics_adapter.hpp"
+#include "engine/physics_sync/physics_runtime.hpp"
+#include "engine/playtest/agent_observation.hpp"
+#include "engine/playtest/playtest_session.hpp"
+#include "engine/scene/scene_file.hpp"
+
+namespace {
+
+constexpr int exitCodeCannotPlay = 1;
+constexpr int exitCodeBadOption = 2;
+constexpr std::uint32_t mostRuns = 10'000;
+
+class ErrorOutputLog final : public engine::ILogSink {
+public:
+    void write(engine::LogEntry entry) override {
+        if (entry.severity == engine::LogSeverity::Info) {
+            return;
+        }
+        std::fprintf(stderr, "%s: %s%s\n", engine::logSeverityName(entry.severity),
+                     entry.tick ? ("tick " + std::to_string(*entry.tick) + ": ").c_str() : "",
+                     entry.message.c_str());
+    }
+};
+
+// The scene with the systems and the physics of a built game.
+class SceneGame final : public engine::playtest::PlaytestGame {
+public:
+    SceneGame(const engine::TypeRegistry& types, const std::string& scene, std::uint32_t seed,
+              engine::ILogSink& log)
+        : physics_(
+              [&log]() -> std::unique_ptr<engine::physics::IPhysicsAdapter> {
+                  return std::make_unique<engine::physics_box2d::Box2DPhysicsAdapter>(
+                      engine::physics_box2d::Box2DPhysicsConfig{}, &log);
+              },
+              &log)
+        , world_(types) {
+        world_.setLogSink(&log);
+        world_.beginRun(seed);
+        engine::addInputSystems(world_.systems());
+        const engine::SceneLoadResult loaded =
+            engine::loadSceneFile(world_, scene, engine::assetIdFromName(scene));
+        problem_ = loaded.problem;
+        if (loaded.mapBounds) {
+            sceneBounds_.push_back(*loaded.mapBounds);
+        }
+        mapBounds_ = engine::playtest::findMapBounds(world_, sceneBounds_).rectangles;
+        physics_.connect(world_, simulation_);
+        physics_.start();
+    }
+    ~SceneGame() override { physics_.stop(); }
+    SceneGame(const SceneGame&) = delete;
+    SceneGame& operator=(const SceneGame&) = delete;
+
+    [[nodiscard]] engine::World& world() override { return world_; }
+    [[nodiscard]] engine::ISimulation& simulation() override { return simulation_; }
+    [[nodiscard]] std::vector<engine::bridge::ObservedBounds> mapBounds() const override {
+        return mapBounds_;
+    }
+    [[nodiscard]] const std::optional<std::string>& problem() const { return problem_; }
+
+private:
+    engine::physics_sync::PhysicsRuntime physics_; // outlives the World and the simulation
+    engine::World world_;
+    engine::EcsSimulation simulation_{world_};
+    std::optional<std::string> problem_;
+    std::vector<engine::MapBounds> sceneBounds_;
+    std::vector<engine::bridge::ObservedBounds> mapBounds_;
+};
+
+struct Options {
+    std::string scene;
+    engine::playtest::PlaytestSessionConfig session;
+};
+
+// The reason when the command line is wrong, otherwise nothing.
+std::optional<std::string> parse(const std::vector<std::string_view>& args, Options& options) {
+    engine::RunOptions run;
+    run.headless = true;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        std::string error;
+        const std::string_view option = args[i];
+        const engine::RunOptionParse parsed = engine::parseRunOption(args, i, run, error);
+        if (parsed == engine::RunOptionParse::Invalid) {
+            return error;
+        }
+        if (parsed == engine::RunOptionParse::Parsed) {
+            continue;
+        }
+        const std::string_view value = i + 1 < args.size() ? args[i + 1] : std::string_view{};
+        if (option == "--strategy") {
+            if (value != "random" && value != "objective") {
+                return "--strategy needs random or objective";
+            }
+            options.session.strategy = value == "random"
+                                           ? engine::playtest::AgentStrategy::RandomExploration
+                                           : engine::playtest::AgentStrategy::ObjectiveSeeking;
+            ++i;
+        } else if (option == "--runs") {
+            const char* const end = value.data() + value.size();
+            const std::from_chars_result read =
+                std::from_chars(value.data(), end, options.session.runs);
+            if (value.empty() || read.ec != std::errc{} || read.ptr != end ||
+                options.session.runs < 1 || options.session.runs > mostRuns) {
+                return "--runs needs a whole number from 1 to 10000";
+            }
+            ++i;
+        } else if (option.starts_with("--") || !options.scene.empty()) {
+            return "unknown option " + std::string(option);
+        } else {
+            options.scene = std::string(option);
+        }
+    }
+    if (options.scene.empty()) {
+        return "name the scene file to play";
+    }
+    if (!run.inputRecordingPath.empty()) {
+        return "--input-recording cannot be used: the agent gives the input";
+    }
+    engine::applyRunOptionDefaults(run);
+    options.session.baseSeed = run.seed;
+    options.session.maxTicks = run.maxTicks;
+    return std::nullopt;
+}
+
+void print(const engine::playtest::PlaytestRun& run, std::uint32_t runs) {
+    std::string reached;
+    for (const engine::EntityId objective : run.reachedObjectives) {
+        reached += " " + std::to_string(static_cast<std::uint64_t>(objective));
+    }
+    std::printf("%s: seed %lu, %s, %llu ticks, objectives reached:%s\n",
+                engine::playtest::playtestRunName(run.index, runs).c_str(),
+                static_cast<unsigned long>(run.seed), engine::runOutcomeName(run.outcome),
+                static_cast<unsigned long long>(run.ticksExecuted),
+                reached.empty() ? " none" : reached.c_str());
+    std::fflush(stdout);
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    Options options;
+    if (const std::optional<std::string> problem =
+            parse(engine::commandLineArguments(argc, argv), options)) {
+        std::fprintf(stderr, "error: %s\n", problem->c_str());
+        return exitCodeBadOption;
+    }
+    ErrorOutputLog log;
+    const engine::TypeRegistry types = engine::makeStandardTypes();
+    if (const SceneGame check(types, options.scene, 0, log); check.problem()) {
+        std::fprintf(stderr, "error: cannot load %s: %s\n", options.scene.c_str(),
+                     check.problem()->c_str());
+        return exitCodeCannotPlay;
+    }
+
+    options.session.logSink = &log;
+    const std::vector<engine::playtest::PlaytestRun> played = engine::playtest::runPlaytestSession(
+        options.session,
+        [&](std::uint32_t seed) {
+            return std::make_unique<SceneGame>(types, options.scene, seed, log);
+        },
+        [&](const engine::playtest::PlaytestRun& run) { print(run, options.session.runs); });
+    return played.back().outcome == engine::RunOutcome::MaxTicks ? 0 : exitCodeCannotPlay;
+}
