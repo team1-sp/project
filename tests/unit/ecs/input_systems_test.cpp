@@ -12,6 +12,7 @@
 #include "engine/core/tick_phase.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/field.hpp"
+#include "engine/ecs/gameplay_components.hpp"
 #include "engine/ecs/input_components.hpp"
 #include "engine/ecs/input_systems.hpp"
 #include "engine/ecs/system_context.hpp"
@@ -80,6 +81,11 @@ TEST(PlayerInput, HasAnInputMapAssetAndASpeed) {
     EXPECT_EQ(info.fields[0].type, engine::FieldType::AssetRef);
     EXPECT_EQ(info.fields[1].name, "speed");
     EXPECT_EQ(info.fields[1].unit, engine::Unit::MetersPerSecond);
+    // srs.fr.3.34.
+    EXPECT_EQ(info.requiredComponents, (std::vector<std::vector<engine::TypeId>>{
+                                           {engine::typeIdOf<engine::PositionComponent>()},
+                                           {engine::typeIdOf<engine::VelocityComponent>()},
+                                           {engine::typeIdOf<engine::InventoryComponent>()}}));
 }
 
 // srs.fr.1.14: InputApplication copies each tick's input action state into InputState; the

@@ -587,7 +587,7 @@ Files and exports always use the **name**; `TypeId` is the in-memory key. A hash
 | `FixedString`, `FixedArray` | `FixedString<N>`, `FixedArray<T, N>` | unmanaged |
 | `String`, `List` | `std::string`, `std::vector<T>` | **managed** |
 
-Nested structs are not supported in this version, so components stay flat. US-2.2 builds the unmanaged kinds except `FixedArray`; `FixedArray`, `String` and `List` come with the first component that needs them (DEC-47.2).
+Nested structs are not supported in this version, so components stay flat. US-2.2 builds the unmanaged kinds except `FixedArray`, which came with Inventory (US-9.10): its elements are `AssetId`s only, until a component needs others (DEC-308.1). `String` and `List` come with the first component that needs them (DEC-47.2).
 
 ```cpp
 enum class Unit : std::uint8_t {          // components.md, DEC-036
@@ -767,7 +767,7 @@ Entity table: create, destroy, stale handle, slot reuse with a new generation, `
 ADR-002 puts an `AgentBridge` between the engine and the Python agent: gRPC + protobuf first, an optional in-process pybind11 adapter later if profiling justifies it. The ECS does not know about the bridge (R-1); it gives the bridge three things.
 
 1. **Actions are input.** The bridge turns an `Action` into the same input stream headless mode already accepts (DEC-005). That input is applied in `InputApplication` into `InputStateComponent`, exactly like keyboard input. The bridge never writes to the `World`, so the access check, determinism and telemetry replay hold for agent runs too, and an agent run replays like a human one.
-2. **Observations are declared by a system.** `AgentObservationSystem` (`engine/playtest`) declares, in `TelemetryRecording`, the components the agent sees, so the Semantic Graph shows them. It does nothing itself: a system runs before its phase's event dispatch and command playback, but srs.fr.9.51 wants the state after them. `BridgedAgent` reads that state with `observeEntities()` when the game loop asks for the next tick's input (DEC-316.1).
+2. **Observations are declared by a system.** `AgentObservationSystem` (`engine/playtest`) declares, in `TelemetryRecording`, the components the agent sees, so the Semantic Graph shows them. It does nothing itself: a system runs before its phase's event dispatch and command playback, but srs.fr.9.51 wants the state after them. `BridgedAgent` reads that state with `observeEntities()` when the game loop asks for the next tick's input (DEC-316.1). The map bounds (srs.fr.9.19) belong to the run, not to a tick: whoever starts it calls `findMapBounds()` once, after the scenes load and before debug flags are applied, and gives the result to `BridgedAgent` (DEC-308.1).
 3. **Exchange happens between ticks only.** The game loop calls the bridge after a tick ends and before the next one starts; nothing in a tick waits on Python.
 
 **When the agent fails** (srs.fr.9.52, US-9.19): an ended process, a lost connection, no answer within 2 s, an answer to another observation or an action the Input Map lacks throws `RunError` before phase 1. The tick does not run and the run ends with the outcome `Error` and a message with the failure and the tick. `Application::requestStop()` during an exchange cancels the call through the run's `ExchangeCancellation` and ends the run as `Stopped`. An agent in the Engine's process cannot be interrupted: its answer is awaited, then dropped (DEC-317.1).

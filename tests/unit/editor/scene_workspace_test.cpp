@@ -322,6 +322,35 @@ TEST_F(SceneWorkspaceTest, SaveAs_SavedScene_WritesNewFileWithNewIdsAndLoadsIt) 
     EXPECT_TRUE(copy.changedIds.empty());
 }
 
+// srs.fr.2.87: the Editor cannot edit Map Bounds yet (US-36.11), and must not lose them.
+TEST_F(SceneWorkspaceTest, MapBounds_AreKeptByEverySave_AndNotGivenToANewScene) {
+    std::ofstream(asset("Level1.scene"))
+        << R"({"format":"aegis-scene","version":1,"highestId":1,)"
+        << R"("mapBounds":{"min":[-4,-3],"max":[4,3]},"entities":[{"id":1,"name":"Wall"}]})";
+    const auto savedBounds = [&](const char* name) {
+        engine::World world(types_);
+        return engine::loadSceneFile(world, asset(name), engine::AssetId{1}).mapBounds;
+    };
+    const engine::MapBounds bounds{{-4.0F, -3.0F}, {4.0F, 3.0F}};
+    dialogs_.openAnswer = asset("Level1.scene");
+    workspace_->openScene();
+
+    ASSERT_TRUE(workspace_->reloadTypes(types_, [&] { world_.reset(types_); }).applied);
+    ASSERT_TRUE(workspace_->createEntity(editor::NewEntityKind::Empty, {}));
+    ASSERT_TRUE(workspace_->save());
+    EXPECT_EQ(savedBounds("Level1.scene"), bounds);
+
+    dialogs_.saveAnswer = asset("Copy.scene");
+    workspace_->saveAs();
+    EXPECT_EQ(savedBounds("Copy.scene"), bounds);
+    ASSERT_TRUE(workspace_->createEntity(editor::NewEntityKind::Empty, {}));
+    ASSERT_TRUE(workspace_->save());
+    EXPECT_EQ(savedBounds("Copy.scene"), bounds);
+
+    saveNewSceneAs("New.scene");
+    EXPECT_FALSE(savedBounds("New.scene"));
+}
+
 TEST_F(SceneWorkspaceTest, SaveAs_Cancelled_ChangesNothing) {
     saveNewSceneAs("Level1.scene");
     dialogs_.saveAnswer.reset();
