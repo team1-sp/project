@@ -2,8 +2,12 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <memory>
+#include <string>
+#include <type_traits>
 #include <utility>
+#include <variant>
 
 #include "agent_bridge.grpc.pb.h"
 #include "grpc/health/v1/health.grpc.pb.h"
@@ -73,6 +77,98 @@ deadlineAfter(std::chrono::milliseconds timeout) {
     }
     return {ServiceFailureKind::RemoteStatus, statusName(status.error_code()),
             status.error_message()};
+}
+
+void write(protocol::Vector& message, Vec2 value) {
+    message.set_x(value.x);
+    message.set_y(value.y);
+}
+
+[[nodiscard]] protocol::ColliderKind toProtocol(ObservedColliderKind kind) {
+    switch (kind) {
+    case ObservedColliderKind::Box:
+        return protocol::COLLIDER_KIND_BOX;
+    case ObservedColliderKind::Circle:
+        return protocol::COLLIDER_KIND_CIRCLE;
+    case ObservedColliderKind::Polygon:
+        return protocol::COLLIDER_KIND_POLYGON;
+    }
+    return protocol::COLLIDER_KIND_UNSPECIFIED;
+}
+
+[[nodiscard]] protocol::BodyType toProtocol(ObservedBodyType type) {
+    switch (type) {
+    case ObservedBodyType::Static:
+        return protocol::BODY_TYPE_STATIC;
+    case ObservedBodyType::Kinematic:
+        return protocol::BODY_TYPE_KINEMATIC;
+    case ObservedBodyType::Dynamic:
+        return protocol::BODY_TYPE_DYNAMIC;
+    }
+    return protocol::BODY_TYPE_UNSPECIFIED;
+}
+
+void write(protocol::ObservedEntity& message, const ObservedEntity& entity) {
+    message.set_id(static_cast<std::uint64_t>(entity.id));
+    message.set_enabled(entity.enabled);
+    message.set_tag(entity.tag);
+    if (entity.positionMeters) {
+        write(*message.mutable_position(), *entity.positionMeters);
+    }
+    for (const ObservedCollider& collider : entity.colliders) {
+        protocol::ObservedCollider& out = *message.add_colliders();
+        out.set_kind(toProtocol(collider.kind));
+        write(*out.mutable_min(), collider.bounds.min);
+        write(*out.mutable_max(), collider.bounds.max);
+        out.set_sensor(collider.sensor);
+        out.set_enabled(collider.enabled);
+        out.set_body_type(toProtocol(collider.bodyType));
+    }
+    if (entity.playerInput) {
+        message.mutable_player_input()->set_enabled(entity.playerInput->enabled);
+        message.mutable_player_input()->set_speed(entity.playerInput->speedMetersPerSecond);
+    }
+    if (entity.collectible) {
+        message.mutable_collectible()->set_enabled(entity.collectible->enabled);
+        message.mutable_collectible()->set_item_id(entity.collectible->itemId);
+    }
+    if (entity.unlockable) {
+        protocol::ObservedUnlockable& out = *message.mutable_unlockable();
+        out.set_enabled(entity.unlockable->enabled);
+        out.set_required_item_id(entity.unlockable->requiredItemId);
+        out.set_interaction_range(entity.unlockable->interactionRangeMeters);
+        out.set_unlocked(entity.unlockable->unlocked);
+    }
+    if (entity.objective) {
+        message.mutable_objective()->set_enabled(entity.objective->enabled);
+    }
+}
+
+void write(protocol::ObservedEvent& message, const ObservedEvent& event) {
+    message.set_sequence(event.sequence);
+    message.set_type(event.type);
+    for (const ObservedField& field : event.fields) {
+        protocol::ObservedField& out = *message.add_fields();
+        out.set_name(field.name);
+        std::visit(
+            [&out](const auto& value) {
+                using V = std::remove_cvref_t<decltype(value)>;
+                if constexpr (std::is_same_v<V, bool>) {
+                    out.set_flag(value);
+                } else if constexpr (std::is_same_v<V, std::int64_t>) {
+                    out.set_integer(value);
+                } else if constexpr (std::is_same_v<V, std::uint64_t>) {
+                    out.set_id(value);
+                } else if constexpr (std::is_same_v<V, double>) {
+                    out.set_number(value);
+                } else if constexpr (std::is_same_v<V, Vec2>) {
+                    write(*out.mutable_vector(), value);
+                } else {
+                    out.set_text(value);
+                }
+            },
+            field.value);
+    }
 }
 
 class GrpcAssistantResponseStream final : public AssistantResponseStream {
@@ -183,16 +279,30 @@ public:
         protocol::Observation request;
         request.set_game_instance_id(observation.gameInstanceId);
         request.set_sequence(observation.sequence);
-        request.set_payload(observation.payload.data(), observation.payload.size());
+        for (const ObservedEntity& entity : observation.entities) {
+            write(*request.add_entities(), entity);
+        }
+        for (const ObservedEvent& event : observation.events) {
+            write(*request.add_events(), event);
+        }
+        for (const std::string& action : observation.inputActions) {
+            request.add_input_actions(action);
+        }
 
         protocol::Action response;
         grpc::ClientContext context;
         context.set_deadline(deadlineAfter(timeout));
         const grpc::Status status = stub_->Exchange(&context, request, &response);
         if (!status.ok()) {
-            return {{}, status.error_message()};
+            // Never empty: an empty error would read as a success.
+            return {{},
+                    std::string(statusName(status.error_code())) + ": " + status.error_message()};
         }
-        return {{response.game_instance_id(), response.sequence(), response.action_id()}, {}};
+        Action action{response.game_instance_id(), response.sequence(), {}};
+        for (const protocol::ActionTransition& transition : response.transitions()) {
+            action.transitions.push_back({transition.action(), transition.down()});
+        }
+        return {std::move(action), {}};
     }
 
     [[nodiscard]] std::unique_ptr<AssistantResponseStream>

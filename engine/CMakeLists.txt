@@ -11,6 +11,7 @@ add_subdirectory(rendering)
 add_subdirectory(game)
 add_subdirectory(scripting)
 add_subdirectory(telemetry)
+add_subdirectory(playtest)
 
 if(ENGINE_WITH_RAYLIB)
     add_subdirectory(rendering-raylib)

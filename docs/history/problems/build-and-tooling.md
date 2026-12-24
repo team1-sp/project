@@ -124,3 +124,23 @@
 - **Occurrences:** —
 
 ---
+
+### PRB-316.1 — GCC 13 Release build fails with `stringop-overflow` on a vector's `push_back`
+- **Date:** 2026-12-24
+- **Reported by:** claude-code/opus-5.6/us-9.18-ci
+- **Area:** Build
+- **Status:** Solved
+- **Symptom:** the `bridge-benchmark` job of PR #543 stops in `engine/playtest/src/agent_observation.cpp`:
+  ```
+  /usr/include/c++/13/bits/stl_construct.h:97:14: error: writing 1 byte into a region of size 0 [-Werror=stringop-overflow=]
+  ```
+- **Context:** GCC 13.3, `CMAKE_BUILD_TYPE=Release` (`-O3`) and `ENGINE_WARNINGS_AS_ERRORS=ON`. The Debug `headless` build and Apple Clang do not warn.
+- **Root cause:** a false positive. GCC inlines the growth of the still empty `ObservedEntity::colliders` and misjudges the size of the new memory. The code itself was correct.
+- **Solution:** reserve the exact number of colliders before the first `push_back`, in `observeEntity()`.
+- **How verified:** the target failed before and builds after the change with the CI job's settings on GCC 13.3; the whole build has no warnings and `ctest` passes 1316/1316.
+- **Prevention:** the `bridge-benchmark` job is the only Release build with GCC in CI and catches it. Before pushing engine code from macOS, a Linux Release build shows it sooner.
+- **Keywords:** stringop-overflow, writing 1 byte into a region of size 0, stl_construct.h, construct_at, _M_realloc_insert, push_back, GCC 13, Release, bridge-benchmark
+- **Related:** #316, DEC-316.1
+- **Occurrences:** —
+
+---

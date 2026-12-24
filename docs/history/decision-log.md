@@ -2767,3 +2767,23 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Rationale:** readers get one function and one order, and cannot mix up Start and tick 0.
 - **Docs updated:** `design/telemetry-and-events.md`, `testing/test-checklists.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** DEC-215.1, DEC-287.1, DEC-290.1.
+
+### DEC-316.1 — US-9.18: the agent sends named transitions, and the observation is read when the next tick asks for input
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-9.18 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-9.18 session), for review by the reviewer of the US-9.18 PR; Arda Sarıtaş, owner of the contract (srs.nfr.4.11), told the agent to start after it proposed the new message   **Recorded by:** claude-code/opus-5.6/us-9.18
+- **Human's words:** "Start #316".
+- **Context:** `Exchange` carried an opaque payload and one action number, which nothing read. srs.fr.9.51 needs the observation of srs.fr.9.41 and input that follows the keyboard's rules. API design §16 let a system fill the observation, but a system runs before its phase's dispatch and playback, and srs.fr.9.51 wants the state after them.
+- **Decision:**
+  1. `Action` holds ordered (action name, down) transitions, like the keyboard queue and input recordings. Names, not numbers, because the project's Input Map will rename actions (srs.fr.5.22) and srs.fr.9.52 refuses a name the map lacks.
+  2. `Observation` holds typed messages. The old fields 3 (`payload`, `action_id`) are reserved. The package stays `v1`: `Exchange` had no user.
+  3. `BridgedAgent` reads the World when the game loop asks for a tick's input, before phase 1. In a headless run nothing changes between two ticks, so this is the state srs.fr.9.51 names, and it needs no second tick observer beside telemetry's.
+  4. `AgentObservationSystem` only declares what is read. The host adds it to runs that an agent plays.
+  5. The observation lists every event published in the last tick, the Engine's `Collision` too. srs.fr.9.41 says "gameplay events", which srs.fr.6.9 uses for a game's own types, but a player sees a bump as well, and the agent needs it to notice one.
+  6. A collider of an unlocked entity is reported as a sensor (srs.fr.12.8), although PhysicsSyncIn does not make it one yet (US-12.3).
+  7. A failed exchange, an answer to another observation or an unknown action throws `RunError`, so the tick does not run. The rest of srs.fr.9.52 is US-9.19.
+  8. The code is a new module, `engine/playtest`, because `engine/bridge` is also linked by the Assistant and must not depend on the ECS.
+- **Consequences:** two parts of srs.fr.9.41 have no engine type yet: the player's Inventory (US-12.2) and the map bounds (srs.fr.9.19). US-9.10 adds them as new fields.
+- **Docs updated:** `design/ecs-api-design.md` §14, §16, §17, `design/ecs-design.md` §3, `guidelines/repository-structure.md`, `testing/test-checklists.md`, `agents/state/current-status.md`, `ai-services/README.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-038, DEC-61.1 item 2, D-25.
