@@ -198,6 +198,18 @@ void HierarchyPanelModel::reveal(const engine::World& world, engine::EntityId id
     }
 }
 
+engine::EntityId HierarchyPanelModel::followSelection(const engine::World& world,
+                                                      engine::EntityId primary) {
+    if (locked_ || primary == followed_) {
+        return engine::noEntity;
+    }
+    followed_ = primary;
+    if (primary != engine::noEntity) {
+        reveal(world, primary);
+    }
+    return primary;
+}
+
 void HierarchyPanelModel::click(const HierarchyView& view, engine::EntityId id, RowClick modifiers,
                                 EntityNavigation& selection) {
     const auto indexOf = [&view](engine::EntityId target) -> std::optional<std::size_t> {

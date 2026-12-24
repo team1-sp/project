@@ -120,7 +120,7 @@ void MainWindowView::drawComponentsToolbar() {
         ImGui::CalcTextSize(refresh).x + ImGui::GetStyle().FramePadding.x * 2.0F;
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - refreshWidth -
                             ImGui::GetStyle().ItemSpacing.x);
-    if (searchFocusPending_ && activePanel_ == Panel::Components) {
+    if (searchFocusPending_ && panels_.active() == Panel::Components) {
         ImGui::SetKeyboardFocusHere(); // srs.fr.16.16
         searchFocusPending_ = false;
     }

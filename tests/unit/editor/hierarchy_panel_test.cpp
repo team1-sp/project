@@ -541,3 +541,30 @@ TEST_F(HierarchyPanelTest, CameraTarget_IsTheActiveCamerasFollowTarget) {
     world_.setEnabled(*world_.find(EntityId{1}), false);
     EXPECT_EQ(editor::cameraTarget(world_, order), EntityId{6});
 }
+
+// srs.fr.14.20: the panel shows the row of a new selection once, so the user can fold it again.
+TEST_F(HierarchyPanelTest, FollowSelection_NewEntity_ExpandsItsAncestorsOnce) {
+    buildScene();
+    model_.collapseAll(world_);
+
+    EXPECT_EQ(model_.followSelection(world_, EntityId{6}), EntityId{6});
+    EXPECT_EQ(ids(model_.build(world_, "Level1")), (std::vector<std::uint64_t>{1, 2, 4, 5, 6, 3}));
+
+    model_.collapseAll(world_);
+    EXPECT_EQ(model_.followSelection(world_, EntityId{6}), engine::noEntity);
+    EXPECT_EQ(ids(model_.build(world_, "Level1")), (std::vector<std::uint64_t>{1, 2, 3}));
+}
+
+// srs.fr.14.20: locked, it keeps what it shows; unlocked, it shows the selection made meanwhile.
+TEST_F(HierarchyPanelTest, FollowSelection_Locked_KeepsTheRowsUntilUnlocked) {
+    buildScene();
+    model_.collapseAll(world_);
+    model_.setLocked(true);
+
+    EXPECT_EQ(model_.followSelection(world_, EntityId{6}), engine::noEntity);
+    EXPECT_EQ(ids(model_.build(world_, "Level1")), (std::vector<std::uint64_t>{1, 2, 3}));
+
+    model_.setLocked(false);
+    EXPECT_EQ(model_.followSelection(world_, EntityId{6}), EntityId{6});
+    EXPECT_EQ(ids(model_.build(world_, "Level1")), (std::vector<std::uint64_t>{1, 2, 4, 5, 6, 3}));
+}

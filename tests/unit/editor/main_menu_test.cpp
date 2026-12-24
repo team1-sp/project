@@ -2,6 +2,7 @@
 // and session, so they need neither raylib nor Dear ImGui.
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -65,6 +66,17 @@ public:
     void showPanel(Panel panel) override {
         calls.push_back(std::string("show ") + editor::panelName(panel));
     }
+    [[nodiscard]] std::optional<Panel> activePanel() const override { return active; }
+    [[nodiscard]] bool isPanelMaximized() const override { return maximized; }
+    void toggleMaximizedPanel() override { maximized = !maximized; }
+    void closePanel() override { calls.push_back("close panel"); }
+    void addPanelTab(Panel added) override {
+        calls.push_back(std::string("add tab ") + editor::panelName(added));
+    }
+    [[nodiscard]] bool canLockPanel() const override { return active == Panel::Inspector; }
+    [[nodiscard]] bool isPanelLocked() const override { return locked; }
+    void togglePanelLock() override { locked = !locked; }
+    void resetLayout() override { calls.push_back("reset layout"); }
     void openAssistant() override { calls.push_back("open assistant"); }
     void toggleAssistant() override {
         assistantOpen = !assistantOpen;
@@ -91,6 +103,9 @@ public:
     void openComponentPicker() override { calls.push_back("open picker"); }
 
     std::vector<std::string> calls;
+    std::optional<Panel> active;
+    bool maximized = false;
+    bool locked = false;
     editor::TransformToolState tools;
     std::vector<std::string> recent;
     std::string undoName;
@@ -414,6 +429,7 @@ TEST(MainMenuTest, Shortcuts_BelongToOneCommandEach) {
     for (const Menu& menu : editor::buildMainMenu(actions)) {
         collect(menu.entries);
     }
+    collect(editor::buildPanelTabMenu(actions));
     for (const editor::Command& command : editor::buildToolbar(actions)) {
         if (command.shortcut) {
             labelsByShortcut[editor::shortcutText(*command.shortcut, Platform::Windows)].insert(
@@ -783,4 +799,72 @@ TEST(MainMenuTest, Shortcuts_FollowTheFocus) {
     actions.entitySelected = false;
     EXPECT_FALSE(acts(remove, {}));
     EXPECT_FALSE(acts(entryLabelled(entries, "Undo").command, {})); // nothing to undo
+}
+
+// srs.fr.14.16 to 14.21: the panel tab menu (E-07) about the active panel.
+TEST(MainMenuTest, PanelTabMenu_ActsOnTheActivePanel) {
+    RecordingActions actions;
+    const std::vector<MenuEntry> menu = editor::buildPanelTabMenu(actions);
+    std::vector<std::string> labels;
+    for (const MenuEntry& entry : menu) {
+        labels.push_back(entry.command.label);
+    }
+    ASSERT_EQ(labels, (std::vector<std::string>{"Maximize", "Close Tab", "Add Tab", "Lock",
+                                                "Reset Layout"}));
+    const editor::Command& maximize = menu[0].command;
+    const editor::Command& close = menu[1].command;
+    const editor::Command& lock = menu[3].command;
+    const editor::Command& reset = menu[4].command;
+    EXPECT_EQ(editor::shortcutText(*maximize.shortcut, Platform::Windows), "Shift+Space");
+    EXPECT_EQ(editor::shortcutText(*close.shortcut, Platform::Windows), "Ctrl+W");
+
+    EXPECT_FALSE(maximize.isEnabled()); // no panel is active
+    EXPECT_FALSE(close.isEnabled());
+    EXPECT_TRUE(reset.isEnabled());
+
+    actions.active = Panel::Scene;
+    ASSERT_TRUE(maximize.isEnabled());
+    EXPECT_FALSE(maximize.checked());
+    maximize.run();
+    EXPECT_TRUE(maximize.checked());
+    EXPECT_FALSE(lock.isEnabled()); // only the Inspector and the Hierarchy have a lock
+    actions.active = Panel::Inspector;
+    ASSERT_TRUE(lock.isEnabled());
+    lock.run();
+    EXPECT_TRUE(lock.checked());
+
+    close.run();
+    reset.run();
+    EXPECT_EQ(actions.calls, (std::vector<std::string>{"close panel", "reset layout"}));
+}
+
+// srs.fr.14.19: Add Tab offers every other panel; the panels that are not built yet are disabled.
+TEST(MainMenuTest, PanelTabMenu_AddTabOffersTheOtherPanels) {
+    RecordingActions actions;
+    actions.active = Panel::Inspector;
+    const std::vector<MenuEntry> menu = editor::buildPanelTabMenu(actions);
+    const MenuEntry& addTab = entryLabelled(menu, "Add Tab");
+
+    std::vector<std::string> enabled;
+    for (const MenuEntry& entry : addTab.submenu) {
+        if (entry.command.isEnabled()) {
+            enabled.push_back(entry.command.label);
+        }
+    }
+    EXPECT_EQ(enabled,
+              (std::vector<std::string>{"Scene", "Game", "Hierarchy", "Systems", "Components",
+                                        "Project", "Console", "AI Assistant"}));
+    entryLabelled(addTab.submenu, "Console").command.run();
+    EXPECT_EQ(actions.calls, std::vector<std::string>{"add tab Console"});
+}
+
+// srs.fr.14.41: while the game has the keyboard, Shift+Space is the game's.
+TEST(MainMenuTest, Maximize_IsTheGamesKeyWhileItHasTheKeyboard) {
+    RecordingActions actions;
+    actions.active = Panel::Game;
+    const std::vector<MenuEntry> menu = editor::buildPanelTabMenu(actions);
+    editor::ShortcutFocus focus;
+    EXPECT_TRUE(editor::shortcutActs(menu[0].command, Platform::Windows, focus));
+    focus.gameHasKeyboard = true;
+    EXPECT_FALSE(editor::shortcutActs(menu[0].command, Platform::Windows, focus));
 }

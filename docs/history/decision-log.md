@@ -2767,3 +2767,21 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Rationale:** readers get one function and one order, and cannot mix up Start and tick 0.
 - **Docs updated:** `design/telemetry-and-events.md`, `testing/test-checklists.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** DEC-215.1, DEC-287.1, DEC-290.1.
+
+### DEC-341.1 — US-14.3: how panels dock, maximize and lock
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-14.3 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-14.3 session), for review by Arda Sarıtaş (owner of US-14.3, #341)   **Recorded by:** claude (US-14.3 session)
+- **Human's words:** none on these points; Arda Sarıtaş asked for the story to be built while away (2026-12-24).
+- **Context:** srs.fr.14.12 to 14.21 and the design screen E-07. Dear ImGui's docking already moves, splits and floats tabs; the menu, Maximize, Lock, closing and adding tabs were missing.
+- **Decision:**
+  1. `PanelLayout` (`editor_core`, no window) knows which panels are open, active and maximized. `PanelDock` (library `editor_panel_dock`, Dear ImGui but no window) draws them, so the tests drag real tabs with a simulated mouse. Where a panel is docked stays Dear ImGui's state.
+  2. Dropping a tab on a dock's tab row or its centre mark adds it there; on an edge mark it splits the dock; anywhere else it floats, with a tab and a ⋮ button of its own.
+  3. Maximize covers the area between the toolbar and the status bar, like Maximize on Play (DEC-94.1). The docks stay as they are underneath, so restoring needs no saved copy. Asking for another panel ends it.
+  4. Maximize and Close Tab act on the panel that had the focus last. While the game has the keyboard, Shift+Space goes to the game (srs.fr.14.41).
+  5. Lock on the Inspector is its padlock (srs.fr.22.8). For the Hierarchy, "its current item" is the row it shows: unlocked, the panel now unfolds and scrolls to an entity selected elsewhere; locked, it stays where it is. The selection marks always follow the selection.
+  6. Add Tab lists Components too, which the design does not draw, and shows Telemetry, Headless Runs and Semantic Graph disabled until they exist (srs.fr.14.5).
+  7. Reset Layout puts the AI Assistant back in its place but does not open or close it.
+- **Rationale:** the smallest addition to Dear ImGui's docking that meets each requirement and can be tested without a window.
+- **Docs updated:** `agents/state/current-status.md`.
+- **Supersedes / Related:** completes DEC-064 item 4; DEC-063, DEC-065, DEC-94.1.

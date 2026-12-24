@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,9 +25,11 @@ enum class Panel {
     Systems,
     // A tab only: the Window menu does not list it (srs.fr.14.22 to 14.25).
     Components,
+    // The AI Assistant (US-33.1), closed until the user opens it.
+    Assistant,
 };
 
-inline constexpr int panelCount = 8;
+inline constexpr int panelCount = 9;
 // The panels of Window > General, from Scene to Console.
 inline constexpr int generalPanelCount = 6;
 
@@ -123,6 +126,18 @@ public:
     virtual void openComponentPicker() {}
     // Opens the panel, or brings it to the front if it is open (srs.fr.14.22).
     virtual void showPanel(Panel panel) = 0;
+    // The panel tab menu (E-07, US-14.3), about the active panel: the one whose menu is open or,
+    // for the shortcuts, that had the focus last.
+    [[nodiscard]] virtual std::optional<Panel> activePanel() const { return std::nullopt; }
+    [[nodiscard]] virtual bool isPanelMaximized() const { return false; }
+    virtual void toggleMaximizedPanel() {}       // srs.fr.14.17
+    virtual void closePanel() {}                 // srs.fr.14.18
+    virtual void addPanelTab(Panel /*panel*/) {} // srs.fr.14.19
+    // srs.fr.14.20: only the Inspector and the Hierarchy have a lock.
+    [[nodiscard]] virtual bool canLockPanel() const { return false; }
+    [[nodiscard]] virtual bool isPanelLocked() const { return false; }
+    virtual void togglePanelLock() {}
+    virtual void resetLayout() {} // srs.fr.14.21
     virtual void openAssistant() = 0;
     virtual void toggleAssistant() = 0;
     [[nodiscard]] virtual bool canAskAboutSelection() const = 0;
@@ -170,6 +185,10 @@ struct Menu {
 // 2D Object and Demo submenus. The Entity menu and the Hierarchy's + button (srs.fr.18.17) show
 // them. `actions` must outlive the entries.
 [[nodiscard]] std::vector<MenuEntry> buildCreateEntityEntries(IEditorActions& actions);
+
+// The panel tab menu (E-07, srs.fr.14.16 to 14.21): Maximize, Close Tab, Add Tab, Lock and Reset
+// Layout. Its shortcuts act on the active panel. `actions` must outlive the entries.
+[[nodiscard]] std::vector<MenuEntry> buildPanelTabMenu(IEditorActions& actions);
 
 // The toolbar buttons of C-01, left to right: the five transform tools (Q, W, E, R, T), the
 // Pivot/Center (Z), Global/Local (X) and Snap (Ctrl+G, DEC-84.6) toggles, Play, Pause and Step, and

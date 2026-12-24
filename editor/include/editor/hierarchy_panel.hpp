@@ -94,6 +94,16 @@ public:
     // Expands `id`'s ancestors so that its row is shown, such as after it was selected elsewhere.
     void reveal(const engine::World& world, engine::EntityId id);
 
+    // srs.fr.14.20: Lock of the panel tab menu. Unlocked, the panel shows the row of each new
+    // selection; locked, it keeps showing the rows it shows. The marks on the selected rows always
+    // follow the selection.
+    [[nodiscard]] bool isLocked() const { return locked_; }
+    void setLocked(bool locked) { locked_ = locked; }
+    // Call it every frame with the primary selected entity, or noEntity. When that is a new one and
+    // the panel is not locked, it expands the entity's ancestors and returns the entity, whose row
+    // the panel then scrolls to; otherwise it returns noEntity.
+    engine::EntityId followSelection(const engine::World& world, engine::EntityId primary);
+
     // srs.fr.18.8 to 18.10: a click on `id`'s row in `view`. A plain click selects only that
     // entity; Ctrl+click adds it to the selection or removes it; Shift+click selects every row of
     // `view` from the last clicked row to this one, or acts as a plain click when the last
@@ -122,6 +132,8 @@ private:
     std::set<engine::EntityId> collapsed_;
     // The row a Shift+click extends from (srs.fr.18.10).
     engine::EntityId anchor_ = engine::noEntity;
+    bool locked_ = false;
+    engine::EntityId followed_ = engine::noEntity; // the selection the panel showed last
     engine::EntityId renaming_ = engine::noEntity;
 };
 
