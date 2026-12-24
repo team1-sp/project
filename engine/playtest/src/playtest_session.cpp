@@ -30,6 +30,20 @@ const char* sessionOutcomeName(SessionOutcome outcome) {
     return "Unknown";
 }
 
+std::optional<std::string> sessionIncompleteText(const PlaytestSessionReport& report) {
+    if (report.outcome == SessionOutcome::Completed) {
+        return std::nullopt;
+    }
+    return "Session incomplete: " + std::to_string(report.runsCompleted) + " of " +
+           std::to_string(report.runsRequested) + " runs completed";
+}
+
+std::optional<std::string> sessionStartProblem(const PlaytestSessionConfig& config,
+                                               PlaytestGame& scene) {
+    return agentStartProblem(config.strategy, observeState(scene.world(), config.inputMap,
+                                                           scene.mapBounds().rectangles));
+}
+
 PlaytestSession::PlaytestSession(PlaytestSessionConfig config, MakePlaytestGame makeGame)
     : config_(std::move(config))
     , makeGame_(std::move(makeGame)) {
@@ -76,9 +90,18 @@ PlaytestSession::run(const std::function<void(const PlaytestRun&)>& afterRun) {
         BridgedAgentConfig agentConfig;
         agentConfig.gameInstanceId = k;
         agentConfig.inputMap = config_.inputMap;
-        agentConfig.mapBounds = game->mapBounds();
+        const RunMapBounds mapBounds = game->mapBounds();
+        agentConfig.mapBounds = mapBounds.rectangles;
         BridgedAgent player(game->world(), bridge, agentConfig);
         config.inputSource = &player.inputSource();
+        config.notes = [&] {
+            std::vector<std::string> notes = agent.notes();
+            if (mapBounds.inferred) { // srs.fr.9.19
+                notes.emplace_back("No scene has Map Bounds: the map bounds are inferred from the "
+                                   "entities tagged Obstacle.");
+            }
+            return notes;
+        };
 
         headless::HeadlessRun headlessRun(game->world(), game->simulation());
         const auto setRunning = [this](headless::HeadlessRun* running) {

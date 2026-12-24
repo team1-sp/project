@@ -55,6 +55,8 @@ struct HeadlessRunConfig {
     // The run's input; not owned. nullptr: None.
     IInputSource* inputSource = nullptr;
     std::vector<std::string> warnings; // for the report: playbackWarnings()
+    // Asked when the run has ended: what its input source adds to RunReport::notes.
+    std::function<std::vector<std::string>()> notes;
     // The project's Runs folder, for the run's number, its report and, with the agent, its input
     // recording (srs.fr.5.4, 7.12). Empty: the run gets none of them.
     std::filesystem::path runsFolder;
