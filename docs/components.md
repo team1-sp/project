@@ -64,7 +64,7 @@ Makes the entity a player that the input actions move: an optional Input Map and
 The input actions of the running tick and the movement vector; one runtime entity has it.
 
 ### Inventory
-The items the entity has collected and still holds, at most 8. The Inspector shows them; adding and removing items there (srs.fr.22.31) and collecting them in a run (US-12.2) are not built yet.
+The items the entity has collected and still holds, at most 8. The Inspector shows them; adding and removing items there (srs.fr.22.31) is not built yet. The game's own scripts collect them in a run, such as the demo mechanics (`tests/scripting/key-and-door-project/`, DEC-301.1).
 
 ### Collectible
 An item the player collects by touching it, such as a key. Needs Position.

@@ -1,6 +1,7 @@
 // Runs of the Playtest Agent in a real game with physics (US-9.1; srs.fr.9.1, 9.3, 9.42).
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -14,10 +15,10 @@
 #include "engine/ecs/physics_components.hpp"
 #include "engine/ecs/system_scheduler.hpp"
 #include "engine/ecs/world.hpp"
-#include "engine/game/standard_types.hpp"
 #include "engine/physics_box2d/box2d_physics_adapter.hpp"
 #include "engine/physics_sync/physics_runtime.hpp"
 #include "engine/playtest/playtest_session.hpp"
+#include "engine/scripting/script_library.hpp"
 
 namespace {
 
@@ -26,9 +27,14 @@ using engine::Vec2;
 using engine::playtest::AgentStrategy;
 using engine::playtest::PlaytestRun;
 
-const engine::TypeRegistry& types() {
-    static const engine::TypeRegistry registry = engine::makeStandardTypes();
-    return registry;
+// The demo's mechanics report the reached Objective.
+const engine::scripting::GameTypes& types() {
+    static const engine::scripting::GameTypes::LoadResult loaded =
+        engine::scripting::GameTypes::load(AEGIS_TEST_SCRIPTS_DEMO_MECHANICS);
+    if (!loaded.types) {
+        throw std::runtime_error(loaded.problem);
+    }
+    return *loaded.types;
 }
 
 // A walled room, 10 m x 8 m, with a wall across it that leaves a gap of two player widths at the
@@ -38,6 +44,7 @@ public:
     explicit Room(std::uint32_t seed, bool withPlayer = true) {
         world_.beginRun(seed);
         engine::addInputSystems(world_.systems());
+        types().addSystems(world_.systems());
         body(1, {-3.0F, -2.0F}, {1.0F, 1.0F}, engine::RigidBodyType::Dynamic);
         if (withPlayer) {
             world_.add(*world_.find(EntityId{1}), engine::PlayerInputComponent{});
@@ -88,7 +95,7 @@ private:
             return std::make_unique<engine::physics_box2d::Box2DPhysicsAdapter>(
                 engine::physics_box2d::Box2DPhysicsConfig{});
         }};
-    engine::World world_{types()};
+    engine::World world_{types().types()};
     engine::EcsSimulation simulation_{world_};
 };
 

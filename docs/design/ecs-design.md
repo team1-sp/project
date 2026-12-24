@@ -45,9 +45,9 @@ Units follow [../components.md](../components.md) (DEC-036): meters, seconds, ki
 - The player is the enabled entity with a `PlayerInputComponent`, lowest `EntityId` first (srs.fr.9.22). There is no separate player tag.
 - `Obstacle` is a tag value (`EntityInfo.tag`) from the project's tag list (srs.fr.2.54), not a tag component.
 - The physics components are in `engine/ecs/physics_components.hpp`, registered by `registerPhysicsComponents` (US-3.1). `RigidBody` defaults to Dynamic, 1 kg; the polygon defaults to a 1 m square, and its vertices are separate `Vec2` fields until the ECS has an array field type.
-- Sprite and Unlockable are in `engine/ecs/render_components.hpp`, registered by `registerRenderComponents` (US-4.1, DEC-58.1). The state-sprite list of srs.fr.22.36 is one field per state (Locked, Unlocked) until the ECS has an array field type; the renderer uses it only for an entity with an enabled Unlockable (srs.fr.4.4). US-12.2 adds the Unlock system.
+- Sprite and Unlockable are in `engine/ecs/render_components.hpp`, registered by `registerRenderComponents` (US-4.1, DEC-58.1). The state-sprite list of srs.fr.22.36 is one field per state (Locked, Unlocked) until the ECS has an array field type; the renderer uses it only for an entity with an enabled Unlockable (srs.fr.4.4). The Unlock system is the game's (DEC-301.1).
 - Camera is in the same file (US-4.2, DEC-59.1). Its bounds are `hasBounds` plus two corners, as the ECS has no optional field; the camera entity's Position is the authored start of the view. The view transform itself is never stored in the ECS (srs.fr.4.25).
-- Inventory, Collectible and Objective are in `engine/ecs/gameplay_components.hpp`, registered by `registerGameplayComponents` (US-21.1, DEC-96.1), so the Editor's Entity ▸ Demo items can create them before US-12.2 adds their systems. Inventory came with US-9.10 (DEC-308.1), because the Playtest Agent observes it; until US-12.2, only the scene file fills it.
+- Inventory, Collectible and Objective are in `engine/ecs/gameplay_components.hpp`, registered by `registerGameplayComponents` (US-21.1, DEC-96.1), so the Editor's Entity ▸ Demo items can create them; their systems are the game's (DEC-301.1). Inventory came with US-9.10 (DEC-308.1), because the Playtest Agent observes it.
 - Later: managed components. The hierarchy and the entity and component enabled flags are built with US-2.1 and US-2.2 (DEC-46.3).
 
 ### Velocity and position authority (DEC-040)
@@ -73,6 +73,8 @@ Each tick runs the phases of srs.fr.1.12 in order. In each phase: systems run in
 `InputApplication` and `PlayerMovement` are built (US-6.2, `engine/ecs/input_systems.hpp`, added with `addInputSystems()`); `InputState` keeps the actions as three bit sets, `pressed`, `held` and `released`, with `moveX` and `moveY`, and `PlayerInput` speed defaults to 5 m/s. Only engine systems may read the tick's raw input (`ctx.tickInput()`); gameplay systems read `InputState` (srs.fr.6.5).
 
 `Collect` and `Objective` are declared in phase GameplayRules, but their handlers run at the dispatch point of PhysicsSyncOut, where `Collision` is published. The schema exports this as `runsIn` (D-22). The physics systems are the only simulation code that calls the Physics Adapter (DEC-041); see [physics-adapter-design.md](physics-adapter-design.md) §7.
+
+`Collect`, `Objective` and `Unlock` and their four events are the demo game's own (EP-12), so the Engine has none of them: they are project scripts, `tests/scripting/key-and-door-project/Scripts/DemoMechanics.cpp`, until a demo game is chosen (DEC-301.1). The Engine's part is the sensor rule of srs.fr.12.8 in `PhysicsSyncIn`.
 
 Guidelines:
 - A system never calls another system. Communication is components plus events (R-2).
@@ -133,3 +135,4 @@ Phase 1 items of [ecs-api-design.md](ecs-api-design.md) §15 and [ecs-event-bus-
 | 2026-11-26 | Polygon collider added; physics components live in `physics_components.hpp` (US-3.1) | Zeynep Ertürk + claude (US-3.1 session) |
 | 2026-12-13 | Reacting to physics: Collision events in, component writes out (US-6.3) | Zeynep Ertürk + claude (US-6.3 session) |
 | 2026-12-24 | Inventory built (US-9.10, DEC-308.1) | claude-code (US-9.10) |
+| 2026-12-24 | Demo mechanics built as project scripts; sensor rule of unlocked entities (US-9.3, DEC-301.1) | claude-code (US-9.3) |

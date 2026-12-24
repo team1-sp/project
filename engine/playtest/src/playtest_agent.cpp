@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 #include "engine/core/run_error.hpp"
@@ -28,6 +29,7 @@ constexpr std::uint64_t planAgainTicks = 60;     // srs.fr.9.24
 constexpr std::uint64_t exploreTicks = 120;      // srs.fr.9.16
 constexpr std::uint64_t progressTicks = 120;
 constexpr std::uint64_t excludeTicks = 600;
+constexpr std::size_t unlockableGroup = 1; // in targetGroups
 
 bool hasAction(const Observation& observation, InputAction action) {
     return std::ranges::find(observation.inputActions, inputActionName(action)) !=
@@ -43,9 +45,21 @@ const ObservedEntity* playerOf(const Observation& observation) {
     return found == observation.entities.end() ? nullptr : &*found;
 }
 
-// srs.fr.9.45.
+// Roles count only while the entity and the component are enabled (srs.fr.9.45).
 bool isActiveObjective(const ObservedEntity& entity) {
     return entity.enabled && entity.objective && entity.objective->enabled;
+}
+bool isLockedUnlockable(const ObservedEntity& entity) {
+    return entity.enabled && entity.unlockable && entity.unlockable->enabled &&
+           !entity.unlockable->unlocked;
+}
+bool isActiveCollectible(const ObservedEntity& entity) {
+    return entity.enabled && entity.collectible && entity.collectible->enabled;
+}
+
+bool holds(const ObservedEntity& player, std::uint64_t item) {
+    return player.inventory && player.inventory->enabled &&
+           std::ranges::find(player.inventory->itemIds, item) != player.inventory->itemIds.end();
 }
 
 const ObservedEntity* entityOf(const Observation& observation, EntityId id) {
@@ -53,18 +67,16 @@ const ObservedEntity* entityOf(const Observation& observation, EntityId id) {
     return found == observation.entities.end() ? nullptr : &*found;
 }
 
-// The Unlockable that Interact would act on now (srs.fr.12.6).
-const ObservedEntity* gameplayTargetOf(const Observation& observation,
-                                       const ObservedEntity& player) {
+// The Unlockable that Interact would act on with the player at `at` (srs.fr.12.6).
+const ObservedEntity* gameplayTargetAt(const Observation& observation, Vec2 at) {
     const ObservedEntity* nearest = nullptr;
     float nearestMeters = std::numeric_limits<float>::infinity();
     for (const ObservedEntity& entity : observation.entities) {
-        if (!entity.enabled || !entity.positionMeters || !entity.unlockable ||
-            !entity.unlockable->enabled || entity.unlockable->unlocked) {
+        if (!isLockedUnlockable(entity) || !entity.positionMeters) {
             continue;
         }
-        const float meters = std::hypot(entity.positionMeters->x - player.positionMeters->x,
-                                        entity.positionMeters->y - player.positionMeters->y);
+        const float meters =
+            std::hypot(entity.positionMeters->x - at.x, entity.positionMeters->y - at.y);
         if (meters <= entity.unlockable->interactionRangeMeters && meters < nearestMeters) {
             nearest = &entity;
             nearestMeters = meters;
@@ -80,6 +92,26 @@ InputAction horizontal(float distance) {
 InputAction vertical(float distance) {
     return distance > 0.0F ? InputAction::MoveUp : InputAction::MoveDown;
 }
+
+// What srs.fr.9.15 ranks before what: the first group with a path to one of its members wins.
+constexpr std::array targetGroups{
+    // (1) An Objective that is not reached yet.
+    +[](const Observation&, const ObservedEntity&, const ObservedEntity& entity) {
+        return isActiveObjective(entity);
+    },
+    // (2) A locked Unlockable whose required item the player holds.
+    +[](const Observation&, const ObservedEntity& player, const ObservedEntity& entity) {
+        return isLockedUnlockable(entity) && holds(player, entity.unlockable->requiredItemId);
+    },
+    // (3) A Collectible that a locked Unlockable needs and the player does not hold.
+    +[](const Observation& observation, const ObservedEntity& player,
+        const ObservedEntity& entity) {
+        return isActiveCollectible(entity) && !holds(player, entity.collectible->itemId) &&
+               std::ranges::any_of(observation.entities, [&](const ObservedEntity& other) {
+                   return isLockedUnlockable(other) &&
+                          other.unlockable->requiredItemId == entity.collectible->itemId;
+               });
+    }};
 
 const bridge::ObservedValue* fieldOf(const bridge::ObservedEvent& event, std::string_view name) {
     const auto found = std::ranges::find(event.fields, name, &bridge::ObservedField::name);
@@ -149,9 +181,7 @@ std::vector<ActionTransition> PlaytestAgent::decide(const Observation& observati
                 *detail::planningAreaOf(observation, player->id, footprint), footprint);
         }
     }
-    if (player != nullptr) {
-        noteReachedObjectives(observation, *player);
-    }
+    readEvents(observation);
 
     std::vector<ActionTransition> out;
     renewHold_ = false;
@@ -163,8 +193,12 @@ std::vector<ActionTransition> PlaytestAgent::decide(const Observation& observati
     if (interactDown_) {
         out.push_back({inputActionName(InputAction::Interact), false});
         interactDown_ = false;
-    } else if (!toward && player != nullptr) {
-        interact(observation, *player, out);
+    } else if (player != nullptr) {
+        // Following a path, the agent interacts only with its target (srs.fr.9.33).
+        const ObservedEntity* unlockable = gameplayTargetAt(observation, *player->positionMeters);
+        if (unlockable != nullptr && (!toward || unlockable->id == target_)) {
+            interact(observation, *unlockable, out);
+        }
     }
     if (move != held_ || renewHold_) {
         if (held_) {
@@ -197,45 +231,38 @@ PlaytestAgent::Move PlaytestAgent::explore(const Observation& observation) {
 }
 
 // srs.fr.9.33: down in one tick, up in the next.
-void PlaytestAgent::interact(const Observation& observation, const ObservedEntity& player,
+void PlaytestAgent::interact(const Observation& observation, const ObservedEntity& target,
                              std::vector<ActionTransition>& out) {
     if (!hasAction(observation, InputAction::Interact)) {
         return;
     }
-    const ObservedEntity* target = gameplayTargetOf(observation, player);
-    if (target == nullptr) {
-        return;
-    }
-    const auto last = interactedAt_.find(target->id);
+    const auto last = interactedAt_.find(target.id);
     if (last != interactedAt_.end() && observation.sequence < last->second + interactAgainTicks) {
         return;
     }
-    interactedAt_[target->id] = observation.sequence;
+    interactedAt_[target.id] = observation.sequence;
     interactDown_ = true;
     out.push_back({inputActionName(InputAction::Interact), true});
 }
 
-// srs.fr.12.5: a Begin collision between the player and an active Objective. The ObjectiveReached
-// event replaces this once the gameplay rules publish it (US-12.2).
-void PlaytestAgent::noteReachedObjectives(const Observation& observation,
-                                          const ObservedEntity& player) {
+// The game's own events (srs.fr.12.2 to 12.5) tell what the agent achieved.
+void PlaytestAgent::readEvents(const Observation& observation) {
     for (const bridge::ObservedEvent& event : observation.events) {
-        const bridge::ObservedValue* phase = fieldOf(event, "phase");
-        if (event.type != "Collision" || phase == nullptr ||
-            *phase != bridge::ObservedValue{std::string("Begin")}) {
+        if (event.type == "ObjectiveReached") {
+            const std::optional<EntityId> objective = entityField(event, "objective");
+            if (objective && std::ranges::find(reached_, *objective) == reached_.end()) {
+                reached_.push_back(*objective);
+            }
+        } else if (event.type == "UnlockFailed") { // srs.fr.9.16
+            if (target_ && entityField(event, "unlockable") == target_) {
+                excludedUntil_[*target_] = observation.sequence + excludeTicks;
+            }
+        } else if (event.type != "ItemCollected" && event.type != "Unlocked") {
             continue;
         }
-        const std::optional<EntityId> a = entityField(event, "a");
-        const std::optional<EntityId> b = entityField(event, "b");
-        if (!a || !b || (*a != player.id && *b != player.id)) {
-            continue;
-        }
-        const EntityId other = *a == player.id ? *b : *a;
-        const ObservedEntity* entity = entityOf(observation, other);
-        if (entity != nullptr && isActiveObjective(*entity) &&
-            std::ranges::find(reached_, other) == reached_.end()) {
-            reached_.push_back(other);
-        }
+        // srs.fr.9.24: choose again, also when it was exploring for want of a path.
+        planAgainAt_ = observation.sequence;
+        exploreUntil_ = observation.sequence;
     }
 }
 
@@ -263,8 +290,16 @@ std::optional<PlaytestAgent::Move> PlaytestAgent::seek(const Observation& observ
     }
 
     const Vec2 at = *player->positionMeters;
+    if (const ObservedEntity* unlockable = gameplayTargetAt(observation, at);
+        unlockable != nullptr && unlockable->id == target_) {
+        return Move{}; // reached: stand still and interact
+    }
     if (pathAt_ + 1 == path_.size()) { // srs.fr.9.50
-        const Vec2 goal = *entityOf(observation, *target_)->positionMeters;
+        // An Unlockable is reached when Interact would act on it (srs.fr.9.38), and until then the
+        // player goes to the approach cell, never into the Unlockable.
+        const ObservedEntity& target = *entityOf(observation, *target_);
+        const Vec2 goal =
+            isLockedUnlockable(target) ? grid_->centreOf(path_.back()) : *target.positionMeters;
         const float x = goal.x - at.x;
         const float y = goal.y - at.y;
         if (x == 0.0F && y == 0.0F) {
@@ -287,12 +322,50 @@ std::optional<PlaytestAgent::Move> PlaytestAgent::seek(const Observation& observ
     return Move{std::abs(x) > close ? horizontal(x) : vertical(y)};
 }
 
+// Whether the entity is a target of the group now (srs.fr.9.15, 9.16).
+bool PlaytestAgent::isTarget(const Observation& observation, const ObservedEntity& player,
+                             const ObservedEntity& entity, std::size_t group) const {
+    const auto excluded = excludedUntil_.find(entity.id);
+    return entity.positionMeters && targetGroups[group](observation, player, entity) &&
+           std::ranges::find(reached_, entity.id) == reached_.end() &&
+           (excluded == excludedUntil_.end() || observation.sequence >= excluded->second);
+}
+
+// Where a path to the target may end: its own cell, or the approach cells of an Unlockable
+// (srs.fr.9.35, 9.36).
+std::vector<std::size_t> PlaytestAgent::goalsOf(const Observation& observation,
+                                                const ObservedEntity& target) const {
+    const std::optional<std::size_t> own = grid_->cellAt(*target.positionMeters);
+    if (targetGroup_ != unlockableGroup) {
+        return own ? std::vector{*own} : std::vector<std::size_t>{};
+    }
+    std::vector<std::size_t> cells =
+        grid_->cellsWithin(*target.positionMeters, target.unlockable->interactionRangeMeters);
+    std::erase_if(cells, [&](std::size_t cell) {
+        const ObservedEntity* there = gameplayTargetAt(observation, grid_->centreOf(cell));
+        return there == nullptr || there->id != target.id;
+    });
+    return cells;
+}
+
+// The entity whose colliders do not block the way to it: the target, unless it is an Unlockable
+// (srs.fr.9.37).
+EntityId PlaytestAgent::passable(EntityId target) const {
+    return targetGroup_ == unlockableGroup ? noEntity : target;
+}
+
 // Follows the player along the path; false when the path is of no use any more.
 bool PlaytestAgent::pathStillHolds(const Observation& observation, const ObservedEntity& player) {
     const ObservedEntity* target = entityOf(observation, *target_);
-    if (target == nullptr || !isActiveObjective(*target) || !target->positionMeters ||
-        std::ranges::find(reached_, *target_) != reached_.end() ||
-        grid_->cellAt(*target->positionMeters) != path_.back()) {
+    if (target == nullptr || !isTarget(observation, player, *target, targetGroup_)) {
+        return false;
+    }
+    if (targetGroup_ == unlockableGroup) {
+        const ObservedEntity* there = gameplayTargetAt(observation, grid_->centreOf(path_.back()));
+        if (there == nullptr || there->id != target_) {
+            return false;
+        }
+    } else if (grid_->cellAt(*target->positionMeters) != path_.back()) {
         return false;
     }
     const std::optional<std::size_t> cell = grid_->cellAt(*player.positionMeters);
@@ -303,7 +376,7 @@ bool PlaytestAgent::pathStillHolds(const Observation& observation, const Observe
         ++pathAt_;
     }
     return pathAt_ + 1 == path_.size() ||
-           !grid_->isBlocked(path_[pathAt_ + 1], observation, player.id, *target_);
+           !grid_->isBlocked(path_[pathAt_ + 1], observation, player.id, passable(*target_));
 }
 
 // srs.fr.9.16.
@@ -318,7 +391,8 @@ void PlaytestAgent::dropStalledTarget(std::uint64_t tick) {
     }
 }
 
-// srs.fr.9.15: the Objective with the shortest path, then the lowest ID.
+// srs.fr.9.15: the first group with a path to a target; in it the shortest path, then the lowest
+// ID.
 void PlaytestAgent::plan(const Observation& observation, const ObservedEntity& player) {
     const std::uint64_t tick = observation.sequence;
     const std::optional<EntityId> before = target_;
@@ -330,21 +404,20 @@ void PlaytestAgent::plan(const Observation& observation, const ObservedEntity& p
     if (!from) {
         return;
     }
-    for (const ObservedEntity& entity : observation.entities) {
-        const auto excluded = excludedUntil_.find(entity.id);
-        if (!isActiveObjective(entity) || !entity.positionMeters ||
-            std::ranges::find(reached_, entity.id) != reached_.end() ||
-            (excluded != excludedUntil_.end() && tick < excluded->second)) {
-            continue;
+    for (targetGroup_ = 0; targetGroup_ < targetGroups.size(); ++targetGroup_) {
+        for (const ObservedEntity& entity : observation.entities) {
+            if (!isTarget(observation, player, entity, targetGroup_)) {
+                continue;
+            }
+            std::vector<std::size_t> found = grid_->path(
+                *from, goalsOf(observation, entity), observation, player.id, passable(entity.id));
+            if (!found.empty() && (!target_ || found.size() < path_.size())) {
+                target_ = entity.id;
+                path_ = std::move(found);
+            }
         }
-        const std::optional<std::size_t> to = grid_->cellAt(*entity.positionMeters);
-        if (!to) {
-            continue;
-        }
-        std::vector<std::size_t> found = grid_->path(*from, *to, observation, player.id, entity.id);
-        if (!found.empty() && (!target_ || found.size() < path_.size())) {
-            target_ = entity.id;
-            path_ = std::move(found);
+        if (target_) {
+            break;
         }
     }
     if (target_ && target_ != before) {

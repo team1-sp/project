@@ -13,6 +13,7 @@
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/ecs_simulation.hpp"
 #include "engine/ecs/physics_components.hpp"
+#include "engine/ecs/render_components.hpp"
 #include "engine/ecs/system.hpp"
 #include "engine/ecs/system_context.hpp"
 #include "engine/ecs/system_scheduler.hpp"
@@ -173,6 +174,9 @@ std::optional<ShapeDesc> colliderShape(SystemContext& ctx, Entity e, ColliderKin
     if (shape) {
         shape->colliderKind = static_cast<std::uint8_t>(kind);
         shape->layer = ctx.get<const EntityInfoComponent>(e).layer;
+        // srs.fr.12.8: every collider of an unlocked entity is a sensor, whatever its own field.
+        const auto* unlockable = ctx.tryGet<const UnlockableComponent>(e);
+        shape->isSensor = shape->isSensor || (unlockable != nullptr && unlockable->isUnlocked);
     }
     return shape;
 }
@@ -288,7 +292,7 @@ void PhysicsSyncInSystem::describe(SystemDescription& d) const {
         .place(PhasePlace::AfterDispatch)
         .reads<HierarchyComponent, EntityInfoComponent, PositionComponent, VelocityComponent,
                RigidBodyComponent, BoxColliderComponent, CircleColliderComponent,
-               PolygonColliderComponent>();
+               PolygonColliderComponent, UnlockableComponent>();
 }
 
 void PhysicsSyncInSystem::update(SystemContext& ctx) {
