@@ -80,6 +80,7 @@ TEST_F(EntityCreationTest, NewEntity_IsNamedAfterItsItem) {
 TEST_F(EntityCreationTest, DemoItems_CreateTheirGameplayRoles) {
     const engine::Entity player = create(NewEntityKind::DemoPlayer);
     EXPECT_TRUE(world_.has<engine::PlayerInputComponent>(player));
+    EXPECT_TRUE(world_.has<engine::InventoryComponent>(player)); // srs.fr.3.34
     const auto& body = world_.get<engine::RigidBodyComponent>(player);
     EXPECT_EQ(body.bodyType, engine::RigidBodyType::Dynamic);
     EXPECT_EQ(body.gravityScale, 0.0f);

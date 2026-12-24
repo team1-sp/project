@@ -6,6 +6,10 @@
 namespace engine {
 
 void registerGameplayComponents(TypeRegistry& types) {
+    types.component<InventoryComponent>()
+        .describe("Items the entity has collected and still holds.")
+        .field("items", &InventoryComponent::items, Unit::None, "The held items")
+        .assetKind(AssetKind::Item);
     types.component<CollectibleComponent>()
         .describe("An item the player collects by touching it, such as a key.")
         .needs<PositionComponent>()
