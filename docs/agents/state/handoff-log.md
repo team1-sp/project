@@ -152,3 +152,17 @@
 - **Traps:** an unlocked entity's collider is reported as a sensor (srs.fr.12.8), but physics still blocks on it until US-12.3.
 - **Records:** DEC-316.1.
 - **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens 3.66M (input 26, output 0.05M, cache write 0.18M, cache read 3.42M); measured (session_effort.py)
+
+### HND-316.2 — US-9.18: GCC 13 Release build fixed
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-9.18-ci
+- **Work:** #316 (US-9.18, PR #543) on `feat/us-9.18-agent-bridge`, in a cloud copy.
+- **Goal:** Make CI on PR #543 pass.
+- **Result:** `observeEntity()` reserves its colliders, which removes a false GCC 13 warning that stopped the Release build of the `bridge-benchmark` job. No change in behaviour.
+- **Files changed:** `engine/playtest/src/agent_observation.cpp`, `history/problems/`.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1312/1312. Release with `AEGIS_WITH_GRPC_BRIDGE` and the bridge benchmarks: `ctest` 1316/1316, with the 3 `bridge_grpc_tests`. clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows (CI, once the PR targets `main`).
+- **Next:** US-9.19 (#317), when Arda Sarıtaş says so. Its report and its Stopped outcome need US-7.2 (#275), which `dependencies.md` does not list.
+- **Traps:** none
+- **Records:** PRB-316.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
