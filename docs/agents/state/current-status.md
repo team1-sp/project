@@ -42,7 +42,6 @@ Read [the decision index](../../history/decision-index.md) and [open-questions.m
 ## Things a new agent should know immediately
 
 - **Humans decide; agents consult.** Put every real uncertainty to the human (`DECISION NEEDED`); log their decision as `Accepted`; update every doc (`playbooks/record-decision.md`).
-- Course documents are not the truth; the decision log is.
 - Stack is fixed: C++20 / custom ECS / Box2D v3.1.1 (behind the adapter) / Raylib 6.2 (behind the rendering abstraction) / CMake + GoogleTest; `ai-services` uses Python 3.12 (DEC-039). **2D only**, no 3D work.
 - Work through GitHub ([CONTRIBUTING.md](../../../CONTRIBUTING.md), [git-workflow.md](../../guidelines/git-workflow.md)): one branch per issue (`feat/us-15.2-…`, `fix/142-…`, or `ci/<PR #>-…` with `no-issue`), Conventional Commit PR titles, merge `main` before each push. Agents on a member's computer commit and push only after that member approves; agents in a cloud copy commit, push and open the draft PR without asking (DEC-058, DEC-061).
 - Tasks are GitHub issues; the issue's assignee is the claim (DEC-149.1). New record ids carry the GitHub number: `DEC-80.1`, `HND-80.2` (DEC-148.1).

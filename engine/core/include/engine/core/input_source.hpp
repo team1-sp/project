@@ -22,6 +22,11 @@ public:
     // consumes. Each transition goes to exactly one tick. An implementation must give the same
     // answer for the same tick in windowed and headless mode and must not read real time (R-6).
     virtual void takeTransitions(Tick tick, std::vector<InputTransition>& transitions) = 0;
+
+    // The run is being stopped (Application::requestStop()): a source that waits for its answer
+    // ends the wait, now and in any later call of this run, and the tick does not run. Called on
+    // the stopping thread, also while takeTransitions() runs; it must return at once.
+    virtual void cancelWait() {}
 };
 
 // The source None: no actions in any tick (srs.fr.5.11). The default of a headless run, which has
@@ -59,12 +64,15 @@ public:
     // Appends tick `tick`'s transitions, in order. It must not read real time (R-6).
     using Decide = std::function<void(Tick tick, std::vector<InputTransition>& transitions)>;
 
-    explicit AgentInputSource(Decide decide);
+    // `cancelWait` is called as IInputSource::cancelWait(); empty for an agent that never waits.
+    explicit AgentInputSource(Decide decide, std::function<void()> cancelWait = {});
 
     void takeTransitions(Tick tick, std::vector<InputTransition>& transitions) override;
+    void cancelWait() override;
 
 private:
     Decide decide_;
+    std::function<void()> cancelWait_;
 };
 
 } // namespace engine
