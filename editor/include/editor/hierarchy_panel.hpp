@@ -61,6 +61,8 @@ struct HierarchyRow {
 struct HierarchyView {
     std::string sceneName; // the root of the tree (srs.fr.18.1)
     std::vector<HierarchyRow> rows;
+    // The scene has no entity at all: the panel shows its empty state (srs.fr.14.32).
+    bool sceneIsEmpty = false;
     // True while a search hides rows; the fold arrows do nothing then.
     bool searching = false;
     // What to type next when the search is only `t:` or `id:`; empty otherwise.
