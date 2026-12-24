@@ -50,7 +50,8 @@ on `127.0.0.1` only and implements the Editor's AgentBridge contract from `../pr
   are scripted;
 - `Answer` streams the first answer in [`demo_answers.json`](src/aegis_ai_services/demo_answers.json)
   whose keywords all appear in the question, or the file's fallback text;
-- `Exchange` (playtest agent) answers UNIMPLEMENTED.
+- `Exchange` (playtest agent) answers UNIMPLEMENTED; `aegis_ai_services.playtest_service` serves it for
+  an agent given as a Python function (US-9.18).
 
 It calls no language model. The Python code for the contract is generated from the `.proto` file at
 start-up with `grpcio-tools`, so the service needs the repository checkout and nothing generated is
