@@ -44,6 +44,7 @@
 #include "editor/systems_panel.hpp"
 #include "editor/undo_history.hpp"
 #include "engine/rendering/rendering_settings.hpp"
+#include "help_dialogs.hpp"
 #include "panel_dock.hpp"
 
 namespace engine::rendering {
@@ -217,6 +218,8 @@ public:
     void openAiPrivacySettings() override;
     [[nodiscard]] bool canOpenPreferences() const override { return preferences_ != nullptr; }
     void openPreferences() override { preferencesOpen_ = preferences_ != nullptr; }
+    void openShortcutReference() override { helpDialogs_.openShortcuts(); }
+    void openAbout() override { helpDialogs_.openAbout(); }
 
 private:
     // Edit > Preferences... (F-05, DEC-201.5): UI scale, Auto-scale with window and Reset to
@@ -388,6 +391,9 @@ private:
     EditorPreferencesStore* preferences_ = nullptr;
     WindowStateSource windowState_;
     bool preferencesOpen_ = false;
+    bool showShortcutsList_ = false; // Preferences unfolds its Shortcuts list (srs.fr.34.8)
+    HelpDialogs helpDialogs_;
+    std::vector<ShortcutGroup> shortcuts_; // every command, for the reference and Preferences
     Platform platform_;
     std::vector<Menu> menus_;
     std::vector<Command> toolbar_;

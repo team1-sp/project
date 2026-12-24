@@ -83,6 +83,7 @@ MainWindowView::MainWindowView(EditorSession& session, EditorStatus& status, Con
     , toolbar_(buildToolbar(*this))
     , panelTabMenu_(buildPanelTabMenu(*this))
     , createEntries_(buildCreateEntityEntries(*this)) {
+    shortcuts_ = shortcutReference(menus_, toolbar_, panelTabMenu_, platform_);
 }
 
 void MainWindowView::setGameView(GameViewModel* model,
@@ -172,6 +173,10 @@ void MainWindowView::draw() {
     drawProjectSettings();
     if (consent_ != nullptr) {
         consentDialog_.draw(*consent_);
+    }
+    if (helpDialogs_.draw(shortcuts_, canOpenPreferences())) {
+        openPreferences();
+        showShortcutsList_ = true;
     }
     drawPreferences();
     if (build_ != nullptr) {
@@ -2783,6 +2788,22 @@ void MainWindowView::drawPreferences() {
                        static_cast<int>(windowScaleMax * 100.0F + 0.5F),
                        static_cast<int>(uiScaleFor(current, logicalHeight) * 100.0F + 0.5F));
     ImGui::PopStyleColor();
+
+    ImGui::Spacing();
+    // srs.fr.34.8: the list of srs.fr.27.32, which US-27.7 will make editable.
+    if (showShortcutsList_) {
+        showShortcutsList_ = false;
+        ImGui::SetNextItemOpen(true);
+        ImGui::SetWindowFocus();
+    }
+    if (ImGui::CollapsingHeader("Shortcuts")) {
+        ImGui::TextDisabled("Shortcuts can't be changed yet.");
+        if (ImGui::BeginChild("##ShortcutsList", ImVec2(0.0F, em * 18.0F),
+                              ImGuiChildFlags_Borders)) {
+            drawShortcutGroups(shortcuts_);
+        }
+        ImGui::EndChild();
+    }
 
     ImGui::Spacing();
     ImGui::Separator();
