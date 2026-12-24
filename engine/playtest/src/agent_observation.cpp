@@ -139,6 +139,10 @@ ObservedEntity observeEntity(const World& world, Entity e, EntityId id) {
     }
     observeRoles(world, e, seen);
     const bool unlocked = seen.unlockable && seen.unlockable->unlocked; // srs.fr.12.8
+    // Reserved exactly: GCC 13 also warns (stringop-overflow) about growth it inlines here.
+    seen.colliders.reserve(std::size_t{world.has<BoxColliderComponent>(e)} +
+                           std::size_t{world.has<CircleColliderComponent>(e)} +
+                           std::size_t{world.has<PolygonColliderComponent>(e)});
     observeCollider<BoxColliderComponent>(world, e, ObservedColliderKind::Box, transform, unlocked,
                                           seen);
     observeCollider<CircleColliderComponent>(world, e, ObservedColliderKind::Circle, transform,
