@@ -89,6 +89,8 @@ public:
     void openAiPrivacySettings() override { calls.push_back("open AI settings"); }
     [[nodiscard]] bool canOpenPreferences() const override { return preferencesAvailable; }
     void openPreferences() override { calls.push_back("open preferences"); }
+    [[nodiscard]] bool canOpenWebPage() const override { return browserAvailable; }
+    void openWebPage(const std::string& url) override { calls.push_back("web " + url); }
     void openShortcutReference() override { calls.push_back("open shortcuts"); }
     void openAbout() override { calls.push_back("open about"); }
     [[nodiscard]] bool canUseTransformTools() const override { return sceneLoaded; }
@@ -117,6 +119,7 @@ public:
     bool runAvailable = false;
     bool assistantOpen = false;
     bool preferencesAvailable = false;
+    bool browserAvailable = false;
     bool entitySelected = false;
     bool hasCamera = false;
     bool entityPanelActive = false;
@@ -880,4 +883,23 @@ TEST(MainMenuTest, Help_OpensTheShortcutReferenceAndAbout) {
     entryLabelled(help, "Keyboard Shortcuts").command.run();
     entryLabelled(help, "About Aegis").command.run();
     EXPECT_EQ(actions.calls, (std::vector<std::string>{"open shortcuts", "open about"}));
+}
+
+// srs.fr.34.1, 34.3.
+TEST(MainMenuTest, Help_OpensTheDocumentationAndTheNewIssuePage) {
+    RecordingActions actions;
+    const std::vector<Menu> menus = editor::buildMainMenu(actions);
+    const std::vector<MenuEntry>& help = menuTitled(menus, "Help").entries;
+    const editor::Command& documentation = entryLabelled(help, "Documentation").command;
+    const editor::Command& reportBug = entryLabelled(help, "Report a Bug").command;
+    EXPECT_FALSE(documentation.isEnabled());
+    actions.browserAvailable = true;
+    ASSERT_TRUE(documentation.isEnabled());
+    ASSERT_TRUE(reportBug.isEnabled());
+    documentation.run();
+    reportBug.run();
+    EXPECT_EQ(actions.calls,
+              (std::vector<std::string>{
+                  "web https://github.com/team1-sp/project/blob/main/docs/README.md",
+                  "web https://github.com/team1-sp/project/issues/new?template=2-bug.yml"}));
 }

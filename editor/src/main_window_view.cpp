@@ -1110,6 +1110,13 @@ void MainWindowView::diagnoseLastRun() {
     assistant_.diagnoseLastRun();
 }
 
+void MainWindowView::openWebPage(const std::string& url) {
+    if (launcher_ != nullptr && !launcher_->openUrl(url) && toasts_ != nullptr) {
+        // The address lets the user open the page by hand.
+        toasts_->push({ToastKind::Error, "Could not open the web browser. The page is " + url, {}});
+    }
+}
+
 void MainWindowView::openAiPrivacySettings() {
     projectSettingsOpen_ = true;
     if (aiSettings_ == nullptr) {
