@@ -138,6 +138,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [x] A failed agent ends the run with Error and the tick; Stop cancels a pending exchange (srs.fr.9.52) — `BridgedAgentTest.*`, `GrpcAgentBridgeTest.*`
 - [ ] Same results as windowed mode for identical inputs (7.3)
 - [x] Run limited by max ticks or ended by the Objective or a logged error, with secondary outcomes (7.4; srs.fr.7.7 to 7.11, 7.16) — `HeadlessRunTest.*`, `ApplicationTest.EndConditionsOfATick_*`
+- [x] A scene the agent cannot play is refused before a run starts; the report states how the agent plans; an unfinished session says how many runs completed (srs.fr.9.30, 9.26, 9.48, 9.40) — `PlaytestSession.*`, `Playtest.SceneWithoutPlayer_IsRefused`
 - [x] Run numbers are never given twice (srs.fr.7.12) — `RunsFolder.*`
 - [x] A session's runs leave reports and recordings, and a recording repeats its run (srs.fr.5.4, 9.39, 9.42) — `PlaytestSession.*`
 - [ ] Test report lists the detected bugs (7.5): the report exists (`RunReport.*`), bug detection does not

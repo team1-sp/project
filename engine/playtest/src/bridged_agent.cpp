@@ -15,17 +15,6 @@
 namespace engine::playtest {
 namespace {
 
-std::vector<std::string> actionNames(const InputMap& map) {
-    std::vector<std::string> names;
-    for (std::size_t i = 0; i < inputActionCount; ++i) {
-        const auto action = static_cast<InputAction>(i);
-        if (map.hasAction(action)) {
-            names.emplace_back(inputActionName(action));
-        }
-    }
-    return names;
-}
-
 std::optional<InputAction> actionNamed(const InputMap& map, std::string_view name) {
     for (std::size_t i = 0; i < inputActionCount; ++i) {
         const auto action = static_cast<InputAction>(i);
@@ -63,9 +52,10 @@ void BridgedAgent::onPublished(const EventInfo& info, const void* payload) {
 void BridgedAgent::decide(Tick tick, std::vector<InputTransition>& transitions) {
     // The game loop asks before the tick's first phase, so the World is still as the last tick's
     // finalization left it (srs.fr.8.28).
-    const bridge::Observation observation{config_.gameInstanceId,        tick,
-                                          observeEntities(world_),       std::exchange(events_, {}),
-                                          actionNames(config_.inputMap), config_.mapBounds};
+    bridge::Observation observation = observeState(world_, config_.inputMap, config_.mapBounds);
+    observation.gameInstanceId = config_.gameInstanceId;
+    observation.sequence = tick;
+    observation.events = std::exchange(events_, {});
     const bridge::ExchangeResult result =
         bridge_.exchange(observation, config_.timeout, cancellation_);
     if (result.cancelled) {

@@ -49,6 +49,8 @@ struct RunReport {
     std::optional<Tick> errorTick;
     std::vector<EntityId> reachedObjectives; // in the order the game reported them
     std::vector<std::string> warnings;       // of a played recording (srs.fr.5.14, 5.20)
+    // What a reader must know to judge the run, such as inferred map bounds (srs.fr.9.19, 9.48).
+    std::vector<std::string> notes;
     Tick ticksExecuted = 0;
     double wallClockSeconds = 0.0;
     RunSettings settings;

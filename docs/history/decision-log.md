@@ -2879,3 +2879,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/run-report-format.md` (new), `design/ecs-api-design.md` §16, `guidelines/repository-structure.md`, `testing/headless-testing.md`, `testing/test-checklists.md`, `docs/README.md`, `agents/state/current-status.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-299.1, DEC-301.1, DEC-317.1, DEC-61.1.
+
+### DEC-304.1 — US-9.6, 9.7, 9.9, 9.13, 9.15 to 9.17: the agent's remaining rules and what reports state
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the PR for #304, #313, #314 and #315, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Sarıtaş chose the scope in the conversation; claude the rest, for review by the reviewer of that PR   **Recorded by:** claude-code/opus-5.6/us-9.6
+- **Human's words:** "can you build these", about #304, #305, #307, #311, #313, #314 and #315
+- **Context:** most of these stories were built with US-9.1, 9.3 and 7.2. A comparison with their text found two wrong rules and three missing statements.
+- **Decision:**
+  1. The run report gets `notes`, sentences for a human: the agent's collision model (srs.fr.9.48), a planning area inferred from the colliders (srs.fr.9.26) and map bounds inferred from Obstacles (srs.fr.9.19). The format stays version 1.
+  2. The agent plans again as soon as any cell on the rest of its path is blocked, not only the next one (srs.fr.9.49).
+  3. An Objective or Collectible that is also a locked Unlockable blocks its cells while it is locked (srs.fr.9.37). Such a target is reached only by its own event, so the agent does not stop in front of it to interact (srs.fr.9.38).
+  4. `sessionStartProblem()` checks a saved scene before a session starts (srs.fr.9.30). `aegis_playtest` uses it, so a refused scene takes no run number. The dialogs of US-29.1 and US-31.2 can call it.
+  5. `sessionIncompleteText()` gives the sentence of srs.fr.9.40. No requirement names a file for a session's report, so none is written.
+- **Consequences:** open: the dialogs' use of the check (#305), findings in the session report (#307) and the bug checks' use of active roles (#311). They wait for US-29.1, US-31.2, US-9.2 and US-9.12.
+- **Docs updated:** `design/run-report-format.md`, `design/ecs-api-design.md` §16, `testing/test-checklists.md`; `agents/state/current-status.md` got shorter for the boot budget.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-299.1, DEC-301.1, DEC-275.1.

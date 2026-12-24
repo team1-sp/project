@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <string_view>
 #include <utility>
@@ -113,6 +114,12 @@ constexpr std::array targetGroups{
                });
     }};
 
+// The entity whose colliders do not block the way to it: the target, unless it is a locked
+// Unlockable (srs.fr.9.37).
+EntityId passable(const ObservedEntity& target) {
+    return isLockedUnlockable(target) ? noEntity : target.id;
+}
+
 const bridge::ObservedValue* fieldOf(const bridge::ObservedEvent& event, std::string_view name) {
     const auto found = std::ranges::find(event.fields, name, &bridge::ObservedField::name);
     return found == event.fields.end() ? nullptr : &found->value;
@@ -184,6 +191,12 @@ std::vector<ActionTransition> PlaytestAgent::decide(const Observation& observati
             const bridge::ObservedBounds footprint = *detail::footprintOf(*player);
             grid_ = std::make_unique<detail::PlanningGrid>(
                 *detail::planningAreaOf(observation, player->id, footprint), footprint);
+            notes_.emplace_back(
+                "The agent plans with bounding boxes and a fixed player footprint."); // srs.fr.9.48
+            if (observation.mapBounds.empty()) {                                      // srs.fr.9.26
+                notes_.emplace_back("No map bounds: the agent's planning area is inferred from the "
+                                    "colliders other than the player's.");
+            }
         }
     }
     readEvents(observation);
@@ -201,7 +214,8 @@ std::vector<ActionTransition> PlaytestAgent::decide(const Observation& observati
     } else if (player != nullptr) {
         // Following a path, the agent interacts only with its target (srs.fr.9.33).
         const ObservedEntity* unlockable = gameplayTargetAt(observation, *player->positionMeters);
-        if (unlockable != nullptr && (!toward || unlockable->id == target_)) {
+        if (unlockable != nullptr &&
+            (!toward || (targetGroup_ == unlockableGroup && unlockable->id == target_))) {
             interact(observation, *unlockable, out);
         }
     }
@@ -296,15 +310,15 @@ std::optional<PlaytestAgent::Move> PlaytestAgent::seek(const Observation& observ
 
     const Vec2 at = *player->positionMeters;
     if (const ObservedEntity* unlockable = gameplayTargetAt(observation, at);
-        unlockable != nullptr && unlockable->id == target_) {
+        targetGroup_ == unlockableGroup && unlockable != nullptr && unlockable->id == target_) {
         return Move{}; // reached: stand still and interact
     }
     if (pathAt_ + 1 == path_.size()) { // srs.fr.9.50
         // An Unlockable is reached when Interact would act on it (srs.fr.9.38), and until then the
         // player goes to the approach cell, never into the Unlockable.
-        const ObservedEntity& target = *entityOf(observation, *target_);
-        const Vec2 goal =
-            isLockedUnlockable(target) ? grid_->centreOf(path_.back()) : *target.positionMeters;
+        const Vec2 goal = targetGroup_ == unlockableGroup
+                              ? grid_->centreOf(path_.back())
+                              : *entityOf(observation, *target_)->positionMeters;
         const float x = goal.x - at.x;
         const float y = goal.y - at.y;
         if (x == 0.0F && y == 0.0F) {
@@ -353,12 +367,6 @@ std::vector<std::size_t> PlaytestAgent::goalsOf(const Observation& observation,
     return cells;
 }
 
-// The entity whose colliders do not block the way to it: the target, unless it is an Unlockable
-// (srs.fr.9.37).
-EntityId PlaytestAgent::passable(EntityId target) const {
-    return targetGroup_ == unlockableGroup ? noEntity : target;
-}
-
 // Follows the player along the path; false when the path is of no use any more.
 bool PlaytestAgent::pathStillHolds(const Observation& observation, const ObservedEntity& player) {
     const ObservedEntity* target = entityOf(observation, *target_);
@@ -380,8 +388,12 @@ bool PlaytestAgent::pathStillHolds(const Observation& observation, const Observe
         }
         ++pathAt_;
     }
-    return pathAt_ + 1 == path_.size() ||
-           !grid_->isBlocked(path_[pathAt_ + 1], observation, player.id, passable(*target_));
+    // srs.fr.9.49: the rest of the path is still free.
+    return std::none_of(path_.begin() + static_cast<std::ptrdiff_t>(pathAt_) + 1, path_.end(),
+                        [&](std::size_t next) {
+                            return grid_->isBlocked(next, observation, player.id,
+                                                    passable(*target));
+                        });
 }
 
 // srs.fr.9.16.
@@ -414,8 +426,8 @@ void PlaytestAgent::plan(const Observation& observation, const ObservedEntity& p
             if (!isTarget(observation, player, entity, targetGroup_)) {
                 continue;
             }
-            std::vector<std::size_t> found = grid_->path(
-                *from, goalsOf(observation, entity), observation, player.id, passable(entity.id));
+            std::vector<std::size_t> found = grid_->path(*from, goalsOf(observation, entity),
+                                                         observation, player.id, passable(entity));
             if (!found.empty() && (!target_ || found.size() < path_.size())) {
                 target_ = entity.id;
                 path_ = std::move(found);
