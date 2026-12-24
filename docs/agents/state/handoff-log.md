@@ -203,3 +203,17 @@
 - **Traps:** gaps in the record numbers are normal. A record's tick can be one that never completed: compare with `lastCompletedTick()`.
 - **Records:** DEC-294.1, HND-294.1.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-22T19:13 to 19:14 UTC.
+
+### HND-293.1 — US-8.7: the writing of a tick's records counts in its time
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-8.7
+- **Work:** #293 (US-8.7) on `feat/us-8.7-tick-timing`, stacked on #489, in a cloud copy.
+- **Goal:** leave no part of a tick's work out of its timing (srs.fr.8.25).
+- **Result:** Done, awaiting review, except that nothing writes files yet (US-8.2). New: `IRecordingWriter`, which the recorder calls before it measures; the telemetry phase time in every sample; `RecordingSummary` with the totals and the time of the final write.
+- **Files changed:** `engine/telemetry`, `tests/unit/telemetry/tick_timing_test.cpp`, docs named in DEC-293.1.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1068/1068 (11 new). Merged with the other two stories of this session onto #549: `ctest` 1422/1422. clang-format 19.1.7 and the check tools pass.
+- **Not verified:** Windows and macOS (CI, once the PR targets `main`).
+- **Next:** US-8.2 implements `IRecordingWriter` for the recording file; the Telemetry share badge (US-30.x) reads the summary.
+- **Traps:** a sample has no times yet in the `writeRecords()` call of its own tick, so the file writer must write it one call later. With the three branches merged into the top of the playtest stack (#549), the boot files are 0.2 KB over their budget: trim them when merging.
+- **Records:** DEC-293.1.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-24T21:55 to 22:14 UTC, split over US-7.12, US-8.7 and US-35.4.
