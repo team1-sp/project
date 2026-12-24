@@ -356,7 +356,10 @@ std::string renderContextDocument(const AssembledContext& context, const Diagnos
            "records in this document. Citations that do not match a record are removed.\n"
            "- Cite the initial state as Start, never as tick 0.\n"
            "- Prefix any statement the records do not establish with \"Hypothesis:\".\n"
-           "- When information is missing, say it is unavailable and name what is missing.\n"
+           "- When information is missing, write the line \"Information not available:\" and name "
+           "each missing piece on a line that starts with \"- \".\n"
+           "- Start a paragraph that suggests a change with \"Suggestion:\". Suggestions are "
+           "never applied automatically.\n"
            "- Name a debug flag as a cause only when DIAGNOSIS lists it as CausedFailure.\n"
            "- Never present a system's declared reads or writes as the cause of a change.\n";
     out << "QUESTION\n" << context.question << '\n';

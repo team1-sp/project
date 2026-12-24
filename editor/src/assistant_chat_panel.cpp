@@ -9,12 +9,14 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "aegis/assistant/grounded/answer_blocks.hpp"
 #include "aegis/assistant/grounded/citations.hpp"
 #include <IconsFontAwesome6.h>
 
@@ -29,6 +31,8 @@ constexpr double spinnerFramesPerSecond = 8.0;
 // How close to its end, in pixels, the message list counts as scrolled to the end.
 constexpr float scrollEndTolerance = 1.0F;
 
+constexpr ImGuiChildFlags cardFlags =
+    ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding;
 constexpr const char* chipPreviewPopup = "ChipPreview";
 constexpr const char* sentRequestPopup = "SentRequest";
 constexpr const char* requestPreviewPopup = "RequestPreview";
@@ -115,21 +119,29 @@ int composerCallback(ImGuiInputTextCallbackData* data) {
     return "";
 }
 
-void drawCitations(const aa::ChatMessage& message) {
-    for (const aa::Citation& citation : message.citations) {
-        const aa::DecodedCitation decoded = aa::decodeCitation(citation);
-        const std::string label = decoded.succeeded() ? aa::describeCitation(*decoded.citation)
-                                                      : citation.kind + ": unreadable citation";
-        ImGui::BulletText("%s", label.c_str());
-    }
-}
-
-void drawMessage(const aa::ChatMessage& message) {
+void drawMessageHeader(const aa::ChatMessage& message) {
     const bool question = message.role == aa::MessageRole::Question;
     ImGui::TextDisabled("%s%s", question ? "You" : "Assistant", stateSuffix(message.state));
-    ImGui::TextWrapped("%s", message.text.c_str());
-    drawCitations(message);
-    ImGui::Spacing();
+}
+
+// srs.fr.33.17
+void drawUnavailable(const std::vector<std::string>& items) {
+    if (ImGui::BeginChild("##Unavailable", ImVec2(0.0F, 0.0F), cardFlags)) {
+        ImGui::TextUnformatted("Information unavailable");
+        std::vector<std::string_view> advice;
+        for (const std::string& item : items) {
+            ImGui::TextWrapped("%s", item.c_str());
+            const std::string_view next = aa::recordingAdvice(item);
+            if (std::ranges::find(advice, next) == advice.end()) {
+                advice.push_back(next);
+            }
+        }
+        ImGui::Separator();
+        for (const std::string_view line : advice) {
+            ImGui::TextWrapped("%s", std::string(line).c_str());
+        }
+    }
+    ImGui::EndChild();
 }
 
 [[nodiscard]] float textWidth(const std::string& text) {
@@ -208,10 +220,14 @@ void AssistantChatPanel::drawMessages() {
         const bool atEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - scrollEndTolerance;
         const std::span<const aa::ChatMessage> messages = chat_.settledMessages();
         for (std::size_t index = 0; index < messages.size(); ++index) {
-            drawMessage(messages[index]);
+            drawMessageHeader(messages[index]);
             if (messages[index].role == aa::MessageRole::Question) {
+                ImGui::TextWrapped("%s", messages[index].text.c_str());
                 drawQuestionActions(index);
+            } else {
+                drawAnswer(index, messages[index]);
             }
+            ImGui::Spacing();
         }
         drawAnswerProgress();
         if (!chat_.lastError().empty()) {
@@ -224,6 +240,108 @@ void AssistantChatPanel::drawMessages() {
         }
     }
     ImGui::EndChild();
+}
+
+void AssistantChatPanel::drawAnswer(std::size_t messageIndex, const aa::ChatMessage& message) {
+    ImGui::PushID(static_cast<int>(messageIndex));
+    if (message.content == aa::MessageContent::DesignSuggestion) {
+        drawSuggestion(messageIndex, 0, message.text);
+    } else {
+        std::size_t suggestions = 0;
+        int blockId = 0;
+        for (const aa::AnswerBlock& block : aa::splitAnswer(message.text)) {
+            ImGui::PushID(blockId++);
+            switch (block.kind) {
+            case aa::AnswerBlockKind::Text:
+                ImGui::TextWrapped("%s", block.text.c_str());
+                break;
+            case aa::AnswerBlockKind::Unavailable:
+                drawUnavailable(block.items);
+                break;
+            case aa::AnswerBlockKind::Suggestion:
+                drawSuggestion(messageIndex, suggestions++, block.text);
+                break;
+            }
+            ImGui::PopID();
+        }
+    }
+    drawCitations(message);
+    drawAnswerActions(messageIndex, message.text);
+    ImGui::PopID();
+}
+
+// srs.fr.33.18: the card only shows and copies the suggestion; nothing applies it.
+void AssistantChatPanel::drawSuggestion(std::size_t messageIndex, std::size_t suggestion,
+                                        const std::string& text) {
+    if (chat_.isDismissed(messageIndex, suggestion)) {
+        return;
+    }
+    if (ImGui::BeginChild("##Suggestion", ImVec2(0.0F, 0.0F), cardFlags)) {
+        ImGui::TextUnformatted("Suggestion");
+        ImGui::TextWrapped("%s", text.c_str());
+        if (ImGui::SmallButton("Copy")) {
+            ImGui::SetClipboardText(text.c_str());
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Dismiss")) {
+            chat_.dismissSuggestion(messageIndex, suggestion);
+        }
+    }
+    ImGui::EndChild();
+}
+
+// srs.fr.33.13
+void AssistantChatPanel::drawCitations(const aa::ChatMessage& message) {
+    int id = 0;
+    for (const aa::Citation& citation : message.citations) {
+        CitationChip chip;
+        if (citations_ != nullptr) {
+            chip = citations_->chip(citation);
+        } else if (const aa::DecodedCitation decoded = aa::decodeCitation(citation);
+                   decoded.succeeded()) {
+            chip.label = aa::describeCitation(*decoded.citation);
+        }
+        ImGui::PushID(id++);
+        if (id > 1) {
+            ImGui::SameLine();
+            startNewRowUnlessFits(smallButtonWidth(chip.label.c_str()));
+        }
+        ImGui::BeginDisabled(!chip.enabled);
+        const bool clicked = ImGui::SmallButton((chip.label + "###Citation").c_str());
+        ImGui::EndDisabled();
+        if (!chip.tooltip.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("%s", chip.tooltip.c_str());
+        }
+        ImGui::PopID();
+        if (clicked) {
+            citations_->open(citation);
+        }
+    }
+}
+
+// srs.fr.33.19 and srs.fr.33.20
+void AssistantChatPanel::drawAnswerActions(std::size_t messageIndex, const std::string& text) {
+    if (ImGui::SmallButton(ICON_FA_COPY " Copy###CopyAnswer")) {
+        ImGui::SetClipboardText(text.c_str());
+    }
+    const auto voteButton = [&](aa::AnswerVote vote, const char* label, const char* tooltip) {
+        const bool chosen = chat_.voteOf(messageIndex) == vote;
+        ImGui::SameLine();
+        if (chosen) {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+        }
+        if (ImGui::SmallButton(label)) {
+            chat_.vote(messageIndex, vote);
+        }
+        if (chosen) {
+            ImGui::PopStyleColor();
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s. Kept on this computer and sent nowhere.", tooltip);
+        }
+    };
+    voteButton(aa::AnswerVote::Up, ICON_FA_THUMBS_UP "###VoteUp", "Good answer");
+    voteButton(aa::AnswerVote::Down, ICON_FA_THUMBS_DOWN "###VoteDown", "Bad answer");
 }
 
 void AssistantChatPanel::drawAnswerProgress() {

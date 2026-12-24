@@ -176,4 +176,24 @@ TEST_F(ChatStoreTest, SentRequest_DamagedRecordIsAnError) {
     EXPECT_FALSE(store.loadSentRequest("chat", 0).succeeded());
 }
 
+TEST_F(ChatStoreTest, Feedback_RoundTripsBesideTheChatAndIsEmptyWithoutAFile) {
+    const FixedUserProjectPaths paths(root_);
+    const aegis::assistant::ChatStore store(paths);
+    const aegis::assistant::FeedbackResult none = store.loadFeedback("chat");
+    EXPECT_TRUE(none.succeeded());
+    EXPECT_EQ(none.feedback, aegis::assistant::ChatFeedback{});
+
+    aegis::assistant::ChatFeedback feedback;
+    feedback.votes = {{1, aegis::assistant::AnswerVote::Up},
+                      {3, aegis::assistant::AnswerVote::Down}};
+    feedback.dismissedSuggestions = {{3, 0}, {3, 2}};
+    ASSERT_TRUE(store.saveFeedback("chat", feedback).succeeded());
+    ASSERT_TRUE(store.saveFeedback("chat", feedback).succeeded());
+
+    EXPECT_EQ(store.loadFeedback("chat").feedback, feedback);
+    EXPECT_FALSE(store.saveFeedback("../chat", feedback).succeeded());
+    std::ofstream(root_ / "assistant" / "chats" / "chat.feedback") << "damaged";
+    EXPECT_FALSE(store.loadFeedback("chat").succeeded());
+}
+
 } // namespace

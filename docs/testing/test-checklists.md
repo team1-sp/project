@@ -216,7 +216,18 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [x] Asset, Log entry, Component type and Graph nodes contents and categories (srs.fr.33.50–33.53) —
   `DataConsentTest.Asset_*`, `DataConsentTest.GraphNodes_*`, `DataConsentTest.*LogEntry*`,
   `SelectionGraphTest.ComponentType_*`
-- [ ] By hand in the Editor: chip previews, the file list and Show what was sent
+- [x] Citation chips name a tick, Start, an entity or a file and line, and lead there; missing runs,
+  entities and files and changed files say so (srs.fr.33.13–33.16) — `CitationNavigationTest.*`,
+  `AssistantAnswerPanelTest.CitationChip_*`
+- [x] Missing information is a card that says what to record (srs.fr.33.17) — `AnswerBlocks.*`,
+  `AssistantAnswerPanelTest.MissingInformation_*`
+- [x] A suggestion is a card with Copy and Dismiss, and nothing applies it (srs.fr.33.18) —
+  `AnswerBlocks.*`, `AssistantAnswerPanelTest.Suggestion_*`
+- [x] Copy, and votes kept only in the user's local area (srs.fr.33.19, 33.20) —
+  `AssistantAnswerPanelTest.Answer_*`, `AssistantChatTest.Vote_*`, `AssistantChatTest.Feedback_*`,
+  `ChatStoreTest.Feedback_*`
+- [ ] A state citation opens the Telemetry panel (srs.fr.33.14), once that panel exists
+- [ ] By hand in the Editor: chip previews, the file list, Show what was sent, citations and cards
 
 ## Performance (ip.nfr.1.*) — reference hardware `[TBD]`
 

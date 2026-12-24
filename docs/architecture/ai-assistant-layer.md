@@ -187,3 +187,15 @@ No production source gives run telemetry or graph nodes yet, so those contents a
 
 The typed question is never filtered. Earlier messages carry the categories of the request they
 belong to, so a reopened chat asks for consent like any other question.
+
+## 14. Implemented US-33.3 answers
+
+| Unit | What it does |
+| --- | --- |
+| `splitAnswer()`, `recordingAdvice()` | Split an answer into text, the "Information not available:" list and "Suggestion:" paragraphs, which the panel shows as cards. The request document asks the AI service to use the same marks (DEC-417.1). |
+| `CitationNavigator` | What each citation chip shows and where a click leads: the Telemetry panel, the current entity, or the file and line in the code editor. |
+| `IRunNavigator` | Whether a run has a recording, and opening it. `NoRecordedRuns` until runs are recorded, so state citations are disabled with "No telemetry recorded for this run". |
+| `ChatFeedback`, `ChatStore::saveFeedback()` | Votes and dismissed suggestions, in `chats/<chat id>.feedback` in the user's area. They are never part of a request. |
+
+An entity citation that matches no current entity shows "no longer exists". Opening its run's replay
+instead (srs.fr.35.20) is US-33.10.

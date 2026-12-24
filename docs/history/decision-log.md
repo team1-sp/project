@@ -2730,3 +2730,19 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** the Asset, Component type and Graph nodes chips get their menu entries in US-23.x, US-26.x and US-32.x (srs.fr.23.36, 26.17, 32.13); their contents and categories are ready.
 - **Docs updated:** `architecture/ai-assistant-layer.md`, `design/ai-privacy-settings.md`, `testing/test-checklists.md`.
 - **Supersedes / Related:** DEC-120.1, DEC-418.1.
+
+### DEC-417.1 — US-33.3: answer marks for cards, and citations without a Telemetry panel
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-33.3 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude-code/opus-5.6 (US-33.3 session), for review in the US-33.3 PR   **Recorded by:** claude-code/opus-5.6 (US-33.3 session)
+- **Human's words:** "can you finish the rest while I'm away in cloud ?" (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.33.17 and 33.18 want cards for missing information and design suggestions, but an answer is streamed text. srs.fr.33.14 opens the Telemetry panel, which is not built.
+- **Options considered:** (a) marks in the text ("Information not available:", "Suggestion:"), which the request document asks the service to use; (b) new message kinds in the AgentBridge contract. (b) changes the contract and every service.
+- **Decision:**
+  1. (a). A service that does not use the marks still works: its answer is shown as plain text. A message of kind `DesignSuggestion` is one card.
+  2. State citations go through `IRunNavigator`. Until runs are recorded every state citation is disabled with the tooltip of srs.fr.33.14.
+  3. An entity citation with a run selects the current entity only when ID, name and source scene match; one from Edit mode needs only the ID; one created at runtime never matches. Without a match the toast of srs.fr.35.20 is shown, and replay is left to US-33.10.
+  4. Votes and dismissed suggestions are one file beside the chat. Clicking the same thumb again takes the vote back.
+- **Consequences:** the Telemetry panel story implements `IRunNavigator` and passes it in `main.cpp`.
+- **Docs updated:** `architecture/ai-assistant-layer.md`, `design/ai-privacy-settings.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** DEC-067, DEC-070, DEC-418.1.

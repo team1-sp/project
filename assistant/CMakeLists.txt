@@ -1,6 +1,7 @@
 add_library(aegis_assistant STATIC
     src/chat_store.cpp
     src/read_only_assistant.cpp
+    src/grounded/answer_blocks.cpp
     src/grounded/answer_format.cpp
     src/grounded/citations.cpp
     src/grounded/content_hash.cpp

@@ -90,6 +90,15 @@ public:
     [[nodiscard]] aegis::assistant::LoadResult load(const std::string& chatId) const override;
     [[nodiscard]] aegis::assistant::SentRequestResult
     loadSentRequest(const std::string& chatId, std::size_t messageIndex) const override;
+    [[nodiscard]] aegis::assistant::FeedbackResult
+    loadFeedback(const std::string& chatId) const override {
+        return store_.loadFeedback(chatId);
+    }
+    [[nodiscard]] aegis::assistant::StoreResult
+    saveFeedback(const std::string& chatId,
+                 const aegis::assistant::ChatFeedback& feedback) const override {
+        return store_.saveFeedback(chatId, feedback);
+    }
 
 private:
     const aegis::assistant::ChatStore& store_;
