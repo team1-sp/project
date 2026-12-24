@@ -2841,3 +2841,17 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/ecs-api-design.md` §16, `guidelines/repository-structure.md`, `testing/test-checklists.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-316.1, DEC-308.1, DEC-317.1, ADR-002.
+
+### DEC-285.1 — US-7.12: one seed parser, and each run dialog remembers its last seed per user
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-7.12 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-7.12 session), for review by the reviewer of the US-7.12 PR   **Recorded by:** claude-code/opus-5.6/us-7.12
+- **Human's words:** none; no design choice was asked.
+- **Context:** srs.fr.7.32 gives the Seed fields of the Headless Run dialog (F-07, US-29.1) and the Playtest Agent setup (F-08, US-31.1) one rule. Neither dialog exists yet, and US-29.1 waits for this story.
+- **Decision:**
+  1. This story builds the rule without a window (`editor/seed_field.hpp`); the two stories draw the field with it.
+  2. `engine::parseSeed()` is the only place that says what a seed is. `--seed` uses it too, so the command line and the dialogs accept the same text: decimal digits only.
+  3. The last seed is kept per dialog in `.aegis/user/seeds.json`. It is this user's habit and not a project setting, so it does not reach the team through git.
+  4. A seed counts as used when a run starts from the dialog, not while it is typed.
+- **Docs updated:** `testing/test-checklists.md`.
+- **Supersedes / Related:** DEC-80.1, DEC-299.1 (the seed of run k).
