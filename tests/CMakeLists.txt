@@ -16,6 +16,7 @@ add_executable(engine_tests
     unit/core/input_recording_test.cpp
     unit/core/input_source_test.cpp
     unit/core/run_options_test.cpp
+    unit/core/seed_test.cpp
     unit/core/tick_phase_test.cpp
     unit/core/tick_test.cpp
     unit/core/version_test.cpp
@@ -60,6 +61,7 @@ add_executable(engine_tests
     unit/telemetry/recorder_test.cpp
     unit/telemetry/tick_boundary_test.cpp
     unit/editor/build_controller_test.cpp
+    unit/editor/seed_field_test.cpp
     unit/editor/selection_graph_test.cpp
     unit/editor/build_job_test.cpp
     unit/editor/build_output_test.cpp

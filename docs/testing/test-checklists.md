@@ -127,6 +127,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 
 ## Headless (ip.fr.7.*)
 
+- [x] A seed is 0 to 2³² − 1, each run dialog defaults to its last one, and derived seeds wrap around (srs.fr.7.32) — `Seed.*`, `SeedFieldTest.*`, `PlaytestSession.*`
 - [ ] No window and no render function invoked (7.1)
 - [ ] Accepts agent input stream (7.2)
 - [ ] A run played over the AgentBridge replays the same from its input recording (srs.fr.9.51)
