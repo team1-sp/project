@@ -58,10 +58,13 @@ How the entity is drawn: sprite asset, tint, order in layer, flips, and the stat
 What part of the scene is shown: zoom, an entity to follow and optional bounds (m).
 
 ### Player Input
-Makes the entity a player that the input actions move: an optional Input Map and the speed (m/s). Needs Position and Velocity (srs.fr.3.34 also names Inventory, which comes with its own story).
+Makes the entity a player that the input actions move: an optional Input Map and the speed (m/s). Needs Position, Velocity and Inventory (srs.fr.3.34).
 
 ### Input State
 The input actions of the running tick and the movement vector; one runtime entity has it.
+
+### Inventory
+The items the entity has collected and still holds, at most 8. The Inspector shows them; adding and removing items there (srs.fr.22.31) and collecting them in a run (US-12.2) are not built yet.
 
 ### Collectible
 An item the player collects by touching it, such as a key. Needs Position.
@@ -89,3 +92,4 @@ Components a project's scripts register (design/project-scripts.md) are describe
 | 2026-11-01 | Created with the units and axes decision (DEC-036, PB-008.3) | Zeynep Ertürk + claude (PB-008 session) |
 | 2026-12-13 | §2 Component reference, which the Inspector's Open Documentation opens (US-22.2, DEC-99.1) | Zeynep Ertürk + claude (US-22.2 session) |
 | 2026-12-13 | Editing fields: ranges, Rigid Body body types, asset fields, Edit Collider (US-22.3, DEC-100.1) | Zeynep Ertürk + claude (US-22.3 session) |
+| 2026-12-24 | Inventory (US-9.10, DEC-308.1) | claude-code (US-9.10) |

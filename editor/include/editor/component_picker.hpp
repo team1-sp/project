@@ -22,7 +22,7 @@ struct ComponentChoice {
     std::string typeName; // the registered type's name, "BoxCollider"
     std::string label;    // as the menu and the picker show it, "Box Collider"
     std::string category; // "Physics"
-    // Nothing for a component whose story is not built yet (Audio Source, Inventory): it is
+    // Nothing for a component whose story is not built yet (Audio Source): it is
     // listed, and stays disabled (srs.fr.14.5).
     std::optional<engine::TypeId> type;
     std::string description; // the type's semantic description (srs.fr.22.50); empty if none

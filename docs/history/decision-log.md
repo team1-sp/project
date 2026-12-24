@@ -2804,3 +2804,21 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `architecture/engine-layer.md`, `design/ecs-api-design.md` §16, `testing/test-checklists.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-316.1, DEC-057, DEC-042.
+
+### DEC-308.1 — US-9.10: Inventory and Map Bounds, only as far as the agent observes them
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-9.10 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Sarıtaş chose the scope in the conversation; claude (US-9.10 session) the rest, for review by the reviewer of the US-9.10 PR   **Recorded by:** claude-code/opus-5.6/us-9.10
+- **Human's words:** "thats ok you can implement some little parts of dffernt PRs", then "Go ahead" to building US-9.10 with only the Inventory component of US-12.2 (#74) and the scenes' Map Bounds of #226.
+- **Context:** srs.fr.9.41 lets the agent see the player's Inventory and the map bounds. The Engine had neither (DEC-316.1).
+- **Decision:**
+  1. Inventory is the component `design/ecs-design.md` §2 already describes: `items`, a `FixedArray` of at most 8 asset IDs. A `FixedArray` field holds asset IDs only until a component needs another element.
+  2. Player Input now needs Inventory (srs.fr.3.34), and Entity ▸ Demo ▸ Player gets one. A player in an older scene file lacks it: the Editor shows that as a problem of the entity, and the scene still loads and runs.
+  3. A scene file has an optional `mapBounds`. The format version stays 1. An invalid rectangle is ignored with a warning instead of refusing the scene. The Editor keeps the bounds on every save, but cannot edit them before US-36.11.
+  4. `findMapBounds()` works out the bounds of a run once and says whether they are inferred (srs.fr.9.19). A disabled Obstacle entity does not count, like its colliders in the physics. The host passes the rectangles to `BridgedAgent`.
+  5. The agent gets a disabled Inventory with its flag and its items; treating it as empty (srs.fr.9.45) is the agent's rule, like the other inactive roles.
+  6. The AgentBridge messages only gain fields, so the protocol package stays `v1`.
+- **Consequences:** #74 still owns collecting items and unlocking; the + and − buttons (srs.fr.22.31) stay open. #226 still owns its other requirements. The bug check for leaving the map (srs.fr.9.7, 9.20) and the report lines of srs.fr.9.19 and 9.21 can use `findMapBounds()`.
+- **Docs updated:** `components.md`, `design/ecs-design.md`, `design/ecs-api-design.md` §11 and §16, `design/scene-file-format.md`, `testing/test-checklists.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-316.1, DEC-47.2, DEC-49.1, DEC-96.1.

@@ -31,6 +31,7 @@ add_executable(engine_tests
     unit/ecs/field_test.cpp
     unit/ecs/gameplay_system_test.cpp
     unit/ecs/input_systems_test.cpp
+    unit/ecs/fixed_array_test.cpp
     unit/ecs/fixed_string_test.cpp
     unit/ecs/gameplay_random_test.cpp
     unit/ecs/physics_components_test.cpp

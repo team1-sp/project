@@ -43,6 +43,12 @@ struct ObservedPlayerInput {
 
     friend bool operator==(const ObservedPlayerInput&, const ObservedPlayerInput&) = default;
 };
+struct ObservedInventory {
+    bool enabled = true;                // a disabled one counts as empty (srs.fr.9.45)
+    std::vector<std::uint64_t> itemIds; // AssetIds, in the order they were collected
+
+    friend bool operator==(const ObservedInventory&, const ObservedInventory&) = default;
+};
 struct ObservedCollectible {
     bool enabled = true;
     std::uint64_t itemId = 0; // an AssetId; 0 is none
@@ -70,6 +76,7 @@ struct ObservedEntity {
     std::optional<Vec2> positionMeters;      // in the world; none for an entity without a Position
     std::vector<ObservedCollider> colliders; // at most one of each kind, in kind order
     std::optional<ObservedPlayerInput> playerInput;
+    std::optional<ObservedInventory> inventory;
     std::optional<ObservedCollectible> collectible;
     std::optional<ObservedUnlockable> unlockable;
     std::optional<ObservedObjective> objective;
@@ -79,7 +86,8 @@ struct ObservedEntity {
 
 // A payload field of an event. Entity and asset references are the unsigned 64-bit value; an
 // enumeration is its value's name.
-using ObservedValue = std::variant<bool, std::int64_t, std::uint64_t, double, Vec2, std::string>;
+using ObservedValue = std::variant<bool, std::int64_t, std::uint64_t, double, Vec2, std::string,
+                                   std::vector<std::uint64_t>>;
 struct ObservedField {
     std::string name;
     ObservedValue value;
@@ -103,6 +111,8 @@ struct Observation {
     std::vector<ObservedEntity> entities;  // ascending EntityId, disabled ones too
     std::vector<ObservedEvent> events;     // published in tick `sequence` - 1, in that order
     std::vector<std::string> inputActions; // the actions of the Input Map in use
+    // The map is what at least one of these covers (srs.fr.9.19); empty: the map has no bounds.
+    std::vector<ObservedBounds> mapBounds;
 
     friend bool operator==(const Observation&, const Observation&) = default;
 };

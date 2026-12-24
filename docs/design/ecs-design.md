@@ -41,13 +41,13 @@ Units follow [../components.md](../components.md) (DEC-036): meters, seconds, ki
 | `ObjectiveComponent` (`Objective`) | none | empty, but a component (not a tag), so it can get its own enabled flag later | spawn code | Objective |
 | `InputStateComponent` (`InputState`, singleton, runtime only) | per action `pressed`, `released`, `held` bits for MoveUp, MoveDown, MoveLeft, MoveRight, Interact; `moveX`, `moveY` (movement vector, srs.fr.5.19) | unmanaged | InputApplication | PlayerMovement, Unlock, agent bridge |
 
-- Required components (srs.fr.3.36): colliders and RigidBody need Position; RigidBody needs Velocity and a collider; PlayerInput needs Position, Velocity and Inventory; Collectible, Unlockable and Objective need Position. Component add commands and the Editor's Add Component add what is missing, a Box Collider for a RigidBody without a collider (srs.fr.3.35, US-3.6); direct `World::add` calls (spawn code, scene loading) don't, so their order is free. A system cannot remove a component that another one needs (srs.fr.3.36). PlayerInput's Inventory joins with US-12.2.
+- Required components (srs.fr.3.36): colliders and RigidBody need Position; RigidBody needs Velocity and a collider; PlayerInput needs Position, Velocity and Inventory; Collectible, Unlockable and Objective need Position. Component add commands and the Editor's Add Component add what is missing, a Box Collider for a RigidBody without a collider (srs.fr.3.35, US-3.6); direct `World::add` calls (spawn code, scene loading) don't, so their order is free. A system cannot remove a component that another one needs (srs.fr.3.36).
 - The player is the enabled entity with a `PlayerInputComponent`, lowest `EntityId` first (srs.fr.9.22). There is no separate player tag.
 - `Obstacle` is a tag value (`EntityInfo.tag`) from the project's tag list (srs.fr.2.54), not a tag component.
 - The physics components are in `engine/ecs/physics_components.hpp`, registered by `registerPhysicsComponents` (US-3.1). `RigidBody` defaults to Dynamic, 1 kg; the polygon defaults to a 1 m square, and its vertices are separate `Vec2` fields until the ECS has an array field type.
 - Sprite and Unlockable are in `engine/ecs/render_components.hpp`, registered by `registerRenderComponents` (US-4.1, DEC-58.1). The state-sprite list of srs.fr.22.36 is one field per state (Locked, Unlocked) until the ECS has an array field type; the renderer uses it only for an entity with an enabled Unlockable (srs.fr.4.4). US-12.2 adds the Unlock system.
 - Camera is in the same file (US-4.2, DEC-59.1). Its bounds are `hasBounds` plus two corners, as the ECS has no optional field; the camera entity's Position is the authored start of the view. The view transform itself is never stored in the ECS (srs.fr.4.25).
-- Collectible and Objective are in `engine/ecs/gameplay_components.hpp`, registered by `registerGameplayComponents` (US-21.1, DEC-96.1), so the Editor's Entity ▸ Demo items can create them before US-12.2 adds their systems. Inventory, which needs an array field, comes with US-12.2.
+- Inventory, Collectible and Objective are in `engine/ecs/gameplay_components.hpp`, registered by `registerGameplayComponents` (US-21.1, DEC-96.1), so the Editor's Entity ▸ Demo items can create them before US-12.2 adds their systems. Inventory came with US-9.10 (DEC-308.1), because the Playtest Agent observes it; until US-12.2, only the scene file fills it.
 - Later: managed components. The hierarchy and the entity and component enabled flags are built with US-2.1 and US-2.2 (DEC-46.3).
 
 ### Velocity and position authority (DEC-040)
@@ -132,3 +132,4 @@ Phase 1 items of [ecs-api-design.md](ecs-api-design.md) §15 and [ecs-event-bus-
 | 2026-12-01 | Camera component added (US-4.2, DEC-59.1) | claude-code (US-4.2) |
 | 2026-11-26 | Polygon collider added; physics components live in `physics_components.hpp` (US-3.1) | Zeynep Ertürk + claude (US-3.1 session) |
 | 2026-12-13 | Reacting to physics: Collision events in, component writes out (US-6.3) | Zeynep Ertürk + claude (US-6.3 session) |
+| 2026-12-24 | Inventory built (US-9.10, DEC-308.1) | claude-code (US-9.10) |
