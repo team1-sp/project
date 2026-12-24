@@ -25,6 +25,8 @@ class World;
 
 namespace engine::telemetry {
 
+class IRecordingWriter;
+
 // Records one run (srs.fr.8.1 to 8.7, 8.18, 8.19, docs/design/telemetry-and-events.md). It is not a
 // system: it observes the World, the event bus and the tick phases, only reads the World, and never
 // changes what the simulation computes (R-6). A run without a recorder records and measures
@@ -39,8 +41,10 @@ class TelemetryRecorder final : public IWorldObserver,
                                 public IEventObserver,
                                 public ITickObserver {
 public:
-    // Throws RunError when `settings` sample every 0 ticks.
-    TelemetryRecorder(World& world, EcsSimulation& simulation, const TelemetrySettings& settings);
+    // Throws RunError when `settings` sample every 0 ticks. `writer`, when given, writes the
+    // records during the run and must live as long as the recorder listens.
+    TelemetryRecorder(World& world, EcsSimulation& simulation, const TelemetrySettings& settings,
+                      IRecordingWriter* writer = nullptr);
     ~TelemetryRecorder() override;
     TelemetryRecorder(const TelemetryRecorder&) = delete;
     TelemetryRecorder& operator=(const TelemetryRecorder&) = delete;
@@ -48,7 +52,8 @@ public:
     TelemetryRecorder& operator=(TelemetryRecorder&&) = delete;
 
     // The run ended, also by a RunError: adds the sample of the last completed tick when that tick
-    // was not a sampled one (srs.fr.8.6) and stops listening. Later calls do nothing.
+    // was not a sampled one (srs.fr.8.6), stops listening, writes what is left and closes the
+    // recording with its summary (srs.fr.8.25). Later calls do nothing.
     void finish();
 
     // Readable between ticks while the run goes on, and after finish().
@@ -92,6 +97,7 @@ private:
     World& world_;
     EcsSimulation& simulation_;
     TelemetryRecording recording_;
+    IRecordingWriter* writer_;
     bool listening_ = true;
     TickBoundary tick_; // the tick changes belong to now; runStart for the initial state
     std::vector<NewEntity> newEntities_;

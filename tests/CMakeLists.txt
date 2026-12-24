@@ -55,6 +55,7 @@ add_executable(engine_tests
     unit/telemetry/cause_records_test.cpp
     unit/telemetry/recorder_test.cpp
     unit/telemetry/tick_boundary_test.cpp
+    unit/telemetry/tick_timing_test.cpp
     unit/editor/build_controller_test.cpp
     unit/editor/selection_graph_test.cpp
     unit/editor/build_job_test.cpp
