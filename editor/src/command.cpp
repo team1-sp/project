@@ -53,4 +53,16 @@ std::optional<Shortcut> Command::shortcutOn(Platform platform) const {
     return shortcut;
 }
 
+bool shortcutActs(const Command& command, Platform platform, const ShortcutFocus& focus) {
+    const std::optional<Shortcut> shortcut = command.shortcutOn(platform);
+    if (!shortcut || focus.dialogOpen) {
+        return false;
+    }
+    const bool plainKey = !shortcut->ctrl && !shortcut->alt;
+    if (plainKey && (focus.gameHasKeyboard || focus.menuOpen)) {
+        return false;
+    }
+    return (!command.actsOnFocusedPanel || command.actsOnFocusedPanel()) && command.isEnabled();
+}
+
 } // namespace editor

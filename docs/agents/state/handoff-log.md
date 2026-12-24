@@ -4,21 +4,6 @@
 
 ---
 
-### HND-358.1 — US-17.6: pin the gizmo with several entities selected
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #358 (US-17.6) on `feat/us-17.6-multi-entity-gizmo`, stacked on US-22.6, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** the gizmo treats a multi-selection predictably (srs.fr.17.29)
-- **Result:** Two tests drive the rules of srs.fr.17.29 through the Scene view's mouse input. The behaviour itself was already there from US-19.2, US-17.1 and US-17.2, so no engine or editor code changed.
-- **Files changed:** `tests/unit/editor/scene_edit_controller_test.cpp`
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1252/1252 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** nothing.
-- **Traps:** The Rect tool resizes the last selected entity alone (DEC-84.1), also when its parent is selected.
-- **Records:** HND-358.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:10 to 21:11 UTC.
-
 ### HND-267.1 — US-5.4: read and play input recordings
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** The active panel is the one that had the focus last, because opening a menu takes the focus.
 - **Records:** HND-352.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:39 to 21:41 UTC.
+
+### HND-344.1 — US-14.6: keep shortcuts out of dialogs, the game and other panels
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #344 (US-14.6) on `feat/us-14.6-shortcut-focus`, stacked on US-16.3, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** keep the shortcuts from changing the scene by accident (srs.fr.14.37 to 14.41)
+- **Result:** One rule now decides whether a shortcut acts: none while a modal dialog is open; keys without Ctrl, Alt or Cmd not while the game has the keyboard or a menu is open; and Del, F2 and F only while the Hierarchy or the Scene view has the focus. Text fields already kept their keys through Dear ImGui.
+- **Files changed:** `editor/{command,main_menu,main_window_view}`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1293/1293 (1 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** Duplicate, Cut, Copy and Paste take the same rule when they are built (US-16.2).
+- **Traps:** The menu items themselves work whatever panel has the focus; only the shortcuts ask. F11 is a window key and works everywhere (srs.fr.14.43).
+- **Records:** HND-344.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:42 to 21:44 UTC.
