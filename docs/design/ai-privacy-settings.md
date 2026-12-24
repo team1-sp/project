@@ -102,6 +102,11 @@ leaves out source code or telemetry the user has not allowed yet, says so, and c
 with it; only the consent dialog on Send allows anything. Show what was sent shows the same view
 afterwards.
 
+## Feedback (US-33.3)
+
+Thumbs up and down and dismissed suggestions are stored beside the chat in the user's area of the
+project. No request contains them.
+
 ## Verification
 
 `tests/unit/editor/ai_privacy_settings_test.cpp` covers address forms and boundaries, focus-loss

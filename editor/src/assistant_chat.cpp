@@ -284,6 +284,44 @@ aa::SentRequestResult AssistantChat::sentRequest(std::size_t messageIndex) const
     return loader_.loadSentRequest(chat_->id, messageIndex);
 }
 
+void AssistantChat::storeFeedback(aa::ChatFeedback feedback) {
+    if (const aa::StoreResult stored = loader_.saveFeedback(chat_->id, feedback);
+        !stored.succeeded()) {
+        lastError_ = "Could not store your feedback: " + stored.error;
+        return;
+    }
+    feedback_ = std::move(feedback);
+}
+
+void AssistantChat::vote(std::size_t messageIndex, aa::AnswerVote vote) {
+    const std::span<const aa::ChatMessage> messages = settledMessages();
+    if (messageIndex >= messages.size() || messages[messageIndex].role != aa::MessageRole::Answer) {
+        return;
+    }
+    aa::ChatFeedback changed = feedback_;
+    if (voteOf(messageIndex) == vote) {
+        changed.votes.erase(messageIndex);
+    } else {
+        changed.votes[messageIndex] = vote;
+    }
+    storeFeedback(std::move(changed));
+}
+
+std::optional<aa::AnswerVote> AssistantChat::voteOf(std::size_t messageIndex) const {
+    const auto found = feedback_.votes.find(messageIndex);
+    return found == feedback_.votes.end() ? std::nullopt : std::optional(found->second);
+}
+
+void AssistantChat::dismissSuggestion(std::size_t messageIndex, std::size_t suggestion) {
+    aa::ChatFeedback changed = feedback_;
+    changed.dismissedSuggestions.emplace(messageIndex, suggestion);
+    storeFeedback(std::move(changed));
+}
+
+bool AssistantChat::isDismissed(std::size_t messageIndex, std::size_t suggestion) const {
+    return feedback_.dismissedSuggestions.contains({messageIndex, suggestion});
+}
+
 void AssistantChat::importEntryPoint(std::string draft,
                                      const std::vector<AssistantContext>& contexts) {
     if (awaitingConsent_) {
@@ -312,6 +350,7 @@ bool AssistantChat::newChat() {
     }
     keepCurrentChatInHistory();
     chat_ = emptyChat(nextChatId_());
+    feedback_ = {};
     lastError_.clear();
     return true;
 }
@@ -332,7 +371,10 @@ bool AssistantChat::openChat(const std::string& chatId) {
     std::erase_if(history_,
                   [&chatId](const ChatHistoryEntry& entry) { return entry.chatId == chatId; });
     chat_ = std::make_unique<aa::Chat>(std::move(*loaded.chat));
-    lastError_.clear();
+    aa::FeedbackResult feedback = loader_.loadFeedback(chatId);
+    feedback_ = std::move(feedback.feedback);
+    lastError_ =
+        feedback.error.empty() ? std::string() : "Could not read your feedback: " + feedback.error;
     return true;
 }
 

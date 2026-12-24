@@ -10,6 +10,7 @@
 
 #include "editor/assistant_chat.hpp"
 #include "editor/chat_auto_scroll.hpp"
+#include "editor/citation_navigation.hpp"
 
 namespace editor {
 
@@ -28,6 +29,9 @@ public:
     explicit AssistantChatPanel(AssistantChat& chat)
         : chat_(chat) {}
 
+    // Where citation chips lead; without it they are disabled. It must outlive the panel.
+    void setCitations(CitationNavigator* citations) { citations_ = citations; }
+
     // Call inside the panel's ImGui window. `focusMessageBox` moves keyboard focus to the box.
     void draw(bool focusMessageBox, const AssistantServiceView& service);
 
@@ -43,6 +47,10 @@ private:
     void drawSourceFiles(const ContextChip& chip);
     void drawQuestionActions(std::size_t messageIndex);
     void drawSentRequest();
+    void drawAnswer(std::size_t messageIndex, const aegis::assistant::ChatMessage& message);
+    void drawSuggestion(std::size_t messageIndex, std::size_t suggestion, const std::string& text);
+    void drawCitations(const aegis::assistant::ChatMessage& message);
+    void drawAnswerActions(std::size_t messageIndex, const std::string& text);
     void drawRequestPreview();
     void drawComposer(bool focusMessageBox, std::string_view sendDisabledReason);
 
@@ -64,6 +72,7 @@ private:
     };
 
     AssistantChat& chat_;
+    CitationNavigator* citations_ = nullptr;
     ShownRequest requestPreview_;
     ChipPreview chipPreview_;
     aegis::assistant::SentRequestResult sentRequest_;

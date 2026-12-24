@@ -13,6 +13,8 @@ inline constexpr std::string_view groundedContextMagic = "AEGIS_GROUNDED_CONTEXT
 inline constexpr std::string_view hypothesisLabel =
     "Hypothesis (not established by the evidence): ";
 inline constexpr std::string_view unavailableHeading = "Information not available:";
+// Starts a paragraph with a design suggestion (srs.fr.33.18).
+inline constexpr std::string_view suggestionLabel = "Suggestion:";
 
 // The evidence-based part of an answer: findings, debug-flag assessments, what is missing and
 // labelled hypotheses. Citations travel separately as typed values (diagnosisCitations()).

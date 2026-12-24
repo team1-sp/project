@@ -32,6 +32,7 @@
 #include "editor/assistant_chat_services.hpp"
 #include "editor/assistant_entry_points.hpp"
 #include "editor/build_controller.hpp"
+#include "editor/citation_navigation.hpp"
 #include "editor/console_model.hpp"
 #include "editor/editor_preferences.hpp"
 #include "editor/editor_session.hpp"
@@ -517,6 +518,11 @@ int main(int argc, char** argv) {
     mainWindow.setPreferences(&preferences, [&runningApp] { return runningApp->windowState(); });
     mainWindow.setLauncher(&processes);
     mainWindow.setAssetCatalog(assets ? &*assets : nullptr);
+    editor::NoRecordedRuns recordedRuns;
+    editor::CitationNavigator citations(assistantSources.graph, *assistantSources.scripts,
+                                        project ? project->paths.root() : std::filesystem::path(),
+                                        recordedRuns, selection, externalEditor, toasts);
+    mainWindow.setCitations(&citations);
     mainWindow.setScenes(scenes ? &*scenes : nullptr, &toasts);
     mainWindow.setUndoHistory(undoHistory ? &*undoHistory : nullptr);
     mainWindow.setPlayMode(playMode ? &*playMode : nullptr);

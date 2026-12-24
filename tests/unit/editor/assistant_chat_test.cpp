@@ -389,4 +389,49 @@ TEST_F(AssistantChatTest, SourceFilesOverTheLimit_RemovingTheChipEnablesSend) {
     EXPECT_TRUE(chat.canSend());
 }
 
+// srs.fr.33.20
+TEST_F(AssistantChatTest, Vote_IsStoredChangedAndTakenBack) {
+    chat.setDraft("Why?");
+    ASSERT_TRUE(chat.send());
+    chat.vote(1, aa::AnswerVote::Up);
+    EXPECT_FALSE(chat.voteOf(1).has_value()); // the answer is still running
+    sender.control->finished = true;
+    chat.update();
+
+    chat.vote(0, aa::AnswerVote::Up); // a question has no vote
+    EXPECT_TRUE(loader.feedback.empty());
+    chat.vote(1, aa::AnswerVote::Up);
+    EXPECT_EQ(chat.voteOf(1), aa::AnswerVote::Up);
+    chat.vote(1, aa::AnswerVote::Down);
+    EXPECT_EQ(loader.feedback.at("chat-1").votes.at(1), aa::AnswerVote::Down);
+    chat.vote(1, aa::AnswerVote::Down);
+    EXPECT_TRUE(loader.feedback.at("chat-1").votes.empty());
+    EXPECT_EQ(sender.questions.size(), 1U);
+
+    loader.feedbackError = "disk full";
+    chat.vote(1, aa::AnswerVote::Up);
+    EXPECT_FALSE(chat.voteOf(1).has_value());
+    EXPECT_EQ(chat.lastError(), "Could not store your feedback: disk full");
+}
+
+TEST_F(AssistantChatTest, Feedback_BelongsToItsChatAndIsBackWhenItIsReopened) {
+    aa::Chat stored{aa::chatFormatVersion, "stored", {}};
+    stored.messages = {{aa::MessageRole::Question, aa::MessageState::Complete, {}, "Q", {}, {}},
+                       {aa::MessageRole::Answer, aa::MessageState::Complete, {}, "A", {}, {}}};
+    loader.chats["stored"] = stored;
+    loader.feedback["stored"].votes[1] = aa::AnswerVote::Down;
+
+    ASSERT_TRUE(chat.openChat("stored"));
+    EXPECT_EQ(chat.voteOf(1), aa::AnswerVote::Down);
+    chat.dismissSuggestion(1, 0);
+    EXPECT_TRUE(chat.isDismissed(1, 0));
+    EXPECT_FALSE(chat.isDismissed(1, 1));
+
+    ASSERT_TRUE(chat.newChat());
+    EXPECT_FALSE(chat.voteOf(1).has_value());
+    EXPECT_FALSE(chat.isDismissed(1, 0));
+    ASSERT_TRUE(chat.openChat("stored"));
+    EXPECT_TRUE(chat.isDismissed(1, 0));
+}
+
 } // namespace
