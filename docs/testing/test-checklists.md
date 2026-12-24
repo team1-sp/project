@@ -141,7 +141,8 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [x] A scene the agent cannot play is refused before a run starts; the report states how the agent plans; an unfinished session says how many runs completed (srs.fr.9.30, 9.26, 9.48, 9.40) — `PlaytestSession.*`, `Playtest.SceneWithoutPlayer_IsRefused`
 - [x] Run numbers are never given twice (srs.fr.7.12) — `RunsFolder.*`
 - [x] A session's runs leave reports and recordings, and a recording repeats its run (srs.fr.5.4, 9.39, 9.42) — `PlaytestSession.*`
-- [ ] Test report lists the detected bugs (7.5): the report exists (`RunReport.*`), bug detection does not
+- [x] Missing colliders and a player out of bounds are found and reported once per run (srs.fr.9.4, 9.7, 9.18 to 9.22) — `BugChecksTest.*`
+- [ ] Test report lists all bug classes (7.5): unlock without item and objective not reached are open (US-9.2)
 
 ## Telemetry (ip.fr.8.*, srs.fr.8.*)
 

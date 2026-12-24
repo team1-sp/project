@@ -94,8 +94,19 @@ PlaytestSession::run(const std::function<void(const PlaytestRun&)>& afterRun) {
         agentConfig.mapBounds = mapBounds.rectangles;
         BridgedAgent player(game->world(), bridge, agentConfig);
         config.inputSource = &player.inputSource();
+        config.bugChecks.emplace();
+        config.bugChecks->missingCollider = config_.checkMissingCollider;
+        config.bugChecks->outOfBounds = config_.checkOutOfBounds;
+        for (const bridge::ObservedBounds& bounds : mapBounds.rectangles) {
+            config.bugChecks->mapBounds.push_back({bounds.min, bounds.max});
+        }
         config.notes = [&] {
             std::vector<std::string> notes = agent.notes();
+            if (config_.checkOutOfBounds && mapBounds.rectangles.empty()) { // srs.fr.9.21
+                notes.emplace_back(mapBounds.uselessObstacles
+                                       ? "No map bounds: Obstacle entities have no usable colliders"
+                                       : "No map bounds");
+            }
             if (mapBounds.inferred) { // srs.fr.9.19
                 notes.emplace_back("No scene has Map Bounds: the map bounds are inferred from the "
                                    "entities tagged Obstacle.");

@@ -224,9 +224,40 @@ TEST(PlaytestSession, Notes_StateTheModelAndInferredBounds) {
     EXPECT_EQ(notesOf(AgentStrategy::ObjectiveSeeking, given), Notes{model});
     EXPECT_EQ(notesOf(AgentStrategy::ObjectiveSeeking, inferred), (Notes{model, obstacles}));
     EXPECT_EQ(notesOf(AgentStrategy::ObjectiveSeeking, {}),
-              (Notes{model, "No map bounds: the agent's planning area is inferred from the "
-                            "colliders other than the player's."}));
+              (Notes{model,
+                     "The agent's planning area is inferred from the "
+                     "colliders other than the player's.",
+                     "No map bounds"}));
     EXPECT_EQ(notesOf(AgentStrategy::RandomExploration, given), Notes{});
+}
+
+// srs.fr.9.9, 9.20: the player starts outside the map; each run looks for the ticked classes.
+TEST(PlaytestSession, Runs_ReportTheBugsTheyLookFor) {
+    using engine::headless::BugClass;
+    using engine::headless::DetectedBug;
+    engine::playtest::PlaytestSessionConfig config;
+    config.maxTicks = 5;
+    config.runs = 2;
+    const auto play = [&config] {
+        return PlaytestSession(config,
+                               [](std::uint32_t seed) {
+                                   auto room = std::make_unique<Room>(seed);
+                                   room->bounds = {{{{0.0F, 0.0F}, {1.0F, 1.0F}}}, false};
+                                   return room;
+                               })
+            .run();
+    };
+    const PlaytestSessionReport session = play();
+    EXPECT_EQ(session.outcome, SessionOutcome::Completed); // Stop on failure is off
+    ASSERT_EQ(session.runs.size(), 2U);
+    const std::vector expected{DetectedBug{BugClass::OutOfBounds, 0, {EntityId{1}}}};
+    EXPECT_EQ(session.runs[0].report.bugs, expected);
+    EXPECT_EQ(session.runs[1].report.bugs, expected);
+
+    config.checkOutOfBounds = false;
+    const PlaytestSessionReport fewer = play();
+    EXPECT_TRUE(fewer.runs.at(0).report.bugs.empty());
+    EXPECT_EQ(fewer.runs.at(0).report.checkedBugClasses, std::vector{BugClass::MissingCollider});
 }
 
 // srs.fr.9.30: the saved scene is checked before a run starts.

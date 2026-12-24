@@ -178,6 +178,12 @@ void print(const engine::playtest::PlaytestRun& run, std::uint32_t runs) {
                 engine::runOutcomeName(run.report.outcome),
                 static_cast<unsigned long long>(run.report.ticksExecuted),
                 reached.empty() ? " none" : reached.c_str());
+    for (const engine::headless::DetectedBug& bug : run.report.bugs) {
+        std::printf("  bug: %s, entity %llu, tick %llu\n",
+                    engine::headless::bugClassName(bug.bugClass),
+                    static_cast<unsigned long long>(bug.entities.front()),
+                    static_cast<unsigned long long>(bug.tick));
+    }
     std::fflush(stdout);
 }
 

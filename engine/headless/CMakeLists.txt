@@ -1,6 +1,7 @@
 # Headless runs (US-7.2, docs/design/run-report-format.md): the end conditions of a run, its number
 # in the project's Runs folder and its test report. Window-free. nlohmann/json stays private.
 add_library(engine_headless STATIC
+    src/bug_checks.cpp
     src/headless_run.cpp
     src/run_files.cpp
     src/run_report.cpp

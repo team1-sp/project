@@ -47,6 +47,9 @@ struct PlaytestSessionConfig {
     std::uint32_t runs = 1;
     Tick maxTicks = defaultHeadlessMaxTicks;
     InputMap inputMap = InputMap::defaults();
+    // The bugs every run looks for (srs.fr.9.9).
+    bool checkMissingCollider = true;
+    bool checkOutOfBounds = true;
     // The project's Runs folder: each run gets a number, a report and an input recording there
     // (srs.fr.5.4, 7.12). Empty: none of them.
     std::filesystem::path runsFolder;

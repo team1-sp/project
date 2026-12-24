@@ -2896,3 +2896,21 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/run-report-format.md`, `design/ecs-api-design.md` §16, `testing/test-checklists.md`; `agents/state/current-status.md` got shorter for the boot budget.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-299.1, DEC-301.1, DEC-275.1.
+
+### DEC-302.1 — US-9.4: the missing collider and out of bounds checks live in `engine/headless`
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-9.4 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Sarıtaş asked for the rest of the work while away; claude (US-9.4 session) the scope and the design, for review by the reviewer of the US-9.4 PR   **Recorded by:** claude-code/opus-5.6/us-9.4
+- **Human's words:** "can you finish the rest while I'm away in cloud ?"
+- **Context:** the rules of US-9.4 say when an entity needs a collider and when the player is out of bounds. They mean nothing without the detection of US-9.2 (srs.fr.9.4, 9.7, 9.8), which is assigned to elifnur-ozcelik and has no branch.
+- **Decision:**
+  1. `BugDetector` holds the rules and the smallest detection they need: two of the four bug classes. Unlock without item, objective not reached, grouping, identities and expected findings stay with US-9.2, 9.12 and 9.14.
+  2. It checks the state before the first tick and after every tick, instead of following each change. A state that a tick creates and repairs again is not a bug.
+  3. An entity needs a collider by srs.fr.9.18 exactly: Player Input alone does not make it need one.
+  4. A new bug is a failure for Stop on failure (srs.fr.7.9). Agent sessions have that off (srs.fr.9.42), so they go on and report it.
+  5. Without map bounds the out-of-bounds class is left out of `checkedBugClasses`, and a note gives the reason (srs.fr.9.21).
+  6. Sessions check both classes unless their config says otherwise (srs.fr.9.9).
+- **Consequences:** #300 can add its two classes to `BugClass` and take over from here. #291, #312, #397 and #407 to #412 stay blocked by stories that are not built.
+- **Docs updated:** `design/run-report-format.md`, `testing/headless-testing.md`, `testing/test-checklists.md`; `agents/state/current-status.md` got shorter for the boot budget.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** item 5 of DEC-275.1; DEC-304.1, DEC-308.1.
