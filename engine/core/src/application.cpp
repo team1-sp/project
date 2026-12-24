@@ -50,6 +50,8 @@ const char* runOutcomeName(RunOutcome outcome) {
         return "Max ticks";
     case RunOutcome::Error:
         return "Error";
+    case RunOutcome::Stopped:
+        return "Stopped";
     }
     return "Unknown";
 }
@@ -125,7 +127,14 @@ int Application::run() {
     stepsRequested_ = 0;
     pausedSinceFrameStart_ = std::chrono::nanoseconds::zero();
     if (config_.headless) {
+        {
+            const std::scoped_lock lock(stopMutex_);
+            stopRequested_ = false;
+            runningHeadless_ = true;
+        }
         runHeadless();
+        const std::scoped_lock lock(stopMutex_);
+        runningHeadless_ = false;
     } else {
         runningWindowed_ = true;
         runWindowed();
@@ -154,6 +163,16 @@ RunOutcome Application::outcome() const {
 
 KeyboardQueue& Application::keyboardQueue() {
     return keyboardQueue_;
+}
+
+bool Application::requestStop() {
+    const std::scoped_lock lock(stopMutex_);
+    if (!runningHeadless_) {
+        return false;
+    }
+    stopRequested_ = true;
+    inputSource().cancelWait();
+    return true;
 }
 
 bool Application::requestClose() {
@@ -233,12 +252,13 @@ double Application::simulatedSeconds() const {
 
 void Application::runHeadless() {
     // Simulated time: ticks run back to back, with no clock and no waiting (srs.fr.7.4).
-    while (!reachedMaxTicks()) {
+    // Stopped comes before Max ticks when both hold (srs.fr.7.16).
+    while (!stopRequested_ && !reachedMaxTicks()) {
         if (!runOneTick()) {
             return;
         }
     }
-    outcome_ = RunOutcome::MaxTicks;
+    outcome_ = stopRequested_ ? RunOutcome::Stopped : RunOutcome::MaxTicks;
 }
 
 void Application::runWindowed() {
@@ -382,6 +402,12 @@ bool Application::runOneTick() {
         // tick.
         tickTransitions_.clear();
         inputSource().takeTransitions(tick, tickTransitions_);
+        if (config_.headless && stopRequested_) {
+            // Stopped while the source was asked, which can take long: the tick has not started
+            // (srs.fr.9.52).
+            outcome_ = RunOutcome::Stopped;
+            return false;
+        }
         inputState_.applyTick(tickTransitions_);
 
         // The seven tick phases of srs.fr.1.12, in order. Headless and windowed mode both come
