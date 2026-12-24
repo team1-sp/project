@@ -24,7 +24,7 @@ Headless: Agent/Script input → ECS → Physics → Gameplay → Telemetry → 
 1. **Simulated time.** One loop iteration = one fixed step (1/60 s). No sleeping, no real-time pacing, no `DateTime.Now`/`chrono::now` in simulation.
 2. **No render references** in simulation code. RenderSystem is not registered in headless mode; **Raylib is never initialised** (no `InitWindow`, no GL context). Because Raylib's `LoadTexture`/`LoadShader`/`LoadFont` need a context, simulation refers to assets by ID only; the rendering layer resolves IDs to loaded resources.
 3. **Input via actions.** The loop pulls `(frame → actions)` from an `IActionSource`; implementations: keyboard, script, agent.
-4. **Single entry point:** `engine::Application` with `ApplicationConfig::headless` and `maxTicks`. A game process fills them from its command line with `engine::parseRunOptions()`: `--headless`, `--max-ticks N` (1 to 1 000 000, default 10 000), `--seed S` (0 to 4 294 967 295, default 0) and `--input-recording F` (srs.fr.7.33). Telemetry and the action source come later (US-5.x, US-7.x).
+4. **Single entry point:** `engine::Application` with `ApplicationConfig::headless` and `maxTicks`. A game process fills them from its command line with `engine::parseRunOptions()`: `--headless`, `--max-ticks N` (1 to 1 000 000, default 10 000), `--seed S` (0 to 4 294 967 295, default 0) and `--input-recording F` (srs.fr.7.33). `ApplicationConfig::inputSource` takes a recording (`RecordedInputSource`) or the agent; without one a headless run gets no input (srs.fr.7.3).
 5. **Deterministic RNG** seeded from config.
 6. **Termination conditions** (ip.fr.7.4, srs.fr.7.7 to 7.10, 1.11): built so far are the maximum number of ticks (outcome `Max ticks`) and an `engine::RunError` thrown by a tick (outcome `Error`, message and tick on the standard error output, non-zero exit code). Stop on objective, Stop on failure and the stop request come with US-7.2.
 
@@ -43,6 +43,8 @@ assert result.bugs is empty
 ```
 
 ## 4. Equivalence test (windowed vs headless)
+
+Built in `tests/integration/headless_run_test.cpp` (US-7.1): one small game with recorded input, physics, random numbers and telemetry, run headless twice and windowed once with uneven render frames and a stand-in window. The steps:
 
 1. Run scenario S with input stream I in headless mode → record state hash per frame and events.
 2. Run the same S/I in windowed mode (rendering on; whether Raylib can run with a hidden window on the team's machines/CI is open — ask).
