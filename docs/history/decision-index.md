@@ -186,6 +186,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-290.1 | Event handlers write fields with `ctx.set()`; telemetry records those writes and who asked for changes | Accepted | 2026-12-22 |
 | DEC-294.1 | Recorded state is at "Start" or after tick N; one record order, sample last | Accepted | 2026-12-22 |
 | DEC-316.1 | US-9.18: agent sends named transitions, observed between ticks | Accepted | 2026-12-24 |
+| DEC-317.1 | US-9.19: Stop cancels a pending exchange | Accepted | 2026-12-24 |
 
 ## Archived
 

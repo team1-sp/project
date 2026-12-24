@@ -19,8 +19,15 @@ bool KeyboardQueue::empty() const {
     return queued_.empty();
 }
 
-AgentInputSource::AgentInputSource(Decide decide)
-    : decide_(std::move(decide)) {
+AgentInputSource::AgentInputSource(Decide decide, std::function<void()> cancelWait)
+    : decide_(std::move(decide))
+    , cancelWait_(std::move(cancelWait)) {
+}
+
+void AgentInputSource::cancelWait() {
+    if (cancelWait_) {
+        cancelWait_();
+    }
 }
 
 void AgentInputSource::takeTransitions(Tick tick, std::vector<InputTransition>& transitions) {

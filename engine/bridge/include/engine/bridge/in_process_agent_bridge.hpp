@@ -15,14 +15,16 @@ namespace engine::bridge {
 // each observation. It has no AI service, so the assistant's calls report one as unavailable.
 class InProcessAgentBridge final : public AgentBridge {
 public:
-    // Must depend on the observation and the agent's own state only, never on real time (R-6).
+    // Must depend on the observation and the agent's own state only, never on real time (R-6). It
+    // cannot be interrupted: neither the timeout nor a cancellation ends it.
     using Decide = std::function<std::vector<ActionTransition>(const Observation&)>;
 
     explicit InProcessAgentBridge(Decide decide)
         : decide_(std::move(decide)) {}
 
     [[nodiscard]] ExchangeResult exchange(const Observation& observation,
-                                          std::chrono::milliseconds /*timeout*/) override {
+                                          std::chrono::milliseconds /*timeout*/,
+                                          ExchangeCancellation& /*cancellation*/) override {
         return {{observation.gameInstanceId, observation.sequence, decide_(observation)}, {}};
     }
     [[nodiscard]] HealthCheckResult checkHealth(std::chrono::milliseconds /*timeout*/) override {

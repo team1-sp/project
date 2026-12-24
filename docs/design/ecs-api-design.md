@@ -770,6 +770,8 @@ ADR-002 puts an `AgentBridge` between the engine and the Python agent: gRPC + pr
 2. **Observations are declared by a system.** `AgentObservationSystem` (`engine/playtest`) declares, in `TelemetryRecording`, the components the agent sees, so the Semantic Graph shows them. It does nothing itself: a system runs before its phase's event dispatch and command playback, but srs.fr.9.51 wants the state after them. `BridgedAgent` reads that state with `observeEntities()` when the game loop asks for the next tick's input (DEC-316.1).
 3. **Exchange happens between ticks only.** The game loop calls the bridge after a tick ends and before the next one starts; nothing in a tick waits on Python.
 
+**When the agent fails** (srs.fr.9.52, US-9.19): an ended process, a lost connection, no answer within 2 s, an answer to another observation or an action the Input Map lacks throws `RunError` before phase 1. The tick does not run and the run ends with the outcome `Error` and a message with the failure and the tick. `Application::requestStop()` during an exchange cancels the call through the run's `ExchangeCancellation` and ends the run as `Stopped`. An agent in the Engine's process cannot be interrupted: its answer is awaited, then dropped (DEC-317.1).
+
 **Wire contract** (for the bridge task, not the ECS):
 
 - Built in US-9.18: the messages `Observation` and `Action` in `proto/agent_bridge.proto`, with the engine-side values in `engine/bridge/playtest_exchange.hpp`. Actions travel by name, as ordered down and up transitions.

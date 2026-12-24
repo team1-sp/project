@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/bridge/exchange_cancellation.hpp"
 #include "engine/bridge/playtest_exchange.hpp"
 
 namespace engine::bridge {
@@ -13,6 +14,8 @@ namespace engine::bridge {
 struct ExchangeResult {
     Action action;
     std::string error;
+    // The exchange failed because the run's ExchangeCancellation ended it, not by itself.
+    bool cancelled = false;
 
     [[nodiscard]] bool succeeded() const noexcept { return error.empty(); }
 };
@@ -115,8 +118,11 @@ public:
     AgentBridge(AgentBridge&&) = delete;
     AgentBridge& operator=(AgentBridge&&) = delete;
 
+    // Waits for the agent's answer, at most `timeout`. cancellation.cancel() on another thread ends
+    // the wait at once.
     [[nodiscard]] virtual ExchangeResult exchange(const Observation& observation,
-                                                  std::chrono::milliseconds timeout) = 0;
+                                                  std::chrono::milliseconds timeout,
+                                                  ExchangeCancellation& cancellation) = 0;
 
     // Runs grpc.health.v1.Health/Check for this bridge's configured address.
     [[nodiscard]] virtual HealthCheckResult checkHealth(std::chrono::milliseconds timeout) = 0;

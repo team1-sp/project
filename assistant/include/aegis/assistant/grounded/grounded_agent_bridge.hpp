@@ -35,8 +35,8 @@ public:
                         std::shared_ptr<const GroundedTurn> turn);
 
     [[nodiscard]] engine::bridge::ExchangeResult
-    exchange(const engine::bridge::Observation& observation,
-             std::chrono::milliseconds timeout) override;
+    exchange(const engine::bridge::Observation& observation, std::chrono::milliseconds timeout,
+             engine::bridge::ExchangeCancellation& cancellation) override;
 
     [[nodiscard]] engine::bridge::HealthCheckResult
     checkHealth(std::chrono::milliseconds timeout) override;

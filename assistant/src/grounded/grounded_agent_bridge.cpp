@@ -112,8 +112,9 @@ GroundedAgentBridge::GroundedAgentBridge(engine::bridge::AgentBridge& configured
 
 engine::bridge::ExchangeResult
 GroundedAgentBridge::exchange(const engine::bridge::Observation& observation,
-                              std::chrono::milliseconds timeout) {
-    return configured_.exchange(observation, timeout);
+                              std::chrono::milliseconds timeout,
+                              engine::bridge::ExchangeCancellation& cancellation) {
+    return configured_.exchange(observation, timeout, cancellation);
 }
 
 engine::bridge::HealthCheckResult

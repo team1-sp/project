@@ -166,3 +166,17 @@
 - **Traps:** none
 - **Records:** PRB-316.1.
 - **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-317.1 — US-9.19: agent failures and Stop during an exchange
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-9.19
+- **Work:** #317 (US-9.19) on `feat/us-9.19-agent-connection-failures`, stacked on #543, in a cloud copy.
+- **Goal:** A crashed, silent or wrong agent ends the run with Error; Stop never waits for the agent (srs.fr.9.52).
+- **Result:** Done, awaiting review, except the report: there is none before US-7.2 (#275). `Application::requestStop()` ends a headless run as Stopped and cancels a pending exchange.
+- **Files changed:** `engine/core` (`application`, `input_source`), `engine/bridge` (new `exchange_cancellation.hpp`, `exchange()` takes it), `engine/playtest`, `GroundedAgentBridge`, their tests, docs named in DEC-317.1.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1323/1323 (11 new; one test had to run again alone, see Traps). Release with `AEGIS_WITH_GRPC_BRIDGE`: 1331/1331 (4 more new gRPC tests). pytest 17/17, Ruff, clang-format 19.1.7 and the check tools pass. ThreadSanitizer: 3000 runs with Stop racing the start of a wait, clean. By hand with a real Python agent: killed, silent (error after 2.0 s) and unknown action end with Error at tick 30; Stop after 0.7 s of a silent agent ends at once as Stopped.
+- **Not verified:** Windows and macOS (CI, once the PR targets `main`).
+- **Next:** US-7.2 (#275): the report must also be written for a run an agent failure ended.
+- **Traps:** the Python service has one worker and does not notice a cancelled call, so a stuck agent function blocks the next run's exchanges until it returns. Two test suites cannot run at the same time on one computer: `SampleScriptsTest` uses a fixed folder in the temp directory.
+- **Records:** DEC-317.1.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
