@@ -23,6 +23,7 @@ struct BridgedAgentConfig {
     std::uint64_t gameInstanceId = 0;
     InputMap inputMap = InputMap::defaults(); // the run's Input Map (srs.fr.5.22)
     std::chrono::milliseconds timeout = exchangeDeadline;
+    std::vector<bridge::ObservedBounds> mapBounds{}; // of the run: findMapBounds()
 };
 
 // The Playtest Agent of one run, behind an AgentBridge (srs.fr.9.51): the same for an agent in this

@@ -180,3 +180,17 @@
 - **Traps:** the Python service has one worker and does not notice a cancelled call, so a stuck agent function blocks the next run's exchanges until it returns. Two test suites cannot run at the same time on one computer: `SampleScriptsTest` uses a fixed folder in the temp directory.
 - **Records:** DEC-317.1.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-308.1 — US-9.10: the agent sees the Inventory and the map bounds
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-9.10
+- **Work:** #308 (US-9.10) on `feat/us-9.10-agent-observations`, stacked on #544, in a cloud copy.
+- **Goal:** complete the agent's allowed inputs (srs.fr.9.41).
+- **Result:** Done, awaiting review. New: the Inventory component (`FixedArray` field), optional Map Bounds in scene files, `findMapBounds()`, and both in the `Observation`, in process and over gRPC.
+- **Files changed:** `engine/{core,ecs,scene,bridge,playtest}`, `proto/`, `editor` (demo Player, picker, Inspector, `SceneWorkspace` keeps the bounds), their tests, docs named in DEC-308.1.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1339/1339 (16 new). Release with `AEGIS_WITH_GRPC_BRIDGE`: 1347/1347. The Editor with raylib builds. GCC 15.2 compiles every changed C++ file of the headless build. pytest 17/17, Ruff, clang-format 19.1.7 and the check tools pass. By hand: a real Python agent got the items and the bounds, given and inferred, of a scene file.
+- **Not verified:** Windows and macOS (CI, once the PR targets `main`); the Inspector's Inventory row was compiled, not looked at.
+- **Next:** US-12.2 (#74) fills the Inventory in a run; US-9.1 uses `findMapBounds()` for the out-of-bounds check and the report.
+- **Traps:** CI's Linux runner has GCC 15.2, which gives warnings GCC 13 does not. A conda-forge `gxx_linux-64=15.2` reproduces them.
+- **Records:** DEC-308.1.
+- **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.

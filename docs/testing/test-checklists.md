@@ -130,6 +130,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] No window and no render function invoked (7.1)
 - [ ] Accepts agent input stream (7.2)
 - [ ] A run played over the AgentBridge replays the same from its input recording (srs.fr.9.51)
+- [x] The agent observes the Inventory and the map bounds, given or inferred (srs.fr.9.19, 9.41) — `AgentObservation.*`, `BridgedAgentTest.MapBounds_AreInEveryObservation`
 - [x] Stop ends the run after the current tick with the outcome Stopped (srs.fr.7.10) — `ApplicationTest.StopRequestedInATick_EndsTheHeadlessRunAfterThatTick`
 - [x] A failed agent ends the run with Error and the tick; Stop cancels a pending exchange (srs.fr.9.52) — `BridgedAgentTest.*`, `GrpcAgentBridgeTest.*`
 - [ ] Same results as windowed mode for identical inputs (7.3)

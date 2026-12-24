@@ -67,7 +67,7 @@ struct Placement {
 //   Polygon    Position, Velocity, Sprite, RigidBody, PolygonCollider
 //   Camera     Position, Camera
 //   Player     Position, Velocity, Sprite, RigidBody (dynamic, no gravity, fixed rotation),
-//              BoxCollider, PlayerInput (Inventory joins it with US-12.2)
+//              BoxCollider, PlayerInput, Inventory
 //   Obstacle   Position, Sprite, BoxCollider, no RigidBody (srs.fr.12.14); tag Obstacle
 //   Collectible Position, Sprite, CircleCollider (sensor), Collectible (the demo item)
 //   Unlockable Position, Sprite, RigidBody (static), BoxCollider, Unlockable (needs the demo item)

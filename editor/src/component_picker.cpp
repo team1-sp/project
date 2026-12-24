@@ -54,8 +54,8 @@ ComponentChoice choiceOf(const engine::TypeRegistry& types, std::string_view typ
 } // namespace
 
 const std::vector<ComponentMenuCategory>& componentMenuLayout() {
-    // srs.fr.22.53, with the names the components are registered under. AudioSource and
-    // Inventory come with their own stories and are not registered yet.
+    // srs.fr.22.53, with the names the components are registered under. AudioSource
+    // comes with its own story and is not registered yet.
     static const std::vector<ComponentMenuCategory> layout{
         {"Core", {{"Position", "Position"}, {"Velocity", "Velocity"}}},
         {"Rendering", {{"Sprite", "Sprite"}, {"Camera", "Camera"}}},

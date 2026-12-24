@@ -29,11 +29,16 @@ def test_agent_sees_the_observation_and_its_input_comes_back_in_order() -> None:
         return [("Interact", True), ("Interact", False)]
 
     observation = messages.Observation(game_instance_id=4, sequence=17, input_actions=["Interact"])
-    observation.entities.add(id=2**32 + 5, enabled=True).position.x = 1.5
+    player = observation.entities.add(id=2**32 + 5, enabled=True)
+    player.position.x = 1.5
+    player.inventory.item_ids.append(2**64 - 1)
+    observation.map_bounds.add().max.x = 8.0
     with serving(agent) as channel:
         action = services.AgentBridgeStub(channel).Exchange(observation, timeout=5)
 
     assert seen == [observation]
+    assert list(seen[0].entities[0].inventory.item_ids) == [2**64 - 1]
+    assert seen[0].map_bounds[0].max.x == 8.0
     assert (action.game_instance_id, action.sequence) == (4, 17)
     assert [(t.action, t.down) for t in action.transitions] == [
         ("Interact", True),
