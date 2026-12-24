@@ -13,6 +13,7 @@ add_library(editor_core STATIC
     src/build_settings.cpp
     src/command.cpp
     src/console_model.cpp
+    src/dialog_keys.cpp
     src/editor_preferences.cpp
     src/editor_session.cpp
     src/editor_types.cpp
