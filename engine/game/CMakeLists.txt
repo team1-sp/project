@@ -6,6 +6,7 @@
 add_library(engine_game STATIC
     src/game_manifest.cpp
     src/layer_collisions_json.cpp
+    src/system_order_json.cpp
     src/rendering_json.cpp
     src/standard_types.cpp
 )

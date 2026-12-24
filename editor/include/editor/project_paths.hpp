@@ -95,6 +95,9 @@ struct ProjectMetadata {
     // as the `tags`, `layers` and `nonCollidingLayers` members. A missing or damaged member gives
     // the new-project lists (srs.fr.2.81).
     TagsAndLayers tagsAndLayers;
+    // The user's manual order of the systems by name (srs.fr.25.3), kept as the `systemOrder`
+    // member; empty, and no member, for the default order.
+    std::vector<std::string> systemOrder;
 };
 
 struct ProjectMetadataResult {

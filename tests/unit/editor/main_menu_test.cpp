@@ -171,11 +171,11 @@ TEST(MainMenuTest, ItemsNotBuiltYet_AreDisabled) {
         }
     }
 
-    EXPECT_EQ(enabled, (std::vector<std::string>{"File > Exit", "Edit > Project Settings...",
-                                                 "AI > Open Assistant", "AI > AI Settings...",
-                                                 "Window > Scene", "Window > Game",
-                                                 "Window > Hierarchy", "Window > Inspector",
-                                                 "Window > Project", "Window > Console"}));
+    EXPECT_EQ(enabled, (std::vector<std::string>{
+                           "File > Exit", "Edit > Project Settings...", "AI > Open Assistant",
+                           "AI > AI Settings...", "Window > Scene", "Window > Game",
+                           "Window > Hierarchy", "Window > Inspector", "Window > Project",
+                           "Window > Console", "Window > Systems"}));
 }
 
 // File > Exit and Window > General call the Editor's actions.

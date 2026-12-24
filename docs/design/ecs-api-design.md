@@ -413,7 +413,7 @@ public:
 
 1. A system in a group takes the group's phase. A system that names a different phase is refused. `PhysicsStep` accepts no systems.
 2. A rule that names a group applies to every member of the group. A rule against a system in another phase is ignored if the phase order already satisfies it, and refused if it contradicts it. A rule that names an unknown system is ignored with a warning (srs.fr.2.103).
-3. **Stable topological sort** (Kahn's algorithm): among the systems whose predecessors have all been placed, take the one that comes first in the manual order (initially registration order). This keeps the user's order wherever the rules allow.
+3. **Stable topological sort** (Kahn's algorithm): among the systems whose predecessors have all been placed, take the one that comes first in the manual order (initially registration order; the Editor and a built game then apply the saved order of `aegis.project`, or the default order of srs.fr.25.6). This keeps the user's order wherever the rules allow.
 4. If systems are left over, the rules form a cycle: the new order is refused, the last valid order is kept, and the systems in the cycle are reported.
 5. Disabled systems and groups keep their place in the order; they are skipped when the phase runs.
 6. An engine system can have a fixed place in its phase (`SystemDescription::place`, srs.fr.3.47, US-3.10): PhysicsSyncOut runs first in its phase, and PhysicsSyncIn runs after its phase's systems, event dispatch and playback. The manual order can't change that, and a rule against it is refused as a cycle. Such a system belongs to no group and runs whatever system or group is disabled (srs.fr.2.128, US-2.34).

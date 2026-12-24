@@ -25,6 +25,8 @@ struct GameBuildRequest {
     engine::rendering::RenderingSettings rendering;
     // Which of the project's layers collide in the game (srs.fr.2.56).
     engine::physics::LayerCollisions layerCollisions = engine::physics::everyLayerCollides();
+    // The project's manual system order (srs.fr.25.3).
+    std::vector<std::string> systemOrder;
     // The project's built scripts library (US-2.7, DEC-200.4), copied next to the executable;
     // empty when the project has no scripts.
     std::filesystem::path scriptsLibrary;
