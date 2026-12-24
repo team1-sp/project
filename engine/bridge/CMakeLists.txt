@@ -1,6 +1,7 @@
 add_library(engine_bridge INTERFACE)
 add_library(engine::bridge ALIAS engine_bridge)
 target_include_directories(engine_bridge INTERFACE include)
+target_link_libraries(engine_bridge INTERFACE engine::core)
 
 if(AEGIS_WITH_GRPC_BRIDGE)
     find_package(Protobuf CONFIG QUIET)

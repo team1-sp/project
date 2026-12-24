@@ -129,9 +129,12 @@ add_executable(engine_tests
     unit/physics-sync/transform_states_test.cpp
     unit/physics-sync/world_transform_test.cpp
     unit/physics-sync/gameplay_physics_test.cpp
+    integration/agent_run_test.cpp
     integration/headless_run_test.cpp
     unit/physics-sync/physics_runtime_test.cpp
     unit/physics-sync/physics_systems_test.cpp
+    unit/playtest/agent_observation_test.cpp
+    unit/playtest/bridged_agent_test.cpp
     unit/rendering/camera_view_test.cpp
     unit/rendering/game_camera_test.cpp
     unit/rendering/rendering_settings_test.cpp
@@ -150,6 +153,7 @@ target_link_libraries(engine_tests PRIVATE
     engine::physics
     engine::physics_box2d
     engine::physics_sync
+    engine::playtest
     engine::rendering
     engine::scripting
     engine::telemetry
@@ -252,4 +256,21 @@ if(TARGET sandbox)
              COMMAND sandbox --headless --max-ticks 100 --fail-at-tick 0)
     set_tests_properties(Sandbox.RunErrorInTickZero_HasNoLastTick PROPERTIES
         PASS_REGULAR_EXPRESSION "ticks executed: 0 .*last tick: —\n")
+endif()
+
+# The gRPC AgentBridge needs gRPC and the generated protocol, so its test is a program of its own
+# (US-9.18).
+if(AEGIS_WITH_GRPC_BRIDGE)
+    # engine/bridge found them already, but imported targets are visible only in its folder.
+    find_package(Protobuf CONFIG QUIET)
+    if(NOT Protobuf_FOUND)
+        find_package(Protobuf REQUIRED)
+    endif()
+    find_package(gRPC CONFIG REQUIRED)
+    add_executable(bridge_grpc_tests integration/grpc_agent_bridge_test.cpp)
+    target_include_directories(bridge_grpc_tests PRIVATE
+        "$<TARGET_PROPERTY:engine_bridge_grpc,INCLUDE_DIRECTORIES>")
+    target_link_libraries(bridge_grpc_tests PRIVATE
+        engine::bridge_grpc gRPC::grpc++ protobuf::libprotobuf GTest::gtest_main)
+    gtest_discover_tests(bridge_grpc_tests)
 endif()
