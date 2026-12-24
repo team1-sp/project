@@ -1,8 +1,10 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -22,8 +24,8 @@ class InputRecorder;
 class ILogSink;
 class ISimulation;
 
-// Why a run ended (srs.fr.1.10, 1.11, 7.7). The names of the headless outcomes are those of
-// srs.fr.7.16; Stopped, Failure and Objective reached come with the stop conditions of US-7.2.
+// Why a run ended (srs.fr.1.10, 1.11, 7.7, 7.10). The names of the headless outcomes are those of
+// srs.fr.7.16; Failure and Objective reached come with the stop conditions of US-7.2.
 enum class RunOutcome {
     // run() has not been called since init(), or init() did not succeed.
     NotRun,
@@ -33,10 +35,12 @@ enum class RunOutcome {
     MaxTicks,
     // A tick threw engine::RunError (srs.fr.1.11).
     Error,
+    // Headless mode: requestStop() ended the run (srs.fr.7.10).
+    Stopped,
 };
 
 // The outcome's name as reports and logs write it: "Not run", "Window closed", "Max ticks",
-// "Error".
+// "Error", "Stopped".
 [[nodiscard]] const char* runOutcomeName(RunOutcome outcome);
 
 // Settings of one run.
@@ -110,10 +114,11 @@ public:
     // the reason to the standard error output, when the run cannot start.
     [[nodiscard]] bool init(const ApplicationConfig& config);
 
-    // Runs the game loop until the user closes the window, `maxTicks` is reached or a tick throws
-    // engine::RunError. The render frame in which the window is closed is finished first.
-    // Returns the process exit code: 0 after a normal end (srs.fr.1.10); non-zero when init()
-    // has not succeeded or the run ended with a run error (srs.fr.1.11).
+    // Runs the game loop until the user closes the window, `maxTicks` is reached, a tick throws
+    // engine::RunError or requestStop() ends a headless run. The render frame in which the window
+    // is closed is finished first. Returns the process exit code: 0 after a normal end
+    // (srs.fr.1.10); non-zero when init() has not succeeded or the run ended with a run error
+    // (srs.fr.1.11).
     //
     // A RunError ends the run at the boundary of the tick that threw it: the loop writes the
     // error message and that tick's number to the standard error output, runs no further tick
@@ -147,6 +152,12 @@ public:
     bool requestStep();
     // True from the tick boundary at which a pause took effect until resume().
     [[nodiscard]] bool isPaused() const;
+
+    // Ends a headless run after the current tick with the outcome Stopped, a normal end
+    // (srs.fr.7.10). A tick still waiting for its input does not run: the wait is cancelled
+    // (srs.fr.9.52). Unlike the other requests it may come from any thread, because a headless run
+    // keeps its own busy. Returns false, changing nothing, while no headless run is going.
+    bool requestStop();
 
     // Ends a windowed-mode run after the current render frame, as closing the window does, without
     // asking confirmClose: the caller has made its checks (File > Exit, srs.fr.15.15). The
@@ -183,7 +194,8 @@ private:
     void runHeadless();
     void runWindowed();
     // Runs one tick: builds its input action state from the run's input source, then runs the
-    // tick phases in order. Returns false, after logging the error, when the tick threw RunError.
+    // tick phases in order. Returns false when the run ended instead: the tick threw RunError,
+    // which is logged, or a stop was requested while it waited for its input.
     [[nodiscard]] bool runOneTick();
     [[nodiscard]] IInputSource& inputSource();
     [[nodiscard]] bool reachedMaxTicks() const;
@@ -221,6 +233,11 @@ private:
     // True while run() runs the windowed-mode loop: only then can it pause.
     bool runningWindowed_ = false;
     bool closeRequested_ = false;
+    // True while run() runs the headless loop: only then can it be stopped. The mutex keeps the
+    // input source alive while requestStop() uses it: run() does not return in between.
+    std::mutex stopMutex_;
+    bool runningHeadless_ = false; // guarded by stopMutex_
+    std::atomic<bool> stopRequested_ = false;
     bool pauseRequested_ = false;
     bool paused_ = false;
     // Steps asked for while paused and not run yet.
