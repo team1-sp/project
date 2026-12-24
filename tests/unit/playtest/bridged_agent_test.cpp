@@ -282,8 +282,11 @@ TEST_F(BridgedAgentTest, ExchangeThatFailsWhileStopping_IsStillAnError) {
 TEST_F(BridgedAgentTest, FailureInALaterTick_NamesTheTick_AndKeepsTheTicksBeforeIt) {
     int exchanges = 0;
     InProcessAgentBridge bridge([&](const Observation&) {
-        return ++exchanges == 4 ? std::vector<ActionTransition>{{"Fly", true}}
-                                : std::vector<ActionTransition>{};
+        std::vector<ActionTransition> transitions;
+        if (++exchanges == 4) {
+            transitions.push_back({"Fly", true});
+        }
+        return transitions;
     });
     BridgedAgent agent(world, bridge);
 
