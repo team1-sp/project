@@ -20,6 +20,11 @@ public:
             total == 0 ? 0.0F : static_cast<float>(done) / static_cast<float>(total);
     }
     [[nodiscard]] bool cancelRequested() const override { return job_.cancel_.load(); }
+    [[nodiscard]] bool endCancelling() override {
+        const std::lock_guard<std::mutex> lock(job_.mutex_);
+        job_.status_.cancellable = false;
+        return !job_.cancel_;
+    }
 
 private:
     BuildJob& job_;
@@ -43,6 +48,7 @@ bool BuildJob::start(Work work) {
         const std::lock_guard<std::mutex> lock(mutex_);
         status_ = BuildStatus{};
         status_.state = BuildState::Running;
+        status_.cancellable = true;
         finished_.reset();
     }
     cancel_ = false;
@@ -57,6 +63,7 @@ bool BuildJob::start(Work work) {
             status_.progress = 1.0F;
         }
         status_.cancelling = false;
+        status_.cancellable = false;
         status_.result = result;
         finished_ = std::move(result);
     });
@@ -65,9 +72,10 @@ bool BuildJob::start(Work work) {
 
 void BuildJob::cancel() {
     const std::lock_guard<std::mutex> lock(mutex_);
-    if (status_.state == BuildState::Running) {
+    if (status_.cancellable) {
         cancel_ = true;
         status_.cancelling = true;
+        status_.cancellable = false;
     }
 }
 

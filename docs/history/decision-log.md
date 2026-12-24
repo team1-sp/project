@@ -2767,3 +2767,17 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Rationale:** readers get one function and one order, and cannot mix up Start and tick 0.
 - **Docs updated:** `design/telemetry-and-events.md`, `testing/test-checklists.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** DEC-215.1, DEC-287.1, DEC-290.1.
+
+### DEC-429.1 — US-35.4: a build says when it can no longer be cancelled, and every dialog's keys follow one rule set
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-35.4 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-35.4 session), for review by the reviewer of the US-35.4 PR   **Recorded by:** claude-code/opus-5.6/us-35.4
+- **Human's words:** none; no design choice was asked.
+- **Context:** srs.fr.35.14 makes Esc do nothing when the operation cannot be cancelled. A build cannot be while it copies into the output folder (DEC-110.1), but a Cancel then still showed "Cancelling..." and the build succeeded.
+- **Decision:**
+  1. The build calls `IBuildProgress::endCancelling()` just before that copy. Cancel and this call take the same lock: either the build stops, or the Cancel has no effect and Cancel, Esc and ✕ do nothing.
+  2. The Build dialog now has a ✕. It is drawn by us, because ImGui closes a modal itself when its own ✕ is clicked.
+  3. Enter does nothing while a build runs; after it, Enter, Esc and ✕ close the dialog.
+  4. The multi-line rule (srs.fr.35.16) looks at the field that has the keyboard, so a new dialog follows it by calling `dialogInput()`. No dialog has such a field yet. On macOS Cmd+Enter is Ctrl+Enter, as in ImGui's text fields.
+- **Docs updated:** `design/game-build.md`, `design/ai-privacy-settings.md`.
+- **Supersedes / Related:** DEC-110.1, DEC-120.1.

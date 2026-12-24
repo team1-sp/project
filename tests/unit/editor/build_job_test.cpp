@@ -59,6 +59,56 @@ TEST(BuildJobTest, Cancel_StopsAWorkThatChecksForIt) {
     EXPECT_FALSE(job.status().cancelling);
 }
 
+// srs.fr.35.14: past the point of no return a Cancel changes nothing, also not what is shown.
+TEST(BuildJobTest, Cancel_AfterTheBuildEndedCancelling_DoesNothing) {
+    BuildJob job;
+    std::atomic<bool> publishing{false};
+    std::atomic<bool> finish{false};
+    ASSERT_TRUE(job.start([&publishing, &finish](IBuildProgress& progress) {
+        GameBuildResult result;
+        result.succeeded = progress.endCancelling();
+        publishing = true;
+        while (!finish) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        result.succeeded = result.succeeded && !progress.cancelRequested();
+        return result;
+    }));
+    while (!publishing) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    EXPECT_FALSE(job.status().cancellable);
+    job.cancel();
+    EXPECT_FALSE(job.status().cancelling);
+    finish = true;
+    job.wait();
+
+    EXPECT_EQ(job.status().state, BuildState::Succeeded);
+}
+
+TEST(BuildJobTest, EndCancelling_AfterACancel_TellsTheBuildToStop) {
+    BuildJob job;
+    std::atomic<bool> mayPublish{true};
+    ASSERT_TRUE(job.start([&mayPublish](IBuildProgress& progress) {
+        while (!progress.cancelRequested()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        mayPublish = progress.endCancelling();
+        GameBuildResult result;
+        result.cancelled = true;
+        return result;
+    }));
+    EXPECT_TRUE(job.status().cancellable);
+
+    job.cancel();
+    EXPECT_FALSE(job.status().cancellable);
+    job.wait();
+
+    EXPECT_FALSE(mayPublish);
+    EXPECT_EQ(job.status().state, BuildState::Cancelled);
+}
+
 TEST(BuildJobTest, FailedWork_IsFailedWithItsErrors) {
     BuildJob job;
     ASSERT_TRUE(job.start([](IBuildProgress&) {

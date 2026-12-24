@@ -27,6 +27,9 @@ struct BuildStatus {
     GameBuildResult result;
     // Cancel was clicked and the build has not stopped yet.
     bool cancelling = false;
+    // It runs and cancel() still stops it: Cancel was not clicked yet and the build is not
+    // changing the output folder (srs.fr.35.14).
+    bool cancellable = false;
 };
 
 // Runs one build at a time on a thread of its own, so the Editor keeps drawing while it runs
@@ -43,7 +46,7 @@ public:
 
     // Starts `work` on the job's thread. Returns false, changing nothing, while a build runs.
     bool start(Work work);
-    // Asks the running build to stop at its next step.
+    // Asks the running build to stop at its next step. Nothing once it can no longer be cancelled.
     void cancel();
     [[nodiscard]] bool isRunning() const;
     [[nodiscard]] BuildStatus status() const;

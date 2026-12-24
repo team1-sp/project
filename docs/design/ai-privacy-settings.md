@@ -83,8 +83,8 @@ it is allowed, and `ReadOnlyAssistant` checks it again before the request leaves
 answer starts with "Note: telemetry was not sent, so this answer may be limited.", which is stored
 with the chat.
 
-`ConsentDialog` draws F-11. Keyboard navigation is off in it, so Enter presses no button
-(srs.fr.35.15), and its buttons wait 0.4 s after it opens, so a double click on the source code
+`ConsentDialog` draws F-11 with the keys of `DialogRule::Consent`: Enter presses no button, also
+because keyboard navigation is off in it (srs.fr.35.15), and its buttons wait 0.4 s after it opens, so a double click on the source code
 dialog cannot answer the telemetry dialog that follows it.
 
 ## Verification
