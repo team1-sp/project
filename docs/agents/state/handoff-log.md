@@ -194,3 +194,17 @@
 - **Traps:** CI's Linux runner has GCC 15.2, which gives warnings GCC 13 does not. A conda-forge `gxx_linux-64=15.2` reproduces them.
 - **Records:** DEC-308.1.
 - **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-299.1 — US-9.1: the Playtest Agent plays a scene
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-9.1
+- **Work:** #299 (US-9.1) on `feat/us-9.1-playtest-agent`, stacked on #546, in a cloud copy.
+- **Goal:** an agent that plays the game headless with two strategies, in several runs.
+- **Result:** Done, awaiting review. New: `PlaytestAgent` (random exploration; objective-seeking with a path around walls to an Objective), `runPlaytestSession()`, and the command-line tool `aegis_playtest`.
+- **Files changed:** `engine/playtest`, `sandbox/` (now also built without raylib), `tests/`, docs named in DEC-299.1.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1361/1361 (22 new). Release with `AEGIS_WITH_GRPC_BRIDGE`: 1369/1369. The build with raylib on compiles. GCC 15.2 compiles the new C++ files. pytest 17/17, Ruff, clang-format 19.1.7 and the check tools pass. By hand with `aegis_playtest`: the Objective behind a wall is reached, also from a start off the grid; a closed wall and a missing player behave as specified; the same seeds give the same output.
+- **Not verified:** Windows and macOS (CI, once the PR targets `main`); a real game's scene, because there is none yet.
+- **Next:** US-7.2 (#275) for the report, Stop on objective and input recordings; #74, then US-9.3 (#301) for keys and locked doors.
+- **Traps:** without map bounds, a player that starts outside the box around the other colliders only explores (DEC-299.1). A gap exactly as wide as the player may be planned but not passed.
+- **Records:** DEC-299.1.
+- **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
