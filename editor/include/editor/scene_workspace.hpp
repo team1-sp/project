@@ -11,6 +11,7 @@
 #include "editor/editor_session.hpp"
 #include "editor/entity_creation.hpp"
 #include "editor/project_paths.hpp"
+#include "editor/toast.hpp"
 #include "engine/core/entity_id.hpp"
 #include "engine/ecs/asset_id.hpp"
 #include "engine/ecs/entity.hpp"
@@ -22,32 +23,6 @@ class World;
 } // namespace engine
 
 namespace editor {
-
-// A short message in the corner of the main window (US-35.3 brings the full toast behaviour).
-enum class ToastKind { Info, Error };
-
-struct Toast {
-    ToastKind kind = ToastKind::Info;
-    std::string text;
-    // Further lines, such as the items that were not saved (srs.fr.15.23).
-    std::vector<std::string> details;
-
-    friend bool operator==(const Toast&, const Toast&) = default;
-};
-
-// Toasts waiting to be shown. The view takes them each frame and decides how long they stay.
-class ToastQueue {
-public:
-    void push(Toast toast) { pending_.push_back(std::move(toast)); }
-    [[nodiscard]] std::vector<Toast> takePending() {
-        std::vector<Toast> taken;
-        taken.swap(pending_);
-        return taken;
-    }
-
-private:
-    std::vector<Toast> pending_;
-};
 
 // The operating system's file pickers for scenes (srs.fr.15.2, 15.9). Both return nothing when
 // the user cancels. The editor executable implements it with nativefiledialog-extended

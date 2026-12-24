@@ -964,10 +964,7 @@ void MainWindowView::drawBuildProgressDialog() {
 }
 
 void MainWindowView::drawToasts() {
-    using Clock = std::chrono::steady_clock;
-    constexpr std::chrono::seconds infoTime{3};
-    constexpr std::chrono::seconds errorTime{6};
-    const Clock::time_point now = Clock::now();
+    const ToastBoard::Clock::time_point now = ToastBoard::Clock::now();
     if (toasts_ != nullptr) {
         for (Toast& toast : toasts_->takePending()) {
             // Every toast also goes to the Console, so it can be read after it is gone.
@@ -980,39 +977,55 @@ void MainWindowView::drawToasts() {
                                                             : engine::LogSeverity::Info;
             entry.message = std::move(line);
             console_.write(std::move(entry));
-            const Clock::time_point until =
-                now + (toast.kind == ToastKind::Error ? errorTime : infoTime);
-            shownToasts_.push_back({std::move(toast), until});
+            toastBoard_.show(std::move(toast), now);
         }
     }
-    std::erase_if(shownToasts_, [now](const ShownToast& shown) { return shown.until <= now; });
+    toastBoard_.hideExpired(now);
 
     constexpr float margin = 16.0F;
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     float bottom = viewport->WorkPos.y + viewport->WorkSize.y - margin;
-    int index = 0;
-    for (auto shown = shownToasts_.rbegin(); shown != shownToasts_.rend(); ++shown) {
+    std::optional<std::size_t> closed;
+    std::optional<std::size_t> acted;
+    // The newest is at the bottom. Those that find no room show once others are closed.
+    for (std::size_t i = toastBoard_.toasts().size();
+         i-- > 0 && bottom > viewport->WorkPos.y + margin * 4.0F;) {
+        const Toast& toast = toastBoard_.toasts()[i];
         ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - margin, bottom),
                                 ImGuiCond_Always, ImVec2(1.0F, 1.0F));
         ImGui::SetNextWindowBgAlpha(0.92F);
-        const std::string name = "##toast" + std::to_string(index++);
+        const std::string name = "##toast" + std::to_string(toastBoard_.toasts().size() - i);
         constexpr ImGuiWindowFlags flags =
             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
             ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDocking;
         if (ImGui::Begin(name.c_str(), nullptr, flags)) {
-            if (shown->toast.kind == ToastKind::Error) {
-                ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "%s",
-                                   shown->toast.text.c_str());
+            if (toast.kind == ToastKind::Error) {
+                ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "%s", toast.text.c_str());
             } else {
-                ImGui::TextUnformatted(shown->toast.text.c_str());
+                ImGui::TextUnformatted(toast.text.c_str());
             }
-            for (const std::string& detail : shown->toast.details) {
+            if (toast.action) { // srs.fr.35.12
+                ImGui::SameLine();
+                if (ImGui::TextLink(toast.action->label.c_str())) {
+                    acted = i;
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton(ICON_FA_XMARK)) { // srs.fr.35.11
+                closed = i;
+            }
+            for (const std::string& detail : toast.details) {
                 ImGui::TextDisabled("%s", detail.c_str());
             }
             bottom -= ImGui::GetWindowHeight() + 8.0F;
         }
         ImGui::End();
+    }
+    if (acted) {
+        toastBoard_.runAction(*acted);
+    } else if (closed) {
+        toastBoard_.close(*closed);
     }
 }
 

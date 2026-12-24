@@ -166,6 +166,11 @@ void BuildController::poll() {
         return;
     }
     lastResult_ = std::move(finished);
+    if (lastResult_->succeeded) { // srs.fr.35.9
+        toasts_.push({ToastKind::Info, "Build done", {}, ToastAction{"Open Folder", [this] {
+                                                                         openOutputFolder();
+                                                                     }}});
+    }
     if (runWhenBuilt_ && lastResult_->succeeded) {
         runBuiltGame(); // srs.fr.28.9
     }

@@ -341,11 +341,7 @@ private:
     SceneViewMarks* marks_ = nullptr;
     PlayMode* play_ = nullptr;
     BuildController* build_ = nullptr;
-    struct ShownToast {
-        Toast toast;
-        std::chrono::steady_clock::time_point until;
-    };
-    std::vector<ShownToast> shownToasts_;
+    ToastBoard toastBoard_;
     CloseEditor closeEditor_;
     SetTitle setTitle_;
     ToggleFullscreen toggleFullscreen_;
