@@ -53,6 +53,18 @@ public:
         return {std::make_unique<FakeAnswer>(control), {}};
     }
 
+    [[nodiscard]] editor::RequestPreview
+    previewRequest(const aa::Chat&, const aa::GroundedQuestion& question,
+                   const std::vector<std::string>& shownCategories) const override {
+        editor::RequestPreview preview;
+        preview.request = {{{"Your own text", question.text.size()}}, question.text};
+        preview.askedCategories = {"telemetry"};
+        if (!shownCategories.empty()) {
+            preview.request.items.push_back({"Run 7", 9});
+        }
+        return preview;
+    }
+
     std::vector<aa::GroundedQuestion> questions;
     std::optional<std::string> rejection;
     std::shared_ptr<AnswerControl> control;

@@ -76,6 +76,13 @@ protected:
         ImGui::Render();
         return text;
     }
+    // Presses the item `label` of the window `window`.
+    void activate(const char* window, const char* label) {
+        const ImGuiWindow* found = ImGui::FindWindowByName(window);
+        ASSERT_NE(found, nullptr);
+        ImGui::ActivateItemByID(ImHashStr(label, 0, found->ID));
+        frames(3);
+    }
     // Presses the item `label` that is drawn after PushID(id) in the window `window`.
     void activate(const char* window, int id, const char* label) {
         const ImGuiWindow* found = ImGui::FindWindowByName(window);
@@ -202,6 +209,27 @@ TEST_F(AssistantChatPanelTest, ShowWhatWasSent_ListsTheItemsAndTheirSizes) {
     EXPECT_NE(text.find("Source code: Scripts/door.cpp"), std::string::npos) << text;
     EXPECT_NE(text.find("2.0 KB"), std::string::npos) << text;
     EXPECT_NE(text.find("Total"), std::string::npos) << text;
+}
+
+// srs.fr.33.44, srs.fr.33.47
+TEST_F(AssistantChatPanelTest, PreviewRequest_ShowsTheRequestAndSendsNothing) {
+    type("Why?");
+
+    activate("AI Assistant", "Preview Request");
+
+    std::string text = drawnText();
+    EXPECT_NE(text.find("Your own text is always sent as you typed it."), std::string::npos)
+        << text;
+    EXPECT_NE(text.find("left out here until you allow it on Send"), std::string::npos) << text;
+    EXPECT_EQ(text.find("Run 7"), std::string::npos) << text;
+    const ImGuiWindow* popup = ImGui::GetCurrentContext()->OpenPopupStack.back().Window;
+    ASSERT_NE(popup, nullptr);
+
+    activate(popup->Name, "Show it with telemetry");
+
+    text = drawnText();
+    EXPECT_NE(text.find("Run 7"), std::string::npos) << text;
+    EXPECT_TRUE(sender.questions.empty());
 }
 
 } // namespace

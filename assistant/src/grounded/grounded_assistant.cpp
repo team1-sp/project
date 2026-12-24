@@ -25,15 +25,15 @@ private:
     const GroundedTurn& turn_;
 };
 
-[[nodiscard]] std::shared_ptr<const GroundedTurn> makeTurn(AssembledContext context) {
+} // namespace
+
+std::shared_ptr<const GroundedTurn> prepareTurn(AssembledContext context) {
     auto turn = std::make_shared<GroundedTurn>();
     turn->context = std::move(context);
     turn->diagnosis = diagnose(turn->context);
     turn->contextDocument = renderContextDocument(turn->context, turn->diagnosis);
     return turn;
 }
-
-} // namespace
 
 GroundedAssistant::GroundedAssistant(Chat& chat, ChatStore& store,
                                      engine::bridge::AgentBridge* configuredBridge,
@@ -53,7 +53,7 @@ PrepareResult GroundedAssistant::prepare(const GroundedQuestion& question) const
     if (!assembled.succeeded()) {
         return {nullptr, std::move(assembled.error)};
     }
-    return {makeTurn(std::move(*assembled.context)), {}};
+    return {prepareTurn(std::move(*assembled.context)), {}};
 }
 
 StartAnswerResult GroundedAssistant::ask(const GroundedQuestion& question) {
@@ -71,7 +71,7 @@ StartAnswerResult GroundedAssistant::askAssembled(AssembledContext context) {
     if (bridge_ == nullptr) {
         return {{}, "AI service is not configured"};
     }
-    return askTurn(makeTurn(std::move(context)));
+    return askTurn(prepareTurn(std::move(context)));
 }
 
 StartAnswerResult GroundedAssistant::askTurn(const std::shared_ptr<const GroundedTurn>& turn) {

@@ -52,6 +52,17 @@ struct SendOutcome {
     [[nodiscard]] bool succeeded() const noexcept { return answer != nullptr && error.empty(); }
 };
 
+// The request a question would send now (srs.fr.33.47).
+struct RequestPreview {
+    // As Show what was sent shows it afterwards.
+    aegis::assistant::SentRequest request;
+    // The categories in the question that the user is asked about on Send. The request leaves them
+    // out, unless the preview was asked to show them.
+    std::vector<std::string> askedCategories;
+    // Why the question cannot be sent; `request` is then empty.
+    std::string error;
+};
+
 // The panel's only sending seam. On success the implementation has appended the question and a
 // Streaming answer to `chat`; on error the chat is unchanged.
 class IChatQuestionSender {
@@ -59,6 +70,18 @@ public:
     virtual ~IChatQuestionSender() = default;
     [[nodiscard]] virtual SendOutcome send(aegis::assistant::Chat& chat,
                                            const aegis::assistant::GroundedQuestion& question) = 0;
+
+    // Assembles `question` as send() does, and sends nothing. `shownCategories` are shown as if the
+    // user had already allowed them; that allows nothing.
+    [[nodiscard]] virtual RequestPreview
+    previewRequest(const aegis::assistant::Chat& chat,
+                   const aegis::assistant::GroundedQuestion& question,
+                   const std::vector<std::string>& shownCategories) const {
+        static_cast<void>(chat);
+        static_cast<void>(question);
+        static_cast<void>(shownCategories);
+        return {{}, {}, "This question cannot be previewed."};
+    }
 
     // The final outcome of a deferred send, once the user has decided. An outcome with neither an
     // answer nor an error means that nothing was sent and the user already knows why.
@@ -129,6 +152,11 @@ public:
     // srs.fr.33.6. On success the draft is cleared and the chips are kept for the next question; on
     // a rejected send the draft, chips and chat are unchanged and lastError() says why.
     bool send();
+    // srs.fr.33.47: whether there is a question to preview. The service may be offline.
+    [[nodiscard]] bool canPreviewRequest() const;
+    // The exact request Send would send now; see IChatQuestionSender::previewRequest().
+    [[nodiscard]] RequestPreview
+    previewRequest(const std::vector<std::string>& shownCategories) const;
     // srs.fr.33.5. Returns what the key did.
     EnterKeyAction pressEnter(bool shiftHeld);
     // The last rejection or answer failure; cleared by the next successful send.

@@ -220,7 +220,7 @@ private:
     [[nodiscard]] std::string attachItem(const AssetContext& item) {
         std::optional<AssetFacts> asset = sources_.assets.asset(item.path);
         std::vector<std::string> categories;
-        if ((asset && asset->isScript) || namesSourceFile(item.path)) {
+        if (asset ? isScriptAsset(*asset) : namesSourceFile(item.path)) {
             categories.emplace_back(sourceCodeCategory);
         }
         if (std::string error = requireCategories("Asset", categories); !error.empty()) {

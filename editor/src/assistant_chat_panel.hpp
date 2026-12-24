@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "editor/assistant_chat.hpp"
 #include "editor/chat_auto_scroll.hpp"
@@ -42,6 +43,7 @@ private:
     void drawSourceFiles(const ContextChip& chip);
     void drawQuestionActions(std::size_t messageIndex);
     void drawSentRequest();
+    void drawRequestPreview();
     void drawComposer(bool focusMessageBox, std::string_view sendDisabledReason);
 
     // The content of the clicked chip, read again about once a second while it is shown.
@@ -54,12 +56,21 @@ private:
         std::string error;
     };
 
+    // The request Send would send, read again about once a second while it is shown.
+    struct ShownRequest {
+        std::optional<RequestPreview> content;
+        double readAt = 0.0;
+        std::vector<std::string> shownCategories;
+    };
+
     AssistantChat& chat_;
+    ShownRequest requestPreview_;
     ChipPreview chipPreview_;
     aegis::assistant::SentRequestResult sentRequest_;
     // Popups are opened outside the lists that ask for them.
     bool openChipPreview_ = false;
     bool openSentRequest_ = false;
+    bool openRequestPreview_ = false;
     // ImGui edits this buffer; it is copied to AssistantChat after each edit.
     std::string buffer_;
     // Set after a send so the box keeps keyboard focus in the next frame.

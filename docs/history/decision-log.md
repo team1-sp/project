@@ -2715,3 +2715,18 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** the telemetry stories fill the new `RunEvidence` fields, `event()` and `finding()`; EP-10 calls `boundedNeighbourhood()`. US-33.7 can show the recorded document. Deleting a chat, once it exists, must delete its `.sent` folder.
 - **Docs updated:** `architecture/ai-assistant-layer.md`, `design/ai-privacy-settings.md`, `testing/test-checklists.md`.
 - **Supersedes / Related:** DEC-070, DEC-120.1, DEC-484.1.
+
+### DEC-419.1 — US-33.7: Preview Request does not ask for consent, and which assets are source code
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-33.7 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude-code/opus-5.6 (US-33.7 session), for review in the US-33.7 PR   **Recorded by:** claude-code/opus-5.6 (US-33.7 session)
+- **Human's words:** "can you finish the rest while I'm away in cloud ?" and "finish" (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.33.47 wants the preview "after the consent rules are applied", but with Ask before every send, or a category not yet allowed, the user only answers on Send.
+- **Options considered:** (a) leave undecided categories out of the preview and offer to show them; (b) open the consent dialogs from Preview Request; (c) show everything that could be sent. (b) asks for consent when nothing is sent; (c) shows data as sent that may be denied.
+- **Decision:**
+  1. (a). The preview names each category that Send will ask about; a checkbox shows the request with it and allows nothing. With the same answers, the sent document equals the preview.
+  2. The preview also works while the service is offline, because nothing is sent.
+  3. An asset counts as source code when it is a script, lies in `Scripts/` or has a source file extension. Names such as "line 2.png" no longer count; for free text DEC-120.1 point 3 still holds.
+- **Consequences:** the Asset, Component type and Graph nodes chips get their menu entries in US-23.x, US-26.x and US-32.x (srs.fr.23.36, 26.17, 32.13); their contents and categories are ready.
+- **Docs updated:** `architecture/ai-assistant-layer.md`, `design/ai-privacy-settings.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** DEC-120.1, DEC-418.1.

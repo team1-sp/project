@@ -207,6 +207,15 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [x] Each sent question shows what it sent, also in a reopened chat (srs.fr.33.43) —
   `GroundedAssistantTest.Ask_KeepsWhatWasSent*`, `AssistantChatGroundedTest.SentRequest_*`,
   `AssistantChatPanelTest.ShowWhatWasSent_*`
+- [x] The typed text is sent as typed and labelled as the user's own (srs.fr.33.44); Preview Request
+  equals what is sent and what Show what was sent shows (srs.fr.33.47) —
+  `QuestionConsentTest.PreviewRequest_*`, `AssistantChatPanelTest.PreviewRequest_*`
+- [x] A reopened chat and a new service address ask again (srs.fr.33.45, 33.46, 33.48, 33.49) —
+  `QuestionConsentTest.ReopenedChat_*`, `QuestionConsentTest.NewServiceAddress_*`,
+  `ContextAssemblyTest.History_*`, `AiPrivacySettingsTest.AddressChangeTurnsBoth*`
+- [x] Asset, Log entry, Component type and Graph nodes contents and categories (srs.fr.33.50–33.53) —
+  `DataConsentTest.Asset_*`, `DataConsentTest.GraphNodes_*`, `DataConsentTest.*LogEntry*`,
+  `SelectionGraphTest.ComponentType_*`
 - [ ] By hand in the Editor: chip previews, the file list and Show what was sent
 
 ## Performance (ip.nfr.1.*) — reference hardware `[TBD]`

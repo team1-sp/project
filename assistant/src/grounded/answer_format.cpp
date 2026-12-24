@@ -110,6 +110,12 @@ void writeGraph(std::ostream& out, const EvidenceSet& evidence) {
         out << "component-type " << type.name << " \"" << type.semanticDescription << "\"";
         out << " declared-readers=" << type.readingSystems.size()
             << " declared-writers=" << type.writingSystems.size() << '\n';
+        for (const std::string& field : type.fields) {
+            out << "  field " << field << '\n';
+        }
+        for (const std::string& system : type.readingSystems) {
+            out << "  declares-read " << system << '\n';
+        }
         for (const std::string& system : type.writingSystems) {
             out << "  declares-write " << system << '\n';
         }
