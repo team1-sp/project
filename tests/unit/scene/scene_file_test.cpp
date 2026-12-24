@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,8 @@
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/entity.hpp"
+#include "engine/ecs/gameplay_components.hpp"
+#include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/scene/editor_ids.hpp"
 #include "engine/scene/scene_file.hpp"
@@ -471,4 +474,96 @@ TEST(SceneFile, ComponentOrder_IsWrittenAndLoadedBack) {
     ASSERT_FALSE(engine::loadScene(loaded, text, levelOne).problem.has_value());
     EXPECT_EQ(loaded.componentOrder(*loaded.find(editorId(10))), order);
     EXPECT_EQ(engine::saveScene(loaded, levelOne).text, text);
+}
+
+namespace {
+
+// A scene file with one entity, which holds `component`.
+std::string sceneWith(const std::string& component) {
+    return R"({"format": "aegis-scene", "version": 1, "highestId": 0, "entities": [
+        {"id": 8, "components": [)" +
+           component + "]}]}";
+}
+
+std::string sceneWithMapBounds(const std::string& bounds) {
+    return R"({"format": "aegis-scene", "version": 1, "highestId": 0, "mapBounds": )" + bounds +
+           R"(, "entities": []})";
+}
+
+const engine::TypeRegistry& gameplayTypes() {
+    static const engine::TypeRegistry registry = [] {
+        engine::TypeRegistry r;
+        engine::registerGameplayComponents(r);
+        r.finalize();
+        return r;
+    }();
+    return registry;
+}
+
+} // namespace
+
+// srs.fr.22.42: a list of assets is an array of asset IDs.
+TEST(SceneFile, Inventory_IsSavedAndLoadedWithItsItems) {
+    World world{gameplayTypes()};
+    engine::InventoryComponent inventory;
+    ASSERT_TRUE(inventory.items.add(AssetId{0x2a}));
+    ASSERT_TRUE(inventory.items.add(AssetId{7}));
+    world.add(make(world, 1, "Player"), inventory);
+
+    const std::string text = engine::saveScene(world, levelOne).text;
+    World loaded{gameplayTypes()};
+    const engine::SceneLoadResult result = engine::loadScene(loaded, text, levelOne);
+
+    EXPECT_EQ(nlohmann::json::parse(text)["entities"][0]["components"][0]["fields"]["items"],
+              nlohmann::json({"0x000000000000002a", "0x0000000000000007"}));
+    EXPECT_TRUE(result.warnings.empty());
+    EXPECT_EQ(loaded.get<engine::InventoryComponent>(*loaded.find(editorId(1))).items,
+              inventory.items);
+}
+
+TEST(SceneFile, InventoryItemsThatDoNotFit_KeepTheDefaultWithAWarning) {
+    for (const char* items : {R"("0x01")", R"(["0x01", 2])",
+                              R"(["0x1","0x2","0x3","0x4","0x5","0x6","0x7","0x8","0x9"])"}) {
+        World world{gameplayTypes()};
+        const engine::SceneLoadResult result = engine::loadScene(
+            world,
+            sceneWith(R"({"type": "Inventory", "fields": {"items": )" + std::string(items) + "}}"),
+            levelOne);
+
+        ASSERT_FALSE(result.problem) << items;
+        EXPECT_EQ(result.warnings.size(), 1U) << items;
+        EXPECT_TRUE(world.get<engine::InventoryComponent>(*world.find(editorId(8))).items.empty());
+    }
+}
+
+// srs.fr.2.87: the optional Map Bounds are part of the scene file.
+TEST(SceneFile, MapBounds_AreSavedAndLoaded_AndLeftOutWithoutThem) {
+    World world{ecs_test::types()};
+    const engine::MapBounds bounds{{-4.0F, -2.5F}, {10.0F, 6.0F}};
+
+    const std::string text = engine::saveScene(world, levelOne, engine::noEntity, bounds).text;
+    const engine::SceneLoadResult result = engine::loadScene(world, text, levelOne);
+
+    EXPECT_EQ(nlohmann::json::parse(text)["mapBounds"],
+              nlohmann::json::parse(R"({"min": [-4.0, -2.5], "max": [10.0, 6.0]})"));
+    EXPECT_EQ(result.mapBounds, bounds);
+    const std::string without = engine::saveScene(world, levelOne).text;
+    EXPECT_FALSE(nlohmann::json::parse(without).contains("mapBounds"));
+    EXPECT_EQ(engine::loadScene(world, without, levelOne).mapBounds, std::nullopt);
+}
+
+// srs.fr.22.56: the minimum is below the maximum on both axes.
+TEST(SceneFile, InvalidMapBounds_AreIgnoredWithAWarning) {
+    for (const char* bounds :
+         {"[0, 0, 1, 1]", R"({"min": [0, 0]})", R"({"min": [0, "a"], "max": [1, 1]})",
+          R"({"min": [0, 0], "max": [1, 0]})", R"({"min": [2, 0], "max": [1, 1]})",
+          R"({"min": [0, 0], "max": [1e39, 1]})"}) {
+        World world{ecs_test::types()};
+        const engine::SceneLoadResult result =
+            engine::loadScene(world, sceneWithMapBounds(bounds), levelOne);
+
+        ASSERT_FALSE(result.problem) << bounds;
+        EXPECT_FALSE(result.mapBounds) << bounds;
+        EXPECT_EQ(result.warnings.size(), 1U) << bounds;
+    }
 }

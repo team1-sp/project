@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "engine/core/entity_id.hpp"
+#include "engine/core/map_bounds.hpp"
 #include "engine/ecs/asset_id.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/scene/editor_ids.hpp"
@@ -59,6 +60,8 @@ struct SceneLoadResult {
     // The highest Editor ID the scene has used: the file's record, raised to the IDs its entities
     // have now. The Editor passes it back to saveScene() (srs.fr.2.63).
     EntityId highestId = noEntity;
+    // The scene's Map Bounds (srs.fr.2.87), which the Editor also passes back to saveScene().
+    std::optional<MapBounds> mapBounds;
 };
 
 // Writes the entities whose source scene is `scene` (srs.fr.2.84), with their components, field
@@ -69,7 +72,8 @@ struct SceneLoadResult {
 // file cannot keep, is written as empty, with a warning (srs.fr.2.66). Refused when one of the
 // entities has a runtime-range ID (srs.fr.2.105).
 [[nodiscard]] SceneSaveResult saveScene(const World& world, AssetId scene,
-                                        EntityId highestUsed = noEntity);
+                                        EntityId highestUsed = noEntity,
+                                        const std::optional<MapBounds>& mapBounds = {});
 
 // Creates every entity of a .scene text with its saved ID, components, field values and
 // parent-child relations; each gets `scene` as its source scene (srs.fr.2.20, 2.83). The whole
@@ -111,7 +115,8 @@ struct SceneMigration {
 // the options name it.
 [[nodiscard]] SceneSaveResult saveSceneFile(const World& world, AssetId scene,
                                             const std::filesystem::path& path,
-                                            EntityId highestUsed = noEntity);
+                                            EntityId highestUsed = noEntity,
+                                            const std::optional<MapBounds>& mapBounds = {});
 SceneLoadResult loadSceneFile(World& world, const std::filesystem::path& path, AssetId scene,
                               SceneLoadOptions options = {});
 
