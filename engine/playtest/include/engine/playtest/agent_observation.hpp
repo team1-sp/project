@@ -1,0 +1,34 @@
+#pragma once
+
+#include <vector>
+
+#include "engine/bridge/playtest_exchange.hpp"
+#include "engine/ecs/system.hpp"
+
+namespace engine {
+struct EventInfo;
+class TypeRegistry;
+class World;
+} // namespace engine
+
+namespace engine::playtest {
+
+// What the Playtest Agent sees of each entity (srs.fr.9.41), in ascending EntityId. Only reads the
+// World, whose registry must have the standard component types. Call it between ticks.
+[[nodiscard]] std::vector<bridge::ObservedEntity> observeEntities(const World& world);
+
+// A published event as the agent sees it; `payload` is the raw memory of a value of its type.
+[[nodiscard]] bridge::ObservedEvent observeEvent(const TypeRegistry& types, const EventInfo& info,
+                                                 const void* payload);
+
+// Declares, as a system, the component types observeEntities() reads, so that the schema and the
+// Semantic Graph show what the agent can see (srs.fr.9.51, design/ecs-api-design.md §16). It does
+// nothing itself: a system runs before its phase's dispatch and playback, and the observation is
+// of the state after them (srs.fr.8.28).
+class AgentObservationSystem final : public ISystem {
+public:
+    void describe(SystemDescription& d) const override;
+    void update(SystemContext& /*ctx*/) override {}
+};
+
+} // namespace engine::playtest
