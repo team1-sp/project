@@ -427,12 +427,7 @@ void MainWindowView::createEntity(NewEntityKind kind) {
     }
     hierarchy_.reveal(world, *created);
     if (kind == NewEntityKind::Empty) {
-        hierarchy_.startRename(*created);
-        renameBuffer_.fill('\0');
-        const std::string_view name = defaultName(kind);
-        std::copy(name.begin(), name.end(), renameBuffer_.begin());
-        renameFocusPending_ = true;
-        panelToFocus_ = Panel::Hierarchy;
+        startRenaming(*created);
     }
 }
 
@@ -568,6 +563,75 @@ void MainWindowView::deleteNow(const std::vector<engine::EntityId>& ids) {
     history_->perform("Delete " + deletionSubject(std::as_const(*scenes_).world(), ids),
                       [&] { deleteEntities(scenes_->world(), ids); });
     selection_->clear();
+}
+
+bool MainWindowView::canRenameSelection() const {
+    return soleEditableEntity().has_value();
+}
+
+void MainWindowView::renameSelection() {
+    if (const std::optional<engine::EntityId> id = soleEditableEntity()) {
+        startRenaming(*id);
+    }
+}
+
+void MainWindowView::startRenaming(engine::EntityId id) {
+    const engine::World& world = std::as_const(*scenes_).world();
+    const std::optional<engine::Entity> e = world.find(id);
+    if (!e) {
+        return;
+    }
+    // The row must be there to edit the name in: a search that hides it is cleared.
+    hierarchy_.reveal(world, id);
+    const HierarchyView view = hierarchy_.build(world, scenes_->sceneName());
+    if (std::none_of(view.rows.begin(), view.rows.end(),
+                     [id](const HierarchyRow& row) { return row.id == id; })) {
+        hierarchy_.clearSearch();
+        hierarchySearch_.fill('\0');
+    }
+    const std::string_view name = world.get<engine::NameComponent>(*e).name.view();
+    renameBuffer_.fill('\0');
+    std::copy_n(name.begin(), std::min(name.size(), renameBuffer_.size() - 1),
+                renameBuffer_.begin());
+    hierarchy_.startRename(id);
+    renameFocusPending_ = true;
+    panelToFocus_ = Panel::Hierarchy;
+}
+
+bool MainWindowView::canSelectAll() const {
+    return activePanel_ == Panel::Hierarchy && selection_ != nullptr && scenes_ != nullptr &&
+           scenes_->hasScene();
+}
+
+void MainWindowView::selectAll() {
+    if (canSelectAll()) {
+        HierarchyPanelModel::selectAll(
+            hierarchy_.build(std::as_const(*scenes_).world(), scenes_->sceneName()), *selection_);
+    }
+}
+
+bool MainWindowView::canFrameSelection() const {
+    return scenes_ != nullptr && scenes_->hasScene() && selection_ != nullptr &&
+           !selection_->selectedEntities().empty();
+}
+
+void MainWindowView::frameSelection() {
+    if (canFrameSelection()) {
+        (void)sceneCamera_.frame(std::as_const(*scenes_).world(), selection_->selectedEntities());
+    }
+}
+
+bool MainWindowView::canFind() const {
+    // The Project, Event Bus and Semantic Graph panels get their search boxes with their stories.
+    return activePanel_ == Panel::Console ||
+           (activePanel_ == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene());
+}
+
+void MainWindowView::find() {
+    if (canFind()) {
+        searchFocusPending_ = true;
+        panelToFocus_ = activePanel_; // a click on the menu took the focus
+    }
 }
 
 void MainWindowView::drawDeleteConfirmation() {
@@ -1024,6 +1088,13 @@ void MainWindowView::runShortcuts(const std::vector<MenuEntry>& entries) {
     for (const MenuEntry& entry : entries) {
         runShortcuts(entry.submenu);
         const std::optional<Shortcut> shortcut = entry.command.shortcutOn(platform_);
+        // Plain keys (Del, F2, F) are the game's while it has the keyboard (srs.fr.14.41), and do
+        // nothing to the scene behind an open dialog.
+        if (shortcut && !shortcut->ctrl && !shortcut->alt &&
+            ((gameView_ != nullptr && gameView_->keyboardCaptured()) ||
+             ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup))) {
+            continue;
+        }
         if (shortcut && entry.command.isEnabled() &&
             ImGui::Shortcut(keyChord(*shortcut), ImGuiInputFlags_RouteGlobal)) {
             entry.command.run();
@@ -1382,6 +1453,9 @@ void MainWindowView::drawPanels() {
         const std::string windowName =
             panel == Panel::Console ? console_.tabLabel() : std::string(panelName(panel));
         if (ImGui::Begin(windowName.c_str())) {
+            if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) {
+                activePanel_ = panel;
+            }
             if (panel == Panel::Console) {
                 drawConsolePanel();
             } else if (panel == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene()) {
@@ -1439,6 +1513,10 @@ void MainWindowView::drawHierarchyPanel() {
     }
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clearWidth - style.ItemSpacing.x);
+    if (searchFocusPending_ && activePanel_ == Panel::Hierarchy) {
+        ImGui::SetKeyboardFocusHere(); // srs.fr.16.16
+        searchFocusPending_ = false;
+    }
     if (ImGui::InputTextWithHint("##HierarchySearch", ICON_FA_MAGNIFYING_GLASS " Search",
                                  hierarchySearch_.data(), hierarchySearch_.size())) {
         hierarchy_.setSearch(hierarchySearch_.data());
@@ -1536,7 +1614,7 @@ void MainWindowView::drawHierarchyPanel() {
         drawRowDragAndDrop(row, shown, textPos.x, view.searching);
         // Right-click: the entity context menu (E-01, srs.fr.18.23).
         if (ImGui::BeginPopupContextItem("##EntityMenu")) {
-            drawEntityContextMenu(row.id, row.name);
+            drawEntityContextMenu(row.id);
             ImGui::EndPopup();
         }
         // The name, muted when the entity is disabled (srs.fr.18.2), with the matching text
@@ -1736,7 +1814,7 @@ void MainWindowView::applyPendingDrop() {
     hierarchy_.reveal(world, drop.dragged);
 }
 
-void MainWindowView::drawEntityContextMenu(engine::EntityId id, const std::string& name) {
+void MainWindowView::drawEntityContextMenu(engine::EntityId id) {
     // Right-clicking a row that is not selected selects it alone, so the menu acts on it.
     if (selection_ != nullptr && !selection_->isSelected(id)) {
         selection_->selectEntities({id});
@@ -1744,11 +1822,7 @@ void MainWindowView::drawEntityContextMenu(engine::EntityId id, const std::strin
     const bool editable = history_ != nullptr && !isPlaying();
     // srs.fr.18.24, 18.29, 18.31, 18.32 and 18.33 work; the other items come with US-18.5.
     if (ImGui::MenuItem("Rename", "F2", false, editable)) {
-        hierarchy_.startRename(id);
-        renameBuffer_.fill('\0');
-        std::copy_n(name.begin(), std::min(name.size(), renameBuffer_.size() - 1),
-                    renameBuffer_.begin());
-        renameFocusPending_ = true;
+        startRenaming(id);
     }
     ImGui::MenuItem("Duplicate", "Ctrl+D", false, false);
     if (ImGui::MenuItem("Delete", "Del", false, canDeleteSelection())) {
@@ -2433,6 +2507,9 @@ void MainWindowView::drawAssistantPanel() {
     }
     bool open = true;
     if (ImGui::Begin("AI Assistant", &open)) {
+        if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) {
+            activePanel_.reset();
+        }
         AssistantServiceView service;
         if (consent_ != nullptr) {
             service = {consent_->isServiceConnected(), consent_->sendDisabledReason()};
@@ -2482,6 +2559,10 @@ void MainWindowView::drawConsolePanel() {
 
     ImGui::SameLine();
     ImGui::SetNextItemWidth(std::max(140.0F, ImGui::GetContentRegionAvail().x));
+    if (searchFocusPending_ && activePanel_ == Panel::Console) {
+        ImGui::SetKeyboardFocusHere(); // srs.fr.16.16
+        searchFocusPending_ = false;
+    }
     if (ImGui::InputTextWithHint("##ConsoleSearch", "Search messages", consoleSearch_.data(),
                                  consoleSearch_.size())) {
         console_.setSearch(consoleSearch_.data());

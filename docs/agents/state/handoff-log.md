@@ -4,21 +4,6 @@
 
 ---
 
-### HND-367.1 — US-22.6: refuse invalid polygons in the Inspector
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #367 (US-22.6) on `feat/us-22.6-field-validity`, stacked on US-4.7, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** the Inspector refuses values the Engine cannot use (srs.fr.22.56 to 22.58)
-- **Result:** The Inspector refuses a polygon edit that Box2D would not keep and names the vertex; accepted vertices are stored counter-clockwise. The Physics Adapter uses the same rule. A body with an invalid mass can't become dynamic. The other ranges were already there from US-22.3 and US-20.1.
-- **Files changed:** `engine/physics-box2d/{polygon_rule.hpp,.cpp}`, `box2d_physics_adapter.cpp`, `editor/{field_editing,inspector_panel}`
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1250/1250 (7 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-9.x brings Map Bounds and US-27.5 the "Sample every N ticks" field; their ranges go in with them.
-- **Traps:** A polygon vertex past the count isn't checked: set the new vertex first, then raise the count. After a drag, don't read the final value back from the field: the vertices may have changed order.
-- **Records:** HND-367.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:08 to 21:10 UTC.
-
 ### HND-358.1 — US-17.6: pin the gizmo with several entities selected
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** A deleted target leaves the reference empty. The Missing state with its old ID (srs.fr.36.75, 36.76) is US-36.5 and later. Undo brings the reference back.
 - **Records:** HND-427.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:35 to 21:39 UTC.
+
+### HND-352.1 — US-16.3: rename, select all, frame and find from the keyboard
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #352 (US-16.3) on `feat/us-16.3-rename-select-frame-find`, stacked on US-35.2, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** edit with the standard keys (srs.fr.16.12 to 16.16)
+- **Result:** F2 opens the selected entity's name in its Hierarchy row, Ctrl+A selects every listed row while the Hierarchy is active, F centres the Scene view on the selection and Ctrl+F puts the cursor in the search box of the Hierarchy or the Console. The Project, Event Bus and Semantic Graph panels do not exist yet, so nothing covers them, and Project Settings still opens the settings built so far. The merge closes the issue, so reopen it afterwards for these.
+- **Files changed:** `editor/{main_menu,hierarchy_panel,scene_view_camera,main_window_view}`
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1292/1292 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** the same commands in the Project panel with US-23.1.
+- **Traps:** The active panel is the one that had the focus last, because opening a menu takes the focus.
+- **Records:** HND-352.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:39 to 21:41 UTC.

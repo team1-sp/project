@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include "engine/core/entity_id.hpp"
 #include "engine/core/vec2.hpp"
 
@@ -24,6 +26,9 @@ public:
     // srs.fr.18.11: centres the view on the entity's world position, keeping the zoom. Returns
     // false, leaving the view unchanged, when the World has no entity `id`.
     bool centreOn(const engine::World& world, engine::EntityId id);
+    // srs.fr.16.15: centres the view on the middle of the bounds of the entities' world positions,
+    // keeping the zoom. Returns false, leaving the view unchanged, when none of them exists.
+    bool frame(const engine::World& world, const std::vector<engine::EntityId>& ids);
 
 private:
     engine::Vec2 center_{};

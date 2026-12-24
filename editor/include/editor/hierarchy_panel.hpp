@@ -99,6 +99,9 @@ public:
     void click(const HierarchyView& view, engine::EntityId id, RowClick modifiers,
                EntityNavigation& selection);
 
+    // srs.fr.16.14: selects every entity with a row in `view`.
+    static void selectAll(const HierarchyView& view, EntityNavigation& selection);
+
     // srs.fr.18.38, 18.37: Collapse All and Expand All of the empty-area menu (E-02).
     void collapseAll(const engine::World& world);
     void expandAll() { collapsed_.clear(); }
