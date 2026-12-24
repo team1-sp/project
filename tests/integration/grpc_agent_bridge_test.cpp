@@ -1,5 +1,6 @@
-// The gRPC AgentBridge against a server in this process (US-9.18; srs.fr.9.51, srs.nfr.4.11). Built
-// only with AEGIS_WITH_GRPC_BRIDGE.
+// The gRPC AgentBridge against a server in this process (US-9.18, US-9.19; srs.fr.9.51, 9.52,
+// srs.nfr.4.11). Built only with AEGIS_WITH_GRPC_BRIDGE.
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -22,6 +23,7 @@ public:
     grpc::Status Exchange(grpc::ServerContext* /*context*/, const protocol::Observation* request,
                           protocol::Action* response) override {
         received = *request;
+        started.store(true);
         std::this_thread::sleep_for(delay);
         response->set_game_instance_id(request->game_instance_id());
         response->set_sequence(request->sequence());
@@ -34,6 +36,7 @@ public:
     }
 
     protocol::Observation received;
+    std::atomic<bool> started = false; // an exchange has reached the agent
     std::chrono::milliseconds delay{0};
     grpc::Status answer = grpc::Status::OK;
 };
@@ -42,6 +45,7 @@ struct GrpcAgentBridgeTest : testing::Test {
     AgentService service;
     std::unique_ptr<grpc::Server> server;
     std::unique_ptr<engine::bridge::AgentBridge> bridge;
+    engine::bridge::ExchangeCancellation cancellation;
 
     void SetUp() override {
         int port = 0;
@@ -84,7 +88,7 @@ TEST_F(GrpcAgentBridgeTest, Exchange_CarriesTheWholeObservationAndTheAnswer) {
                             {"text", std::string("End")}}}};
     observation.inputActions = {"Interact"};
 
-    const engine::bridge::ExchangeResult result = bridge->exchange(observation, 2s);
+    const engine::bridge::ExchangeResult result = bridge->exchange(observation, 2s, cancellation);
 
     ASSERT_TRUE(result.succeeded()) << result.error;
     EXPECT_EQ(result.action,
@@ -126,14 +130,59 @@ TEST_F(GrpcAgentBridgeTest, Exchange_CarriesTheWholeObservationAndTheAnswer) {
 
 TEST_F(GrpcAgentBridgeTest, SlowAgent_FailsAtTheDeadline) {
     service.delay = 300ms;
-    const engine::bridge::ExchangeResult result = bridge->exchange({}, 50ms);
+    const engine::bridge::ExchangeResult result = bridge->exchange({}, 50ms, cancellation);
     EXPECT_FALSE(result.succeeded());
     EXPECT_NE(result.error.find("DEADLINE_EXCEEDED"), std::string::npos) << result.error;
 }
 
 TEST_F(GrpcAgentBridgeTest, FailureWithoutAMessage_IsStillAFailure) {
     service.answer = grpc::Status(grpc::StatusCode::INTERNAL, "");
-    const engine::bridge::ExchangeResult result = bridge->exchange({}, 2s);
+    const engine::bridge::ExchangeResult result = bridge->exchange({}, 2s, cancellation);
     EXPECT_FALSE(result.succeeded());
     EXPECT_NE(result.error.find("INTERNAL"), std::string::npos) << result.error;
+}
+
+TEST_F(GrpcAgentBridgeTest, Cancel_EndsAPendingExchangeLongBeforeItsDeadline) {
+    service.delay = 500ms;
+    std::thread stopper([&] {
+        while (!service.started.load()) {
+            std::this_thread::sleep_for(1ms);
+        }
+        cancellation.cancel();
+    });
+    const auto start = std::chrono::steady_clock::now();
+    const engine::bridge::ExchangeResult result = bridge->exchange({}, 60s, cancellation);
+    const auto waited = std::chrono::steady_clock::now() - start;
+    stopper.join();
+
+    EXPECT_FALSE(result.succeeded());
+    EXPECT_TRUE(result.cancelled);
+    EXPECT_LT(waited, 500ms);
+}
+
+TEST_F(GrpcAgentBridgeTest, ExchangeAfterCancel_DoesNotReachTheAgent) {
+    cancellation.cancel();
+    const engine::bridge::ExchangeResult result = bridge->exchange({}, 2s, cancellation);
+    EXPECT_FALSE(result.succeeded());
+    EXPECT_TRUE(result.cancelled);
+    EXPECT_FALSE(service.started.load());
+}
+
+// Only the Engine's own cancellation is a Stop: an agent that cancels the call has failed.
+TEST_F(GrpcAgentBridgeTest, CallCancelledByTheAgent_IsAFailure) {
+    service.answer = grpc::Status(grpc::StatusCode::CANCELLED, "agent gave up");
+    const engine::bridge::ExchangeResult result = bridge->exchange({}, 2s, cancellation);
+    EXPECT_FALSE(result.succeeded());
+    EXPECT_FALSE(result.cancelled);
+}
+
+// srs.fr.9.52: an agent whose process has ended fails the exchange at once, not at the deadline.
+TEST_F(GrpcAgentBridgeTest, AgentGone_FailsAsUnavailable) {
+    ASSERT_TRUE(bridge->exchange({}, 2s, cancellation).succeeded());
+    server->Shutdown();
+    server.reset();
+    const engine::bridge::ExchangeResult result = bridge->exchange({}, 60s, cancellation);
+    EXPECT_FALSE(result.succeeded());
+    EXPECT_FALSE(result.cancelled);
+    EXPECT_NE(result.error.find("UNAVAILABLE"), std::string::npos) << result.error;
 }

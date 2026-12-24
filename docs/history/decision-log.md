@@ -2787,3 +2787,20 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/ecs-api-design.md` §14, §16, §17, `design/ecs-design.md` §3, `guidelines/repository-structure.md`, `testing/test-checklists.md`, `agents/state/current-status.md`, `ai-services/README.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-038, DEC-61.1 item 2, D-25.
+
+### DEC-317.1 — US-9.19: Stop cancels a pending exchange through the run's input source
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-9.19 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Sarıtaş chose the scope in the conversation; claude (US-9.19 session) the rest, for review by the reviewer of the US-9.19 PR   **Recorded by:** claude-code/opus-5.6/us-9.19
+- **Human's words:** picked "Build #317 with a small engine Stop" (the stop request and the Stopped outcome of US-7.2 are built here; the report waits for #275).
+- **Context:** srs.fr.9.52 wants Stop to cancel a pending exchange, but the game loop had no stop request (srs.fr.7.10, US-7.2, not started). US-9.18 already ended a run with Error on a failed exchange.
+- **Decision:**
+  1. `Application::requestStop()` works on headless runs only and from any thread, because a headless run keeps its own thread busy. Stopped is a normal end: exit code 0 and a complete input recording (srs.fr.5.18).
+  2. A tick whose input was still awaited when Stop came has not started, so it does not run, also when the answer arrives just before the cancellation.
+  3. The game loop knows no bridge: it calls `IInputSource::cancelWait()`, and `BridgedAgent` passes that on. The cancellation holds for the rest of the run, so a Stop just before an exchange starts is not lost.
+  4. `AgentBridge::exchange()` takes an `ExchangeCancellation`. It is our own small class, because `std::stop_token` is not available in every standard library we build with.
+  5. Only the Engine's own cancellation is a Stop. A call the agent cancels, or one that fails by itself while Stop is asked, is an Error, which comes first in srs.fr.7.16.
+- **Consequences:** US-7.2 (#275) keeps the other stop conditions, the secondary reasons and the test report; its report then also covers runs an agent failure ended.
+- **Docs updated:** `architecture/engine-layer.md`, `design/ecs-api-design.md` §16, `testing/test-checklists.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-316.1, DEC-057, DEC-042.

@@ -9,11 +9,13 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -567,11 +569,88 @@ TEST_F(ApplicationTest, WindowedModeWithMaxTicks_OutcomeIsMaxTicks) {
     EXPECT_EQ(app.outcome(), engine::RunOutcome::MaxTicks);
 }
 
+// srs.fr.7.10: a stop request ends a headless run after the current tick with the outcome Stopped,
+// which is a normal end. srs.fr.7.16: Stopped comes before Max ticks.
+TEST_F(ApplicationTest, StopRequestedInATick_EndsTheHeadlessRunAfterThatTick) {
+    for (const engine::Tick maxTicks : {10u, 3u}) {
+        engine::Application app(simulation_);
+        simulation_.onTick = [&] {
+            if (app.ticksExecuted() == 2) {
+                EXPECT_TRUE(app.requestStop());
+            }
+        };
+        ASSERT_TRUE(app.init(headlessConfig(maxTicks)));
+
+        EXPECT_EQ(app.run(), 0);
+
+        EXPECT_EQ(app.outcome(), engine::RunOutcome::Stopped);
+        EXPECT_EQ(app.ticksExecuted(), 3u);
+    }
+}
+
+// srs.fr.7.16: Error comes before Stopped.
+TEST_F(ApplicationTest, StopRequestedInATickThatFails_OutcomeIsError) {
+    engine::Application app(simulation_);
+    simulation_.onTick = [&] {
+        app.requestStop();
+        throw engine::RunError("invalid entity handle");
+    };
+    ASSERT_TRUE(app.init(headlessConfig(10)));
+    EXPECT_NE(app.run(), 0);
+    EXPECT_EQ(app.outcome(), engine::RunOutcome::Error);
+}
+
+TEST_F(ApplicationTest, StopRequestedOutsideAHeadlessRun_IsRefused_AndTheNextRunIsNotStopped) {
+    engine::Application app(simulation_);
+    EXPECT_FALSE(app.requestStop());
+    ASSERT_TRUE(app.init(headlessConfig(2)));
+    simulation_.onTick = [&] { app.requestStop(); };
+    ASSERT_EQ(app.run(), 0);
+    EXPECT_FALSE(app.requestStop());
+
+    simulation_.onTick = {};
+    ASSERT_EQ(app.run(), 0);
+
+    EXPECT_EQ(app.outcome(), engine::RunOutcome::MaxTicks);
+    EXPECT_EQ(app.ticksExecuted(), 2u);
+}
+
+// A source can wait for its answer, as the Playtest Agent does; Stop, asked from another thread,
+// must not wait with it (srs.fr.9.52).
+TEST_F(ApplicationTest, StopWhileTheInputSourceWaits_CancelsTheWait_AndTheTickDoesNotRun) {
+    std::promise<void> waiting;
+    std::promise<void> cancelled;
+    engine::AgentInputSource source(
+        [&](engine::Tick tick, std::vector<InputTransition>&) {
+            if (tick == 1) {
+                waiting.set_value();
+                EXPECT_EQ(cancelled.get_future().wait_for(10s), std::future_status::ready);
+            }
+        },
+        [&] { cancelled.set_value(); });
+    engine::ApplicationConfig config = headlessConfig(10);
+    config.inputSource = &source;
+    engine::Application app(simulation_);
+    ASSERT_TRUE(app.init(config));
+    std::thread stopper([&] {
+        waiting.get_future().wait();
+        EXPECT_TRUE(app.requestStop());
+    });
+
+    EXPECT_EQ(app.run(), 0);
+    stopper.join();
+
+    EXPECT_EQ(app.outcome(), engine::RunOutcome::Stopped);
+    EXPECT_EQ(log_, (CallLog{"tick 0"}));
+    EXPECT_EQ(app.ticksExecuted(), 1u);
+}
+
 TEST(RunOutcomeName, EveryOutcome_HasItsReportName) {
     EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::NotRun), "Not run");
     EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::WindowClosed), "Window closed");
     EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::MaxTicks), "Max ticks");
     EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::Error), "Error");
+    EXPECT_STREQ(engine::runOutcomeName(engine::RunOutcome::Stopped), "Stopped");
 }
 
 // US-1.3 (srs.fr.1.12 to 1.15): the tick phases and the input of every tick.
