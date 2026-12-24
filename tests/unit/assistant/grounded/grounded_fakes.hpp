@@ -7,6 +7,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -97,6 +98,27 @@ public:
         return run;
     }
 
+    [[nodiscard]] std::optional<aegis::assistant::EventRecord>
+    event(std::uint32_t runNumber, engine::Tick tick, std::uint64_t eventIndex) const override {
+        if (!run || run->runNumber != runNumber || eventIndex >= run->events.size() ||
+            run->events[eventIndex].tick != tick) {
+            return std::nullopt;
+        }
+        return run->events[eventIndex];
+    }
+
+    [[nodiscard]] std::optional<aegis::assistant::BugFindingRecord>
+    finding(std::string_view id) const override {
+        if (run) {
+            for (const auto& each : run->findings) {
+                if (each.id == id) {
+                    return each;
+                }
+            }
+        }
+        return std::nullopt;
+    }
+
     std::optional<RunEvidence> run;
     mutable int calls = 0;
 };
@@ -126,6 +148,19 @@ public:
             return std::nullopt;
         }
         return found->second;
+    }
+
+    [[nodiscard]] std::vector<std::string> listScripts() const override {
+        std::vector<std::string> paths;
+        for (const auto& [path, content] : files) {
+            paths.push_back(path);
+        }
+        return paths;
+    }
+
+    [[nodiscard]] std::optional<std::size_t> scriptBytes(std::string_view path) const override {
+        const auto found = files.find(std::string(path));
+        return found == files.end() ? std::nullopt : std::optional(found->second.size());
     }
 
     std::map<std::string, std::string> files;

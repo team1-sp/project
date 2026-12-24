@@ -28,6 +28,8 @@ struct EvidenceSet {
     std::vector<AssetFacts> assets;
     std::vector<LogEntryFacts> logEntries;
     std::optional<RunEvidence> run;
+    std::vector<SelectedEventRecord> selectedEvents;
+    std::vector<BugFindingRecord> selectedFindings;
     std::vector<AttachedSourceFile> sources;
 
     [[nodiscard]] bool hasSemanticGraphData() const noexcept;

@@ -153,20 +153,20 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-212.1 | New story US-3.21 Physics in Play mode and built games (3 SP, Increment 1), not merged into US-3.4 | Accepted | 2026-12-09 |
 | DEC-214.1 | 240 later stories get issues: 140 Increment 2, 100 Final Product | Accepted | 2026-12-10 |
 | DEC-214.2 | Story dependencies in dependencies.md; sync adds blocked-by links, removes none | Accepted | 2026-12-10 |
-| DEC-214.3 | Story sync pauses ~1.2 s after each write and retries 403/429 rate limits (Retry-After, reset, backoff) | Accepted | 2026-12-10 |
+| DEC-214.3 | Story sync pauses 1.2 s per write and retries rate limits | Accepted | 2026-12-10 |
 | DEC-214.4 | US-15.6, 15.7 move to Increment 2; US-18.5, 33.10 to Final Product (no story waits for a later milestone) | Accepted | 2026-12-10 |
 | DEC-200.1 | Project scripts: one module library beside the engine; reload = save scene, World::reset, migrate, load | Accepted | 2026-12-09 |
-| DEC-200.2 | Scripts build at project open and after each saved Scripts/ file, no new UI; results in the Console | Accepted | 2026-12-09 |
+| DEC-200.2 | Scripts build at project open and after each saved Scripts/ file; results in the Console | Accepted | 2026-12-09 |
 | DEC-200.3 | Scripts build against the Editor's own build tree (developer SDK file); packaged SDK later | Accepted | 2026-12-09 |
 | DEC-200.4 | Built games ship aegis_scripts next to the executable, named in game.json; the player loads it | Accepted | 2026-12-09 |
-| DEC-200.5 | Entity ▸ Demo and Collectible/Unlockable/Objective stay for now; removal is a later story | Accepted | 2026-12-09 |
+| DEC-200.5 | Entity ▸ Demo and Collectible/Unlockable/Objective stay for now | Accepted | 2026-12-09 |
 | DEC-200.6 | US-2.7 pulls in no later story; US-12.2 untouched | Accepted | 2026-12-09 |
 | DEC-200.7 | Sample projects in private repo team1-sp/samples; no samples/ here, CI uses a test copy | Accepted | 2026-12-10 |
 | DEC-55.1 | Collision events carry collider pair bits; raycasts via `PhysicsQueries` | Accepted | 2026-12-13 |
 | DEC-56.1 | Gameplay pushes bodies via `PhysicsCommands`, applied in PhysicsSyncIn | Accepted | 2026-12-13 |
 | DEC-99.1 | Per-entity component order kept in scenes; needs lists; docs link | Accepted | 2026-12-13 |
 | DEC-100.1 | Asset kinds, colour fields, project sprites, Edit Collider | Accepted | 2026-12-13 |
-| DEC-92.1 | US-19.2: gizmo reads a tool state US-17.1 sets; hidden/locked via a pickable check US-18.3 fills | Accepted | 2026-12-13 |
+| DEC-92.1 | US-19.2: gizmo reads US-17.1's tool state; hidden/locked via US-18.3's pickable check | Accepted | 2026-12-13 |
 | DEC-92.2 | US-19.2: gizmo, sprite, then box; one undo step per drag; descendants follow; world snap; no Play edits | Accepted | 2026-12-13 |
 | DEC-84.1 | US-17.1: Rect resizes the last selected entity's sprite | Accepted | 2026-12-13 |
 | DEC-84.2 | US-17.1: Rect keeps the opposite corner, never mirrors, no snap | Accepted | 2026-12-13 |
@@ -181,6 +181,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-101.1 | US-22.5: menu and picker share one catalog; Custom category | Accepted | 2026-12-13 |
 | DEC-120.1 | US-33.4: consent on one assembled context | Accepted | 2026-12-14 |
 | DEC-484.1 | Assistant reads the selection (part of srs.fr.33.34) | Accepted | 2026-12-21 |
+| DEC-418.1 | US-33.6: chip contents; sent requests kept by the chat | Accepted | 2026-12-24 |
 
 ## Archived
 

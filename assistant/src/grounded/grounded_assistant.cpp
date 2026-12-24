@@ -1,9 +1,11 @@
 #include "aegis/assistant/grounded/grounded_assistant.hpp"
 
+#include <cstddef>
 #include <utility>
 
 #include "aegis/assistant/grounded/answer_format.hpp"
 #include "aegis/assistant/grounded/diagnosis.hpp"
+#include "aegis/assistant/grounded/sent_request.hpp"
 
 namespace aegis::assistant {
 namespace {
@@ -73,10 +75,23 @@ StartAnswerResult GroundedAssistant::askAssembled(AssembledContext context) {
 }
 
 StartAnswerResult GroundedAssistant::askTurn(const std::shared_ptr<const GroundedTurn>& turn) {
+    // Kept before anything is sent, so that every sent question can show what it sent
+    // (srs.fr.33.43).
+    const std::size_t questionIndex = chat_.messages.size();
+    const StoreResult kept = store_.saveSentRequest(
+        chat_.id, questionIndex, describeRequest(turn->context, turn->contextDocument));
+    if (!kept.succeeded()) {
+        return {{}, kept.error};
+    }
     GroundedAgentBridge grounded(*bridge_, turn);
     const TurnGraphView view(*turn);
     ReadOnlyAssistant assistant(chat_, store_, &grounded, view, policy_, modelId_, timeout_);
-    return assistant.startQuestion(turn->context.question, turn->context.dataCategories);
+    StartAnswerResult started =
+        assistant.startQuestion(turn->context.question, turn->context.dataCategories);
+    if (!started.succeeded()) {
+        store_.removeSentRequest(chat_.id, questionIndex);
+    }
+    return started;
 }
 
 } // namespace aegis::assistant

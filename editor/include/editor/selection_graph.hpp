@@ -2,16 +2,18 @@
 
 // The AI Assistant's view of what is selected, read from the live World (DEC-484.1). Until the
 // Semantic Graph (US-10.1, 10.3) exists, this is the graph source the Editor gives the assistant:
-// entity() answers with the entity's name, scene and each component's field values, so a
-// Selection chip carries what is selected. It has no relations, nodes or component type facts;
-// those come with the Semantic Graph.
+// entity() answers with the entity's name, scene, tag, layer, parent, children and each component's
+// field values and description (srs.fr.33.34), so a Selection chip carries what is selected. It has
+// no relations, nodes or component type facts; those come with the Semantic Graph.
 
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "aegis/assistant/grounded/evidence_sources.hpp"
+#include "editor/project_paths.hpp"
 #include "engine/core/entity_id.hpp"
 
 namespace engine {
@@ -21,12 +23,30 @@ struct ComponentTypeInfo;
 
 namespace editor {
 
-class SelectionGraph final : public aegis::assistant::SemanticGraphQuery {
+// The component types of some entities and the systems that declare to read or write them.
+struct EntityTypes {
+    std::vector<std::string> components;
+    std::vector<std::string> systems;
+};
+
+class IEntityTypeSource {
+public:
+    virtual ~IEntityTypeSource() = default;
+    [[nodiscard]] virtual EntityTypes
+    typesOf(const std::vector<engine::EntityId>& entities) const = 0;
+};
+
+class SelectionGraph final : public aegis::assistant::SemanticGraphQuery, public IEntityTypeSource {
 public:
     // The World to read; until then, and after detach(), it knows no entity. The World must
     // outlive the attachment. Read on the Editor's main thread only (context assembly).
     void attach(const engine::World& world) { world_ = &world; }
     void detach() { world_ = nullptr; }
+    // The project's tag and layer names; without them the default names are used. The labels must
+    // outlive this object.
+    void setLabels(const TagsAndLayers& labels) { labels_ = &labels; }
+
+    [[nodiscard]] EntityTypes typesOf(const std::vector<engine::EntityId>& entities) const override;
 
     [[nodiscard]] std::optional<aegis::assistant::EntityFacts>
     entity(engine::EntityId id) const override;
@@ -44,6 +64,7 @@ public:
 
 private:
     const engine::World* world_ = nullptr;
+    const TagsAndLayers* labels_ = nullptr;
 };
 
 // One component as a line of `name field=value ...`, as SelectionGraph writes it.

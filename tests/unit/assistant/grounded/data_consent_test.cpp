@@ -217,4 +217,34 @@ TEST(NamesSourceFile, RecognisesFilesAndLinesButNotOrdinaryText) {
     }
 }
 
+// srs.fr.33.40: none of the records US-33.6 adds survives when telemetry is denied.
+TEST_F(DataConsentTest, WithoutTelemetry_NoSelectedRecordReportFindingOrHeaderRemains) {
+    RunEvidence run = grounded_test::baseRun();
+    run.reportValues = {{"outcome", "Max ticks"}};
+    run.header = {{"seed", "4242"}};
+    run.schema = {"component Door"};
+    run.events = {{41, 30, "UnlockFailedEvent", {}, {}}};
+    run.findings = {{"BF-1", "Stuck", {}, {{7, 60}}, "Player does not move"}};
+    sources.telemetry.run = run;
+    SelectionContext event;
+    event.event = RunEventReference{7, 41, 0};
+    SelectionContext finding;
+    finding.findingId = "BF-1";
+    const AssembledContext context = assemble({"q", {LastRunContext{}, event, finding}});
+
+    EXPECT_EQ(descriptions(discloseCategory(context, telemetryCategory)),
+              (std::vector<std::string>{
+                  "Run 7, tick 41: event UnlockFailedEvent", "Bug finding BF-1",
+                  "Run 7, Start and ticks 0-120: test report, bug findings, recording header, "
+                  "recording schema, creation records, events, entity positions"}));
+
+    const AssembledContext denied = withoutCategory(context, telemetryCategory);
+    const std::string sent = document(denied);
+    for (const std::string_view secret :
+         {"BF-1", "Stuck", "UnlockFailedEvent", "4242", "Max ticks", "tick 41", "RUN 7"}) {
+        EXPECT_EQ(sent.find(secret), std::string::npos) << secret;
+    }
+    EXPECT_FALSE(carries(denied, telemetryCategory));
+}
+
 } // namespace

@@ -4,8 +4,13 @@
 #include <array>
 #include <cfloat>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <optional>
 #include <span>
 #include <string>
+#include <variant>
+#include <vector>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -23,6 +28,27 @@ constexpr float messageBoxHeight = 90.0F;
 constexpr double spinnerFramesPerSecond = 8.0;
 // How close to its end, in pixels, the message list counts as scrolled to the end.
 constexpr float scrollEndTolerance = 1.0F;
+
+constexpr const char* chipPreviewPopup = "ChipPreview";
+constexpr const char* sentRequestPopup = "SentRequest";
+constexpr float previewWidthInFontSizes = 34.0F;
+constexpr float previewLines = 16.0F;
+// How long a shown preview is used before its content is read again.
+constexpr double previewSeconds = 1.0;
+constexpr ImVec4 errorColor(1.0F, 0.45F, 0.4F, 1.0F);
+
+[[nodiscard]] std::int32_t tickField(engine::Tick tick) {
+    constexpr auto maximum = std::numeric_limits<std::int32_t>::max();
+    return tick > static_cast<engine::Tick>(maximum) ? maximum : static_cast<std::int32_t>(tick);
+}
+
+// Text the user can select and copy, but not change. ImGui does not write to the buffer.
+void drawReadOnlyText(const char* id, const std::string& text) {
+    std::string buffer = text;
+    ImGui::InputTextMultiline(id, buffer.data(), buffer.size() + 1,
+                              ImVec2(-FLT_MIN, ImGui::GetTextLineHeight() * previewLines),
+                              ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_WordWrap);
+}
 
 struct ComposerCallbackData {
     std::string* buffer = nullptr;
@@ -117,7 +143,10 @@ void AssistantChatPanel::draw(bool focusMessageBox, const AssistantServiceView& 
     drawMessages();
     ImGui::Separator();
     drawChips();
+    drawSourceLimit();
     drawComposer(focusMessageBox, service.sendDisabledReason);
+    drawChipPreview();
+    drawSentRequest();
 }
 
 void AssistantChatPanel::drawToolbar(bool serviceConnected) {
@@ -147,17 +176,22 @@ void AssistantChatPanel::drawToolbar(bool serviceConnected) {
 }
 
 void AssistantChatPanel::drawMessages() {
-    const float reserved = messageBoxHeight + ImGui::GetFrameHeightWithSpacing() * 3.0F;
+    const float reserved =
+        messageBoxHeight + ImGui::GetFrameHeightWithSpacing() * 3.0F +
+        (chat_.sourceSize().overLimit() ? ImGui::GetTextLineHeightWithSpacing() : 0.0F);
     if (ImGui::BeginChild("##AssistantMessages", ImVec2(0.0F, -reserved))) {
         // Before drawing: the range is still the one of the previous frame's content.
         const bool atEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - scrollEndTolerance;
         const std::span<const aa::ChatMessage> messages = chat_.settledMessages();
-        for (const aa::ChatMessage& message : messages) {
-            drawMessage(message);
+        for (std::size_t index = 0; index < messages.size(); ++index) {
+            drawMessage(messages[index]);
+            if (messages[index].role == aa::MessageRole::Question) {
+                drawQuestionActions(index);
+            }
         }
         drawAnswerProgress();
         if (!chat_.lastError().empty()) {
-            ImGui::TextColored(ImVec4(1.0F, 0.45F, 0.4F, 1.0F), "%s", chat_.lastError().c_str());
+            ImGui::TextColored(errorColor, "%s", chat_.lastError().c_str());
         }
         const auto questions =
             std::ranges::count(messages, aa::MessageRole::Question, &aa::ChatMessage::role);
@@ -188,12 +222,17 @@ void AssistantChatPanel::drawChips() {
     const float rowWidth = ImGui::GetContentRegionAvail().x;
     for (const ContextChip& chip : chat_.chips().chips()) {
         ImGui::PushID(static_cast<int>(chip.id));
-        const float removeWidth = ImGui::GetStyle().ItemSpacing.x + smallButtonWidth(ICON_FA_XMARK);
+        const float removeWidth = ImGui::GetStyle().ItemSpacing.x +
+                                  ImGui::GetStyle().FramePadding.x * 2.0F +
+                                  smallButtonWidth(ICON_FA_XMARK);
         const std::string text = fittedChipText(chip, rowWidth - removeWidth, textWidth);
         startNewRowUnlessFits(textWidth(text) + removeWidth);
-        ImGui::TextUnformatted(text.c_str());
+        if (ImGui::SmallButton((text + "###Preview").c_str())) {
+            openChipPreview(chip.id);
+        }
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("%s", chipText(chip).c_str());
+            ImGui::SetTooltip("%s\nClick to see what it adds to the request.",
+                              chipText(chip).c_str());
         }
         ImGui::SameLine();
         if (ImGui::SmallButton(ICON_FA_XMARK)) {
@@ -222,6 +261,177 @@ void AssistantChatPanel::drawChips() {
         }
         ImGui::EndPopup();
     }
+}
+
+// srs.fr.33.38
+void AssistantChatPanel::drawSourceLimit() {
+    const SourceSize size = chat_.sourceSize();
+    if (size.overLimit()) {
+        ImGui::TextColored(errorColor, "Source code: %s attached, the limit is %s.",
+                           formatRequestSize(size.bytes).c_str(),
+                           formatRequestSize(aa::maximumSourceBytes).c_str());
+    }
+}
+
+void AssistantChatPanel::openChipPreview(ContextChipId id) {
+    chipPreview_ = {};
+    chipPreview_.chip = id;
+    openChipPreview_ = true;
+}
+
+// srs.fr.33.39
+void AssistantChatPanel::drawChipPreview() {
+    if (openChipPreview_) {
+        ImGui::OpenPopup(chipPreviewPopup);
+        openChipPreview_ = false;
+    }
+    ImGui::SetNextWindowSizeConstraints(
+        ImVec2(ImGui::GetFontSize() * previewWidthInFontSizes, 0.0F),
+        ImGui::GetMainViewport()->WorkSize);
+    if (!ImGui::BeginPopup(chipPreviewPopup)) {
+        return;
+    }
+    const std::vector<ContextChip>& chips = chat_.chips().chips();
+    const auto found = std::ranges::find(chips, chipPreview_.chip, &ContextChip::id);
+    if (found == chips.end()) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    // A copy: editing the item replaces the chip.
+    const ContextChip chip = *found;
+    if (!chipPreview_.content || ImGui::GetTime() - chipPreview_.readAt > previewSeconds) {
+        const bool first = !chipPreview_.content.has_value();
+        chipPreview_.content = chat_.preview(chip.id).value_or(ContextPreview{});
+        chipPreview_.readAt = ImGui::GetTime();
+        if (first && chipPreview_.content->ticks) {
+            chipPreview_.ticks = {tickField(chipPreview_.content->ticks->first),
+                                  tickField(chipPreview_.content->ticks->last)};
+        }
+    }
+    // Also a copy: an edit below makes the next frame read the content again.
+    const ContextPreview preview = *chipPreview_.content;
+    ImGui::TextUnformatted(chipText(chip).c_str());
+    if (chip.type == ContextChipType::LastRun) {
+        drawRunTicks(chip.id, preview);
+    } else if (chip.type == ContextChipType::SourceCode) {
+        drawSourceFiles(chip);
+    }
+    if (preview.omittedNodes > 0) {
+        ImGui::Text("%zu nodes left out by the limit of %zu nodes.", preview.omittedNodes,
+                    aa::maximumGraphNodes);
+    }
+    for (const std::string& missing : preview.unavailable) {
+        ImGui::TextWrapped("Not available: %s", missing.c_str());
+    }
+    if (!preview.error.empty()) {
+        ImGui::TextColored(errorColor, "%s", preview.error.c_str());
+    } else if (preview.text.empty()) {
+        ImGui::TextDisabled("It adds nothing to the request.");
+    } else {
+        ImGui::TextDisabled("It adds exactly this to the request:");
+        drawReadOnlyText("##ChipContent", preview.text);
+    }
+    ImGui::EndPopup();
+}
+
+// srs.fr.33.35: the range of events and samples of a Last run chip.
+void AssistantChatPanel::drawRunTicks(ContextChipId id, const ContextPreview& preview) {
+    if (!preview.ticks) {
+        return;
+    }
+    ImGui::TextUnformatted("Events and samples of ticks");
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0F);
+    ImGui::InputInt2("##Ticks", chipPreview_.ticks.data());
+    const auto reread = [this] { chipPreview_.content.reset(); };
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        const auto [first, last] = chipPreview_.ticks;
+        if (first >= 0 && last >= first &&
+            chat_.setRunTicks(id, aa::TickRange{static_cast<engine::Tick>(first),
+                                                static_cast<engine::Tick>(last)})) {
+            chipPreview_.error.clear();
+            reread();
+        } else {
+            chipPreview_.error = "The first tick must not be after the last tick.";
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Last 600 ticks") && chat_.setRunTicks(id, std::nullopt)) {
+        chipPreview_.error.clear();
+        reread();
+    }
+    if (!chipPreview_.error.empty()) {
+        ImGui::TextColored(errorColor, "%s", chipPreview_.error.c_str());
+    }
+}
+
+// srs.fr.33.37: the only files the chip sends.
+void AssistantChatPanel::drawSourceFiles(const ContextChip& chip) {
+    const std::vector<std::string>& files = std::get<aa::SourceCodeContext>(chip.item).files;
+    if (files.empty()) {
+        ImGui::TextDisabled("No file is attached.");
+    }
+    bool changed = false;
+    for (const std::string& file : files) {
+        ImGui::PushID(file.c_str());
+        changed =
+            (ImGui::SmallButton(ICON_FA_XMARK) && chat_.removeScript(chip.id, file)) || changed;
+        ImGui::SameLine();
+        ImGui::TextUnformatted(file.c_str());
+        ImGui::PopID();
+    }
+    if (ImGui::BeginCombo("##AddFile", "Add a file from Scripts")) {
+        for (const std::string& file : chat_.addableScripts(chip.id)) {
+            changed =
+                (ImGui::Selectable(file.c_str()) && chat_.addScript(chip.id, file)) || changed;
+        }
+        ImGui::EndCombo();
+    }
+    if (changed) {
+        chipPreview_.content.reset();
+    }
+}
+
+void AssistantChatPanel::drawQuestionActions(std::size_t messageIndex) {
+    ImGui::PushID(static_cast<int>(messageIndex));
+    if (ImGui::SmallButton("Show what was sent")) {
+        sentRequest_ = chat_.sentRequest(messageIndex);
+        openSentRequest_ = true;
+    }
+    ImGui::PopID();
+}
+
+// srs.fr.33.43
+void AssistantChatPanel::drawSentRequest() {
+    if (openSentRequest_) {
+        ImGui::OpenPopup(sentRequestPopup);
+        openSentRequest_ = false;
+    }
+    ImGui::SetNextWindowSizeConstraints(
+        ImVec2(ImGui::GetFontSize() * previewWidthInFontSizes, 0.0F),
+        ImGui::GetMainViewport()->WorkSize);
+    if (!ImGui::BeginPopup(sentRequestPopup)) {
+        return;
+    }
+    if (!sentRequest_.succeeded()) {
+        ImGui::TextWrapped("Not available: %s", sentRequest_.error.c_str());
+    } else if (ImGui::BeginTable("##SentItems", 2, ImGuiTableFlags_RowBg)) {
+        ImGui::TableSetupColumn("Data", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed);
+        const auto drawRow = [](const std::string& data, std::size_t bytes) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextWrapped("%s", data.c_str());
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(formatRequestSize(bytes).c_str());
+        };
+        for (const aa::DisclosedItem& item : sentRequest_.request->items) {
+            drawRow(item.description, item.bytes);
+        }
+        drawRow("Total", sentRequest_.request->document.size());
+        ImGui::EndTable();
+    }
+    ImGui::EndPopup();
 }
 
 void AssistantChatPanel::drawComposer(bool focusMessageBox, std::string_view sendDisabledReason) {

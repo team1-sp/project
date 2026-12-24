@@ -2,12 +2,15 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <set>
 #include <string>
 #include <type_traits>
 #include <variant>
 
+#include "editor/inspector.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/field.hpp"
+#include "engine/ecs/schema.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
 
@@ -67,6 +70,26 @@ std::string valueText(const engine::TypeRegistry& types, const engine::FieldInfo
         value);
 }
 
+aegis::assistant::EntityDetails detailsOf(const engine::World& world, engine::Entity entity,
+                                          const TagsAndLayers& labels) {
+    const auto& info = world.get<engine::EntityInfoComponent>(entity);
+    aegis::assistant::EntityDetails details;
+    details.tag = tagLabel(labels, info.tag);
+    details.layer = layerLabel(labels, info.layer);
+    const auto& hierarchy = world.get<engine::HierarchyComponent>(entity);
+    details.parent = hierarchy.parent;
+    engine::EntityId child = hierarchy.firstChild;
+    while (child != engine::noEntity) {
+        const std::optional<engine::Entity> found = world.find(child);
+        if (!found) {
+            break;
+        }
+        details.children.push_back(child);
+        child = world.get<engine::HierarchyComponent>(*found).nextSibling;
+    }
+    return details;
+}
+
 } // namespace
 
 std::string componentLine(const engine::World& world, const engine::ComponentTypeInfo& type,
@@ -102,9 +125,40 @@ std::optional<aegis::assistant::EntityFacts> SelectionGraph::entity(engine::Enti
             if (!type.alwaysEnabled && !world_->isComponentEnabled(*found, type.id)) {
                 line += " (disabled)";
             }
-            facts.components.push_back(std::move(line));
+            facts.components.push_back({std::move(line), type.description});
         });
+    facts.details = detailsOf(*world_, *found, labels_ != nullptr ? *labels_ : TagsAndLayers{});
     return facts;
+}
+
+EntityTypes SelectionGraph::typesOf(const std::vector<engine::EntityId>& entities) const {
+    EntityTypes types;
+    if (world_ == nullptr || entities.empty()) {
+        return types;
+    }
+    std::set<std::string> components;
+    for (const engine::EntityId id : entities) {
+        if (const std::optional<engine::Entity> entity = world_->find(id)) {
+            world_->forEachComponent(*entity,
+                                     [&](const engine::ComponentTypeInfo& type, const void*) {
+                                         if (!type.builtIn) {
+                                             components.insert(type.name);
+                                         }
+                                     });
+        }
+    }
+    const engine::Schema schema = engine::buildSchema(*world_);
+    std::set<std::string> systems;
+    for (const std::string& component : components) {
+        for (const auto* users : {&schema.readBy, &schema.writtenBy}) {
+            if (const auto found = users->find(component); found != users->end()) {
+                systems.insert(found->second.begin(), found->second.end());
+            }
+        }
+    }
+    types.components.assign(components.begin(), components.end());
+    types.systems.assign(systems.begin(), systems.end());
+    return types;
 }
 
 } // namespace editor

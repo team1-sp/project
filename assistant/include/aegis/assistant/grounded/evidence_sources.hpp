@@ -41,6 +41,20 @@ public:
     // The latest run's report and recording, or nothing when no run exists. The caller limits
     // ticked records to the context item's tick range.
     [[nodiscard]] virtual std::optional<RunEvidence> latestRun() const = 0;
+
+    // srs.fr.33.34: the record of a selected event or bug finding. Nothing until the panels that
+    // select them exist.
+    [[nodiscard]] virtual std::optional<EventRecord>
+    event(std::uint32_t runNumber, engine::Tick tick, std::uint64_t eventIndex) const {
+        static_cast<void>(runNumber);
+        static_cast<void>(tick);
+        static_cast<void>(eventIndex);
+        return std::nullopt;
+    }
+    [[nodiscard]] virtual std::optional<BugFindingRecord> finding(std::string_view id) const {
+        static_cast<void>(id);
+        return std::nullopt;
+    }
 };
 
 class AssetCatalogQuery {
@@ -57,6 +71,14 @@ public:
     virtual ~ProjectSourceReader() = default;
 
     [[nodiscard]] virtual std::optional<std::string> readScript(std::string_view path) const = 0;
+
+    // The files the user can add to the Source code item, in ascending order.
+    [[nodiscard]] virtual std::vector<std::string> listScripts() const { return {}; }
+    // The size of a script, also of one that is too large to read (srs.fr.33.38).
+    [[nodiscard]] virtual std::optional<std::size_t> scriptBytes(std::string_view path) const {
+        const std::optional<std::string> content = readScript(path);
+        return content ? std::optional(content->size()) : std::nullopt;
+    }
 };
 
 } // namespace aegis::assistant

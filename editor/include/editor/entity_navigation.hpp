@@ -31,6 +31,9 @@ public:
     }
     [[nodiscard]] bool isSelected(engine::EntityId entity) const;
     [[nodiscard]] EditorSelection currentSelection() const override;
+    [[nodiscard]] std::vector<engine::EntityId> currentEntities() const override {
+        return entities_;
+    }
 
 private:
     EditorSelection selection_;

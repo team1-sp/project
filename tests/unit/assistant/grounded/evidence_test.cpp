@@ -91,4 +91,28 @@ TEST(EvidenceCheck, SourceCitations_NeedAttachedFileMatchingHashAndLine) {
     EXPECT_FALSE(checkCitation(evidence, SourceCitation{"Scripts/other.cpp", 1, hash}).supported);
 }
 
+TEST(EvidenceCheck, EntityCitations_CompareOnlyIdentityFacts) {
+    EvidenceSet evidence;
+    EntityFacts live = grounded_test::playerFacts();
+    live.components = {{"RigidBody mass=1", "A body."}};
+    live.details = EntityDetails{"Player", "Default", engine::noEntity, {}};
+    evidence.entities = {live};
+
+    EXPECT_TRUE(checkCitation(evidence, EntityCitation{grounded_test::playerFacts(), std::nullopt})
+                    .supported);
+    EntityFacts renamed = grounded_test::playerFacts();
+    renamed.name = "Other";
+    EXPECT_FALSE(checkCitation(evidence, EntityCitation{renamed, std::nullopt}).supported);
+}
+
+TEST(EvidenceCheck, SelectedEvent_SupportsACitationOfItsTickOnly) {
+    EvidenceSet evidence;
+    evidence.selectedEvents = {{7, {41, 30, "UnlockFailedEvent", {}, {}}}};
+
+    EXPECT_TRUE(checkCitation(evidence, StateCitation{7, StatePoint::atTick(41)}).supported);
+    EXPECT_FALSE(checkCitation(evidence, StateCitation{7, StatePoint::atTick(42)}).supported);
+    EXPECT_FALSE(checkCitation(evidence, StateCitation{8, StatePoint::atTick(41)}).supported);
+    EXPECT_FALSE(checkCitation(evidence, StateCitation{7, StatePoint::start()}).supported);
+}
+
 } // namespace

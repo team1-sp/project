@@ -10,6 +10,7 @@ namespace aa = aegis::assistant;
 
 namespace {
 
+constexpr std::chrono::seconds sourceMeasuringInterval{1};
 constexpr std::size_t maximumTitleCharacters = 60;
 constexpr std::string_view failedAnswerMessage = "The answer could not be completed.";
 
@@ -72,10 +73,12 @@ void AssistantChat::setDraft(std::string draft) {
 }
 
 bool AssistantChat::canSend() const {
-    return !isAnswering() && !awaitingConsent_ && !isBlankMessage(draft_);
+    return !isAnswering() && !awaitingConsent_ && !isBlankMessage(draft_) &&
+           !sourceSize_.overLimit();
 }
 
 bool AssistantChat::send() {
+    measureSources();
     if (!canSend()) {
         return false;
     }
@@ -128,6 +131,10 @@ void AssistantChat::stop() {
 }
 
 void AssistantChat::update() {
+    if (chips_.contains(ContextChipType::SourceCode) &&
+        std::chrono::steady_clock::now() - sourcesMeasuredAt_ >= sourceMeasuringInterval) {
+        measureSources();
+    }
     if (answer_ != nullptr && answer_->finished()) {
         collectFinishedAnswer();
     }
@@ -155,7 +162,7 @@ std::span<const aa::ChatMessage> AssistantChat::settledMessages() const {
 }
 
 void AssistantChat::removeChip(ContextChipId id) {
-    chips_ = chips_.without(id);
+    setChips(chips_.without(id));
 }
 
 std::vector<ContextChipType> AssistantChat::addableChipTypes() const {
@@ -163,7 +170,7 @@ std::vector<ContextChipType> AssistantChat::addableChipTypes() const {
 }
 
 bool AssistantChat::canAttach(ContextChipType type) const {
-    return !chips_.contains(type) && items_.itemFor(type).has_value();
+    return !chips_.contains(type) && items_.canProvide(type);
 }
 
 bool AssistantChat::attach(ContextChipType type) {
@@ -174,8 +181,94 @@ bool AssistantChat::attach(ContextChipType type) {
     if (!item) {
         return false;
     }
-    chips_ = chips_.with(std::move(*item), sizes_);
+    setChips(chips_.with(std::move(*item), sizes_));
     return true;
+}
+
+void AssistantChat::setChips(ContextChipSet chips) {
+    chips_ = std::move(chips);
+    sourceSize_ = {};
+    for (const ContextChip& chip : chips_.chips()) {
+        if (const auto* sources = std::get_if<aa::SourceCodeContext>(&chip.item)) {
+            sourceSize_.bytes = sizes_.sourceBytes(*sources);
+        }
+    }
+    sourcesMeasuredAt_ = std::chrono::steady_clock::now();
+}
+
+void AssistantChat::measureSources() {
+    sourcesMeasuredAt_ = std::chrono::steady_clock::now();
+    for (const ContextChip& chip : chips_.chips()) {
+        const auto* sources = std::get_if<aa::SourceCodeContext>(&chip.item);
+        if (sources != nullptr && sizes_.sourceBytes(*sources) != sourceSize_.bytes) {
+            setChips(chips_.updated(chip.id, *sources, sizes_));
+            return;
+        }
+    }
+}
+
+template <typename Item>
+const Item* AssistantChat::chipItem(ContextChipId id) const {
+    const std::vector<ContextChip>& chips = chips_.chips();
+    const auto chip = std::find_if(chips.begin(), chips.end(),
+                                   [id](const ContextChip& each) { return each.id == id; });
+    return chip == chips.end() ? nullptr : std::get_if<Item>(&chip->item);
+}
+
+std::optional<ContextPreview> AssistantChat::preview(ContextChipId id) const {
+    const std::vector<ContextChip>& chips = chips_.chips();
+    const auto chip = std::find_if(chips.begin(), chips.end(),
+                                   [id](const ContextChip& each) { return each.id == id; });
+    return chip == chips.end() ? std::nullopt : sizes_.preview(chip->item);
+}
+
+bool AssistantChat::setRunTicks(ContextChipId id, std::optional<aa::TickRange> ticks) {
+    if (chipItem<aa::LastRunContext>(id) == nullptr || (ticks && ticks->first > ticks->last)) {
+        return false;
+    }
+    setChips(chips_.updated(id, aa::LastRunContext{ticks}, sizes_));
+    return true;
+}
+
+std::vector<std::string> AssistantChat::addableScripts(ContextChipId id) const {
+    const auto* sources = chipItem<aa::SourceCodeContext>(id);
+    if (sources == nullptr) {
+        return {};
+    }
+    std::vector<std::string> scripts = items_.scriptFiles();
+    std::erase_if(scripts, [sources](const std::string& path) {
+        return std::find(sources->files.begin(), sources->files.end(), path) !=
+               sources->files.end();
+    });
+    return scripts;
+}
+
+bool AssistantChat::addScript(ContextChipId id, const std::string& path) {
+    const std::vector<std::string> addable = addableScripts(id);
+    if (std::find(addable.begin(), addable.end(), path) == addable.end()) {
+        return false;
+    }
+    aa::SourceCodeContext changed = *chipItem<aa::SourceCodeContext>(id);
+    changed.files.push_back(path);
+    setChips(chips_.updated(id, std::move(changed), sizes_));
+    return true;
+}
+
+bool AssistantChat::removeScript(ContextChipId id, const std::string& path) {
+    const auto* sources = chipItem<aa::SourceCodeContext>(id);
+    if (sources == nullptr) {
+        return false;
+    }
+    aa::SourceCodeContext changed = *sources;
+    if (std::erase(changed.files, path) == 0) {
+        return false;
+    }
+    setChips(chips_.updated(id, std::move(changed), sizes_));
+    return true;
+}
+
+aa::SentRequestResult AssistantChat::sentRequest(std::size_t messageIndex) const {
+    return loader_.loadSentRequest(chat_->id, messageIndex);
 }
 
 void AssistantChat::importEntryPoint(std::string draft,
@@ -186,7 +279,7 @@ void AssistantChat::importEntryPoint(std::string draft,
     draft_ = std::move(draft);
     for (const AssistantContext& context : contexts) {
         if (std::optional<aa::ContextItem> item = toContextItem(context)) {
-            chips_ = chips_.with(std::move(*item), sizes_);
+            setChips(chips_.with(std::move(*item), sizes_));
         }
     }
 }

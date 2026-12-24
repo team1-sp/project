@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include "../assistant/grounded/grounded_fakes.hpp"
 #include "assistant_chat_fakes.hpp"
 #include "editor/assistant_chat_context.hpp"
 #include "editor/assistant_chat_services.hpp"
@@ -172,8 +173,23 @@ TEST(AssistantContextChips, EntryPointContextsConvertToUs111Items) {
     ASSERT_TRUE(lastRun.has_value());
     EXPECT_EQ(std::get<aa::LastRunContext>(*lastRun).ticks, (aa::TickRange{301, 900}));
 
-    EXPECT_FALSE(editor::toContextItem(editor::SelectionContext{editor::FindingSelection{"f1"}})
-                     .has_value());
+    const auto several = editor::toContextItem(editor::SelectionContext{
+        editor::EntitySelection{engine::EntityId{5}}, {engine::EntityId{3}, engine::EntityId{5}}});
+    EXPECT_EQ(std::get<aa::SelectionContext>(*several).entities.size(), 2U);
+
+    const auto event =
+        editor::toContextItem(editor::SelectionContext{editor::EventSelection{7, 41, 2}});
+    ASSERT_TRUE(event.has_value());
+    EXPECT_EQ(std::get<aa::SelectionContext>(*event).event->tick, 41U);
+    EXPECT_EQ(editor::contextChipDetail(*event), "event at tick 41");
+
+    const auto finding =
+        editor::toContextItem(editor::SelectionContext{editor::FindingSelection{"f1"}});
+    ASSERT_TRUE(finding.has_value());
+    EXPECT_EQ(std::get<aa::SelectionContext>(*finding).findingId, "f1");
+    EXPECT_EQ(editor::contextChipDetail(*finding), "finding f1");
+
+    EXPECT_FALSE(editor::toContextItem(editor::SelectionContext{}).has_value());
 }
 
 } // namespace
@@ -207,14 +223,27 @@ public:
     aa::GraphSlice slice;
 };
 
+class FixedTypes final : public editor::IEntityTypeSource {
+public:
+    [[nodiscard]] editor::EntityTypes
+    typesOf(const std::vector<engine::EntityId>& entities) const override {
+        return entities.empty() ? editor::EntityTypes{} : types;
+    }
+
+    editor::EntityTypes types;
+};
+
 TEST(AssistantContextProvider, BuildsItemsFromTheEditorsSelectionRunAndConsole) {
     editor::EntityNavigation selection;
     OneRun runs;
     editor::EditorStatus status;
     editor::ConsoleModel console(status);
     FixedGraph graph;
+    grounded_test::FakeScripts scripts;
+    FixedTypes types;
     graph.slice.nodes.emplace_back();
-    const editor::EditorContextItemProvider provider(selection, runs, console, graph);
+    const editor::EditorContextItemProvider provider(selection, runs, console, graph, scripts,
+                                                     types);
 
     EXPECT_FALSE(provider.itemFor(ContextChipType::Selection).has_value());
     EXPECT_FALSE(provider.itemFor(ContextChipType::LastRun).has_value());
@@ -251,7 +280,10 @@ TEST(AssistantContextProvider, GraphWithoutNodes_CannotBeAttached) {
     editor::EditorStatus status;
     const editor::ConsoleModel console(status);
     FixedGraph graph;
-    const editor::EditorContextItemProvider provider(selection, runs, console, graph);
+    grounded_test::FakeScripts scripts;
+    FixedTypes types;
+    const editor::EditorContextItemProvider provider(selection, runs, console, graph, scripts,
+                                                     types);
 
     EXPECT_FALSE(provider.itemFor(ContextChipType::Graph).has_value());
     selection.navigateTo(engine::EntityId{4});
@@ -259,6 +291,86 @@ TEST(AssistantContextProvider, GraphWithoutNodes_CannotBeAttached) {
 
     graph.slice.nodes.emplace_back();
     EXPECT_TRUE(provider.itemFor(ContextChipType::Graph).has_value());
+}
+
+TEST(AssistantContextProvider, SeveralSelectedEntities_AreAllAttached) {
+    editor::EntityNavigation selection;
+    const OneRun runs;
+    editor::EditorStatus status;
+    const editor::ConsoleModel console(status);
+    FixedGraph graph;
+    grounded_test::FakeScripts scripts;
+    FixedTypes types;
+    graph.slice.nodes.emplace_back();
+    const editor::EditorContextItemProvider provider(selection, runs, console, graph, scripts,
+                                                     types);
+    const std::vector<engine::EntityId> both{engine::EntityId{4}, engine::EntityId{9}};
+    selection.selectEntities(both);
+
+    EXPECT_EQ(
+        std::get<aa::SelectionContext>(*provider.itemFor(ContextChipType::Selection)).entities,
+        both);
+    EXPECT_EQ(std::get<aa::GraphContext>(*provider.itemFor(ContextChipType::Graph)).focus, both);
+}
+
+TEST(AssistantContextProvider, SourceCode_ListsTheFilesOfTheSelectionsTypesAndNoneWithoutOne) {
+    editor::EntityNavigation selection;
+    const OneRun runs;
+    editor::EditorStatus status;
+    const editor::ConsoleModel console(status);
+    const FixedGraph graph;
+    grounded_test::FakeScripts scripts;
+    FixedTypes types;
+    types.types.components = {"Door"};
+    const editor::EditorContextItemProvider provider(selection, runs, console, graph, scripts,
+                                                     types);
+    EXPECT_FALSE(provider.canProvide(ContextChipType::SourceCode));
+    EXPECT_FALSE(provider.itemFor(ContextChipType::SourceCode).has_value());
+
+    scripts.files = {
+        {"Scripts/door.h", "struct Door { static constexpr auto typeName = \"Door\"; };"},
+        {"Scripts/other.h", "struct Other {};"}};
+    ASSERT_TRUE(provider.canProvide(ContextChipType::SourceCode));
+    EXPECT_TRUE(std::get<aa::SourceCodeContext>(*provider.itemFor(ContextChipType::SourceCode))
+                    .files.empty());
+
+    selection.navigateTo(engine::EntityId{4});
+    EXPECT_EQ(std::get<aa::SourceCodeContext>(*provider.itemFor(ContextChipType::SourceCode)).files,
+              std::vector<std::string>{"Scripts/door.h"});
+    EXPECT_EQ(provider.scriptFiles(),
+              (std::vector<std::string>{"Scripts/door.h", "Scripts/other.h"}));
+}
+
+TEST(ContextChipSet, Updated_KeepsTheChipsIdAndRefusesAnotherType) {
+    const chat_test::FakeSizes sizes;
+    const editor::ContextChipSet chips = editor::ContextChipSet{}.with(aa::LastRunContext{}, sizes);
+    const editor::ContextChipId id = chips.chips().front().id;
+
+    const editor::ContextChipSet changed =
+        chips.updated(id, aa::LastRunContext{aa::TickRange{5, 9}}, sizes);
+    ASSERT_EQ(changed.chips().size(), 1U);
+    EXPECT_EQ(changed.chips().front().id, id);
+    EXPECT_EQ(changed.chips().front().detail, "ticks 5-9");
+
+    EXPECT_EQ(chips.updated(id, aa::AssetContext{"a.png"}, sizes).chips().front().detail,
+              chips.chips().front().detail);
+    EXPECT_EQ(chips.updated(id + 1, aa::LastRunContext{aa::TickRange{5, 9}}, sizes)
+                  .chips()
+                  .front()
+                  .detail,
+              chips.chips().front().detail);
+}
+
+TEST(ContextChipSet, GraphChip_ShowsHowManyNodesWereLeftOut) {
+    grounded_test::Sources sources;
+    sources.graph.slice.nodes.emplace_back();
+    sources.graph.slice.omittedNodes = 12;
+    const editor::GroundedContextSizeEstimator sizes(sources.view());
+
+    const editor::ContextChipSet chips = editor::ContextChipSet{}.with(aa::GraphContext{}, sizes);
+
+    EXPECT_EQ(chips.chips().front().detail, "whole graph, 12 nodes left out");
+    EXPECT_EQ(sizes.preview(aa::GraphContext{})->omittedNodes, 12U);
 }
 
 } // namespace

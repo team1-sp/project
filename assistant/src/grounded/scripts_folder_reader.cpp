@@ -1,5 +1,6 @@
 #include "aegis/assistant/grounded/scripts_folder_reader.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -10,6 +11,8 @@
 
 namespace aegis::assistant {
 namespace {
+
+constexpr std::size_t maximumListedScripts = 2000;
 
 [[nodiscard]] bool isWithin(const std::filesystem::path& path,
                             const std::filesystem::path& folder) {
@@ -28,7 +31,7 @@ ScriptsFolderReader::ScriptsFolderReader(std::filesystem::path projectRoot)
     : projectRoot_(std::move(projectRoot)) {
 }
 
-std::optional<std::string> ScriptsFolderReader::readScript(std::string_view path) const {
+std::optional<std::filesystem::path> ScriptsFolderReader::resolve(std::string_view path) const {
     if (refuseScriptPath(path)) {
         return std::nullopt;
     }
@@ -38,7 +41,7 @@ std::optional<std::string> ScriptsFolderReader::readScript(std::string_view path
     if (error) {
         return std::nullopt;
     }
-    const std::filesystem::path resolved =
+    std::filesystem::path resolved =
         std::filesystem::canonical(projectRoot_ / std::filesystem::path(std::string(path)), error);
     if (error || !isWithin(resolved, scripts)) {
         return std::nullopt;
@@ -47,11 +50,47 @@ std::optional<std::string> ScriptsFolderReader::readScript(std::string_view path
     if (error || !regularFile) {
         return std::nullopt;
     }
-    const std::uintmax_t size = std::filesystem::file_size(resolved, error);
-    if (error || size > maximumSourceBytes) {
+    return resolved;
+}
+
+std::optional<std::size_t> ScriptsFolderReader::scriptBytes(std::string_view path) const {
+    const std::optional<std::filesystem::path> file = resolve(path);
+    if (!file) {
         return std::nullopt;
     }
-    std::ifstream input(resolved, std::ios::binary);
+    std::error_code error;
+    const std::uintmax_t size = std::filesystem::file_size(*file, error);
+    return error ? std::nullopt : std::optional(static_cast<std::size_t>(size));
+}
+
+std::vector<std::string> ScriptsFolderReader::listScripts() const {
+    std::vector<std::string> paths;
+    std::error_code error;
+    const std::filesystem::path folder = projectRoot_ / std::filesystem::path(scriptsFolder);
+    std::filesystem::recursive_directory_iterator entry(folder, error);
+    const std::filesystem::recursive_directory_iterator end;
+    while (!error && entry != end && paths.size() < maximumListedScripts) {
+        std::error_code typeError;
+        if (entry->symlink_status(typeError).type() == std::filesystem::file_type::regular) {
+            std::string path = std::string(scriptsFolder) +
+                               entry->path().lexically_relative(folder).generic_string();
+            if (!refuseScriptPath(path)) {
+                paths.push_back(std::move(path));
+            }
+        }
+        entry.increment(error);
+    }
+    std::sort(paths.begin(), paths.end());
+    return paths;
+}
+
+std::optional<std::string> ScriptsFolderReader::readScript(std::string_view path) const {
+    const std::optional<std::filesystem::path> file = resolve(path);
+    const std::optional<std::size_t> size = scriptBytes(path);
+    if (!file || !size || *size > maximumSourceBytes) {
+        return std::nullopt;
+    }
+    std::ifstream input(*file, std::ios::binary);
     if (!input) {
         return std::nullopt;
     }

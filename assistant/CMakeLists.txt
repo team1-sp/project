@@ -10,7 +10,10 @@ add_library(aegis_assistant STATIC
     src/grounded/evidence.cpp
     src/grounded/grounded_agent_bridge.cpp
     src/grounded/grounded_assistant.cpp
+    src/grounded/graph_neighbourhood.cpp
+    src/grounded/script_definitions.cpp
     src/grounded/scripts_folder_reader.cpp
+    src/grounded/sent_request.cpp
 )
 add_library(aegis::assistant ALIAS aegis_assistant)
 target_include_directories(aegis_assistant PUBLIC include)

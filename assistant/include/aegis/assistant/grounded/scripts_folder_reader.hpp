@@ -1,9 +1,11 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "aegis/assistant/grounded/evidence_sources.hpp"
 
@@ -17,8 +19,14 @@ public:
     explicit ScriptsFolderReader(std::filesystem::path projectRoot);
 
     [[nodiscard]] std::optional<std::string> readScript(std::string_view path) const override;
+    // Links are not followed, and at most 2000 files are listed.
+    [[nodiscard]] std::vector<std::string> listScripts() const override;
+    [[nodiscard]] std::optional<std::size_t> scriptBytes(std::string_view path) const override;
 
 private:
+    // The file `path` names, or nothing when the Scripts folder has no such file.
+    [[nodiscard]] std::optional<std::filesystem::path> resolve(std::string_view path) const;
+
     std::filesystem::path projectRoot_;
 };
 

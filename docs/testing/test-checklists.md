@@ -187,6 +187,27 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
   `GroundedDiagnosis.NoAttachedEvidence_*`, `GroundedDiagnosis.*Hypothesis`
 - [x] Answering leaves project files byte-identical (read-only, srs.fr.11.8) —
   `GroundedAssistantTest.Ask_WithScriptsFolderReader_IsReadOnlyOutsideUserLocalChat`
+- [x] Selection carries every selected entity's tag, layer, parent, children and described components,
+  or the selected event or finding as telemetry (srs.fr.33.34) — `SelectionGraphTest.*`,
+  `ContextAssemblyTest.Selection_*`, `AssistantContextProvider.SeveralSelectedEntities_*`
+- [x] Last run keeps the report, findings, header, schema and creation records whatever the tick range,
+  which the chip can change (srs.fr.33.35) — `ContextAssemblyTest.LastRun_*`,
+  `AssistantChatTest.RunTicks_*`
+- [x] Graph takes the focus first, then by distance and node ID, at most 500 nodes, and shows how many
+  were left out (srs.fr.33.36) — `GraphNeighbourhood.*`, `ContextChipSet.GraphChip_*`
+- [x] Source code lists the scripts that define the selection's types, and none without a selection;
+  only project scripts can be added (srs.fr.33.37) — `ScriptDefinitionsTest.*`,
+  `AssistantContextProvider.SourceCode_*`, `AssistantChatTest.SourceFiles_*`
+- [x] Over 200 KB of source disables Send and shows the size and the limit (srs.fr.33.38) —
+  `AssistantChatTest.SourceFilesOverTheLimit_*`, `AssistantChatPanelTest.SourceFilesOverTheLimit_*`
+- [x] A clicked chip shows exactly what it adds (srs.fr.33.39) — `AssistantChatGroundedTest.Preview_*`,
+  `AssistantChatPanelTest.Clicking*`
+- [x] A denied category leaves none of the new records (srs.fr.33.40) —
+  `DataConsentTest.WithoutTelemetry_NoSelectedRecord*`
+- [x] Each sent question shows what it sent, also in a reopened chat (srs.fr.33.43) —
+  `GroundedAssistantTest.Ask_KeepsWhatWasSent*`, `AssistantChatGroundedTest.SentRequest_*`,
+  `AssistantChatPanelTest.ShowWhatWasSent_*`
+- [ ] By hand in the Editor: chip previews, the file list and Show what was sent
 
 ## Performance (ip.nfr.1.*) — reference hardware `[TBD]`
 

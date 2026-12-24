@@ -25,7 +25,7 @@ struct PrepareResult {
 // the typed question and its attached context items; the answer streams into the chat through
 // US-11.2's ReadOnlyAssistant, AnswerOperation and ChatStore. It holds only const query sources
 // and the read-only transmission policy, so answering cannot change engine state or project
-// files; the only write is the user-local chat file.
+// files; the only writes are the user-local chat file and the record of what each question sent.
 class GroundedAssistant {
 public:
     GroundedAssistant(Chat& chat, ChatStore& store, engine::bridge::AgentBridge* configuredBridge,
