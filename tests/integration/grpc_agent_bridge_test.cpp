@@ -74,6 +74,7 @@ TEST_F(GrpcAgentBridgeTest, Exchange_CarriesTheWholeObservationAndTheAnswer) {
     door.collectible = engine::bridge::ObservedCollectible{true, 9};
     door.unlockable = engine::bridge::ObservedUnlockable{true, ~0ULL, 1.5F, true};
     door.objective = engine::bridge::ObservedObjective{false};
+    door.inventory = engine::bridge::ObservedInventory{true, {9, ~0ULL}};
     engine::bridge::Observation observation;
     observation.gameInstanceId = 4;
     observation.sequence = 17;
@@ -85,8 +86,10 @@ TEST_F(GrpcAgentBridgeTest, Exchange_CarriesTheWholeObservationAndTheAnswer) {
                             {"id", std::uint64_t{7}},
                             {"number", 0.5},
                             {"vector", engine::Vec2{1.0F, 2.0F}},
-                            {"text", std::string("End")}}}};
+                            {"text", std::string("End")},
+                            {"ids", std::vector<std::uint64_t>{4, 6}}}}};
     observation.inputActions = {"Interact"};
+    observation.mapBounds = {{{0.0F, -1.0F}, {4.0F, 3.0F}}, {{8.0F, 0.0F}, {9.0F, 1.0F}}};
 
     const engine::bridge::ExchangeResult result = bridge->exchange(observation, 2s, cancellation);
 
@@ -112,20 +115,29 @@ TEST_F(GrpcAgentBridgeTest, Exchange_CarriesTheWholeObservationAndTheAnswer) {
     EXPECT_TRUE(seen.unlockable().unlocked());
     EXPECT_TRUE(seen.has_objective());
     EXPECT_FALSE(seen.objective().enabled());
+    EXPECT_TRUE(seen.inventory().enabled());
+    ASSERT_EQ(seen.inventory().item_ids_size(), 2);
+    EXPECT_EQ(seen.inventory().item_ids(0), 9U);
+    EXPECT_EQ(seen.inventory().item_ids(1), ~0ULL);
     const protocol::ObservedEntity& plain = service.received.entities(1);
     EXPECT_FALSE(plain.has_position() || plain.has_player_input() || plain.has_collectible() ||
-                 plain.has_unlockable() || plain.has_objective());
+                 plain.has_unlockable() || plain.has_objective() || plain.has_inventory());
     ASSERT_EQ(service.received.events_size(), 1);
     const protocol::ObservedEvent& event = service.received.events(0);
     EXPECT_EQ(event.type(), "Collision");
-    ASSERT_EQ(event.fields_size(), 6);
+    ASSERT_EQ(event.fields_size(), 7);
     EXPECT_TRUE(event.fields(0).flag());
     EXPECT_EQ(event.fields(1).integer(), -2);
     EXPECT_EQ(event.fields(2).id(), 7U);
     EXPECT_EQ(event.fields(3).number(), 0.5);
     EXPECT_EQ(event.fields(4).vector().y(), 2.0F);
     EXPECT_EQ(event.fields(5).text(), "End");
+    ASSERT_EQ(event.fields(6).ids().ids_size(), 2);
+    EXPECT_EQ(event.fields(6).ids().ids(1), 6U);
     ASSERT_EQ(service.received.input_actions_size(), 1);
+    ASSERT_EQ(service.received.map_bounds_size(), 2);
+    EXPECT_EQ(service.received.map_bounds(0).min().y(), -1.0F);
+    EXPECT_EQ(service.received.map_bounds(1).max().x(), 9.0F);
 }
 
 TEST_F(GrpcAgentBridgeTest, SlowAgent_FailsAtTheDeadline) {

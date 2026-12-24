@@ -46,6 +46,11 @@ message ObservedPlayerInput {
   float speed = 2;
 }
 
+message ObservedInventory {
+  bool enabled = 1;  // a disabled one counts as empty
+  repeated uint64 item_ids = 2;
+}
+
 message ObservedCollectible {
   bool enabled = 1;
   uint64 item_id = 2;
@@ -72,6 +77,11 @@ message ObservedEntity {
   ObservedCollectible collectible = 7;
   ObservedUnlockable unlockable = 8;
   ObservedObjective objective = 9;
+  ObservedInventory inventory = 10;
+}
+
+message IdList {
+  repeated uint64 ids = 1;
 }
 
 message ObservedField {
@@ -83,6 +93,7 @@ message ObservedField {
     double number = 5;
     Vector vector = 6;
     string text = 7;  // also an enumeration value's name
+    IdList ids = 8;   // a list of AssetIds
   }
 }
 
@@ -90,6 +101,11 @@ message ObservedEvent {
   uint64 sequence = 1;
   string type = 2;
   repeated ObservedField fields = 3;
+}
+
+message Bounds {
+  Vector min = 1;
+  Vector max = 2;
 }
 
 message Observation {
@@ -101,6 +117,8 @@ message Observation {
   repeated ObservedEntity entities = 4;  // ascending id
   repeated ObservedEvent events = 5;     // of the tick before, in publication order
   repeated string input_actions = 6;     // of the Input Map in use
+  // The map is what at least one of these covers; without any, the map has no bounds.
+  repeated Bounds map_bounds = 7;
 }
 
 message ActionTransition {

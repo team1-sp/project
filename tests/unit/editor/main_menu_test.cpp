@@ -85,7 +85,7 @@ public:
     void toggleGridSnap() override { tools.snap = !tools.snap; }
     [[nodiscard]] bool canUseComponentMenu() const override { return entitySelected; }
     [[nodiscard]] bool canAddComponent(const std::string& typeName) const override {
-        return entitySelected && typeName != "AudioSource" && typeName != "Inventory";
+        return entitySelected && typeName != "AudioSource";
     }
     void addComponent(const std::string& typeName) override { calls.push_back("add " + typeName); }
     void openComponentPicker() override { calls.push_back("open picker"); }

@@ -6,6 +6,7 @@
 #include "engine/core/tick_phase.hpp"
 #include "engine/core/vec2.hpp"
 #include "engine/ecs/core_components.hpp"
+#include "engine/ecs/gameplay_components.hpp"
 #include "engine/ecs/input_components.hpp"
 #include "engine/ecs/system_context.hpp"
 #include "engine/ecs/system_scheduler.hpp"
@@ -49,8 +50,7 @@ void registerInputComponents(TypeRegistry& types) {
                "Movement vector, up is positive; length 1 at most");
     types.component<PlayerInputComponent>()
         .describe("Makes the entity a player that the input actions move.")
-        // srs.fr.3.34 also names Inventory, which comes with its own story.
-        .needs<PositionComponent, VelocityComponent>()
+        .needs<PositionComponent, VelocityComponent, InventoryComponent>() // srs.fr.3.34
         .field("inputMap", &PlayerInputComponent::inputMap, Unit::None,
                "Input Map asset of this player; none uses the project's Input Map")
         .assetKind(AssetKind::InputMap)

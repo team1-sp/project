@@ -60,6 +60,12 @@ std::string valueText(const engine::TypeRegistry& types, const engine::FieldInfo
                 return std::to_string(static_cast<std::uint32_t>(v));
             } else if constexpr (std::is_same_v<V, std::string>) {
                 return "\"" + v + "\"";
+            } else if constexpr (std::is_same_v<V, std::vector<engine::AssetId>>) {
+                std::string list;
+                for (const engine::AssetId id : v) {
+                    list += (list.empty() ? "" : ", ") + hex(static_cast<std::uint64_t>(id));
+                }
+                return "[" + list + "]";
             } else {
                 return std::to_string(v);
             }
