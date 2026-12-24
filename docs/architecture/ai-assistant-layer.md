@@ -169,7 +169,7 @@ What each chip sends, its preview and the record of what was sent (DEC-418.1).
 | `SelectionContext::event`, `findingId` | A selected event or bug finding; its record is telemetry. `RunTelemetryQuery::event()` and `finding()` supply it. |
 | `RunEvidence` | Also the report values, bug findings, recording header, schema and creation colliders. The tick range limits only events, later writes and samples. |
 | `boundedNeighbourhood()` | The nodes the Graph context carries: focus first, then by distance, then by node ID, at most 500, with the number left out. For the Semantic Graph's `neighbourhood()` (EP-10). |
-| `scriptsDefining()`, `ScriptsFolderReader::listScripts()` | The default files of a Source code chip: the scripts that define the selected entities' component types and the systems that declare to read or write them, found in the scripts' text. |
+| `scriptsDefining()`, `ScriptsFolderReader::listScripts()` | The default files of a Source code chip: the scripts that define the selected entities' component types and the systems that use them or can run on the entity, found in the scripts' text. |
 | `renderEvidence()`, `ContextPreview` | The exact text a chip adds, shown when it is clicked. |
 | `AssistantChat::sourceSize()` | The attached files together; over 200 KB `canSend()` is false. Measured again each second, because the files are edited in another program. |
 | `describeRequest()`, `ChatStore::saveSentRequest()` | What a question sent: items with sizes that add up to the document, and the document. Kept as `chats/<chat id>.sent/<message index>.request` in the user's area before anything is sent; if it cannot be kept, nothing is sent. |

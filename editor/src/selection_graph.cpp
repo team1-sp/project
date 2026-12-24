@@ -1,10 +1,13 @@
 #include "editor/selection_graph.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <map>
 #include <set>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <variant>
 
 #include "editor/inspector.hpp"
@@ -133,31 +136,61 @@ std::optional<aegis::assistant::EntityFacts> SelectionGraph::entity(engine::Enti
 
 EntityTypes SelectionGraph::typesOf(const std::vector<engine::EntityId>& entities) const {
     EntityTypes types;
-    if (world_ == nullptr || entities.empty()) {
+    if (world_ == nullptr) {
         return types;
     }
-    std::set<std::string> components;
-    for (const engine::EntityId id : entities) {
-        if (const std::optional<engine::Entity> entity = world_->find(id)) {
-            world_->forEachComponent(*entity,
-                                     [&](const engine::ComponentTypeInfo& type, const void*) {
-                                         if (!type.builtIn) {
-                                             components.insert(type.name);
-                                         }
-                                     });
-        }
-    }
     const engine::Schema schema = engine::buildSchema(*world_);
-    std::set<std::string> systems;
-    for (const std::string& component : components) {
-        for (const auto* users : {&schema.readBy, &schema.writtenBy}) {
-            if (const auto found = users->find(component); found != users->end()) {
-                systems.insert(found->second.begin(), found->second.end());
+    std::set<std::string> components;
+    std::map<std::string, SystemUse> systems;
+    for (const engine::EntityId id : entities) {
+        const std::optional<engine::Entity> entity = world_->find(id);
+        if (!entity) {
+            continue;
+        }
+        std::set<std::string> own;
+        world_->forEachComponent(*entity, [&](const engine::ComponentTypeInfo& type, const void*) {
+            if (!type.builtIn) {
+                own.insert(type.name);
+            }
+        });
+        // The systems that write a type the entity does not have.
+        std::set<std::string> elsewhere;
+        for (const auto& [component, writers] : schema.writtenBy) {
+            if (!own.contains(component)) {
+                elsewhere.insert(writers.begin(), writers.end());
             }
         }
+        for (const std::string& component : own) {
+            for (const auto* users : {&schema.readBy, &schema.writtenBy}) {
+                const auto found = users->find(component);
+                if (found == users->end()) {
+                    continue;
+                }
+                for (const std::string& system : found->second) {
+                    SystemUse& use = systems[system];
+                    use.system = system;
+                    if (std::find(use.components.begin(), use.components.end(), component) ==
+                        use.components.end()) {
+                        use.components.push_back(component);
+                    }
+                    // A system that writes nothing only observes, so it does not count here.
+                    const auto isWriter = [&system](const auto& entry) {
+                        return std::find(entry.second.begin(), entry.second.end(), system) !=
+                               entry.second.end();
+                    };
+                    use.canRunOnEntity =
+                        use.canRunOnEntity ||
+                        (!elsewhere.contains(system) &&
+                         std::any_of(schema.writtenBy.begin(), schema.writtenBy.end(), isWriter));
+                }
+            }
+        }
+        components.insert(own.begin(), own.end());
     }
     types.components.assign(components.begin(), components.end());
-    types.systems.assign(systems.begin(), systems.end());
+    for (auto& [name, use] : systems) {
+        types.systems.push_back(std::move(use));
+    }
     return types;
 }
 

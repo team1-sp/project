@@ -337,6 +337,19 @@ TEST(AssistantContextProvider, SourceCode_ListsTheFilesOfTheSelectionsTypesAndNo
     selection.navigateTo(engine::EntityId{4});
     EXPECT_EQ(std::get<aa::SourceCodeContext>(*provider.itemFor(ContextChipType::SourceCode)).files,
               std::vector<std::string>{"Scripts/door.h"});
+
+    // Position is not defined in the scripts: only a system that can run on the entity counts.
+    scripts.files["Scripts/lock.h"] = "class Lock { void describe(D& d) { d.name(\"Lock\"); } };";
+    scripts.files["Scripts/move.h"] = "class Move { void describe(D& d) { d.name(\"Move\"); } };";
+    scripts.files["Scripts/fly.h"] = "class Fly { void describe(D& d) { d.name(\"Fly\"); } };";
+    types.types.components = {"Door", "Position"};
+    types.types.systems = {
+        {"Lock", {"Door"}, false}, {"Move", {"Position"}, true}, {"Fly", {"Position"}, false}};
+    EXPECT_EQ(std::get<aa::SourceCodeContext>(*provider.itemFor(ContextChipType::SourceCode)).files,
+              (std::vector<std::string>{"Scripts/door.h", "Scripts/lock.h", "Scripts/move.h"}));
+    scripts.files.erase("Scripts/lock.h");
+    scripts.files.erase("Scripts/move.h");
+    scripts.files.erase("Scripts/fly.h");
     EXPECT_EQ(provider.scriptFiles(),
               (std::vector<std::string>{"Scripts/door.h", "Scripts/other.h"}));
 }

@@ -23,10 +23,21 @@ struct ComponentTypeInfo;
 
 namespace editor {
 
-// The component types of some entities and the systems that declare to read or write them.
+// A system that declares to read or write a component type of an entity.
+struct SystemUse {
+    std::string system;
+    // The entity's component types it uses.
+    std::vector<std::string> components;
+    // The entity has every type the system writes, so the system can run on it.
+    bool canRunOnEntity = false;
+
+    bool operator==(const SystemUse&) const = default;
+};
+
+// The component types of some entities and the systems that use them.
 struct EntityTypes {
     std::vector<std::string> components;
-    std::vector<std::string> systems;
+    std::vector<SystemUse> systems;
 };
 
 class IEntityTypeSource {

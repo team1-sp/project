@@ -154,11 +154,26 @@ TEST_F(SelectionGraphTest, TypesOf_NamesTheComponentsAndTheSystemsThatUseThem) {
             .phase(engine::TickPhase::GameplayInput)
             .writes<engine::PositionComponent>();
     }));
+    world.systems().add(ecs_test::testSystem([](engine::SystemDescription& d) {
+        d.name("Steer")
+            .purpose("Moves driven entities.")
+            .phase(engine::TickPhase::GameplayInput)
+            .writes<engine::PositionComponent, engine::VelocityComponent>();
+    }));
+    world.systems().add(ecs_test::testSystem([](engine::SystemDescription& d) {
+        d.name("Watch")
+            .purpose("Reads positions.")
+            .phase(engine::TickPhase::GameplayInput)
+            .reads<engine::PositionComponent>();
+    }));
 
     const editor::EntityTypes found = graph.typesOf({world.idOf(player)});
 
     EXPECT_EQ(found.components, (std::vector<std::string>{"BoxCollider", "Position", "RigidBody"}));
-    EXPECT_EQ(found.systems, std::vector<std::string>{"Mover"});
+    // The player has no Velocity, which Steer writes, and Watch writes nothing.
+    EXPECT_EQ(found.systems, (std::vector<editor::SystemUse>{{"Mover", {"Position"}, true},
+                                                             {"Steer", {"Position"}, false},
+                                                             {"Watch", {"Position"}, false}}));
     EXPECT_TRUE(graph.typesOf({}).components.empty());
     EXPECT_TRUE(graph.typesOf({engine::EntityId{999}}).systems.empty());
 }

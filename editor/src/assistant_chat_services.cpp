@@ -1,5 +1,6 @@
 #include "editor/assistant_chat_services.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
 #include <thread>
@@ -69,6 +70,30 @@ public:
                                                const aa::GroundedSources& sources) {
     return aa::assembleContext({measuringQuestion, {item}}, aa::Chat{}, sources,
                                MeasureEverything{});
+}
+
+// srs.fr.33.37: the scripts that define the entities' component types, and the systems that work
+// on them: those that use such a script-defined type or can run on the entity. Sharing only an
+// engine type such as Position is not enough, since most systems do.
+[[nodiscard]] std::vector<std::string> defaultScripts(const aa::ProjectSourceReader& scripts,
+                                                      const EntityTypes& types) {
+    std::vector<std::string> defined;
+    for (const std::string& component : types.components) {
+        if (!aa::scriptsDefining(scripts, std::vector{component}, {}).empty()) {
+            defined.push_back(component);
+        }
+    }
+    std::vector<std::string> systems;
+    for (const SystemUse& use : types.systems) {
+        const bool usesDefined = std::any_of(
+            use.components.begin(), use.components.end(), [&defined](const std::string& name) {
+                return std::find(defined.begin(), defined.end(), name) != defined.end();
+            });
+        if (usesDefined || use.canRunOnEntity) {
+            systems.push_back(use.system);
+        }
+    }
+    return aa::scriptsDefining(scripts, defined, systems);
 }
 
 [[nodiscard]] SendOutcome runAnswer(aa::StartAnswerResult started) {
@@ -222,9 +247,8 @@ std::optional<aa::ContextItem> EditorContextItemProvider::itemFor(ContextChipTyp
         if (scripts_.listScripts().empty()) {
             return std::nullopt;
         }
-        const EntityTypes types = types_.typesOf(selection_.currentEntities());
         return aa::SourceCodeContext{
-            aa::scriptsDefining(scripts_, types.components, types.systems)};
+            defaultScripts(scripts_, types_.typesOf(selection_.currentEntities()))};
     }
     case ContextChipType::GraphNodes:
     case ContextChipType::Asset:
