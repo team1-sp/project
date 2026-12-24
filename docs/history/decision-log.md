@@ -2841,3 +2841,22 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/ecs-api-design.md` §16, `guidelines/repository-structure.md`, `testing/test-checklists.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-316.1, DEC-308.1, DEC-317.1, ADR-002.
+
+### DEC-301.1 — US-9.3: the agent fetches keys and opens doors; the demo's mechanics are a project script
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-9.3 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Sarıtaş chose the scope in the conversation; claude (US-9.3 session) the rest, for review by the reviewer of the US-9.3 PR   **Recorded by:** claude-code/opus-5.6/us-9.3
+- **Human's words:** "you can implement whats needed in 301 too"
+- **Context:** items 2 and 3 of srs.fr.9.15 need a game whose player collects items and unlocks entities. Those rules are US-12.2 and 12.3 (srs.fr.12.2 to 12.7), which EP-12 gives to the demo game's own systems, not to the Engine. The demo game is not chosen (Q-016).
+- **Decision:**
+  1. The mechanics are project scripts in `tests/scripting/key-and-door-project/`: the systems Collect, Objective and Unlock and the events ItemCollected, Unlocked, UnlockFailed and ObjectiveReached, as `design/ecs-design.md` §3 and §4 describe them. The Editor and the player do not contain them. This is a test fixture, not the demo game or its spec; the demo game may start from this file.
+  2. The Engine gets srs.fr.12.8: `PhysicsSyncIn` makes every collider of an unlocked entity a sensor. Without it no door ever opens.
+  3. The agent reads the game's events by name. An Objective counts as reached only with ObjectiveReached (srs.fr.9.38), which replaces the collision rule of DEC-299.1. In a game without that event the agent reaches nothing and gives an Objective up after 120 ticks.
+  4. While it follows a path, the agent presses Interact only for its target. Once the target is in range it stands still.
+  5. ItemCollected, Unlocked and UnlockFailed also end a random exploration early, because srs.fr.9.24 asks for a new choice then.
+  6. The requirements do not say what happens at a full Inventory: the item stays where it is, enabled, and no event is published. A disabled Inventory counts as empty for the unlock rule too.
+  7. `aegis_playtest --scripts LIBRARY` plays a scene with a project's scripts library.
+- **Consequences:** srs.fr.9.12 to 9.17 are built. #74 stays open for its assignee: the rules exist as a script, but not in a demo game. The debug flags (US-12.5) can change this script.
+- **Docs updated:** `components.md`, `design/ecs-design.md` §2 and §3, `design/ecs-api-design.md` §16, `testing/test-checklists.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** items 2 and 3 of DEC-299.1; DEC-197.2, DEC-200.7, DEC-316.1.

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "engine/bridge/playtest_exchange.hpp"
@@ -36,15 +37,18 @@ public:
     // The cell that holds a position; nothing outside the planning area.
     [[nodiscard]] std::optional<std::size_t> cellAt(Vec2 position) const;
     [[nodiscard]] Vec2 centreOf(std::size_t cell) const;
+    // The cells whose centre lies within `rangeMeters` of a position, in ascending index.
+    [[nodiscard]] std::vector<std::size_t> cellsWithin(Vec2 position, float rangeMeters) const;
     // Whether the player would overlap a blocking collider at the cell's centre. The colliders of
-    // `player` and `target` never block (srs.fr.9.29, 9.37).
+    // `player` and `passable` never block (srs.fr.9.29, 9.37).
     [[nodiscard]] bool isBlocked(std::size_t cell, const bridge::Observation& observation,
-                                 EntityId player, EntityId target) const;
-    // The cells of a path with the fewest steps, both ends included; empty when there is none. The
-    // same input gives the same path.
-    [[nodiscard]] std::vector<std::size_t> path(std::size_t from, std::size_t to,
+                                 EntityId player, EntityId passable) const;
+    // The cells of a path with the fewest steps to one of the `goals`, both ends included; empty
+    // when there is none. The same input gives the same path.
+    [[nodiscard]] std::vector<std::size_t> path(std::size_t from,
+                                                std::span<const std::size_t> goals,
                                                 const bridge::Observation& observation,
-                                                EntityId player, EntityId target) const;
+                                                EntityId player, EntityId passable) const;
 
 private:
     [[nodiscard]] double centreX(std::size_t column) const;

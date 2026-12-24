@@ -126,7 +126,7 @@ TEST(PhysicsSystems, Schema_ShowsWhatBothReadWriteAndPublish) {
     EXPECT_EQ(in.phase, TickPhase::PhysicsSyncIn);
     EXPECT_EQ(names(in.reads),
               (Names{"Hierarchy", "EntityInfo", "Position", "Velocity", "RigidBody", "BoxCollider",
-                     "CircleCollider", "PolygonCollider"}));
+                     "CircleCollider", "PolygonCollider", "Unlockable"}));
     EXPECT_TRUE(in.publishes.empty());
 
     const auto& out = schema.systems[1].declaration;

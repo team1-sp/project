@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -17,7 +18,7 @@ namespace engine::playtest {
 // How the Playtest Agent plays (srs.fr.9.2).
 enum class AgentStrategy : std::uint8_t {
     RandomExploration, // srs.fr.9.12
-    ObjectiveSeeking,  // srs.fr.9.13 to 9.17, for Objectives only so far (DEC-299.1)
+    ObjectiveSeeking,  // srs.fr.9.13 to 9.17
 };
 
 // Why the agent cannot play from this state, or nothing (srs.fr.9.30, 9.31): no player, no movement
@@ -47,7 +48,7 @@ public:
     [[nodiscard]] std::vector<bridge::ActionTransition>
     decide(const bridge::Observation& observation);
 
-    // The Objectives the player touched so far, in that order, by the rule of srs.fr.12.5.
+    // The Objectives of the ObjectiveReached events so far, in that order (srs.fr.9.38).
     [[nodiscard]] const std::vector<EntityId>& reachedObjectives() const { return reached_; }
 
 private:
@@ -61,9 +62,14 @@ private:
     [[nodiscard]] bool pathStillHolds(const bridge::Observation& observation,
                                       const bridge::ObservedEntity& player);
     void dropStalledTarget(std::uint64_t tick);
-    void noteReachedObjectives(const bridge::Observation& observation,
-                               const bridge::ObservedEntity& player);
-    void interact(const bridge::Observation& observation, const bridge::ObservedEntity& player,
+    [[nodiscard]] bool isTarget(const bridge::Observation& observation,
+                                const bridge::ObservedEntity& player,
+                                const bridge::ObservedEntity& entity, std::size_t group) const;
+    [[nodiscard]] std::vector<std::size_t> goalsOf(const bridge::Observation& observation,
+                                                   const bridge::ObservedEntity& target) const;
+    [[nodiscard]] EntityId passable(EntityId target) const;
+    void readEvents(const bridge::Observation& observation);
+    void interact(const bridge::Observation& observation, const bridge::ObservedEntity& target,
                   std::vector<bridge::ActionTransition>& out);
 
     AgentStrategy strategy_;
@@ -82,6 +88,7 @@ private:
     // Objective-seeking.
     std::unique_ptr<detail::PlanningGrid> grid_;
     std::optional<EntityId> target_;
+    std::size_t targetGroup_ = 0;   // which rule of srs.fr.9.15 chose it, from 0
     std::vector<std::size_t> path_; // cells from the player's to the target's
     std::size_t pathAt_ = 0;        // the player's place in path_
     std::uint64_t planAgainAt_ = 0; // srs.fr.9.24
