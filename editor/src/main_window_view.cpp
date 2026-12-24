@@ -895,6 +895,13 @@ void MainWindowView::drawBuildProgressDialog() {
     }
     const BuildStatus status = build_->buildStatus();
     const bool running = status.state == BuildState::Running;
+    // srs.fr.35.14: Esc and ✕ cancel the build; the dialog closes once the build has stopped.
+    DialogInput input = dialogInput();
+    input.closeClicked = titleBarCloseClicked();
+    const OperationState operation = !running             ? OperationState::Stopped
+                                     : status.cancellable ? OperationState::Cancellable
+                                                          : OperationState::NotCancellable;
+    const ProgressDialogAnswer keys = progressDialogAnswer(operation, input);
 
     // srs.fr.28.10: progress bar and build log while it runs; both stay after it ends.
     switch (status.state) {
@@ -936,8 +943,8 @@ void MainWindowView::drawBuildProgressDialog() {
     bool close = false;
     if (running) {
         // srs.fr.28.11.
-        ImGui::BeginDisabled(status.cancelling);
-        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        ImGui::BeginDisabled(!status.cancellable);
+        if (ImGui::Button("Cancel") || keys == ProgressDialogAnswer::RequestCancel) {
             build_->cancelBuild();
         }
         ImGui::EndDisabled();
@@ -960,8 +967,7 @@ void MainWindowView::drawBuildProgressDialog() {
             }
             ImGui::SameLine();
         }
-        if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-            ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
+        if (ImGui::Button("Close") || keys == ProgressDialogAnswer::Close) {
             close = true;
         }
     }

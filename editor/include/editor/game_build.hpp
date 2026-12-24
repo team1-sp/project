@@ -82,6 +82,9 @@ public:
     virtual void progress(std::size_t done, std::size_t total) = 0;
     // True when the user clicked Cancel (srs.fr.28.11).
     [[nodiscard]] virtual bool cancelRequested() const = 0;
+    // The build is about to change the output folder, and from here on a Cancel does nothing
+    // (srs.fr.35.14). False when Cancel came first: the build must stop instead.
+    [[nodiscard]] virtual bool endCancelling() = 0;
 };
 
 // The build's staging folder inside the project's Temp folder (srs.fr.28.17).

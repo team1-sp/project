@@ -153,3 +153,17 @@
 - **Traps:** A modal opened with a close button must handle the frame in which `BeginPopupModal` returns false with `open` false, or its pending state stays set and the dialog opens again.
 - **Records:** HND-426.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:47 to 21:51 UTC.
+
+### HND-429.1 — US-35.4: safe Enter and Esc in destructive, progress and consent dialogs
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-35.4
+- **Work:** #429 (US-35.4) on `feat/us-35.4-dialog-key-exceptions`, stacked on #536, in a cloud copy.
+- **Goal:** no key press deletes data, sends it or closes a running operation by accident (srs.fr.35.13 to 35.16).
+- **Result:** Done, awaiting review. The Build dialog got a ✕; Esc and ✕ cancel the build and do nothing once it copies into the output folder. The consent dialog and multi-line fields follow the same rule set.
+- **Files changed:** `editor` (`dialog_keys`, `dialog_input`, `build_job`, `game_build`, `consent_dialog`, `main_window_view`, `inspector_panel`), their tests, docs named in DEC-429.1.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1283/1283 (8 new). The Editor with raylib builds. By hand in a virtual display with a 1500-scene build: Esc and ✕ while staging cancel it, during the copy they do nothing, and after the end Enter, Esc and ✕ close the dialog. A throwaway Dear ImGui program showed Enter and Ctrl+Enter in a multi-line field. The consent and Remove Component dialogs were not opened by hand. Merged with the other two stories of this session onto #549: `ctest` 1422/1422. clang-format 19.1.7 and the check tools pass.
+- **Not verified:** Windows and macOS (CI, once the PR targets `main`).
+- **Next:** US-35.5 for the order of the rules. Replace or Variant, Clear Recent List and Delete run use `DialogRule::Destructive` when they are built.
+- **Traps:** a modal begun with `p_open` is closed by ImGui itself when its ✕ is clicked, so a progress dialog uses `titleBarCloseClicked()`. With the three branches merged into the top of the playtest stack (#549), the boot files are 0.2 KB over their budget: trim them when merging.
+- **Records:** DEC-429.1.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-24T21:55 to 22:14 UTC, split over US-7.12, US-8.7 and US-35.4.

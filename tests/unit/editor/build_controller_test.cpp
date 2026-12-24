@@ -377,8 +377,13 @@ public:
     void log(std::string line) override { lines.push_back(std::move(line)); }
     void progress(std::size_t done, std::size_t /*total*/) override { done_ = done; }
     [[nodiscard]] bool cancelRequested() const override { return done_ >= at_; }
+    [[nodiscard]] bool endCancelling() override {
+        ++endedCancelling;
+        return !cancelRequested();
+    }
 
     std::vector<std::string> lines;
+    int endedCancelling = 0;
 
 private:
     std::size_t at_;
@@ -419,6 +424,7 @@ TEST_F(BuildCancelTest, Success_StagesInTheProjectTempFolderAndCleansUp) {
     const editor::GameBuildResult result = editor::runGameBuild(*paths_, request(), never);
 
     ASSERT_TRUE(result.succeeded);
+    EXPECT_EQ(never.endedCancelling, 1); // the copy into the output folder cannot be cancelled
     const std::filesystem::path staging = editor::buildStagingFolder(*paths_);
     EXPECT_EQ(staging.parent_path().parent_path(), paths_->tempFolder());
     EXPECT_FALSE(std::filesystem::exists(staging));
