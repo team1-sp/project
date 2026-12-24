@@ -290,4 +290,139 @@ TEST_F(DataConsentTest, GraphNodes_CarryTheEdgesBetweenThemAndTheirCategories) {
     EXPECT_NE(denied.find("edge s1 -writes-> e1"), std::string::npos) << denied;
 }
 
+// US-33.8 (srs.fr.33.54): one file name per kind of field that a project or a run fills in.
+class FieldClassificationTest : public DataConsentTest {
+protected:
+    FieldClassificationTest() {
+        EntityFacts door = grounded_test::doorFacts();
+        door.components = {{"Script file=\"Scripts/f1.cpp\" note=\"a b=c\" speed=2", "See f2.hpp"}};
+        sources.graph.entities = {door};
+        sources.graph.types = {
+            {"Door", "Kept", {"key AssetId \"set by f3.cpp\"", "open Bool"}, {}, {}}};
+        RunEvidence run = grounded_test::baseRun();
+        run.reportValues = {{"outcome", "Max ticks"}, {"detail", "f4.cpp failed"}};
+        run.report = {{DebugFlag::NoCollider, false, "stopped on line 12"}};
+        run.findings = {{"BF-1", "Stuck", {}, {{7, 60}}, "f5.cpp does not move it"}};
+        run.header = {{"seed", "4242"}, {"scripts", "f6.cpp"}};
+        run.schema = {"component Door", "system Doors in f7.cpp"};
+        run.events = {{41, 30, "UnlockFailedEvent", {}, {{"cause", "f8.cpp"}, {"item", "Key"}}}};
+        run.writes = {{StatePoint::atTick(41), 31, "Doors", {}, "Script.file", "f9.cpp"}};
+        run.samples = {{41, {}, "Script.file", "f10.cpp"}, {42, {}, "Script.file", "f10.cpp"}};
+        sources.telemetry.run = run;
+        event.event = RunEventReference{7, 41, 0};
+        finding.findingId = "BF-1";
+    }
+
+    GroundedQuestion everything() const {
+        return {"What does f0.cpp do?",
+                {SelectionContext{{engine::EntityId{2}}, {}, {}}, ComponentTypeContext{"Door"},
+                 LastRunContext{}, event, finding}};
+    }
+
+    SelectionContext event;
+    SelectionContext finding;
+};
+
+TEST_F(FieldClassificationTest, SourceNamesInAnyField_AreDisclosedAsSourceCode) {
+    const AssembledContext context = assemble(everything());
+
+    EXPECT_TRUE(carries(context, sourceCodeCategory));
+    const std::vector<std::string> listed =
+        descriptions(discloseCategory(context, sourceCodeCategory));
+    for (const std::string_view expected :
+         {"Component description: See f2.hpp", "Component field: key AssetId \"set by f3.cpp\"",
+          "Test report value: f4.cpp failed", "Test report reason: stopped on line 12",
+          "Bug finding description: f5.cpp does not move it", "Recording header value: f6.cpp",
+          "Recording schema: system Doors in f7.cpp", "Event data: f8.cpp",
+          "Recorded field value: f9.cpp", "Recorded field value: f10.cpp"}) {
+        EXPECT_EQ(std::count(listed.begin(), listed.end(), expected), 1) << expected;
+    }
+    EXPECT_EQ(listed.size(), 11U); // and the component values
+}
+
+TEST_F(FieldClassificationTest, WithoutSourceCode_OnlyTheFieldsThatNameItAreRemoved) {
+    const AssembledContext denied = withoutCategory(assemble(everything()), sourceCodeCategory);
+    const std::string sent = document(denied);
+
+    for (int file = 1; file <= 10; ++file) {
+        EXPECT_EQ(sent.find('f' + std::to_string(file) + '.'), std::string::npos) << file << sent;
+    }
+    EXPECT_EQ(sent.find("line 12"), std::string::npos);
+    for (const std::string_view kept :
+         {"component Script file=[left out: contains source-code] note=\"a b=c\" speed=2",
+          "field open Bool", "outcome=\"Max ticks\"", "seed=\"4242\"", "schema component Door",
+          "item=\"Key\"", "bug-finding BF-1 class=\"Stuck\"", "What does f0.cpp do?"}) {
+        EXPECT_NE(sent.find(kept), std::string::npos) << kept << '\n' << sent;
+    }
+    EXPECT_FALSE(carries(denied, sourceCodeCategory));
+    EXPECT_TRUE(carries(denied, telemetryCategory));
+    EXPECT_TRUE(discloseCategory(denied, sourceCodeCategory).items.empty());
+}
+
+TEST_F(FieldClassificationTest, WithoutTelemetry_TheSelectionKeepsItsOtherFields) {
+    const std::string sent = document(withoutCategory(assemble(everything()), telemetryCategory));
+    EXPECT_NE(sent.find("Scripts/f1.cpp"), std::string::npos);
+    for (int file = 4; file <= 10; ++file) {
+        EXPECT_EQ(sent.find('f' + std::to_string(file) + '.'), std::string::npos) << file << sent;
+    }
+}
+
+TEST_F(FieldClassificationTest, ComponentLine_AQuotedPathIsRemovedToItsEnd) {
+    EntityFacts door = grounded_test::doorFacts();
+    door.components = {{"Script file=\"Scripts/a b=c/secret\" speed=2", ""}};
+    sources.graph.entities = {door};
+    const AssembledContext denied = withoutCategory(
+        assemble({"q", {SelectionContext{{engine::EntityId{2}}, {}, {}}}}), sourceCodeCategory);
+    EXPECT_EQ(denied.evidence.entities[0].components[0].values,
+              "Script file=[left out: contains source-code] speed=2");
+}
+
+TEST_F(FieldClassificationTest, OrdinaryValuesAndNames_AreNeitherCategory) {
+    EntityFacts line = grounded_test::doorFacts();
+    line.name = "Finish line 2";
+    line.components = {{"Text value=\"Go to line 3\" size=1.5", "Shown on line 1"}};
+    sources.graph.entities = {line};
+    EXPECT_FALSE(carries(assemble({"q", {SelectionContext{{engine::EntityId{2}}, {}, {}}}}),
+                         sourceCodeCategory));
+}
+
+TEST_F(FieldClassificationTest, SourceCodeNotAllowed_RemovesTheFieldsWithoutRefusingTheItem) {
+    allowAll.denied = {std::string(sourceCodeCategory)};
+    const AssembledContext context = assemble(everything());
+    EXPECT_FALSE(carries(context, sourceCodeCategory));
+    EXPECT_EQ(document(context).find("f4.cpp"), std::string::npos);
+    EXPECT_NE(document(context).find("Max ticks"), std::string::npos);
+}
+
+// srs.fr.33.55
+TEST_F(DataConsentTest, LogEntry_WithATickIsTelemetryAndItsMessageMayAlsoBeSource) {
+    const AssembledContext context =
+        assemble({"q", {LogEntryContext{{"Error", "door.cpp failed", 41, {}, false}}}});
+    EXPECT_TRUE(carries(context, sourceCodeCategory));
+    EXPECT_TRUE(carries(context, telemetryCategory));
+
+    const std::string noSource = document(withoutCategory(context, sourceCodeCategory));
+    EXPECT_EQ(noSource.find("door.cpp"), std::string::npos);
+    EXPECT_NE(noSource.find("tick=41"), std::string::npos);
+    EXPECT_TRUE(withoutCategory(context, telemetryCategory).evidence.logEntries.empty());
+}
+
+// srs.fr.33.56
+TEST_F(DataConsentTest, History_AnswerWithTwoCategoriesIsLeftOutWhenEitherIsDenied) {
+    addEarlierMessage("See door.cpp at tick 41.", {"question", "source-code", "telemetry"});
+    addEarlierMessage("Plain.", {"question"});
+    chat.messages[0].citations = {{"source", "secret citation"}};
+    const AssembledContext context = assemble({"Is door.cpp wrong at tick 41?", {}});
+    EXPECT_EQ(document(context).find("secret citation"), std::string::npos);
+
+    for (const std::string_view category : {sourceCodeCategory, telemetryCategory}) {
+        const AssembledContext denied = withoutCategory(context, category);
+        ASSERT_EQ(denied.history.size(), 2U);
+        EXPECT_EQ(denied.history[0].text, leftOutPlaceholder(category));
+        EXPECT_EQ(denied.history[1].text, "Plain.");
+        EXPECT_EQ(denied.question, "Is door.cpp wrong at tick 41?");
+        EXPECT_TRUE(denied.dataCategories.empty());
+    }
+}
+
 } // namespace

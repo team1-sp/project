@@ -184,3 +184,17 @@
 - **Traps:** the lines "Information not available:" and "Suggestion:" are parsed by `splitAnswer()`; change them only in `answer_format.hpp`.
 - **Records:** DEC-417.1, HND-417.1.
 - **Effort:** agent 0.4 h; total 0.4 h; human 0.0 h (total − agent); tokens not available (no transcript in the cloud copy); estimated from thread timestamps
+
+### HND-420.1 — US-33.8: field-level classification
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6, for arda
+- **Work:** #420 (US-33.8), branch `feat/us-33.8-classification`, stacked on #560 (US-33.3), in a cloud copy
+- **Goal:** denied data never reaches the AI service through a field of another item or an old message.
+- **Result:** Done, awaiting review (DEC-420.1). Texts that name a source file are listed, asked about and left out one by one; the rest of the record is still sent. The order of the history rules was already right and now has tests.
+- **Files changed:** `assistant/` (`data_consent`, `context_assembly`), `tests/unit/assistant/grounded/data_consent_test.cpp`, docs.
+- **Verified:** Linux (GCC): `headless` and Raylib builds with their whole test suites, clang-format 19.1.7, doc checks.
+- **Not verified:** Windows and macOS; a real run, because no production source gives telemetry yet (fakes only).
+- **Next:** 1. Review #558, #559, #560, then this.
+- **Traps:** a new text field in `evidence_records.hpp` must be added to `visitProjectTexts()` in `data_consent.cpp`, or it is sent unclassified.
+- **Records:** DEC-420.1, HND-420.1.
+- **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent); tokens not available (no transcript in the cloud copy); estimated from thread timestamps
