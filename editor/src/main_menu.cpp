@@ -146,6 +146,10 @@ Menu editMenu(IEditorActions& actions) {
     redo.command.run = [&actions] { actions.redo(); };
     redo.command.labelSource = [&actions] { return actions.redoLabel(); };
 
+    MenuEntry remove = notBuilt("Delete", plain(Key::Delete));
+    remove.command.enabled = [&actions] { return actions.canDeleteSelection(); };
+    remove.command.run = [&actions] { actions.deleteSelection(); };
+
     return Menu{"Edit",
                 {
                     std::move(undo),
@@ -154,7 +158,7 @@ Menu editMenu(IEditorActions& actions) {
                     notBuilt("Copy", ctrl(Key::C)),
                     notBuilt("Paste", ctrl(Key::V)),
                     notBuilt("Duplicate", ctrl(Key::D)),
-                    notBuilt("Delete", plain(Key::Delete)),
+                    std::move(remove),
                     notBuilt("Rename", plain(Key::F2)),
                     notBuilt("Select All", ctrl(Key::A), true),
                     notBuilt("Frame Selected", plain(Key::F)),

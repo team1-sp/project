@@ -86,6 +86,10 @@ public:
     virtual void setSelectedAsCameraTarget() {}
     [[nodiscard]] virtual bool canMoveSprite() const { return false; }
     virtual void moveSelectedSprite(SpriteEnd /*end*/) {}
+    // Edit > Delete (srs.fr.16.10) on the selected entities. The Editor asks first when something
+    // that stays refers to one of them (srs.fr.16.11).
+    [[nodiscard]] virtual bool canDeleteSelection() const { return false; }
+    virtual void deleteSelection() {}
     // The Component menu (US-22.5): enabled only while one or more entities are selected
     // (srs.fr.22.53). A component can be chosen when its type is registered; choosing it adds it to
     // every selected entity that lacks it (srs.fr.22.54). Search... opens the Add Component picker

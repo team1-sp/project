@@ -18,6 +18,7 @@ add_library(editor_core STATIC
     src/editor_types.cpp
     src/entity_arranging.cpp
     src/entity_creation.cpp
+    src/entity_deletion.cpp
     src/entity_navigation.cpp
     src/game_view.cpp
     src/external_code_editor.cpp

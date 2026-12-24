@@ -213,6 +213,7 @@ void MainWindowView::draw() {
     drawBuildUnsavedDialog();
     drawBuildProgressDialog();
     drawUnsavedChangesDialog();
+    drawDeleteConfirmation();
     drawToasts();
     drawPlayTint();
     applyPreferences();
@@ -542,6 +543,87 @@ void MainWindowView::drawUnsavedChangesDialog() {
     if (choice) {
         // After EndPopup: the answer may open a file dialog or close the Editor.
         scenes_->answerUnsavedPrompt(*choice);
+    }
+}
+
+bool MainWindowView::canDeleteSelection() const {
+    return canCreateEntity() && selection_ != nullptr && !selection_->selectedEntities().empty();
+}
+
+void MainWindowView::deleteSelection() {
+    if (!canDeleteSelection()) {
+        return;
+    }
+    const engine::World& world = std::as_const(*scenes_).world();
+    const std::vector<engine::EntityId> ids = selection_->selectedEntities();
+    std::vector<EntityReference> references = referencesTo(world, scenes_->sceneEntities(), ids);
+    if (references.empty()) {
+        deleteNow(ids); // srs.fr.16.10
+        return;
+    }
+    pendingDelete_ = PendingDelete{ids, deletionSubject(world, ids), std::move(references)};
+}
+
+void MainWindowView::deleteNow(const std::vector<engine::EntityId>& ids) {
+    history_->perform("Delete " + deletionSubject(std::as_const(*scenes_).world(), ids),
+                      [&] { deleteEntities(scenes_->world(), ids); });
+    selection_->clear();
+}
+
+void MainWindowView::drawDeleteConfirmation() {
+    constexpr const char* title = "Delete";
+    if (!pendingDelete_) {
+        return;
+    }
+    if (!ImGui::IsPopupOpen(title)) {
+        ImGui::OpenPopup(title);
+    }
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
+                            ImVec2(0.5F, 0.5F));
+    bool open = true;
+    if (!ImGui::BeginPopupModal(title, &open, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (!open) {
+            pendingDelete_.reset();
+        }
+        return;
+    }
+    ImGui::Text("Delete %s?", pendingDelete_->subject.c_str());
+    ImGui::Spacing();
+    // srs.fr.35.5. A long list scrolls, so the buttons stay on the screen.
+    ImGui::TextUnformatted("These references will become empty:");
+    ImGui::SetNextWindowSizeConstraints(ImVec2(ImGui::GetFontSize() * 24.0F, 0.0F),
+                                        ImVec2(FLT_MAX, ImGui::GetFontSize() * 16.0F));
+    if (ImGui::BeginChild("##References", ImVec2(0.0F, 0.0F),
+                          ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY)) {
+        for (const EntityReference& reference : pendingDelete_->references) {
+            ImGui::BulletText("%s", reference.text.c_str());
+        }
+    }
+    ImGui::EndChild();
+    ImGui::Spacing();
+    ImGui::TextDisabled("This can be undone."); // srs.fr.35.7
+    ImGui::Spacing();
+    // srs.fr.35.13: Enter cancels; Delete needs a click.
+    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+    const bool confirmed = ImGui::Button("Delete");
+    ImGui::PopItemFlag();
+    ImGui::SameLine();
+    if (ImGui::IsWindowAppearing()) {
+        ImGui::SetKeyboardFocusHere();
+    }
+    const bool cancelled = ImGui::Button("Cancel") || !open ||
+                           ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                           ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
+                           ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
+    if (confirmed || cancelled) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+    if (confirmed && canDeleteSelection()) {
+        deleteNow(pendingDelete_->ids); // srs.fr.35.6
+    }
+    if (confirmed || cancelled) {
+        pendingDelete_.reset();
     }
 }
 
@@ -1669,7 +1751,9 @@ void MainWindowView::drawEntityContextMenu(engine::EntityId id, const std::strin
         renameFocusPending_ = true;
     }
     ImGui::MenuItem("Duplicate", "Ctrl+D", false, false);
-    ImGui::MenuItem("Delete", "Del", false, false);
+    if (ImGui::MenuItem("Delete", "Del", false, canDeleteSelection())) {
+        deleteSelection(); // srs.fr.18.26
+    }
     ImGui::Separator();
     ImGui::MenuItem("Copy", "Ctrl+C", false, false);
     ImGui::MenuItem("Paste as Child", nullptr, false, false);
