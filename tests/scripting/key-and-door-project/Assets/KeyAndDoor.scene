@@ -1,0 +1,295 @@
+{
+  "format": "aegis-scene",
+  "version": 1,
+  "highestId": 10,
+  "mapBounds": {
+    "min": [
+      -5,
+      -4
+    ],
+    "max": [
+      5,
+      4
+    ]
+  },
+  "entities": [
+    {
+      "id": 1,
+      "name": "Player",
+      "tag": 2,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": -3.5,
+            "y": -1.5
+          }
+        },
+        {
+          "type": "Velocity",
+          "fields": {}
+        },
+        {
+          "type": "RigidBody",
+          "enabled": true,
+          "fields": {
+            "bodyType": "Dynamic",
+            "gravityScale": 0.0,
+            "fixedRotation": true
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 1,
+            "isSensor": false
+          }
+        },
+        {
+          "type": "PlayerInput",
+          "enabled": true,
+          "fields": {
+            "speed": 5.0
+          }
+        },
+        {
+          "type": "Inventory",
+          "enabled": true,
+          "fields": {
+            "items": []
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Key",
+      "tag": 0,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": -3.5,
+            "y": 2.5
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 0.5,
+            "height": 0.5,
+            "isSensor": true
+          }
+        },
+        {
+          "type": "Collectible",
+          "enabled": true,
+          "fields": {
+            "itemId": "0x9e3779b97f4a7c15"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Wall above the door",
+      "tag": 1,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": 0.5,
+            "y": 2.5
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 3,
+            "isSensor": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Door",
+      "tag": 0,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": 0.5,
+            "y": 0.0
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 2,
+            "isSensor": false
+          }
+        },
+        {
+          "type": "Unlockable",
+          "enabled": true,
+          "fields": {
+            "requiredItem": "0x9e3779b97f4a7c15",
+            "interactionRange": 2.0,
+            "isUnlocked": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Wall below the door",
+      "tag": 1,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": 0.5,
+            "y": -2.5
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 3,
+            "isSensor": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Goal",
+      "tag": 0,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": 3.5,
+            "y": -1.5
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 1,
+            "isSensor": true
+          }
+        },
+        {
+          "type": "Objective",
+          "enabled": true,
+          "fields": {}
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Wall at the top",
+      "tag": 1,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": 0,
+            "y": 4.5
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 12,
+            "height": 1,
+            "isSensor": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Wall at the bottom",
+      "tag": 1,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": 0,
+            "y": -4.5
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 12,
+            "height": 1,
+            "isSensor": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Wall on the left",
+      "tag": 1,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": -5.5,
+            "y": 0
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 8,
+            "isSensor": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Wall on the right",
+      "tag": 1,
+      "components": [
+        {
+          "type": "Position",
+          "fields": {
+            "x": 5.5,
+            "y": 0
+          }
+        },
+        {
+          "type": "BoxCollider",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 8,
+            "isSensor": false
+          }
+        }
+      ]
+    }
+  ]
+}

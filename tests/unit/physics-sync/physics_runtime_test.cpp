@@ -12,6 +12,7 @@
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/ecs_simulation.hpp"
 #include "engine/ecs/physics_components.hpp"
+#include "engine/ecs/render_components.hpp"
 #include "engine/ecs/system_scheduler.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
@@ -35,6 +36,7 @@ const engine::TypeRegistry& types() {
         engine::TypeRegistry r;
         engine::registerCoreComponents(r);
         engine::registerPhysicsComponents(r);
+        engine::registerRenderComponents(r);
         r.finalize();
         return r;
     }();

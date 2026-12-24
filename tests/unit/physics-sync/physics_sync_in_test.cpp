@@ -9,6 +9,7 @@
 #include "engine/core/tick_phase.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/physics_components.hpp"
+#include "engine/ecs/render_components.hpp"
 #include "engine/ecs/system_scheduler.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
@@ -33,6 +34,7 @@ const engine::TypeRegistry& types() {
         engine::TypeRegistry r;
         engine::registerCoreComponents(r);
         engine::registerPhysicsComponents(r);
+        engine::registerRenderComponents(r);
         r.finalize();
         return r;
     }();
@@ -168,6 +170,6 @@ TEST(PhysicsSyncIn, Declaration_ReadsTheComponentsItUsesInItsPhase) {
     ASSERT_TRUE(id.has_value());
 
     EXPECT_EQ(scene.world.systems().phaseOf(*id), engine::TickPhase::PhysicsSyncIn);
-    EXPECT_EQ(scene.world.systems().declaration(*id).reads.size(), 8u);
+    EXPECT_EQ(scene.world.systems().declaration(*id).reads.size(), 9u);
     EXPECT_TRUE(scene.world.systems().declaration(*id).writes.empty());
 }

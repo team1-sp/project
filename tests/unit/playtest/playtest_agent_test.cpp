@@ -63,6 +63,17 @@ ObservedEntity door(std::uint64_t id, Vec2 at, float range) {
     return entity;
 }
 
+ObservedEntity key(std::uint64_t id, Vec2 at, std::uint64_t item) {
+    ObservedEntity entity = box(id, at);
+    entity.colliders[0].sensor = true;
+    entity.collectible = engine::bridge::ObservedCollectible{true, item};
+    return entity;
+}
+
+engine::bridge::ObservedEvent event(const char* type, const char* field, std::uint64_t id) {
+    return {1, type, {{field, id}}};
+}
+
 // A room of 8 x 6 cells of 1 m from (0, 0). The entities come in ascending ID, the player first.
 Observation room(std::vector<ObservedEntity> entities) {
     Observation seen;
@@ -274,24 +285,118 @@ TEST(ObjectiveSeeking, StuckPlayer_GivesTheTargetUpForAWhile) {
               (std::pair{std::uint64_t{120}, Transitions{up("MoveRight"), down("MoveLeft")}}));
 }
 
-// srs.fr.12.5, 9.24: a touched Objective is reached, and the agent goes to the next one.
+// srs.fr.9.38, 9.24: the game's event says that an Objective is reached; the next one follows.
 TEST(ObjectiveSeeking, ReachedObjective_IsNotedOnce_AndTheNextOneChosen) {
     Observation seen =
         room({player({3.5F, 2.5F}), objective(2, {4.5F, 2.5F}), objective(3, {0.5F, 2.5F})});
     PlaytestAgent agent(AgentStrategy::ObjectiveSeeking, 1);
     EXPECT_EQ(agent.decide(seen), Transitions{down("MoveRight")});
-    const auto touch = [](std::uint64_t a, std::uint64_t b, const char* phase) {
-        return engine::bridge::ObservedEvent{
-            1, "Collision", {{"a", a}, {"b", b}, {"phase", std::string(phase)}}};
-    };
     ++seen.sequence;
-    seen.events = {touch(1, 3, "End"), touch(2, 3, "Begin")};
+    seen.events = {event("Collision", "a", 2)};
     EXPECT_TRUE(agent.decide(seen).empty());
     EXPECT_TRUE(agent.reachedObjectives().empty());
     ++seen.sequence;
-    seen.events = {touch(1, 2, "Begin"), touch(1, 2, "Begin")};
+    seen.events = {event("ObjectiveReached", "objective", 2),
+                   event("ObjectiveReached", "objective", 2)};
     EXPECT_EQ(agent.decide(seen), (Transitions{up("MoveRight"), down("MoveLeft")}));
     EXPECT_EQ(agent.reachedObjectives(), std::vector<EntityId>{EntityId{2}});
+}
+
+// srs.fr.9.15: an Objective comes first, then a door the player has the key of, then a key that a
+// locked door needs.
+TEST(ObjectiveSeeking, ChoosesObjective_ThenOpenableDoor_ThenNeededKey) {
+    Observation seen = room({player({3.5F, 2.5F}), key(2, {3.5F, 4.5F}, 5), key(3, {4.5F, 2.5F}, 6),
+                             door(4, {0.5F, 2.5F}, 1.5F), objective(5, {3.5F, 0.5F})});
+    const auto first = [&seen] {
+        return PlaytestAgent(AgentStrategy::ObjectiveSeeking, 1).decide(seen);
+    };
+    EXPECT_EQ(first(), Transitions{down("MoveDown")});
+    seen.entities[4].enabled = false;
+    EXPECT_EQ(first(), Transitions{down("MoveUp")}); // no door needs the nearer key
+    seen.entities[0].inventory = engine::bridge::ObservedInventory{true, {5}};
+    EXPECT_EQ(first(), Transitions{down("MoveLeft")});
+    seen.entities[0].inventory->enabled = false; // srs.fr.9.45: counts as empty
+    EXPECT_EQ(first(), Transitions{down("MoveUp")});
+}
+
+// srs.fr.9.33, 9.36, 9.38, 9.50: it goes only as near as the door's range needs, stands still and
+// presses Interact; the open door is no target any more.
+TEST(ObjectiveSeeking, DoorInRange_IsInteractedWith_StandingStill) {
+    Observation start = room({player({1.5F, 2.5F}), door(2, {6.5F, 2.5F}, 2.0F)});
+    start.entities[0].inventory = engine::bridge::ObservedInventory{true, {5}};
+    Walk walk(AgentStrategy::ObjectiveSeeking, 1, start);
+    int ticks = 0;
+    while (!walk.held["Interact"] && ticks < 100) {
+        walk.tick();
+        ++ticks;
+    }
+    EXPECT_NEAR(walk.seen.entities[0].positionMeters->x, 4.5F, 0.11F);
+    EXPECT_FALSE(walk.held["MoveRight"]);
+    EXPECT_EQ(walk.tick(), Transitions{up("Interact")});
+    for (int i = 0; i < 8; ++i) { // not again within 10 ticks
+        EXPECT_TRUE(walk.tick().empty());
+    }
+    EXPECT_EQ(walk.tick(), Transitions{down("Interact")});
+    walk.seen.entities[1].unlockable->unlocked = true;
+    walk.tick();
+    for (int i = 0; i < 50; ++i) {
+        walk.tick();
+        EXPECT_FALSE(walk.held["Interact"]);
+    }
+}
+
+// srs.fr.9.36: a door that another one is nearer to everywhere has no approach cell.
+TEST(ObjectiveSeeking, DoorBehindANearerDoor_IsNoTarget) {
+    ObservedEntity behind = door(3, {7.5F, 2.5F}, 0.9F); // only its neighbours are in range
+    ObservedEntity wall = box(4, {7.5F, 1.5F});
+    ObservedEntity other = box(5, {7.5F, 3.5F});
+    ObservedEntity nearer = door(6, {6.5F, 2.5F}, 1.5F);
+    nearer.unlockable->requiredItemId = 7; // not held
+    Observation seen = room({player({3.5F, 2.5F}), behind, wall, other, nearer});
+    seen.entities[0].inventory = engine::bridge::ObservedInventory{true, {5}};
+    PlaytestAgent seeking(AgentStrategy::ObjectiveSeeking, 1);
+    PlaytestAgent exploring(AgentStrategy::RandomExploration, 1);
+    EXPECT_EQ(seeking.decide(seen), exploring.decide(seen));
+}
+
+// srs.fr.9.33: on the way to something else it leaves the doors it passes alone.
+TEST(ObjectiveSeeking, PassedDoor_IsNotInteractedWith) {
+    Walk walk(
+        AgentStrategy::ObjectiveSeeking, 1,
+        room({player({1.5F, 1.5F}), door(2, {3.5F, 2.5F}, 5.0F), objective(3, {6.5F, 1.5F})}));
+    for (int i = 0; i < 45; ++i) {
+        walk.tick();
+        EXPECT_FALSE(walk.held["Interact"]) << i;
+    }
+}
+
+// srs.fr.9.16: UnlockFailed excludes the door at once.
+TEST(ObjectiveSeeking, FailedUnlock_ExcludesTheDoor) {
+    Observation seen =
+        room({player({3.5F, 2.5F}), door(2, {5.5F, 2.5F}, 0.5F), door(3, {0.5F, 2.5F}, 1.5F)});
+    seen.entities[1].unlockable->interactionRangeMeters = 1.2F;
+    seen.entities[0].inventory = engine::bridge::ObservedInventory{true, {5}};
+    PlaytestAgent agent(AgentStrategy::ObjectiveSeeking, 1);
+    EXPECT_EQ(agent.decide(seen), Transitions{down("MoveRight")});
+    ++seen.sequence;
+    seen.events = {event("UnlockFailed", "unlockable", 3)};
+    EXPECT_TRUE(agent.decide(seen).empty()); // not its target
+    ++seen.sequence;
+    seen.events = {event("UnlockFailed", "unlockable", 2)};
+    EXPECT_EQ(agent.decide(seen), (Transitions{up("MoveRight"), down("MoveLeft")}));
+}
+
+// srs.fr.9.24: a collected item ends the exploration, which would take 120 ticks.
+TEST(ObjectiveSeeking, CollectedItem_MakesItChooseAgain) {
+    Observation seen = room({player({3.5F, 2.5F}), door(2, {6.5F, 2.5F}, 1.5F)});
+    PlaytestAgent agent(AgentStrategy::ObjectiveSeeking, 1);
+    (void)agent.decide(seen); // nothing to do without a key
+    ++seen.sequence;
+    seen.entities[0].inventory = engine::bridge::ObservedInventory{true, {5}};
+    seen.events = {event("ItemCollected", "item", 9)};
+    const Transitions answer = agent.decide(seen);
+    ASSERT_FALSE(answer.empty());
+    EXPECT_EQ(answer.back(), down("MoveRight"));
 }
 
 // srs.fr.9.34: a new target releases the action, even when the same one follows.

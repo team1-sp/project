@@ -32,8 +32,8 @@ struct SpriteComponent {
     AssetId unlockedStateSprite{};
 };
 
-// An entity that the player can unlock with an item (srs.fr.22.44), such as a door. US-12.2 adds
-// the gameplay system that sets isUnlocked; the renderer picks the sprite for it (srs.fr.4.4).
+// An entity that the player can unlock with an item (srs.fr.22.44), such as a door. The
+// game's own scripts set isUnlocked (DEC-301.1); the renderer picks the sprite for it (srs.fr.4.4).
 struct UnlockableComponent {
     static constexpr std::string_view typeName = "Unlockable";
     AssetId requiredItem{};

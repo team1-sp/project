@@ -20,7 +20,7 @@ Increment 1 (prototype): the Increment 1 stories (SRS B) are the issues in the I
 | Assistant | `assistant/` | Read-only assistant core, grounded answers with typed citations, user-local chat history. |
 | AI service | `ai-services/` | Python 3.12 package (DEC-039). |
 | Game build | `engine/game`, `player/` | What the Editor and a built game share (standard types, Rendering settings JSON, `Data/game.json`); the Aegis player, which Build copies as `<Game>.exe` (DEC-109.1, `design/game-build.md`). |
-| Sandbox | `sandbox/` | Developer and CI test host only; not a product. |
+| Sandbox | `sandbox/` | Developer and CI test hosts. |
 | Tests | `tests/` | GoogleTest, headless. |
 | Requirements | `docs/requirements/` | Epics, stories, FR/NFR; owned here, read on demand (DEC-152.2). |
 | Course deliverables | separate `senior-project/docs/` repo (`team1-sp/docs`) | **Not authoritative; not edited by agents.** Built from this repo at submission (DEC-152.2). |
@@ -29,7 +29,7 @@ Folder rules: [guidelines/repository-structure.md](../../guidelines/repository-s
 
 ## Open questions and decisions
 
-Read [the decision index](../../history/decision-index.md) and [open-questions.md](open-questions.md). Do not copy their lists here.
+See [the decision index](../../history/decision-index.md) and [open-questions.md](open-questions.md).
 
 ## Health
 
