@@ -52,6 +52,10 @@ const char* runOutcomeName(RunOutcome outcome) {
         return "Error";
     case RunOutcome::Stopped:
         return "Stopped";
+    case RunOutcome::Failure:
+        return "Failure";
+    case RunOutcome::ObjectiveReached:
+        return "Objective reached";
     }
     return "Unknown";
 }
@@ -121,6 +125,8 @@ int Application::run() {
     // A host that decides who has the keyboard gives it with the first change it accepts.
     keyTranslator_.reset(!config_.acceptKey);
     outcome_ = RunOutcome::NotRun;
+    secondaryOutcomes_.clear();
+    runError_.clear();
     closeRequested_ = false;
     pauseRequested_ = false;
     paused_ = false;
@@ -159,6 +165,14 @@ void Application::shutdown() {
 
 RunOutcome Application::outcome() const {
     return outcome_;
+}
+
+const std::vector<RunOutcome>& Application::secondaryOutcomes() const {
+    return secondaryOutcomes_;
+}
+
+const std::string& Application::runError() const {
+    return runError_;
 }
 
 KeyboardQueue& Application::keyboardQueue() {
@@ -252,13 +266,37 @@ double Application::simulatedSeconds() const {
 
 void Application::runHeadless() {
     // Simulated time: ticks run back to back, with no clock and no waiting (srs.fr.7.4).
-    // Stopped comes before Max ticks when both hold (srs.fr.7.16).
-    while (!stopRequested_ && !reachedMaxTicks()) {
+    do {
         if (!runOneTick()) {
+            if (outcome_ == RunOutcome::Error) {
+                (void)endHeadlessRun(true);
+            }
             return;
         }
+    } while (!endHeadlessRun(false));
+}
+
+bool Application::endHeadlessRun(bool failed) {
+    const RunEndConditions met =
+        config_.afterHeadlessTick ? config_.afterHeadlessTick() : RunEndConditions{};
+    // srs.fr.7.16: the first condition in this order is the outcome.
+    std::vector<RunOutcome> outcomes;
+    const auto add = [&outcomes](bool holds, RunOutcome outcome) {
+        if (holds) {
+            outcomes.push_back(outcome);
+        }
+    };
+    add(failed, RunOutcome::Error);
+    add(stopRequested_, RunOutcome::Stopped);
+    add(met.failure, RunOutcome::Failure);
+    add(met.objectiveReached, RunOutcome::ObjectiveReached);
+    add(reachedMaxTicks(), RunOutcome::MaxTicks);
+    if (outcomes.empty()) {
+        return false;
     }
-    outcome_ = stopRequested_ ? RunOutcome::Stopped : RunOutcome::MaxTicks;
+    outcome_ = outcomes.front();
+    secondaryOutcomes_.assign(outcomes.begin() + 1, outcomes.end());
+    return true;
 }
 
 void Application::runWindowed() {
@@ -420,6 +458,7 @@ bool Application::runOneTick() {
         // The game loop is the only place RunError is caught (DEC-042).
         writeLog(config_.logSink, LogSeverity::Error, error.what(), tick);
         outcome_ = RunOutcome::Error;
+        runError_ = error.what();
         return false;
     }
     ++ticksExecuted_;

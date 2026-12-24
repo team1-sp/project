@@ -21,6 +21,9 @@ enum class AgentStrategy : std::uint8_t {
     ObjectiveSeeking,  // srs.fr.9.13 to 9.17
 };
 
+// "Random exploration", "Objective-seeking": the name in reports.
+[[nodiscard]] const char* agentStrategyName(AgentStrategy strategy);
+
 // Why the agent cannot play from this state, or nothing (srs.fr.9.30, 9.31): no player, no movement
 // actions or, for objective-seeking, no player collider or nothing to plan in.
 [[nodiscard]] std::optional<std::string> agentStartProblem(AgentStrategy strategy,
