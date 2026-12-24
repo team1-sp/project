@@ -2822,3 +2822,22 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `components.md`, `design/ecs-design.md`, `design/ecs-api-design.md` §11 and §16, `design/scene-file-format.md`, `testing/test-checklists.md`.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** DEC-316.1, DEC-47.2, DEC-49.1, DEC-96.1.
+
+### DEC-299.1 — US-9.1: the Playtest Agent is C++ in the Engine's process; objective-seeking knows Objectives only
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-9.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Sarıtaş chose to build a small first version; claude (US-9.1 session) its content, for review by the reviewer of the US-9.1 PR   **Recorded by:** claude-code/opus-5.6/us-9.1
+- **Human's words:** "yes, implement", to the offer of the smallest version of US-9.1 that borrows small parts of the stories it needs; before it, "thats ok you can implement some little parts of dffernt PRs".
+- **Context:** US-9.1 asks for an agent with two strategies (srs.fr.9.2), whose rules are in other stories: US-9.3 (#301), US-9.5 to 9.8 and 9.16 to 9.18. The gameplay rules (US-12.2, #74), the run report and Stop on objective (US-7.2, #275) do not exist yet.
+- **Decision:**
+  1. The agent is `PlaytestAgent` in `engine/playtest`, asked through `InProcessAgentBridge`. It decides from the `Observation` alone, so the same rules could move behind the gRPC bridge.
+  2. Random exploration is complete (srs.fr.9.12). Objective-seeking plans on the grid of srs.fr.9.26 to 9.29 and 9.35 and targets Objectives only (item 1 of srs.fr.9.15). Collectibles and Unlockables become targets with #301, once #74 gives them their rules; until then a locked door only blocks.
+  3. An Objective counts as reached when a Begin collision between it and the player is observed, the condition of srs.fr.12.5. `ObjectiveReachedEvent` replaces that with #74. The run goes on to its maximum ticks, because Stop on objective belongs to #275.
+  4. The agent's generator is seeded with 2^32 + the run's seed (srs.fr.7.22).
+  5. Equally short paths are chosen by a breadth-first search from the target that looks up, down, left, right. On the way to the next cell the player first gets in line with that cell's centre, so it does not catch on a wall's corner. Boxes that overlap by less than 0.1 mm only touch, because positions are 32-bit floats.
+  6. A grid of more than 1 000 000 cells is refused at the start of the run with its own message; the requirements set no limit.
+  7. `aegis_playtest` in `sandbox/` plays a scene file from the command line without a window, with standard components and no project scripts. It is for developers and CI until the Editor starts sessions.
+- **Consequences:** a player that is pushed or that slides (a dynamic crate, velocity set by a script) can leave the path; the agent then plans again, and the rule of srs.fr.9.16 drops a target it gets no closer to. In a scene without map bounds, srs.fr.9.26 leaves the player's own place out of the planning area: a player that starts outside the box around the other colliders has no cell and explores at random until it walks in. For the requirements' owners to judge. Start checks run at tick 0 only; the dialog's checks (srs.fr.9.30) can call `agentStartProblem()`. Open: bug checks (srs.fr.9.4 to 9.8), session report and its outcome (srs.fr.9.39), closest approach, input recording of the runs.
+- **Docs updated:** `design/ecs-api-design.md` §16, `guidelines/repository-structure.md`, `testing/test-checklists.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** DEC-316.1, DEC-308.1, DEC-317.1, ADR-002.
