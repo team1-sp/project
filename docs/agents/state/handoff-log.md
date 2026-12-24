@@ -153,3 +153,18 @@
 - **Traps:** none
 - **Records:** HND-380.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T22:13 to 22:14 UTC.
+
+### HND-341.1 — US-14.3: panels and docking
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/editor-panels
+- **Work:** #341 (US-14.3) on `feat/us-14.3-panels-and-docking`, stacked on US-25.3 (#542), in a cloud copy.
+- **Goal:** Move, split, float, close, maximize and lock panels (srs.fr.14.12 to 14.21).
+- **Result:** Done. The panel tab menu (E-07) opens from a dock's ⋮ button or a right-click on a tab, with Maximize (Shift+Space), Close Tab (Ctrl+W), Add Tab, Lock and Reset Layout.
+- **Files changed:** `editor/panel_layout.hpp` and `.cpp`, `editor/src/panel_dock.hpp` and `.cpp`, `buildPanelTabMenu`, `Panel::Assistant`, `HierarchyPanelModel::followSelection`, `main_window_view.cpp`; tests `panel_layout_test.cpp`, `panel_dock_test.cpp`, more in `main_menu_test.cpp` and `hierarchy_panel_test.cpp`.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1350/1350 (30 new). In a virtual display: the menu, Maximize, Close Tab, the Inspector's Lock and floating the Console. clang-format 19.1.7 and the check tools pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-14.4 (layouts) can build on `PanelLayout::reset()`; the layout is not saved yet.
+- **Traps:** Dear ImGui draws its own icon on a dock's menu button; `PanelDock::drawMenuButtons` paints the ⋮ over it. A panel docked in this frame can only come to the front in the next one.
+- **Records:** HND-341.1, DEC-341.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.

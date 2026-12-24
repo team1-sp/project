@@ -30,6 +30,7 @@
 #include "editor/hierarchy_panel.hpp"
 #include "editor/inspector.hpp"
 #include "editor/main_menu.hpp"
+#include "editor/panel_layout.hpp"
 #include "editor/play_mode.hpp"
 #include "editor/process_launcher.hpp"
 #include "editor/question_consent.hpp"
@@ -43,6 +44,7 @@
 #include "editor/systems_panel.hpp"
 #include "editor/undo_history.hpp"
 #include "engine/rendering/rendering_settings.hpp"
+#include "panel_dock.hpp"
 
 namespace engine::rendering {
 struct SceneOrder;
@@ -197,6 +199,15 @@ public:
     void addComponent(const std::string& typeName) override;
     void openComponentPicker() override;
     void showPanel(Panel panel) override;
+    [[nodiscard]] std::optional<Panel> activePanel() const override { return panels_.active(); }
+    [[nodiscard]] bool isPanelMaximized() const override;
+    void toggleMaximizedPanel() override;
+    void closePanel() override;
+    void addPanelTab(Panel panel) override;
+    [[nodiscard]] bool canLockPanel() const override;
+    [[nodiscard]] bool isPanelLocked() const override;
+    void togglePanelLock() override;
+    void resetLayout() override { panels_.reset(); }
     void openAssistant() override;
     void toggleAssistant() override;
     [[nodiscard]] bool canAskAboutSelection() const override;
@@ -222,6 +233,7 @@ private:
     void drawToolbar();
     void drawStatusBar();
     void drawPanels();
+    void drawPanelContents(Panel panel);
     void drawAssistantPanel();
     void drawConsolePanel();
     // The Hierarchy panel (C-02): search box and entity tree (US-18.1).
@@ -379,6 +391,7 @@ private:
     Platform platform_;
     std::vector<Menu> menus_;
     std::vector<Command> toolbar_;
+    std::vector<MenuEntry> panelTabMenu_;
     // The Entity menu's creation items, also behind the Hierarchy's + button (srs.fr.18.17).
     std::vector<MenuEntry> createEntries_;
     // The empty-area menu's Create ▸ places at the scene root whatever is selected (srs.fr.18.35).
@@ -392,11 +405,11 @@ private:
     std::optional<PendingDrop> pendingDrop_;
     static constexpr const char* entityPayload = "AEGIS_ENTITY";
     std::string shownTitle_;
-    // The panel that showPanel() asked to bring to the front in the next frame.
-    std::optional<Panel> panelToFocus_;
-    // The panel that had the focus last, which stays the active one while a menu is open; nothing
-    // for the AI Assistant. Edit > Select All and Find act on it (srs.fr.16.14, 16.16).
-    std::optional<Panel> activePanel_;
+    // Which panels are open, and where they are docked (US-14.3). Edit > Select All and Find act on
+    // the active one (srs.fr.16.14, 16.16).
+    PanelLayout panels_;
+    PanelDock panelDock_{panels_};
+    bool focusMessageBox_ = false;    // of the AI Assistant, in this frame
     bool searchFocusPending_ = false; // in the active panel
     std::array<char, 256> consoleSearch_{};
     HierarchyPanelModel hierarchy_;
@@ -500,8 +513,7 @@ private:
     std::array<char, 16> customHeight_{};
     bool customDialogPending_ = false;
     bool maximizedFocusPending_ = true;
-    // Render frames drawn so far, counted up to 2.
-    int frameIndex_ = 0;
+    bool firstFrame_ = true;
 };
 
 } // namespace editor

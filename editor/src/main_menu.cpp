@@ -444,6 +444,8 @@ const char* panelName(Panel panel) {
         return "Systems";
     case Panel::Components:
         return "Components";
+    case Panel::Assistant:
+        return "AI Assistant";
     }
     return "?";
 }
@@ -454,6 +456,57 @@ std::vector<MenuEntry> buildCreateEntityEntries(IEditorActions& actions) {
         submenu("2D Object", createEntries(actions, twoDObjectKinds())),
         submenu("Demo", createEntries(actions, demoKinds())),
     };
+}
+
+std::vector<MenuEntry> buildPanelTabMenu(IEditorActions& actions) {
+    const auto hasPanel = [&actions] { return actions.activePanel().has_value(); };
+
+    MenuEntry maximize = notBuilt("Maximize", Shortcut{Key::Space, false, true, false});
+    maximize.command.enabled = hasPanel;
+    maximize.command.checked = [&actions] { return actions.isPanelMaximized(); };
+    maximize.command.run = [&actions] { actions.toggleMaximizedPanel(); };
+
+    MenuEntry close = notBuilt("Close Tab", ctrl(Key::W));
+    close.command.enabled = hasPanel;
+    close.command.run = [&actions] { actions.closePanel(); };
+
+    const auto tab = [&actions](Panel panel) {
+        MenuEntry entry = notBuilt(panelName(panel));
+        entry.command.enabled = [&actions, panel] {
+            const std::optional<Panel> active = actions.activePanel();
+            return active.has_value() && *active != panel;
+        };
+        entry.command.run = [&actions, panel] { actions.addPanelTab(panel); };
+        return entry;
+    };
+    MenuEntry addTab = submenu("Add Tab",
+                               {
+                                   tab(Panel::Scene),
+                                   tab(Panel::Game),
+                                   tab(Panel::Hierarchy),
+                                   tab(Panel::Inspector),
+                                   tab(Panel::Systems),
+                                   tab(Panel::Components),
+                                   tab(Panel::Project),
+                                   tab(Panel::Console),
+                                   notBuilt("Telemetry"),
+                                   notBuilt("Headless Runs"),
+                                   notBuilt("Semantic Graph"),
+                                   tab(Panel::Assistant),
+                               },
+                               true);
+
+    MenuEntry lock = notBuilt("Lock");
+    lock.command.enabled = [&actions] { return actions.canLockPanel(); };
+    lock.command.checked = [&actions] { return actions.isPanelLocked(); };
+    lock.command.run = [&actions] { actions.togglePanelLock(); };
+
+    MenuEntry reset = notBuilt("Reset Layout", std::nullopt, true);
+    reset.command.enabled = always;
+    reset.command.run = [&actions] { actions.resetLayout(); };
+
+    return {std::move(maximize), std::move(close), std::move(addTab), std::move(lock),
+            std::move(reset)};
 }
 
 std::vector<Menu> buildMainMenu(IEditorActions& actions) {
