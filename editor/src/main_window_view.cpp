@@ -2143,15 +2143,8 @@ void MainWindowView::drawOverlayControls(engine::Vec2 origin) {
         ImVec2(origin.x + style.ItemSpacing.x, origin.y + style.ItemSpacing.x));
     ImGui::BeginGroup();
     // srs.fr.19.13: the Grid toggle, blue while the grid is shown, and the grid and snap step.
-    const bool on = overlays_.grid;
-    if (on) {
-        ImGui::PushStyleColor(ImGuiCol_Button, style.Colors[ImGuiCol_ButtonActive]);
-    }
-    if (ImGui::Button("Grid")) {
+    if (toggleButton("Grid", overlays_.grid)) {
         overlays_.grid = !overlays_.grid;
-    }
-    if (on) {
-        ImGui::PopStyleColor();
     }
     ImGui::SetItemTooltip("Show or hide the grid");
     ImGui::SameLine();

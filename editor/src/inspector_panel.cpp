@@ -695,8 +695,8 @@ void MainWindowView::drawPickEntityDialog() {
         const float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetTextLineHeight() * 2.5F;
         const auto row = [&](const std::string& text, engine::EntityId id) {
             ImGui::PushID(static_cast<int>(static_cast<std::uint64_t>(id)));
-            if (ImGui::Selectable(text.c_str(), entityPick_->highlighted == id,
-                                  ImGuiSelectableFlags_AllowDoubleClick)) {
+            if (selectable(text.c_str(), entityPick_->highlighted == id,
+                           ImGuiSelectableFlags_AllowDoubleClick)) {
                 entityPick_->highlighted = id;
                 if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
                     chosen = id;
