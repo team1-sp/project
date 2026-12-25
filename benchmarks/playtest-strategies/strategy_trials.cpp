@@ -98,7 +98,8 @@ public:
 // The product's agent, unchanged.
 class Shipped final : public Strategy {
 public:
-    explicit Shipped(engine::playtest::AgentStrategy strategy) : strategy_(strategy) {}
+    explicit Shipped(engine::playtest::AgentStrategy strategy)
+        : strategy_(strategy) {}
     void begin(std::uint32_t seed) override {
         agent_ = std::make_unique<engine::playtest::PlaytestAgent>(strategy_, seed);
     }
@@ -211,9 +212,9 @@ public:
             }
             if (goal_->kind == Kind::Door) {
                 const ObservedEntity& door = *entityOf(seen, goal_->entity);
-                if (!interacting_ && std::hypot(door.positionMeters->x - at.x,
-                                                door.positionMeters->y - at.y) >
-                                         door.unlockable->interactionRangeMeters) {
+                if (!interacting_ &&
+                    std::hypot(door.positionMeters->x - at.x, door.positionMeters->y - at.y) >
+                        door.unlockable->interactionRangeMeters) {
                     return keys_.want(toward(at, centre)); // in the cell, not yet in range
                 }
                 if (interacting_) { // down in the last tick: up now, and the door is tried
@@ -341,8 +342,7 @@ private:
     bool takeEdge(const Observation& seen, const ObservedEntity& player, std::size_t from) {
         std::array<std::vector<std::size_t>, 4> open;
         std::vector<std::size_t> any;
-        const std::vector<std::size_t> all = grid_->cellsWithin(
-            *player.positionMeters, 1.0e6F);
+        const std::vector<std::size_t> all = grid_->cellsWithin(*player.positionMeters, 1.0e6F);
         for (const std::size_t cell : all) {
             for (int side = 0; side < 4; ++side) {
                 if (onEdge(cell, side) && !swept_.contains({cell, side})) {
@@ -351,8 +351,8 @@ private:
                 }
             }
         }
-        if (any.empty() || !take(seen, player, from, any, {Kind::Edge, engine::noEntity, 0},
-                                 engine::noEntity)) {
+        if (any.empty() ||
+            !take(seen, player, from, any, {Kind::Edge, engine::noEntity, 0}, engine::noEntity)) {
             return false;
         }
         for (int side = 0; side < 4; ++side) {
@@ -367,9 +367,8 @@ private:
     bool takeTouch(const Observation& seen, const ObservedEntity& player, std::size_t from,
                    bool objective) {
         for (const ObservedEntity& e : seen.entities) {
-            const bool wanted =
-                objective ? e.objective.has_value()
-                          : e.collectible && !holds(player, e.collectible->itemId);
+            const bool wanted = objective ? e.objective.has_value()
+                                          : e.collectible && !holds(player, e.collectible->itemId);
             if (e.enabled && wanted && !tried_.contains({e.id, true}) &&
                 take(seen, player, from, {*grid_->cellAt(*e.positionMeters)},
                      {Kind::Touch, e.id, 0}, e.id)) {
@@ -435,8 +434,8 @@ private:
         stuck_ = moved < 0.01F ? stuck_ + 1 : 0;
         const auto ahead = neighbour(direction_);
         const Vec2 centre = grid_->centreOf(cell);
-        const float past = (vertical ? at.y - centre.y : at.x - centre.x) *
-                           static_cast<float>(direction_);
+        const float past =
+            (vertical ? at.y - centre.y : at.x - centre.x) * static_cast<float>(direction_);
         const bool last = !ahead || swept_.contains({*ahead, side});
         if (stuck_ > 12 || (last && past > -0.01F)) {
             if (++outwardTicks_ > 12) { // a last push at the end of the stretch
@@ -482,7 +481,9 @@ class QLearner final : public Strategy {
 public:
     enum class Reward { Goal, Novelty };
     QLearner(Reward reward, std::uint32_t seed, double decayTicks)
-        : reward_(reward), decayTicks_(decayTicks), random_(seed) {}
+        : reward_(reward)
+        , decayTicks_(decayTicks)
+        , random_(seed) {}
 
     void begin(std::uint32_t /*seed*/) override {
         keys_ = {};
@@ -537,8 +538,10 @@ private:
         for (const ObservedEntity& e : seen.entities) {
             open = open && !isLocked(e);
         }
-        const auto x = static_cast<std::int64_t>(std::floor(player.positionMeters->x * 2.0F)) + 1000;
-        const auto y = static_cast<std::int64_t>(std::floor(player.positionMeters->y * 2.0F)) + 1000;
+        const auto x =
+            static_cast<std::int64_t>(std::floor(player.positionMeters->x * 2.0F)) + 1000;
+        const auto y =
+            static_cast<std::int64_t>(std::floor(player.positionMeters->y * 2.0F)) + 1000;
         return static_cast<std::uint64_t>(x) << 20U | static_cast<std::uint64_t>(y) << 4U |
                (player.inventory && !player.inventory->itemIds.empty() ? 2U : 0U) |
                (open ? 1U : 0U);
@@ -608,7 +611,10 @@ struct RunResult {
 // Judges the game's events, apart from the strategies.
 class Oracle final : private engine::IEventObserver {
 public:
-    explicit Oracle(engine::World& world) : world_(world) { world_.events().addObserver(*this); }
+    explicit Oracle(engine::World& world)
+        : world_(world) {
+        world_.events().addObserver(*this);
+    }
     ~Oracle() override { world_.events().removeObserver(*this); }
     std::string bug;
     std::function<void()> onBug;
@@ -646,7 +652,8 @@ private:
 class Lab {
 public:
     Lab(const engine::scripting::GameTypes& types, engine::ILogSink& log)
-        : types_(types), log_(log) {}
+        : types_(types)
+        , log_(log) {}
 
     RunResult play(const std::string& scene, Strategy& strategy, std::uint32_t seed,
                    std::uint64_t maxTicks, std::set<std::pair<int, int>>* cells) {
@@ -680,8 +687,8 @@ public:
             engine::bridge::InProcessAgentBridge bridge([&](const Observation& seen) {
                 if (cells != nullptr) {
                     const Vec2 at = *playerOf(seen)->positionMeters;
-                    cells->insert({static_cast<int>(std::floor(at.x)),
-                                   static_cast<int>(std::floor(at.y))});
+                    cells->insert(
+                        {static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y))});
                 }
                 return strategy.decide(seen);
             });
@@ -712,10 +719,10 @@ public:
             result.objective = !ran.report.reachedObjectives.empty();
             result.bug = oracle.bug;
             if (result.bug.empty() && !ran.report.bugs.empty()) {
-                result.bug = ran.report.bugs.front().bugClass ==
-                                     engine::headless::BugClass::OutOfBounds
-                                 ? "out-of-bounds"
-                                 : "missing-collider";
+                result.bug =
+                    ran.report.bugs.front().bugClass == engine::headless::BugClass::OutOfBounds
+                        ? "out-of-bounds"
+                        : "missing-collider";
             }
         }
         strategy.end(result.objective);
@@ -801,8 +808,8 @@ int main(int argc, char** argv) {
     const auto start = std::chrono::steady_clock::now();
     while (used < budget && bug.empty()) {
         // Different trials get different seeds: 1000 runs each.
-        const RunResult r = lab.play(scene, *strategy, seed * 1000 + runs,
-                                     std::min(perRun, budget - used), &cells);
+        const RunResult r =
+            lab.play(scene, *strategy, seed * 1000 + runs, std::min(perRun, budget - used), &cells);
         ++runs;
         used += r.ticks;
         bug = r.bug;
