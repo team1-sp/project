@@ -1372,11 +1372,16 @@ void MainWindowView::drawHierarchyPanel() {
             ImGui::PopID();
             continue;
         }
+        // A selected row stays blue under the mouse, as with selectable() (#563).
+        const bool staysBlue = selection_ != nullptr && selection_->isSelected(row.id);
+        ImGui::PushStyleColor(
+            ImGuiCol_HeaderHovered,
+            ImGui::GetStyleColorVec4(staysBlue ? ImGuiCol_Header : ImGuiCol_HeaderHovered));
         // The row selects on click: Ctrl adds or removes, Shift selects a range, and a double
         // click centres the Scene view camera on the entity (srs.fr.18.8 to 18.11).
         const bool selected = selection_ != nullptr && selection_->isSelected(row.id);
-        if (selectable("##Row", selected, ImGuiSelectableFlags_AllowDoubleClick,
-                       ImVec2(0.0F, ImGui::GetTextLineHeight())) &&
+        if (ImGui::Selectable("##Row", selected, ImGuiSelectableFlags_AllowDoubleClick,
+                              ImVec2(0.0F, ImGui::GetTextLineHeight())) &&
             selection_ != nullptr) {
             const ImGuiIO& io = ImGui::GetIO();
             hierarchy_.click(view, row.id, RowClick{io.KeyCtrl, io.KeyShift}, *selection_);
@@ -1385,6 +1390,7 @@ void MainWindowView::drawHierarchyPanel() {
             }
         }
         const std::string shown = row.name.empty() ? "(unnamed)" : row.name;
+        ImGui::PopStyleColor();
         drawRowDragAndDrop(row, shown, textPos.x, view.searching);
         // Right-click: the entity context menu (E-01, srs.fr.18.23).
         if (ImGui::BeginPopupContextItem("##EntityMenu")) {

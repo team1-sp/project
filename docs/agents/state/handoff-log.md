@@ -4,6 +4,96 @@
 
 ---
 
+### HND-84.2 — US-17.1 review fixes: Rotate handle and Ctrl+G for Grid snap
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5/us-17.1-review
+- **Work:** #84 (US-17.1) on `feat/us-17.1-transform-tools` (PR #457, top of stack #460), in a cloud copy
+- **Goal:** the two misses Işık Dönger found reviewing stack #460: the Rotate tool had no handle, and Ctrl+\ (Grid snap) cannot be typed on a Turkish keyboard.
+- **Result:** Done, awaiting review. The Rotate ring has a knob on it at the last selected entity's rotation, joined to the centre by a spoke; dragging the knob (or the ring as before) turns the selection; while dragging, the swept wedge is shaded and the turn is shown in degrees (DEC-84.7). Grid snap is Ctrl+G (DEC-84.6) and, at Işık's follow-up, Preferences is Ctrl+Shift+E instead of Ctrl+, (DEC-84.8); `Key::Backslash` and `Key::Comma` removed. `requirements/changes/84.md` rewords srs.fr.17.3 and 17.8 and replaces srs.fr.16.18 with RC-84.1 at the end of US-14.7 (the Move line in `changes/201.md` is dropped, as one id may be changed by only one file); PRB-84.1 is Solved; Q-84.1 answered and archived.
+- **Files changed:** `editor/` (`transform_gizmo.*`, `scene_edit_controller.*`, `main_menu.*`, `main_window_view.cpp`, `command.*`), `tests/unit/editor/{transform_gizmo,scene_edit_controller,main_menu}_test.cpp`, decision log and index, `history/problems/` (editor.md, README), `state/open-questions.md`, `history/questions-archive.md`, `requirements/changes/84.md`.
+- **Verified (automated):** Linux (Ubuntu 24.04, GCC 13, raylib ON, Debug, Ninja): build with no warnings; `ctest` 902/902 pass (4 new: `TransformGizmo.TheRotateHandleSitsOnTheRingAtTheGivenAngle`, `TransformGizmoTest.TheRotateHandleFollowsTheLastSelectedEntitysRotation`, `SceneEditControllerTest.DraggingTheRotateHandleTurnsTheSelection`, `MainMenuTest.Shortcuts_BelongToOneCommandEach`); `check_ids.py`, `check_requirements.py`, `check_md_links.py`, `check_includes.py` pass; clang-format 18.1 on the changed files.
+- **Not verified:** by hand: the handle's look and drag in the Editor, and Ctrl+G on a Turkish Q keyboard (Windows hand test for Işık or Elifnur). MSVC and Apple Clang (CI).
+- **Repo state:** committed and pushed to `feat/us-17.1-transform-tools`.
+- **Next:** 1. Hand test on Windows: E, hover and drag the knob, Undo; Ctrl+G toggles Snap; Ctrl+Shift+E opens Preferences. 2. Işık edits SRS srs.fr.17.3, 17.8 and 16.18 (and any shortcut table with Ctrl+\ or Ctrl+,). 3. Merge #456 then #457 as in HND-84.1.
+- **Traps:** a requirement id may appear in only one pending change file (`apply_requirement_changes.py --check`, CI docs job). `hitGizmo` puts the Rotate handle before the ring, so a press at the ring's 0° point on an unrotated entity is a handle drag (same result). The degree sign is UTF-8 in a `snprintf` format.
+- **Records:** DEC-84.6 to DEC-84.8, PRB-84.1 (updated), Q-84.1 (answered), HND-84.2.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent; the review that found the misses came before the request and is not counted; the user's one-line follow-up at 10:25 is inside the window); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T10:15 (request) to 10:27 UTC (these records, follow-up included).
+
+---
+
+### HND-65.1 — US-6.3: gameplay reacts to physics through events and component writes
+- **Date:** 2026-12-13
+- **Agent:** claude (US-6.3 session), working with Zeynep Ertürk
+- **Work:** #65 (US-6.3), on `main` after US-3.3 (#458) and US-3.4 (#459)
+- **Goal:** srs.fr.6.7 and 6.8: gameplay learns about contacts only from Collision events and raycasts, and changes physics only by writing components, applied in the next synchronization-in.
+- **Result:** Done; no engine change was needed. Tests show it with a gameplay system registered through `addGameplay()`: a bounce pad writes Velocity on a Collision Begin, which reaches the body in the next PhysicsSyncIn; a crumbling platform sets its collider's is-sensor field and the player falls through. A test checks that the scripts SDK holds no physics headers or libraries, so project scripts cannot reach the Physics Adapter.
+- **Files changed:** `tests/unit/physics-sync/gameplay_physics_test.cpp` (new), `tests/integration/sample_scripts_test.cpp`, `tests/CMakeLists.txt`, a comment in `physics_sync.hpp`, `design/ecs-design.md`.
+- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` passes (3 new tests); clang-format 19.1.7 clean; check_includes, check_ids, check_boot, check_md_links pass.
+- **Not verified:** Windows and macOS (CI).
+- **Next:** US-3.6 (#245) disables a disabled entity's body; the enabled flag of srs.fr.6.8 takes effect in physics only then. `PhysicsQueries` and `PhysicsCommands` are not in the scripts SDK yet, so project scripts cannot raycast or push.
+- **Traps:** a collider turned into a sensor while touching publishes a sensor Begin for the same pair; a handler that means solid contacts checks `!event.sensor`.
+- **Records:** HND-65.1.
+- **Effort:** agent ? h; total 0.2 h; human ? h; tokens ?; measured (thread message times; usage not read)
+
+### HND-464.1 — Apply pending requirement changes (#84, #201, #212): US-3.21 gets its story row
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5/us-3.21-issue
+- **Work:** no issue; PR #464 on `docs/464-apply-requirement-changes`
+- **Goal:** create the US-3.21 issue (asked by Işık Dönger, 2026-12-13). US-3.21 lived only in `changes/212.md`; the batch apply (DEC-153.1) adds its story and `stories.md` row (`new`), and the Story sync creates the issue after the merge.
+- **Result:** Done. `tools/apply_requirement_changes.py` applied all pending change files (#84, #201, #212) and renumbered: RC-212.1..5 → srs.fr.3.64..68, US-3.new2121 → US-3.21, RC-84.1 → srs.fr.14.46, srs.fr.27.29/27.31 → srs.fr.14.47/14.48, RC-201.1 → srs.fr.14.49, srs.fr.16.18 removed (its references point to srs.fr.14.46), and the srs.fr.16.x and 27.x after them shift down (table in `renumbering.md`, 2026-12-13). Added the `dependencies.md` row US-3.21 ← US-3.2, US-3.4 (HND-214.1's trap).
+- **Files changed:** `docs/requirements/{stories,dependencies,renumbering}.md`, ten epic and non-functional files, `changes/{84,201,212}.md` (deleted), and id rewrites in comments only under `editor/`, `engine/`, `tests/`, `docs/design/physics-adapter-design.md`.
+- **Verified:** `check_requirements.py .`, `apply_requirement_changes.py --check .` (0 pending), `renumber_requirements.py --check .`, `check_ids.py`, `check_md_links.py` pass; every changed code line is a comment (grep of the diff), so no build was run.
+- **Not verified:** the Story sync run after the merge (it creates the US-3.21 issue with the Increment 1 milestone under EP-03 and its blocked-by links).
+- **Repo state:** docs and comments only; pushed.
+- **Next:** After the merge, check that the Story sync created the US-3.21 issue, then assign it to isikdonger (`gh api -X POST repos/team1-sp/project/issues/<n>/assignees -f "assignees[]=isikdonger"`) and write its number in the `stories.md` row (a follow-up PR, like #455). #463 (US-22.2) merged before this PR and added no id that the apply changes.
+- **Traps:** `apply_requirement_changes.py --help` is not a help flag: it runs the apply. Run it only on the PR branch.
+- **Records:** HND-464.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0 h (total − agent); tokens not readable from inside this cloud thread; measured from the thread's timestamps (request 17:43 UTC, PR opened 17:48 UTC, 2026-12-13)
+### HND-99.1 — US-22.2: component foldouts in the Inspector
+- **Date:** 2026-12-13
+- **Agent:** claude (US-22.2 session), working with Zeynep Ertürk
+- **Work:** #99 (US-22.2), branch from `main` after US-3.4 (#459)
+- **Goal:** srs.fr.22.10 to 22.21: each component's foldout with its arrow, checkbox, (i) popover and ⋮ menu (E-04): Reset, Remove Component with F-02, Move Up and Down, Copy, Paste Values, Paste as New, Ask AI, Open Documentation.
+- **Result:** Done, with the physics part of the checkbox left to US-3.6 (DEC-99.1). Engine: per-entity component order kept by scene files, undo and copies; `removeComponent` by type; needs lists (srs.fr.3.34) and default values in the registry; component text for the clipboard. Editor: window-free functions in `inspector.hpp`, foldout states in Editor preferences, `askAboutEntity`, `IProcessLauncher::openUrl`, the panel in `inspector_panel.cpp`. `docs/components.md` §2 is the page Open Documentation opens.
+- **Files changed:** `engine/ecs` (world, type registry, component registrations), `engine/scene` (scene file, entity copy), `editor` (inspector, preferences, assistant entry points, process launcher, scene state, panel, main), tests, docs below.
+- **Verified (Linux, GCC):** `headless` preset with `ENGINE_WARNINGS_AS_ERRORS=ON` builds with no warnings and `ctest` 922/922 (20 new); the windowed Editor also builds with no warnings on Linux (raylib on, warnings as errors). Hand test of the Editor under Xvfb with a Crate scene: checkboxes only on Rigid Body and Box Collider, (i) popover, ⋮ menu with Move Up and the Paste items disabled when they should be, F-02 naming Rigid Body and Box Collider when removing Position, Enter cancels it, Move Up, a cleared checkbox and a collapsed foldout saved to the scene and the preferences. clang-format 19.1.7, check_ids, check_boot, check_md_links, check_includes, check_requirements pass.
+- **Not verified:** Windows and macOS (CI); Paste, Ask AI and Open Documentation by hand (unit tests only; the Assistant has no service yet). Several selected entities by hand.
+- **Next:** US-22.3 (#100) fills the foldouts with fields. US-3.6 (#245) makes a disabled collider or RigidBody leave physics and adds Inventory to Player Input's needs. "Read by / Written by" in the (i) popover lists the World's systems, so physics systems appear once physics runs in Play mode.
+- **Traps:** a new DEC row in the decision index needs room: the boot files are at the 60 KB budget (DEC-55.1, 56.1 and 99.1 titles were shortened for it). `forEachComponent` now gives built-ins first and then the entity's order, not registration order.
+- **Records:** DEC-99.1, HND-99.1.
+- **Effort:** agent ? h; total 0.4 h; human ? h; tokens ?; measured (thread message times; usage not read)
+
+### HND-465.1 — US-3.21: physics in Play mode and built games
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5 (project thread "Build US-3.21 physics in Play mode"), for Işık Dönger
+- **Work:** #465 (US-3.21), branch `feat/us-3.21-physics-in-play-mode`, not stacked
+- **Goal:** srs.fr.3.64 to 3.68: Play and a built game create the physics world, every tick runs PhysicsSyncIn, the step and PhysicsSyncOut, Stop destroys the world before the snapshot is restored, and a Player stops at an Obstacle.
+- **Result:** Done, awaiting review. New `engine::physics_sync::PhysicsRuntime` (DEC-465.1): connected once to the World, makes a Box2D world at `start()` and destroys it at `stop()`; `PhysicsSync` gets `attach`/`detach` and does nothing without a world. `PlayMode` takes it (start after the snapshot and `beginRun`, stop before runtime entities are destroyed and the snapshot restored); `addGameSystems`/`applyScriptTypes` add the two systems again after a script reload; the Aegis player starts it after the start scene loads and stops it at close. Default Physics settings until US-27.2 (DEC-465.2). `stories.md` row US-3.21 now names #465.
+- **Files changed:** `engine/physics-sync/*` (`physics_runtime.hpp/.cpp`, attach/detach), `editor/include/editor/play_mode.hpp`, `editor/src/play_mode.cpp`, `editor/*/script_host.*`, `editor/src/main.cpp`, `player/src/main.cpp`, both CMakeLists, tests (`physics_runtime_test.cpp` 7, `play_mode_physics_test.cpp` 6), `design/physics-adapter-design.md` §7, decision log and index, `requirements/stories.md`.
+- **Verified (Linux, GCC, `headless` preset, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 938/938 (13 new). The editor and the Aegis player also build on Linux with raylib and warnings as errors, and the player ran a falling-box scene for 120 ticks under Xvfb and exited 0. clang-format 18 clean; check_includes, check_ids, check_boot, check_md_links, check_requirements pass.
+- **Not verified:** Windows and macOS builds (CI); the Windows hand test in the PR (Player stops at the Obstacle; Stop puts it back).
+- **Next:** US-27.2 passes the project's Physics settings into the two adapter factories (`editor/src/main.cpp`, `player/src/main.cpp`).
+- **Traps:** the agent boot files were 1 byte under the 60 KB budget on main; this PR shortened seven long decision-index rows to fit its two. `PhysicsQueries` binds one adapter, so a gameplay system that raycasts in Play mode would need one per run (project scripts have no physics API yet).
+- **Records:** DEC-465.1, DEC-465.2, HND-465.1.
+- **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T18:20 (request) to 18:38 UTC (PR opened).
+
+---
+---
+
+### HND-100.1 — US-22.3: editing fields in the Inspector
+- **Date:** 2026-12-13
+- **Agent:** claude (US-22.3 session), working with Zeynep Ertürk
+- **Work:** #100 (US-22.3), branch from `main` after US-22.2 (#463)
+- **Goal:** srs.fr.22.22 to 22.33: number, vector, colour, asset and body-type fields in the component foldouts, Edit Collider, one undo step per change.
+- **Result:** Done except list fields (srs.fr.22.31), which wait for the ECS's list fields (DEC-100.1). `editor/field_editing.{hpp,cpp}`: rows (X and Y pairs), the ranges of srs.fr.22.56, the body-type rule, writing to every shown entity, `FieldDrag`, colour hex, `ProjectAssetCatalog` and the `AEGIS_ASSET` drop. `editor/collider_editing.{hpp,cpp}`: handles and their drags. The panel in `inspector_panel.cpp` (typed numbers, label drags, checkboxes, enum combos, asset picker with ✕, colour picker with hex, entity fields that take Hierarchy drops, Edit Collider). Engine: `FieldInfo::assetKind` and `rgbaColor`.
+- **Files changed:** `engine/ecs` (field, type registry, component registrations), `editor` (field and collider editing, inspector, panel, main window, main), tests, docs below.
+- **Verified (Linux, GCC):** `headless` with `ENGINE_WARNINGS_AS_ERRORS=ON` builds with no warnings and `ctest` passes (15 new tests); the windowed Editor builds on Linux with warnings as errors. Hand test under Xvfb: sprite picker lists the project's images and the picked sprite is drawn, tint by hex, width 0 and "abc" flash red and revert, Static hides the dynamic fields and greys Mass, a Friction label drag is one undo step, Edit Collider's right-edge drag keeps the left edge and is one undo step. clang-format 19.1.7, check_ids, check_boot, check_md_links, check_includes, check_requirements pass.
+- **Not verified:** Windows and macOS (CI); drops from a Project panel (none exists yet); several selected entities by hand.
+- **Next:** EP-23 (#102) replaces `ProjectAssetCatalog` and sends `AEGIS_ASSET` drops. List fields with + and − when the ECS gets lists (Inventory). Polygon vertex handles with srs.fr.22.57.
+- **Traps:** the boot files are at the 60 KB budget again: DEC-036, 53.1, 55.1, 56.1 and 99.1 index titles were shortened to fit DEC-100.1. Number boxes keep the typed text only while focused, so a value that changes during typing is overwritten on Enter.
+- **Records:** DEC-100.1, HND-100.1.
+- **Effort:** agent ? h; total 0.4 h; human ? h; tokens ?; measured (thread message times; usage not read)
+
 ### HND-101.1 — US-22.5: adding components (Add Component picker and Component menu)
 - **Date:** 2026-12-13
 - **Agent:** claude-code/opus-5.5 (project thread "Build US-22.5 on stack 468"), for Işık Dönger
@@ -129,18 +219,3 @@
 - **Records:** DEC-484.1, HND-484.1.
 - **Effort:** agent 0.6 h; total 0.7 h; human 0.1 h (total − agent: card answer, scenario list); tokens not available (no transcript in the cloud copy); estimated from thread timestamps 13:24–14:05 UTC
 
-### HND-563.1 — #563: selected rows and switched-on buttons stay blue under the mouse
-- **Date:** 2026-12-25
-- **Agent:** claude-code/opus-5.6, for Arda Sarıtaş
-- **Work:** #563, branch `fix/563-selected-stays-blue-on-hover`, in a cloud copy
-- **Goal:** gray under the mouse, blue once clicked, and still blue when the mouse is over it.
-- **Result:** Done, awaiting review. `selectable()` and `toggleButton()` in `ui_style.hpp` replace `ImGui::Selectable()` and the pushed button colours wherever an item stays selected or on (PRB-563.1).
-- **Files changed:** `editor/src/` (`ui_style.*`, `main_window_view.cpp`, `inspector_panel.cpp`), `tests/unit/editor/ui_style_test.cpp`, `history/problems/`.
-- **Verified:** Linux (GCC, raylib on, Debug): build, `ctest` 1044/1044 (2 new), clang-format 19.1.7. In the running Editor (Xvfb), before and after: a Hierarchy row, the Move tool and Snap.
-- **Not verified:** the other changed controls by hand. Windows and macOS (CI).
-- **Next:** 1. Review. 2. When the stack from #486 to #542 and this are both on `main`, use `selectable()` for the Systems panel's rows (`systems_panel_view.cpp`, #539).
-- **Traps:** the stack changes the same Hierarchy row line: keep `selectable(` and take the stack's flags and condition. The component picker keeps `ImGui::Selectable()`, because there the mouse itself moves the highlight.
-- **Records:** PRB-563.1, HND-563.1.
-- **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent); tokens not available (no transcript in the cloud copy); estimated from thread timestamps
-
----
