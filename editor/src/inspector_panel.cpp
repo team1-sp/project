@@ -27,6 +27,7 @@
 #include "engine/ecs/world.hpp"
 #include "main_window_view.hpp"
 #include "theme.hpp"
+#include "ui_style.hpp"
 #include <IconsFontAwesome6.h>
 
 namespace editor {
@@ -312,14 +313,8 @@ void MainWindowView::drawComponentFields(const EntityHeader& header,
     // srs.fr.22.32: Edit Collider shows the collider's handles in the Scene view.
     if (isColliderType(type.id)) {
         const bool editing = editedCollider_ == type.id;
-        if (editing) {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-        }
-        if (ImGui::Button(ICON_FA_VECTOR_SQUARE " Edit Collider")) {
+        if (toggleButton(ICON_FA_VECTOR_SQUARE " Edit Collider", editing)) {
             editedCollider_ = editing ? std::nullopt : std::optional<engine::TypeId>(type.id);
-        }
-        if (editing) {
-            ImGui::PopStyleColor();
         }
         ImGui::SetItemTooltip(editing ? "End collider editing"
                                       : "Show handles for the size and offset in the Scene view");
@@ -663,7 +658,7 @@ void MainWindowView::drawFieldValue(const EntityHeader& header,
         // srs.fr.22.29: picking a body type changes which RigidBody fields are shown.
         if (ImGui::BeginCombo("##Enum", preview.c_str()) && info != nullptr) {
             for (const engine::EnumValueInfo& value : info->values) {
-                if (ImGui::Selectable(value.name.c_str(), shared && value.value == current)) {
+                if (selectable(value.name.c_str(), shared && value.value == current)) {
                     commitField(header, type, row.field, engine::FieldValue{value.value}, key);
                 }
                 if (!value.description.empty()) {
@@ -958,15 +953,9 @@ void MainWindowView::drawEntityHeader(const EntityHeader& header) {
     // srs.fr.22.8: the padlock.
     ImGui::SameLine();
     const bool locked = inspector_.isLocked();
-    if (locked) {
-        ImGui::PushStyleColor(ImGuiCol_Button, themeColor::accent);
-    }
-    if (ImGui::Button(locked ? ICON_FA_LOCK "##Lock" : ICON_FA_LOCK_OPEN "##Lock",
-                      ImVec2(lockWidth, lockWidth))) {
+    if (toggleButton(locked ? ICON_FA_LOCK "##Lock" : ICON_FA_LOCK_OPEN "##Lock", locked,
+                     ImVec2(lockWidth, lockWidth))) {
         inspector_.toggleLock(header.ids);
-    }
-    if (locked) {
-        ImGui::PopStyleColor();
     }
     ImGui::SetItemTooltip(locked ? "Unlock: show the selection again"
                                  : "Lock: keep showing this entity when the selection changes");
@@ -1007,7 +996,7 @@ void MainWindowView::drawTagCombo(const EntityHeader& header, const TagsAndLayer
     for (std::size_t index = 0; index < labels.tags.size(); ++index) {
         const engine::TagId tag{static_cast<std::uint32_t>(index)};
         ImGui::PushID(static_cast<int>(index));
-        if (ImGui::Selectable(labels.tags[index].c_str(), header.tag == tag) && header.tag != tag) {
+        if (selectable(labels.tags[index].c_str(), header.tag == tag) && header.tag != tag) {
             applyHeaderEdit("Set Tag of", header.ids, [this, &header, tag] {
                 (void)setEntitiesTag(scenes_->world(), header.ids, tag);
             });
@@ -1044,7 +1033,7 @@ void MainWindowView::drawLayerCombo(const EntityHeader& header, const TagsAndLay
         }
         ImGui::PushID(static_cast<int>(slot));
         const std::string label = std::to_string(slot) + ": " + layerLabel(labels, layer);
-        if (ImGui::Selectable(label.c_str(), header.layer == layer) && header.layer != layer) {
+        if (selectable(label.c_str(), header.layer == layer) && header.layer != layer) {
             applyHeaderEdit("Set Layer of", header.ids, [this, &header, layer] {
                 (void)setEntitiesLayer(scenes_->world(), header.ids, layer);
             });

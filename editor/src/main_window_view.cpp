@@ -25,6 +25,7 @@
 #include "engine/rendering_raylib/game_view_renderer.hpp"
 #include "engine/rendering_raylib/scene_view_renderer.hpp"
 #include "theme.hpp"
+#include "ui_style.hpp"
 #include <IconsFontAwesome6.h>
 
 namespace editor {
@@ -567,7 +568,7 @@ void MainWindowView::drawBuildSettingsDialog() {
     ImGui::SameLine(labelWidth);
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::BeginCombo("##Platform", "Windows")) {
-        ImGui::Selectable("Windows", true);
+        selectable("Windows", true);
         ImGui::EndCombo();
     }
     ImGui::AlignTextToFramePadding();
@@ -978,18 +979,16 @@ void MainWindowView::drawToolbar() {
             const bool toolOn =
                 index < firstToggle && static_cast<std::size_t>(transformTools_.tool) == index;
             const bool snapOn = index == firstRunButton - 1 && transformTools_.snap;
-            const bool highlighted = index == aiButton ||
-                                     (index == firstRunButton && isPlaying()) ||
-                                     (index == firstRunButton + 1 && isPaused()) ||
-                                     (command.isEnabled() && (toolOn || snapOn));
-            if (highlighted) {
-                ImGui::PushStyleColor(ImGuiCol_Button, index == aiButton ? themeColor::aiButton
-                                                                         : themeColor::accent);
+            const bool on = (index == firstRunButton && isPlaying()) ||
+                            (index == firstRunButton + 1 && isPaused()) ||
+                            (command.isEnabled() && (toolOn || snapOn));
+            if (index == aiButton) {
+                ImGui::PushStyleColor(ImGuiCol_Button, themeColor::aiButton);
             }
-            if (ImGui::Button(label.c_str())) {
+            if (toggleButton(label.c_str(), on)) {
                 command.run();
             }
-            if (highlighted) {
+            if (index == aiButton) {
                 ImGui::PopStyleColor();
             }
             ImGui::EndDisabled();
@@ -1376,8 +1375,8 @@ void MainWindowView::drawHierarchyPanel() {
         // The row selects on click: Ctrl adds or removes, Shift selects a range, and a double
         // click centres the Scene view camera on the entity (srs.fr.18.8 to 18.11).
         const bool selected = selection_ != nullptr && selection_->isSelected(row.id);
-        if (ImGui::Selectable("##Row", selected, ImGuiSelectableFlags_AllowDoubleClick,
-                              ImVec2(0.0F, ImGui::GetTextLineHeight())) &&
+        if (selectable("##Row", selected, ImGuiSelectableFlags_AllowDoubleClick,
+                       ImVec2(0.0F, ImGui::GetTextLineHeight())) &&
             selection_ != nullptr) {
             const ImGuiIO& io = ImGui::GetIO();
             hierarchy_.click(view, row.id, RowClick{io.KeyCtrl, io.KeyShift}, *selection_);
@@ -1898,7 +1897,7 @@ void MainWindowView::drawGameViewControls() {
     if (ImGui::BeginCombo("##Resolution", preview.c_str())) {
         for (const GameResolution choice : {GameResolution::FreeAspect, GameResolution::Hd720,
                                             GameResolution::Hd1080, GameResolution::Custom}) {
-            if (ImGui::Selectable(gameResolutionLabel(choice), choice == current)) {
+            if (selectable(gameResolutionLabel(choice), choice == current)) {
                 if (choice == GameResolution::Custom) {
                     customDialogPending_ = true;
                 } else {
@@ -1921,28 +1920,18 @@ void MainWindowView::drawGameViewControls() {
     }
 
     // The toggles (srs.fr.20.5 to 20.7), blue while on.
-    const auto toggle = [](const char* label, bool on) {
-        if (on) {
-            ImGui::PushStyleColor(ImGuiCol_Button, themeColor::accent);
-        }
-        const bool clicked = ImGui::Button(label);
-        if (on) {
-            ImGui::PopStyleColor();
-        }
-        return clicked;
-    };
     ImGui::SameLine(0.0F, ImGui::GetStyle().ItemSpacing.x * 3.0F);
-    if (toggle("Maximize on Play", gameView_->maximizeOnPlay())) {
+    if (toggleButton("Maximize on Play", gameView_->maximizeOnPlay())) {
         gameView_->setMaximizeOnPlay(!gameView_->maximizeOnPlay());
     }
     ImGui::SameLine();
     const std::string muteLabel =
         std::string(gameView_->muted() ? ICON_FA_VOLUME_XMARK : ICON_FA_VOLUME_HIGH) + " Mute";
-    if (toggle(muteLabel.c_str(), gameView_->muted())) {
+    if (toggleButton(muteLabel.c_str(), gameView_->muted())) {
         gameView_->setMuted(!gameView_->muted());
     }
     ImGui::SameLine();
-    if (toggle("Stats", gameView_->statsShown())) {
+    if (toggleButton("Stats", gameView_->statsShown())) {
         gameView_->setStatsShown(!gameView_->statsShown());
     }
 }
@@ -2191,9 +2180,9 @@ void MainWindowView::drawConsolePanel() {
             ImGui::TableSetColumnIndex(0);
             const std::string selectableId = "##ConsoleRow" + std::to_string(row.entryIndex);
             const bool isSelected = console_.selectedIndex() == row.entryIndex;
-            if (ImGui::Selectable(selectableId.c_str(), isSelected,
-                                  ImGuiSelectableFlags_SpanAllColumns |
-                                      ImGuiSelectableFlags_AllowDoubleClick)) {
+            if (selectable(selectableId.c_str(), isSelected,
+                           ImGuiSelectableFlags_SpanAllColumns |
+                               ImGuiSelectableFlags_AllowDoubleClick)) {
                 console_.select(row.entryIndex);
                 if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
                     const ConsoleActivation activation =
@@ -2277,15 +2266,9 @@ void MainWindowView::drawPreferences() {
     ImGui::SameLine(labelWidth);
     for (const int preset : uiScalePresetsPercent) {
         const bool selected = preset == current.uiScalePercent;
-        if (selected) {
-            ImGui::PushStyleColor(ImGuiCol_Button, themeColor::accent);
-        }
         const std::string label = std::to_string(preset) + " %##UiScale";
-        if (ImGui::Button(label.c_str(), ImVec2(em * 4.0F, 0.0F))) {
+        if (toggleButton(label.c_str(), selected, ImVec2(em * 4.0F, 0.0F))) {
             preferences_->setUiScalePercent(preset, now);
-        }
-        if (selected) {
-            ImGui::PopStyleColor();
         }
         ImGui::SameLine();
     }
@@ -2409,7 +2392,7 @@ void MainWindowView::drawProjectSettings() {
         for (const engine::bridge::AvailableModel& model : aiSettings_->models()) {
             const bool selected = model.identifier == aiSettings_->settings().modelIdentifier;
             const std::string label = model.displayName + "##" + model.identifier;
-            if (ImGui::Selectable(label.c_str(), selected)) {
+            if (selectable(label.c_str(), selected)) {
                 (void)aiSettings_->selectModel(model.identifier);
             }
             if (selected) {

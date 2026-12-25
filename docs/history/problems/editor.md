@@ -58,3 +58,20 @@
 - **Occurrences:**
 
 ---
+
+### PRB-563.1 — A selected row or switched-on button turns gray under the mouse
+- **Date:** 2026-12-25
+- **Reported by:** Arda Sarıtaş, recorded by claude-code/opus-5.6
+- **Area:** Rendering
+- **Status:** Solved
+- **Symptom:** a clicked Hierarchy row turns blue, but is gray while the mouse is over it. The same happens to Console rows, open combo boxes and buttons that are on (transform tools, Snap, Play, Game view toggles, UI scale, lock, Edit Collider).
+- **Context:** Dear ImGui 1.93.0, `main` at eb19828.
+- **Root cause:** Dear ImGui has one hover colour for selected and unselected items (`ImGuiCol_HeaderHovered`, `ImGuiCol_ButtonHovered`), and it replaces the selected colour. The buttons pushed only `ImGuiCol_Button`.
+- **Solution:** `editor::selectable()` and `editor::toggleButton()` in `ui_style.hpp` also set the hover colour to blue while the item is selected or on.
+- **How verified:** `UiStyle.Selectable_IsGrayUnderTheMouseAndStaysBlueOnceSelected` and `UiStyle.ToggleButton_IsGrayUnderTheMouseAndStaysBlueWhileOn` (both failed without the hover colour); screenshots of the Editor before and after.
+- **Prevention:** those tests; use the two functions, not `ImGui::Selectable()` or a pushed `ImGuiCol_Button`, for anything that stays selected or on.
+- **Keywords:** Dear ImGui, Selectable, HeaderHovered, ButtonHovered, hover, selected, gray, blue, Hierarchy, toolbar, toggle
+- **Related:** #563, srs.fr.35.4
+- **Occurrences:**
+
+---
