@@ -41,6 +41,7 @@ project/
 ├── sandbox/                  developer and CI test host on engine::Application; not the product, not the demo game
 ├── games/<name>/             demo game, levels, bug-injected variants — `[UNDECIDED]`: the team has not chosen the game (Q-016)
 ├── tests/                    GoogleTest, mirrors engine/ (unit/, integration/, scenarios/, benchmarks/)
+├── benchmarks/               research measurements with their code and results, not in the default build: bridge/ (gRPC, ZeroMQ, pybind11), playtest-strategies/ (agent strategies against simple RL)
 ├── proto/                    production AgentBridge gRPC/protobuf contract
 ├── semantic/                 LAYER 2, own package and pipeline (DEC-026); language open, Python assumed
 ├── ai-services/              LAYER 3, Python 3.12 src-layout package (DEC-039); uses semantic/ when available

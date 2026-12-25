@@ -30,7 +30,8 @@ learning (RL) at triggering bugs? Based on the open PR #551 (`8d236a5`).
 - `rulebreak` found the bug in 135 of 160 trials, `random` in 110, `rl-novelty` in 108, `rl-goal` in
   82 and `objective` in 14. No agent raised a false alarm in its 10 bug-free trials.
 - `gap-far` on the large map was found only by `rulebreak` (20 of 20).
-- `rl-novelty` beat `random` at the harder bugs of the small map, but not on the large map.
+- `rl-novelty` found more than `random` on the small map (79 of 80 against 72), and less on the large
+  one (29 against 38). With 20 trials per bug, differences of a few trials can be chance.
 - `ghost-wall`: both planners miss it when no whole grid cell fits through the hole. On the
   small map `rl-novelty` (20 of 20) and `random` (19 of 20) did best.
 - `rl-goal` learned the small map in about 170,000 ticks. `objective` needs no training: 151 ticks.
@@ -38,6 +39,26 @@ learning (RL) at triggering bugs? Based on the open PR #551 (`8d236a5`).
 - After the key moved, trained learners did not recover in 300,000 ticks (0 of 10), in either
   order of the two maps (`learning.csv`, `learning-reversed.csv`), although each map alone can be
   learned from scratch. With 1,500,000 ticks per map, all 4 recovered after 400,000 to 700,000 (`learning-long.csv`).
+
+## Next to the papers
+
+The papers are reviewed in `docs/research/rl-testing-lit.md`
+([PR #25](https://github.com/team1-sp/project/pull/25), sections 2 and 7); the paper numbers below
+come from there. The trials give no clear winner between random play and RL, and neither do the papers.
+
+| Question | These trials | Papers | Do they agree? |
+| --- | --- | --- | --- |
+| Does RL beat random play? | It depends on the map. Small: `rl-novelty` 79 of 80, `random` 72. Large: `rl-novelty` 29 of 80, `random` 38. In total 108 and 110 of 160. | No general winner. EA 2021: RL with curiosity clearly won. Microsoft 2022: random ended slightly ahead (about 92% to 85% of the target points) once both could restart from saved positions. | Yes: it depends on the setting. |
+| Which reward? | New places found more than the goal: 108 against 82 of 160. | NetEase 2020: RL with curiosity found all 7 bugs, RL rewarded only for progress found 1, random found 2. | Yes on the reward. No on random, which kept up with curiosity here. |
+| Does planning suit keys and doors? | For finishing, yes: `objective` reached the Objective in every bug-free trial, without training. For finding bugs, no: 14 of 160. | Utrecht 2022: an agent that planned which button opens which door solved all 8 levels. Random solved a level about half the time. | Yes for finishing. The paper does not test finding planted bugs this way. |
+| What does RL cost? | About 170,000 ticks to learn the small map. After a level change, no learner recovered in 300,000. | EA 2021: 320 agents for about 24 hours on a large 3D map. | Both show a training cost. The numbers cannot be compared. |
+| Does breaking rules on purpose help? | Yes: 135 of 160, on bugs that mostly fit the strategy. | The review proposes it (section 7.4) but cites no direct test of it. | Only these trials support it. |
+
+**What this means for Aegis:** keep random exploration, add the rule-breaking strategy
+([PR #564](https://github.com/team1-sp/project/pull/564) drafts the requirement), and leave RL as an
+optional experiment, because of its training cost and not because it was shown to be worse. If RL is
+tried, reward new places and not only the goal. No agent here could restart from a saved position,
+which is where most of the gain in the Microsoft study came from, so that is worth testing first.
 
 ## Limits
 
@@ -50,9 +71,9 @@ learning (RL) at triggering bugs? Based on the open PR #551 (`8d236a5`).
 ## Run it again
 
 ```
-cmake -S experiments/playtest-strategies -B build/strategies -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S benchmarks/playtest-strategies -B build/strategies -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/strategies --target strategy_trials rules_ok rules_no_key_check
-cd experiments/playtest-strategies
+cd benchmarks/playtest-strategies
 python3 run_trials.py ../../build/strategies results   # about 30 minutes on 4 cores
 python3 summarise.py results
 ```
