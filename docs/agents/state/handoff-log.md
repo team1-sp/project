@@ -157,3 +157,17 @@
 - **Traps:** section 7.3 describes unmerged pull requests.
 - **Records:** HND-24.3. The RL question is in the PR body, not in `open-questions.md`, because the boot files are at their size limit.
 - **Effort:** not measured (session_effort.py finds no transcript for this folder)
+
+### HND-24.4 — Corrections from a second research pass (PB-062)
+- **Date:** 2026-12-25
+- **Agent:** claude-code/opus-5.6, for Arda Sarıtaş, in a cloud copy
+- **Work:** #24 (PB-062), PR #25
+- **Goal:** check eight corrections from an independent second pass and apply those that hold.
+- **Result:** Done, awaiting review. All eight are applied, one of them narrower than proposed: in [25] the invincible player is stated for the full-game runs, not for the bug-finding runs. The order of work in section 7.4 stays; the reason to wait with RL is now cost and game size, not "random play beats RL".
+- **Files changed:** `docs/research/rl-testing-lit.md`, this log.
+- **Verified:** each point against the paper's text, tables or figures. `check_md_links.py`, `check_ids.py`, `check_boot.py` pass.
+- **Not verified:** values marked "read from Fig." are estimates from a graph. No build or tests: only Markdown changed.
+- **Next:** 1. Işık reviews. 2. The team decides whether RL is a deliverable, an experiment or dropped.
+- **Traps:** the first version of section 7 stated [18] more strongly than the paper allows; use the current text.
+- **Records:** HND-24.4.
+- **Effort:** not measured (session_effort.py finds no transcript for this folder)

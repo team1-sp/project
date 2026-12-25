@@ -91,8 +91,10 @@ the same respawn logic, so the comparison isolates the learned navigation policy
 **Coverage and evidence.** Coverage is the number of unique discretized spatial
 states relative to an estimated 25,000 reachable points. Results are averaged
 over five runs. The curious agents reached complex areas that random agents could
-not and covered about 90% of the map in approximately 24 hours. Adding camera
-input improved exploration, but increased representation and training cost. [2]
+not. With camera images added to the input, they covered about 90% of the map in
+approximately 24 hours. Without images they were near 69% at 24 hours (read from
+Fig. 3) and reached 92% after 60 hours, against 95% with images and 48% for the
+random policy. The images also added representation and training cost. [2]
 
 The collected trajectories and state buffer support several developer views:
 
@@ -172,7 +174,7 @@ disagrees with the first row.
 
 | Topic | Evidence | Consequence for Aegis |
 | --- | --- | --- |
-| RL's role | RL reaches states that scripts or random actions miss [1]-[3]. | Add learned policies alongside scripted/random baselines, not as their replacement. |
+| RL's role | RL reached states that a scripted navigation-mesh agent missed [1] and states that random actions missed [2], [3]. Paper [1] tested no random agent, and [2] tested no scripted one. | Add learned policies alongside scripted/random baselines, not as their replacement. |
 | Goal vs coverage | Goal reward enables progress [1], curiosity broadens visitation [2], and Wuji optimizes both [3]. | Keep goal and coverage objectives separately measurable; do not hide both in one unexplained score. |
 | Coverage | Spatial buffers expose navigation problems [2]; state coverage tracks bugs better than line coverage [3]. | Define 2D spatial, semantic-state, action and event coverage. Line coverage remains a code-test metric, not the playtest objective. |
 | Oracles | Crashes, stuck states, logical assertions and boundaries are checked outside the policy [2], [3]. | Keep bug detectors deterministic and policy-independent. An agent supplies trajectories, not verdicts. |
@@ -236,7 +238,8 @@ Action source -------------------------------+
 3. **Expose structured observations first.** Position, velocity, contacts,
    gameplay flags and nearby semantic entities are cheaper and more explainable
    than pixels. Pixel observations can be an optional later black-box experiment,
-   not the only interface.
+   not the only interface. Cost is the main argument: in [2], adding images made
+   exploration clearly faster, although the final coverage was close.
 4. **Keep oracles outside the policy.** Policies optimize exploration; bug
    detectors consume state/events and emit evidence. This makes the same oracle
    usable with every policy and prevents reward changes from redefining a bug.
@@ -344,7 +347,7 @@ mask, events over the bridge, episode-control RPCs and a graph query (section 6.
 | --- | --- | --- | --- | --- |
 | C1 + C2 structured state with schema | A generic observation encoder built from the schema, so the same agent code works on any scene without hand-picked features | Privileged structured state made PPO training feasible in [1], [2]; pixels improved exploration but at higher cost [2]; an LLM playtester for match-3 games was built on converting the board into a numeric matrix [12] | No per-game feature engineering; smaller payloads than pixels; observations are explainable because each value has a name and unit | The agent sees things a human cannot. That is fine for bug finding but invalidates "human difficulty" claims [1] |
 | C2 valid-action mask | Send which abstract actions are currently meaningful (e.g. "interact" only near an `Unlockable`) | Invalid action masking keeps a valid policy gradient and scales as the invalid action space grows, while penalising invalid actions does not [9] | Fewer wasted steps, faster training on interaction-heavy scenes | A wrong mask hides bugs that need "invalid" input; keep an unmasked baseline |
-| C3 event stream | (a) Rewards: goal reward from `Objective`/`Unlocked` events instead of hand-coded distance. (b) Exploration: count novelty over (event type, semantic state) cells, not only 5 m spatial bins. (c) Oracles: feed the same events to deterministic bug checks | Count-based spatial curiosity reached ~90% map coverage [2]; Go-Explore showed that domain-knowledge cell representations sharply improve hard exploration [10]; curiosity conditioned on known trajectories focused testing near intended routes in 3D maps [17]; Wuji found state coverage more informative than line coverage [3] | Event and semantic-state coverage can reach logic bugs that sit at an already-visited position (door with and without key) | Cell definitions change the metric; version them (section 5.3) |
+| C3 event stream | (a) Rewards: goal reward from `Objective`/`Unlocked` events instead of hand-coded distance. (b) Exploration: count novelty over (event type, semantic state) cells, not only 5 m spatial bins. (c) Oracles: feed the same events to deterministic bug checks | Count-based spatial curiosity reached ~90% map coverage in 24 hours with camera images, ~69% without [2]; Go-Explore showed that domain-knowledge cell representations sharply improve hard exploration [10]; curiosity conditioned on known trajectories focused testing near intended routes in 3D maps [17]; Wuji found state coverage more informative than line coverage [3] | Event and semantic-state coverage can reach logic bugs that sit at an already-visited position (door with and without key) | Cell definitions change the metric; version them (section 5.3) |
 | C4 Semantic Graph | (a) Test targeting: find every `Unlockable` and its required item, every `Objective`, every obstacle without a collider, and turn them into goals or scenarios. (b) Change impact: after an edit, follow `writes`/`reads` edges to re-test only affected rules. (c) Triage: attach the causal chain (event → system → component change) to each bug candidate | Goals generated from game scenarios let synthetic and human-like agents compete with human testers on 45 injected bugs [11]; a knowledge graph of game elements and causal relations let an LLM tester aim at update-affected functions: with GPT-4.1, 90% to 92% of its interactions touched updated elements, against 62% to 72% without the graph. Steps per test fell in Minecraft (9.62 to 6.50) but not in Overcooked (9.62 to 10.13) [14]; state abstraction is a core component of a deployed LLM MMORPG tester [13] | Goal-seeking PPO gets goals for free from the graph; regression runs focus on what changed; reports explain *why* | Graph quality depends on declared reads/writes being complete; undeclared access stops the run by design, which helps |
 | C5 snapshot, seed, determinism | "Return then explore": restore an archived state instead of replaying from the start; exact replay of every candidate | Go-Explore's key step is returning to archived states before exploring [10]; respawning from visited states extended the frontier in [2]; Wuji relied on replay to confirm bugs [3] | Cheaper exploration of deep states; every bug is reproducible from (build, scene, seed, snapshot, actions) | Determinism must hold across agent runs; already a design rule (R-6, DEC-005) |
 | C3 + C4 for the assistant | The read-only assistant diagnoses a candidate from cited ticks and entities (ip.fr.11.3) | Feeding raw game logs straight to an LLM did not identify logic and balance bugs well, while a structured two-stage method did [15]; zero-shot LLMs picked the buggy event in textual sequences about 70% of the time [16] | Bug reports explained in plain language, with evidence a developer can check | ~70% is not oracle quality: the LLM explains, deterministic oracles decide |
@@ -438,8 +441,9 @@ Status: **research findings and `[PROPOSED]` implications**, added 2026-12-25. R
 read on `main`. Code was read on the open playtest pull requests (#543 to #551), which are not
 merged, so their details can still change.
 
-**Short answer.** The two strategies in the requirements are a sound start, and the newer papers
-do not support adding PPO as the next step. Aegis has a more urgent gap: as specified, two of its
+**Short answer.** The two strategies in the requirements are a sound start, and planning
+fits a small game with items and doors. The papers disagree on whether RL beats random play, so
+the reasons to wait with PPO are its cost and the size of the game. Aegis has a more urgent gap: as specified, two of its
 four bug classes can be found almost only by chance. Goals taken from the structured context of
 the AgentBridge can close that gap without training a model.
 
@@ -447,18 +451,23 @@ the AgentBridge can close that gap without training a model.
 
 | Work | Finding | Limits | Meaning for Aegis |
 | --- | --- | --- | --- |
-| Lu et al., Microsoft, 2022 [18] | Saving visited positions, resetting to promising ones and acting **randomly** from there beat PPO with a learned curiosity reward (RND) on three Unreal maps, by a wide margin on the two large ones. A 1.5 km x 1.5 km map took 10 hours on one machine. | Finds reachability bugs only. Needs save and restore of the simulator. Four seeds, proprietary maps. | Contradicts "learned exploration beats random" as a general rule. The value came from the resets, which is tier C5. |
+| Lu et al., Microsoft, 2022 [18] | Saving visited positions, resetting to promising ones and acting **randomly** from there covered far more of two large Unreal maps than PPO with a learned curiosity reward (RND). In that comparison only the random agent had the resets. When both had them, on one large map, random still ended ahead, but by about 92% to 85% of the target points, and RND led early on (read from Fig. 5). A 1.5 km x 1.5 km map took 10 hours on one machine. | Measures map coverage and does not compare bugs found. Needs save and restore of the simulator. Four seeds, proprietary maps. | Most of the gain came from the resets, which is tier C5. It does not show that random play generally beats RL. |
 | Shirzadehhajimahmood et al., 2022 [19] | An agent that learns which button opens which door, and plans with that, solved all 8 test levels. A random agent solved a level with probability 0.1 to 0.9, about 0.5 on average. The authors call random unfit, because a failed attempt looks like a bug. | One game, 8 levels, 10 random runs per level. | Closest match to a key-and-door scene. Supports objective-seeking with prerequisites. |
 | Balyo et al., IJCAI 2025 demo [20] | A planner generates and repairs test scripts from the game's rules, in Unity and Unreal. The authors recommend planning for games with many discrete causal steps, and RL for fast action games. | Demonstration of a commercial product; no comparison numbers. The rules must be modelled by hand. | Supports planning first for a 2D game with items, doors and objectives. |
-| Wu et al., NetEase, 2020 [21] | In one MMORPG task with 7 regression bugs, random play visited the most states, but the curiosity- and progress-driven RL agents found more bugs. | One task, 50,000 steps per strategy, preliminary. | State coverage alone is a poor score. Always report bugs found next to it. |
-| Mu et al., SMART, 2025 [22] | In Overcooked, PPO reached 55% line coverage of the updated code, and 53% with curiosity. RL guided by both the meaning of the change and the code structure reached 93%. Meaning alone finished 96% of tasks but covered 52%. Structure alone finished 5%. | Two environments, preprint. | Context helps most when goals (what to do) and structure (what is untested) are combined. |
+| Wu et al., NetEase, 2020 [21] | In one MMORPG task with 7 regression bugs, random play visited the most states but found 2 bugs. RL rewarded only for progress found 1. Both RL versions that also had a curiosity reward found all 7 (read from Fig. 1c). | One task, 50,000 steps per strategy, preliminary. | Curiosity made the difference, not RL as such. State coverage alone is a poor score, so always report bugs found next to it. |
+| Mu et al., SMART, 2025 [22] | In Overcooked, PPO reached 55% line coverage of the updated code, and 53% with curiosity. RL guided by both the meaning of the change and the code structure reached 93%. Meaning alone finished 96% of tasks but covered 52%. Structure alone finished 5%. Simply adding both signals together also failed: 29% coverage and 5% of tasks. | Two environments, preprint. Measures coverage and task success, not bugs found. | Context helps most when goals (what to do) and structure (what is untested) are combined step by step, with each goal tied to the code it should reach. |
 | Adaikkappan et al., Ubisoft and McGill, CA2, 2026 [23] | Adding the call stack to the agent's input raised success at reaching a target function from 48.8% to 56.5% (Crafter) and from 41.2% to 47.2% (a Godot game) with the best model. | Gains were only 1 to 3 points with the two simpler learners. Trained offline on recorded play; preprint. | Internal engine context helps an agent, but modestly, and it depends on the learner. |
 | Jiang et al., GBQA, 2026 [24] | On 30 games with 124 verified bugs, the best LLM found 35.5% of the bugs from play alone and 48.4% when it also had design documents and source code. All 22 tested models improved with that context. | Recall only. Generated games; workshop paper. | The most direct evidence that context improves autonomous testing. It also shows that context alone is not enough. |
-| Maniar and Banatt, Riot Games, Buddy, 2026 [25] | An off-the-shelf LLM played an unpublished Godot game from structured state and action feedback, mainly without screenshots. The best model found 31 of 48 planted bugs, with 98.5% precision. Successful runs were turned into scripts that replay with no model calls. | One game, few runs, bugs judged by another LLM; preprint. | Same shape as the AgentBridge: structured state out, actions in. "Explore once, then replay as a regression test" fits Aegis's recordings. |
-| Politowski et al., 2022 [26] | In a survey, game developers were sceptical of trained test agents, mostly because of the up-front cost. The authors ask researchers to focus on test goals and oracles. | 12 respondents. | A no-training default is also the easier one to adopt. |
+| Maniar and Banatt, Riot Games, Buddy, 2026 [25] | An off-the-shelf LLM played an unpublished Godot game from structured state and action feedback, mainly without screenshots. Two models tied for the most planted bugs, 31 of 48, with a precision of 98.5% and 89.3%. Successful runs were turned into scripts that replay with no model calls. | One game, few runs, bugs judged by another LLM; preprint. In the runs that completed the whole game, the player was invincible and won every fight at once. | Same shape as the AgentBridge: structured state out, actions in. "Explore once, then replay as a regression test" fits Aegis's recordings. |
+| Politowski et al., 2022 [26] | In a survey, game developers were sceptical of trained test agents, mostly because of the up-front cost, and found none of the seven proposed solutions suitable for small games. Still, the one they desired most was the curiosity agent of [2], and the one they rated most feasible was a bot that completes the game to catch blocking bugs. The authors ask researchers to focus on test goals and oracles. | 12 respondents. | A no-training default is probably easier to adopt, but developers do see value in exploration that is slow to do by hand. |
 
-Two results qualify papers discussed earlier:
+Three points qualify papers discussed earlier:
 
+- **RL against random play is not settled.** In [2] both agents could restart from visited
+  positions, and the curiosity agent clearly won: random play stopped at 48% of the map. In [18],
+  with resets for both, random play finished slightly ahead. The studies differ in game, reward and
+  reset interval (3,000 steps in [2], 128 in [18]), so neither result carries over to Aegis
+  without a test.
 - **Finding is not reporting.** In the CCPT evaluation [17], curiosity alone ran into 10 bugs but
   highlighted only 3; the full method highlighted all 13 it found. This supports keeping separate
   deterministic oracles.
@@ -511,7 +520,8 @@ map ends. The missing part is a strategy that uses it.
 3. **Turn confirmed runs into regression tests**: replay the recording on every new build, as in
    [25]. Expect recordings to break when a level changes; a goal-based rerun is the fallback.
 4. **Try PPO only as an experiment**, when steps 1 to 3 miss bugs that a learned agent could
-   plausibly find, such as those that need precise timing.
+   plausibly find, such as those that need precise timing. Reward new states as well as progress,
+   because progress alone found the fewest bugs in [21].
 
 The ablation in section 6.7 should therefore start with rule-breaking goals on and off, using
 the debug flags of US-12.5 as ground truth. Measure bugs found per 10,000 ticks over at least 10
@@ -659,3 +669,4 @@ Software Engineering (GAS ’22)*, 2022, doi:
 | 2026-11-22 | Section 6 added after the PR #25 review: how AI-bridge (`AgentBridge`) context improves autonomous testing, context tiers, `[PROPOSED]` contract additions and an ablation plan; section 5 note updated for DEC-038; references [9]-[17] | claude (PR #25 thread) |
 | 2026-12-23 | Related note added: [code-graph-context.md](code-graph-context.md) (SpannerCG, graph-as-text research, KLPEG results for tier C4) | claude (PR #25, for Işık Dönger) |
 | 2026-12-25 | Section 7 added: later work [18]-[26], the required strategies compared with the four bug classes, bridge status and a proposed order of work. Corrected after reading the sources: [11] (agents compete with testers, not match them), [12] (no with/without comparison was made), [14] (steps fell in one of two games; now published in a journal) | claude-code/opus-5.6 (PR #25, for Arda Sarıtaş) |
+| 2026-12-25 | Corrected after a second research pass, each point checked against its paper: [2] (90% only with camera images), [18] (unequal resets, no bug comparison) and its conflict with [2], [21], [22], [25], [26], and the first row of section 3 | claude-code/opus-5.6 (PR #25, for Arda Sarıtaş) |
