@@ -1,5 +1,7 @@
 # Code Graphs for AI Agents (SpannerCG) and the Semantic Graph
 
+> **Audience: humans.** Agents skip this file unless a human asks or they trace something back ([reading tiers](../agents/README.md#reading-tiers-dec-1521), DEC-152.1).
+
 Status: **research findings**, added to PR #25 (PB-062) on 2026-12-23 at Işık Dönger's request. Nothing here is a decision or a requirement. Sources were read on 2026-12-23: the package README [2] and the cited parts of papers [3] and [4] directly; the Google Cloud post [1] through an extracted summary with quotes; [5] to [7] from their abstracts only.
 
 ## 1. Question
