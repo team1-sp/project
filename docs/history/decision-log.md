@@ -2698,3 +2698,22 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `ai-services/README.md`.
 - **Supersedes / Related:** HND-479.1, US-10.1, US-10.3, US-33.6.
 
+### DEC-564.1 — The Playtest Agent gets a third strategy, rule-breaking exploration
+- **Date:** 2026-12-25
+- **Status:** Accepted (carried by the #564 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Sarıtaş (that the change is drafted); the PR reviewer (the strategy, its wording and its points)   **Recorded by:** claude-code/opus-5.6 (playtest comparison thread)
+- **Human's words:** "continue and finish this, you are allowed to do any task reagrding", in answer to a message that asked, among other things, whether to draft the requirement change that adds rule-breaking as a third strategy. The answer does not name the change.
+- **Context:** neither strategy tries the wrong thing on purpose. Objective-seeking goes to a locked door only with its item (srs.fr.9.15), and its planning area ends at the map bounds (srs.fr.9.26), so it avoids two of the four bug classes. A [preliminary comparison](https://github.com/team1-sp/project/blob/f0b0c052583509cd24fcf40f5b98ba7a89a39380/experiments/playtest-strategies/README.md) planted one bug per trial, on two small maps, with 20 trials per combination of agent, map and bug and at most 300,000 ticks each. Found, of 160 trials: rule-breaking 135, random 110, novelty-driven RL 108, goal-driven RL 82, objective-seeking 14. A gap in the outer wall behind the locked door of the larger map was found only by rule-breaking (20 of 20, the others 0 of 20).
+- **Limits of that evidence:** the author of the strategy also chose the bugs, and it targets three of the four. The RL was tabular Q-learning, so the result says little about deep RL. On the small map, random found a walk-through wall far more often (19 of 20) than rule-breaking (4 of 20).
+- **Options considered:**
+  1. A third strategy: results stay comparable per strategy and random stays available; one more strategy to build and test.
+  2. Rule-breaking goals inside objective-seeking: no new choice for the user, but that strategy would take longer to reach the Objective and its "objective not reached" evidence would mean something else.
+  3. Random exploration only: nothing to build, but it needed far more ticks and missed the deeper bug.
+- **Decision:** option 1, as a new story at the end of EP-09 with RC-564.1 to RC-564.7, plus two rewordings, in [changes/564.md](../requirements/changes/564.md):
+  - srs.fr.9.2, old: "The Playtest Agent shall support at least two strategies: random exploration (srs.fr.9.12) and objective-seeking exploration (srs.fr.9.13 to srs.fr.9.17)." New: "The Playtest Agent shall support at least three strategies: random exploration (srs.fr.9.12), objective-seeking exploration (srs.fr.9.13 to srs.fr.9.17) and rule-breaking exploration (RC-564.1 to RC-564.7)."
+  - srs.fr.9.32, old: "The agent shall send its decisions as down and up transitions in the input application phase; it shall hold at most one movement action, and when it changes the movement action it shall send the up transition of the old action before the down transition of the new one in the same tick." New: "The agent shall send its decisions as down and up transitions in the input application phase; it shall hold at most one movement action, except while it follows a map edge (RC-564.4), when it may hold one along each axis, and when it changes a movement action it shall send the up transition of the old action before the down transition of the new one in the same tick."
+- **Rationale:** it reuses the observations, grid and paths that objective-seeking has, and needs no training. Two keys at once along a map edge let the agent slide into a gap that does not line up with the grid.
+- **Consequences:** the Strategy fields list a third entry through srs.fr.9.2 (srs.fr.29.3, 31.4). Random and objective-seeking do not change. Three rules go beyond what the experiment ran: coming back after leaving the map (RC-564.6), the report counts (RC-564.7) and edges of map bounds made of several rectangles (RC-564.4). A wall that can be walked through belongs to no bug class of US-9.2; this change does not add one.
+- **Docs updated:** `requirements/changes/564.md`.
+- **Revisit when:** the strategy does not beat random exploration on bugs that its author did not choose.
+- **Supersedes / Related:** US-9.3, US-9.7, US-12.5, PR #25 (literature review, §7.4).
