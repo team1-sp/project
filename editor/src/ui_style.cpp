@@ -127,4 +127,28 @@ bool UiStyleScaler::setUserScale(float userScale, ImGuiStyle& style) {
     return true;
 }
 
+bool selectable(const char* label, bool selected, ImGuiSelectableFlags flags, const ImVec2& size) {
+    if (selected) {
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+    }
+    const bool clicked = ImGui::Selectable(label, selected, flags, size);
+    if (selected) {
+        ImGui::PopStyleColor();
+    }
+    return clicked;
+}
+
+bool toggleButton(const char* label, bool on, const ImVec2& size) {
+    if (on) {
+        const ImVec4 blue = ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive);
+        ImGui::PushStyleColor(ImGuiCol_Button, blue);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, blue);
+    }
+    const bool clicked = ImGui::Button(label, size);
+    if (on) {
+        ImGui::PopStyleColor(2);
+    }
+    return clicked;
+}
+
 } // namespace editor
