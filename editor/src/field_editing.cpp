@@ -6,12 +6,15 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <numbers>
 #include <system_error>
 #include <utility>
 #include <variant>
 
 #include "editor/inspector.hpp"
+#include "engine/ecs/core_components.hpp"
 #include "engine/ecs/physics_components.hpp"
+#include "engine/ecs/transform.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
 
@@ -166,6 +169,12 @@ std::optional<std::string> checkFieldValue(const engine::ComponentTypeInfo& type
         if (!std::isfinite(*number)) {
             return name + " must be a finite number";
         }
+        // srs.fr.3.44: a scale may be negative, which mirrors, but not smaller than 0.001.
+        if (type.id == engine::typeIdOf<engine::PositionComponent>() &&
+            (field.name == "scaleX" || field.name == "scaleY") &&
+            !engine::isValidScale(static_cast<float>(*number))) {
+            return name + " must be at least 0.001 from 0";
+        }
         if (const std::optional<Range> range = rangeOf(type, field, component)) {
             if (*number < range->min || *number > range->max) {
                 return name + " must be " + range->text;
@@ -256,6 +265,31 @@ FieldEdit setFieldValue(engine::World& world, const std::vector<engine::EntityId
     }
     edit.changed = !writes.empty();
     return edit;
+}
+
+double shownNumber(engine::Unit unit, double stored) {
+    if (unit != engine::Unit::Radians && unit != engine::Unit::RadiansPerSecond) {
+        return stored;
+    }
+    return std::round(stored * 180.0 / std::numbers::pi * 1e4) / 1e4;
+}
+
+double storedNumber(engine::Unit unit, double shown) {
+    if (unit != engine::Unit::Radians && unit != engine::Unit::RadiansPerSecond) {
+        return shown;
+    }
+    return shown * std::numbers::pi / 180.0;
+}
+
+std::string shownUnit(engine::Unit unit) {
+    switch (unit) {
+    case engine::Unit::Radians:
+        return "deg";
+    case engine::Unit::RadiansPerSecond:
+        return "deg/s";
+    default:
+        return std::string(engine::unitName(unit));
+    }
 }
 
 FieldDrag::FieldDrag(const engine::World& world, std::vector<engine::EntityId> ids,

@@ -129,6 +129,7 @@ public:
     Entity createEntity();                        // next runtime EntityId (srs.fr.2.64)
     Entity createEntity(EntityId id);             // explicit ID (scene load, Editor)
     void destroyEntity(Entity e);                 // with all descendants (srs.fr.2.4)
+    template <typename T, typename M> void set(Entity e, M T::* member, const M& value);
     bool isAlive(Entity e) const;
     std::optional<Entity> find(EntityId id) const;
     EntityId idOf(Entity e) const;
@@ -137,6 +138,7 @@ public:
     bool isEnabled(Entity e) const;
     void setParent(Entity child, Entity parent);  // nullEntity makes it a root
     void setParent(Entity child, Entity parent, Entity before);  // placed before a sibling
+    void reparent(Entity child, Entity parent, Entity before = nullEntity);  // keeps its world transform
     std::uint64_t rootOrder(Entity e) const;      // sort key among roots (DEC-89.1)
     std::vector<Entity> roots() const;            // the roots in root order
 
@@ -441,7 +443,6 @@ runPhase(phase):
         if enabled: system.update(ctx)       commands are only recorded
     events.dispatch(phase)                    handlers run; their commands join the same buffer
     commands.playback()                       structural changes become visible
-    observers: bodies of destroyed/disabled entities are disabled (srs.fr.2.117)
 ```
 
 **`createEntity()`** allocates the handle and the next runtime `EntityId` at once. It touches no pool, so it is safe during iteration, and the new `EntityId` can be stored in other components straight away. The entity has no components (not even the built-ins) until playback, so no query sees it before then. Since systems run in a fixed order, IDs are allocated in a deterministic order.
@@ -461,16 +462,19 @@ runPhase(phase):
 
 1. Commands are applied **in recording order**.
 2. An `add` for a type the entity already has, a `remove` for a type it lacks, and any command on an entity destroyed earlier in the same playback are skipped with a warning that names the system, the entity and the type.
-3. **`destroy`:** collect the entity and its descendants (depth-first, in child order). For each one: notify the observers (the Physics Adapter disables the body now and destroys it in the next sync-in, srs.fr.2.117), unlink it from the hierarchy, remove it from every pool, and free its slot.
+3. **`destroy`:** collect the entity and its descendants (depth-first, in child order). For each one: notify the observers (PhysicsSync notes it and destroys the body in the next sync-in, srs.fr.2.117), unlink it from the hierarchy, remove it from every pool, and free its slot.
 4. **Reference clearing** (srs.fr.2.45, D-18): after the destructions, every reflected `EntityId` field (including elements of `std::vector<EntityId>`) that holds a destroyed ID is set to `noEntity`. At `finalize()` the registry builds the list of `(type, field offset)` pairs that hold `EntityRef` fields; playback walks only those pools, reads the field at its offset, and checks it against the sorted vector of IDs destroyed in this playback (binary search). Only phases that destroyed something do this pass. Built in US-2.8 (DEC-50.1), also after a direct `World::destroyEntity`.
 5. **Sort:** every pool touched by this playback is re-sorted by `EntityId` (§6), so the next phase sees sorted pools.
 
-**Disable** is not a command. `ctx.setEnabled(e, false)` sets the flag at once, queries see it from the next query, and the body follows at the end of the phase (srs.fr.2.117, 2.117).
+**`setParent`** keeps the world position, rotation and scale of an entity that is already in the world, by computing its Position again (`World::reparent`, srs.fr.3.41, 3.45; US-3.7), without a pending-write mark. An entity created in the same buffer gets its first place, so its Position is relative to the parent. Loading and copying call `World::setParent`, which leaves the Position as it is. A reparent that would need a local scale below 0.001 on an axis is refused: at playback with a logged error, by `World::reparent` with a `RunError`, and in the Hierarchy with a toast (srs.fr.3.45). `isShapeApproximated` (`world_transform.hpp`) tells whether an entity's world shape is only approximated (srs.fr.3.43); a reparent that changes that logs a warning.
+
+**Disable** is not a command. `ctx.setEnabled(e, false)` sets the flag at once, queries see it from the next query, and the body is disabled in the next sync-in (srs.fr.2.117).
 
 ```cpp
 class IWorldObserver {                     // engine-internal: Physics Adapter, telemetry
 public:
     virtual ~IWorldObserver() = default;
+    virtual void onEntityCreated(Entity e, EntityId id) {} // built-ins only; the rest follows (US-8.4)
     virtual void onEntityDestroyed(Entity e, EntityId id) {}
     virtual void onEntityEnabledChanged(Entity e, bool enabled) {}
     virtual void onComponentAdded(Entity e, TypeId type) {}
@@ -478,6 +482,8 @@ public:
     virtual void onRestored() {}           // after World::restore (D-24): rebuild outside resources
 };
 ```
+
+`World::requester()` tells an observer who asked for the change: the running system, at playback the system that recorded the command, or a part of the Engine that named itself with a `RequesterScope` (US-8.4, DEC-290.1). Observers can be removed again.
 
 Observers fill the role of Unity's cleanup components: the owner of an outside resource (a Box2D body) is told before the entity disappears.
 
@@ -514,6 +520,7 @@ public:
 | --- | --- |
 | `each`, `query`, `get`, `tryGet`, `single` with `const T` | `T` in `reads` or `writes` |
 | The same with non-const `T` | `T` in `writes` |
+| `set(e, &T::field, value)` | `T` in `writes` |
 | `has<T>`, `with<T>`, `without<T>` | `T` in `reads` or `writes` |
 | `commands().add<T>` / `remove<T>`, `setComponentEnabled<T>` | `T` in `writes` |
 | `commands().setParent` | `HierarchyComponent` in `writes` |
@@ -523,6 +530,8 @@ public:
 | `random()` | `usesRandom()`; draws happen in system run order, so the seed fixes the sequence (srs.fr.7.5, 7.24) |
 | `writeUntracked<T>` | `T` in `writesUntracked` (engine systems only) |
 | `publish<E>` / `subscribe<E>` | `E` in `publishes` / `subscribes` |
+
+**Writing one field (US-8.4, DEC-290.1).** `ctx.set(door, &UnlockableComponent::locked, false)` does what an assignment through `ctx.get<T>()` does, the pending-write mark included (D-27). While an event handler runs it also tells the World's `IFieldWriteObserver`s about the write: the event, the handling system and its subscription, the field, and the old and new values. Telemetry records these (srs.fr.8.19). The engine cannot see a write through a reference, so event handlers, in project scripts too, write fields with `set()`. Outside a handler, or with no recorder, it costs no more than the assignment and the access check.
 
 Destroying or disabling an entity removes or hides every one of its components, so these are declared like writes (D-21). The calls are also recorded in telemetry with the system's name, and the schema exports the three flags, so the Semantic Graph can answer "which systems can destroy or disable entities?" and telemetry answers "which one did".
 
@@ -778,7 +787,7 @@ The team builds about 20 % of the whole project this semester (human decision, 2
 | Queries | `each<Ts...>` in ascending `EntityId` | `query<Ts...>()` builder (`with`, `without`, tag, layer), `includeDisabled` |
 | Systems | `ISystem`, `describe()` with phase, reads, writes, create/destroy/enable/random flags; access check; timings; factories; groups, `runsBefore`/`runsAfter`, manual order, cycle reporting, enable/disable of systems and groups (DEC-48.1) | Engine systems outside groups (srs.fr.2.128) |
 | Structural changes | `CommandBuffer` with create, destroy, add, remove, `setParent`; pending-entity rules; eager reference clearing (D-18, US-2.8) | — |
-| Events | Typed publish/subscribe, sequence numbers, dispatch at the end of the publishing phase, handler events wait for the next dispatch point; disabled subscribers receive nothing (US-2.8, DEC-50.1) | The 10,000-per-tick limit, drop statuses, run-end drops, unsubscribing, engine publishers |
+| Events | Typed publish/subscribe, sequence numbers, dispatch at the end of the publishing phase, handler events wait for the next dispatch point; disabled subscribers receive nothing (US-2.8, DEC-50.1); the 10,000-per-tick limit with drop statuses (US-2.15); unsubscribing (US-2.25) | Run-end drops, engine publishers |
 | Reflection and export | `TypeRegistry` with descriptions, units, field layout, member-count check; `Schema` written to telemetry | Data assets, enums beyond the ones the test scene needs, Q-013 extras |
 | Singletons | `single<T>()` for `InputStateComponent` | General singleton support |
 | Physics link | Write tracking for Position/Velocity, `writeUntracked`, `PhysicsSyncIn`/`PhysicsSyncOut` systems (DEC-040, DEC-041); built in US-3.1 and US-3.2, with `compose`/`localFromWorld` in `transform.hpp` (srs.fr.3.49) | Ancestor-change marks (srs.fr.3.50, 3.51) |

@@ -10,6 +10,7 @@
 #include "editor/editor_types.hpp"
 #include "editor/entity_navigation.hpp"
 #include "editor/hierarchy_panel.hpp"
+#include "editor/inspector.hpp"
 #include "editor/scene_view_camera.hpp"
 #include "engine/core/entity_id.hpp"
 #include "engine/ecs/built_in_components.hpp"
@@ -389,6 +390,57 @@ TEST_F(HierarchyPanelTest, DropOnto_MakesTheLastChild) {
     EXPECT_TRUE(editor::dropAtRoot(world_, EntityId{1}));
     EXPECT_EQ(rootIds(world_).back(), 1U);
     EXPECT_FALSE(editor::dropAtRoot(world_, EntityId{1})); // already a root
+}
+
+// srs.fr.3.41: a drop under another parent keeps the entity's place in the world.
+TEST_F(HierarchyPanelTest, DropOnto_KeepsTheWorldPosition) {
+    buildScene();
+    const auto place = [this](std::uint64_t id, float x, float scale) {
+        const Entity e = *world_.find(EntityId{id});
+        if (!world_.has<engine::PositionComponent>(e)) {
+            world_.add(e, engine::PositionComponent{});
+        }
+        world_.get<engine::PositionComponent>(e) =
+            engine::PositionComponent{x, 0.0F, 0.0F, scale, scale};
+        return e;
+    };
+    place(2, 10.0F, 2.0F);
+    const Entity camera = place(1, 4.0F, 1.0F);
+    EXPECT_TRUE(editor::dropEntity(world_, EntityId{1}, EntityId{2}, editor::DropPlace::Onto));
+    EXPECT_FLOAT_EQ(world_.get<engine::PositionComponent>(camera).xMeters, -3.0F);
+    EXPECT_FLOAT_EQ(world_.get<engine::PositionComponent>(camera).scaleX, 0.5F);
+    EXPECT_TRUE(editor::dropAtRoot(world_, EntityId{1}));
+    EXPECT_FLOAT_EQ(world_.get<engine::PositionComponent>(camera).xMeters, 4.0F);
+}
+
+// srs.fr.3.43, 3.45: a drop that cannot keep the scale is refused; an approximated row has a badge.
+TEST_F(HierarchyPanelTest, DropUnderAHugeOrUnevenParent_IsRefusedOrMarked) {
+    buildScene();
+    const auto scale = [this](std::uint64_t id, float x, float y, float turn) {
+        const Entity e = *world_.find(EntityId{id});
+        if (!world_.has<engine::PositionComponent>(e)) {
+            world_.add(e, engine::PositionComponent{});
+        }
+        world_.get<engine::PositionComponent>(e) = engine::PositionComponent{0, 0, turn, x, y};
+    };
+    using editor::DropPlace;
+    scale(1, 1, 1, 0.5F);
+    scale(2, 5000, 1, 0);
+    EXPECT_FALSE(editor::dropKeepsScale(world_, EntityId{1}, EntityId{2}, DropPlace::Onto));
+    EXPECT_FALSE(editor::dropKeepsScale(world_, EntityId{1}, EntityId{4}, DropPlace::Above));
+    EXPECT_TRUE(editor::dropKeepsScale(world_, EntityId{1}, EntityId{2}, DropPlace::Above));
+    EXPECT_FALSE(editor::dropEntity(world_, EntityId{1}, EntityId{2}, DropPlace::Onto));
+    EXPECT_EQ(rootIds(world_).front(), 1U);
+
+    scale(2, 5, 1, 0);
+    EXPECT_FALSE(model_.build(world_, "Level1").rows.front().approximated);
+    EXPECT_TRUE(editor::dropEntity(world_, EntityId{1}, EntityId{2}, DropPlace::Onto));
+    const HierarchyView view = model_.build(world_, "Level1");
+    for (const editor::HierarchyRow& row : view.rows) {
+        EXPECT_EQ(row.approximated, row.id == EntityId{1});
+    }
+    EXPECT_TRUE(editor::buildEntityHeader(world_, {EntityId{1}})->approximated);
+    EXPECT_FALSE(editor::buildEntityHeader(world_, {EntityId{2}})->approximated);
 }
 
 // srs.fr.18.20: a drop onto itself or a descendant is refused and changes nothing.
