@@ -75,6 +75,7 @@ struct AddComponentResult {
 
 // Adds the type's default component to each entity of `ids` that exists and lacks it, and places
 // it last in the entity's component order, so its foldout is at the bottom (srs.fr.22.51).
+// The components it needs and the entity lacks are added just above it (srs.fr.3.35).
 // Entities that already have it are skipped (srs.fr.22.54); IDs the World does not have are left
 // out of both lists.
 AddComponentResult addComponentToEntities(engine::World& world,
