@@ -12,6 +12,7 @@
 
 namespace engine {
 
+class EventContext;
 class SystemContext;
 
 // A system's position in its World's scheduler, in registration order. Never saved.

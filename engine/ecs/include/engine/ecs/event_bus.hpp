@@ -17,11 +17,12 @@
 
 namespace engine {
 
-class SystemContext;
+class EventContext;
 
 // A subscription's callback: the envelope, the payload as the raw memory of its event type, and
-// the subscribing system's context. SystemContext::subscribe() builds it from a member function.
-using EventHandler = std::function<void(const EventInfo&, const void* payload, SystemContext&)>;
+// the subscribing system's event context (read-only component references plus set()).
+// SystemContext::subscribe() builds it from a member function.
+using EventHandler = std::function<void(const EventInfo&, const void* payload, EventContext&)>;
 
 // The event bus of one World (design/ecs-event-bus-design.md, srs.fr.2.46 to 2.47).
 //

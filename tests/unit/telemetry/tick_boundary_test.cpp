@@ -55,10 +55,10 @@ public:
             ctx.commands().destroy(*ctx.find(editorId(3)));
         }
     }
-    void onPing(const EventInfo& /*info*/, const PingEvent& ping, SystemContext& ctx) {
+    void onPing(const EventInfo& /*info*/, const PingEvent& ping, engine::EventContext& ctx) {
         const Entity e = *ctx.find(ping.target);
         ctx.set(e, &HealthComponent::points, 5);
-        ctx.get<PositionComponent>(e).yMeters += 1.0f;
+        ctx.set(e, &PositionComponent::yMeters, ctx.get<const PositionComponent>(e).yMeters + 1.0f);
         if (ctx.tick() == 1) {
             ctx.setEnabled(*ctx.find(editorId(2)), false);
         }
@@ -118,8 +118,8 @@ TEST(TickBoundary, RecordsOfATick_AreInOneOrderWithTheSampleLast) {
     run.runTicks(3);
 
     const std::vector<RecordRef> records = run.recording().recordsOf(1);
-    // The event, the handler's write, the disable in the handler, the destruction, the sample.
-    EXPECT_EQ(kinds(records), "EWLLS");
+    // The event, the handler's two writes, the disable in the handler, the destruction, the sample.
+    EXPECT_EQ(kinds(records), "EWWLLS");
     for (std::size_t i = 1; i < records.size(); ++i) {
         EXPECT_LT(sequenceOf(records[i - 1]), sequenceOf(records[i]));
     }
@@ -180,7 +180,7 @@ TEST(TickBoundary, EventDispatchedInTheNextTick_StaysInTheTickOfItsPublication) 
                 ctx.publish(PingEvent{editorId(1), 1});
             }
         }
-        void onPing(const EventInfo& /*info*/, const PingEvent& ping, SystemContext& ctx) {
+        void onPing(const EventInfo& /*info*/, const PingEvent& ping, engine::EventContext& ctx) {
             if (ping.value == 1) {
                 ctx.publish(PingEvent{editorId(1), 2});
             } else {

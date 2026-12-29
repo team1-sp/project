@@ -59,7 +59,8 @@ struct Script {
     std::function<void(SystemDescription&)> declare; // more declarations
     std::function<void(SystemContext&)> setup;
     std::function<void(SystemContext&)> update;
-    std::function<void(const PingEvent&, SystemContext&)> onPing; // more work in the Ping handler
+    std::function<void(const PingEvent&, engine::EventContext&)>
+        onPing; // more work in the Ping handler
     Log* log = nullptr;
 };
 
@@ -86,22 +87,22 @@ public:
         }
     }
 
-    void onPing(const EventInfo& info, const PingEvent& ping, SystemContext& ctx) {
+    void onPing(const EventInfo& info, const PingEvent& ping, engine::EventContext& ctx) {
         record("onPing", info, ping.value, ctx);
         if (script_.onPing) {
             script_.onPing(ping, ctx);
         }
     }
-    void onPingAgain(const EventInfo& info, const PingEvent& ping, SystemContext& ctx) {
+    void onPingAgain(const EventInfo& info, const PingEvent& ping, engine::EventContext& ctx) {
         record("onPingAgain", info, ping.value, ctx);
     }
-    void onPong(const EventInfo& info, const PongEvent& pong, SystemContext& ctx) {
+    void onPong(const EventInfo& info, const PongEvent& pong, engine::EventContext& ctx) {
         record("onPong", info, pong.value, ctx);
     }
 
 private:
     void record(const std::string& handler, const EventInfo& info, std::int32_t value,
-                const SystemContext& ctx) {
+                const engine::EventContext& ctx) {
         if (script_.log != nullptr) {
             script_.log->push_back(
                 Received{script_.name + "." + handler, static_cast<std::uint64_t>(info.seq),
@@ -286,8 +287,8 @@ TEST(EventBus, Dispatch_RunsAfterThePhaseAndBeforeLaterPhases) {
     handler.declare = [](SystemDescription& d) {
         d.subscribes<PingEvent>().writes<HealthComponent>();
     };
-    handler.onPing = [target](const PingEvent& ping, SystemContext& ctx) {
-        ctx.get<HealthComponent>(target).points = ping.value;
+    handler.onPing = [target](const PingEvent& ping, engine::EventContext& ctx) {
+        ctx.set(target, &HealthComponent::points, ping.value);
     };
     add(world, handler);
     Script rules;
@@ -347,7 +348,7 @@ TEST(EventBus, HandlerEvent_WaitsForTheNextDispatchPoint) {
     add(world, sender(TickPhase::GameplayInput, {3}));
     Script relay = receiver("Relay", log);
     relay.declare = [](SystemDescription& d) { d.subscribes<PingEvent>().publishes<PongEvent>(); };
-    relay.onPing = [](const PingEvent& ping, SystemContext& ctx) {
+    relay.onPing = [](const PingEvent& ping, engine::EventContext& ctx) {
         ctx.publish(PongEvent{ping.value * 10});
     };
     add(world, relay);
@@ -384,7 +385,7 @@ TEST(EventBus, HandlerEventOfTheLastPhase_ReachesTheFirstPhaseOfTheNextTick) {
     add(world, send);
     Script relay = receiver("Relay", log, TickPhase::TelemetryRecording);
     relay.declare = [](SystemDescription& d) { d.subscribes<PingEvent>().publishes<PongEvent>(); };
-    relay.onPing = [](const PingEvent& ping, SystemContext& ctx) {
+    relay.onPing = [](const PingEvent& ping, engine::EventContext& ctx) {
         ctx.publish(PongEvent{ping.value});
     };
     add(world, relay);
@@ -422,7 +423,7 @@ TEST(EventBus, Subscriber_ReceivesOnlyEventsPublishedAfterItSubscribed) {
     };
     add(world, send);
     Script late = receiver("Late", log);
-    late.onPing = [](const PingEvent& ping, SystemContext& ctx) {
+    late.onPing = [](const PingEvent& ping, engine::EventContext& ctx) {
         if (ping.value == 1) {
             ctx.subscribe(&EventSystem::onPingAgain);
         }
@@ -449,7 +450,7 @@ TEST(EventBus, EventQueuedBeforeASubscription_DoesNotReachIt) {
     add(world, send);
     Script relay = receiver("Relay", log, TickPhase::TelemetryRecording);
     relay.declare = [](SystemDescription& d) { d.subscribes<PingEvent>().publishes<PongEvent>(); };
-    relay.onPing = [](const PingEvent& ping, SystemContext& ctx) {
+    relay.onPing = [](const PingEvent& ping, engine::EventContext& ctx) {
         ctx.publish(PongEvent{ping.value});
     };
     add(world, relay);
@@ -514,7 +515,7 @@ TEST(EventBus, Handler_FindsAnEntityWhoseDestructionWasRequestedInThePhase) {
     };
     add(world, send);
     Script look = receiver("Look", log);
-    look.onPing = [&log](const PingEvent& ping, SystemContext& ctx) {
+    look.onPing = [&log](const PingEvent& ping, engine::EventContext& ctx) {
         note(log, ctx.find(ping.target).has_value() ? "found" : "gone");
     };
     add(world, look);
@@ -579,7 +580,7 @@ TEST(EventBus, BeginRun_RestartsSequenceNumbersAndDiscardsQueuedEvents) {
     add(world, send);
     Script relay = receiver("Relay", log, TickPhase::TelemetryRecording);
     relay.declare = [](SystemDescription& d) { d.subscribes<PingEvent>().publishes<PongEvent>(); };
-    relay.onPing = [](const PingEvent& ping, SystemContext& ctx) {
+    relay.onPing = [](const PingEvent& ping, engine::EventContext& ctx) {
         ctx.publish(PongEvent{ping.value});
     };
     add(world, relay);
@@ -610,7 +611,7 @@ TEST(EventBus, UnsubscribeDuringADispatch_TakesEffectAfterIt) {
         first = ctx.subscribe(&EventSystem::onPing);
         second = ctx.subscribe(&EventSystem::onPingAgain);
     };
-    leaving.onPing = [&](const PingEvent& ping, SystemContext& ctx) {
+    leaving.onPing = [&](const PingEvent& ping, engine::EventContext& ctx) {
         if (ping.value == 1) {
             ctx.unsubscribe(second);
             ctx.unsubscribe(first); // the running handler itself
@@ -657,7 +658,7 @@ TEST(EventBus, SubscriptionMadeAndEndedInOneDispatch_ReceivesNothing) {
     Log log;
     add(world, sender(TickPhase::GameplayInput, {1}));
     Script brief = receiver("Brief", log);
-    brief.onPing = [](const PingEvent& /*ping*/, SystemContext& ctx) {
+    brief.onPing = [](const PingEvent& /*ping*/, engine::EventContext& ctx) {
         ctx.unsubscribe(ctx.subscribe(&EventSystem::onPingAgain));
     };
     add(world, brief);
@@ -685,7 +686,7 @@ TEST(EventBus, UnsubscribeTwiceOrAnotherSystemsSubscription_StopsTheRun) {
 
     Script twice = receiver("Twice", log);
     twice.setup = [&](SystemContext& ctx) { others = ctx.subscribe(&EventSystem::onPing); };
-    twice.onPing = [&](const PingEvent& /*ping*/, SystemContext& ctx) {
+    twice.onPing = [&](const PingEvent& /*ping*/, engine::EventContext& ctx) {
         ctx.unsubscribe(others);
         ctx.unsubscribe(others);
     };

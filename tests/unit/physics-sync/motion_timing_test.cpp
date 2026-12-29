@@ -72,12 +72,14 @@ public:
             move(ctx);
         }
     }
-    void onEvent(const engine::EventInfo&, const CollisionEvent&, SystemContext& ctx) { move(ctx); }
+    void onEvent(const engine::EventInfo&, const CollisionEvent&, engine::EventContext& ctx) {
+        move(ctx);
+    }
 
 private:
-    void move(SystemContext& ctx) {
-        ctx.get<PositionComponent>(motion_.written).yMeters = 20.0f;
-        ctx.get<VelocityComponent>(motion_.written).xMetersPerSecond = 6.0f;
+    void move(engine::EventContext ctx) {
+        ctx.set(motion_.written, &PositionComponent::yMeters, 20.0f);
+        ctx.set(motion_.written, &VelocityComponent::xMetersPerSecond, 6.0f);
         game_.commands.applyImpulse(ctx.idOf(motion_.pushed), Vec2{6.0f, 0.0f});
     }
 

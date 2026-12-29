@@ -18,10 +18,11 @@
 namespace {
 
 using engine::Entity;
+using engine::EventContext;
 using engine::SystemContext;
 
 // The player: the enabled entity with an enabled Player Input and the lowest ID (srs.fr.9.22).
-std::optional<Entity> playerOf(SystemContext& ctx) {
+std::optional<Entity> playerOf(EventContext ctx) {
     std::optional<Entity> player;
     ctx.each<const engine::PlayerInputComponent>(
         [&](Entity e, const engine::PlayerInputComponent&) {
@@ -33,7 +34,7 @@ std::optional<Entity> playerOf(SystemContext& ctx) {
 }
 
 // The entity the player started to touch in this event, if it did.
-std::optional<Entity> touchedByPlayer(SystemContext& ctx, const engine::CollisionEvent& hit,
+std::optional<Entity> touchedByPlayer(EventContext& ctx, const engine::CollisionEvent& hit,
                                       Entity player) {
     const engine::EntityId id = ctx.idOf(player);
     if (hit.phase != engine::CollisionPhase::Begin || (hit.a != id && hit.b != id)) {
@@ -43,7 +44,7 @@ std::optional<Entity> touchedByPlayer(SystemContext& ctx, const engine::Collisio
     return other && ctx.isEnabled(*other) ? other : std::nullopt;
 }
 
-engine::Vec2 worldPositionOf(SystemContext& ctx, Entity e) {
+engine::Vec2 worldPositionOf(EventContext ctx, Entity e) {
     std::vector<Entity> chain{e};
     for (;;) {
         const auto parent =
@@ -80,7 +81,7 @@ void CollectSystem::setup(SystemContext& ctx) {
 }
 
 void CollectSystem::onCollision(const engine::EventInfo& /*info*/,
-                                const engine::CollisionEvent& hit, SystemContext& ctx) {
+                                const engine::CollisionEvent& hit, EventContext& ctx) {
     const std::optional<Entity> player = playerOf(ctx);
     const std::optional<Entity> item = player ? touchedByPlayer(ctx, hit, *player) : std::nullopt;
     if (!item || !ctx.has<engine::CollectibleComponent>(*item) ||
@@ -113,7 +114,7 @@ void ObjectiveSystem::setup(SystemContext& ctx) {
 }
 
 void ObjectiveSystem::onCollision(const engine::EventInfo& /*info*/,
-                                  const engine::CollisionEvent& hit, SystemContext& ctx) {
+                                  const engine::CollisionEvent& hit, EventContext& ctx) {
     const std::optional<Entity> player = playerOf(ctx);
     const std::optional<Entity> objective =
         player ? touchedByPlayer(ctx, hit, *player) : std::nullopt;

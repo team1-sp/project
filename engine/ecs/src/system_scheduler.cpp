@@ -396,8 +396,9 @@ void SystemScheduler::deliver(SystemId system, std::uint32_t subscription,
         ~HandlerGuard() { handler = nullptr; }
     } handlerGuard{world_.handler_};
     world_.handler_ = &run;
+    EventContext eventContext(*receiving.context);
     const auto start = std::chrono::steady_clock::now();
-    handler(info, payload, *receiving.context);
+    handler(info, payload, eventContext);
     world_.settleMoves();
     receiving.lastMilliseconds += millisecondsSince(start);
     commands_.setIssuer(nullptr);
