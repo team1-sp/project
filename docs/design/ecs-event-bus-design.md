@@ -25,7 +25,7 @@ Built in US-2.8 (DEC-50.1); §11 lists what is built. SRS numbers follow the fin
 
 | # | Choice | Why |
 | --- | --- | --- |
-| E-1 | Subscribers are **systems only**. A handler is a member function of the subscribing system and runs with **that system's `SystemContext`** (same access rules, same phase `CommandBuffer`) | 2.46 and 2.113 speak of systems; keeps the access check (D-11) complete |
+| E-1 | Subscribers are **systems only**. A handler is a member function of the subscribing system and runs with an **`EventContext`** wrapping that system's `SystemContext` (same access rules, same phase `CommandBuffer`, but only `const` component references so field writes go through `set()`) | 2.46 and 2.113 speak of systems; keeps the access check (D-11) complete and enforces srs.fr.8.19 at compile time |
 | E-2 | Engine modules that are not systems may **publish** but not subscribe; telemetry watches through an **observer**, not a subscription. `Collision` is published by the `PhysicsSyncOut` system (DEC-041) | Telemetry must see every event, including dropped ones (2.79) |
 | E-3 | `publish<E>` and `subscribe<E>` must be declared in `describe()` (`publishes<…>`, `subscribes<…>`); violations stop the run like other access violations | Extends D-11; gives the Semantic Graph `publishes`/`handles` edges |
 | E-4 | Event payloads use the component reflection and the same managed/unmanaged rule (D-14). Entity fields are `EntityId` (D-2) | One reflection system; 2.82 needs list payloads |
@@ -111,12 +111,12 @@ public:
     void update(SystemContext&) override {}   // all work happens in the handler
 
 private:
-    void onCollision(const EventInfo& info, const CollisionEvent& hit, SystemContext& ctx) {
+    void onCollision(const EventInfo& info, const CollisionEvent& hit, EventContext& ctx) {
         // Runs at the dispatch point of the phase that published the event (PhysicsSyncOut).
         // Disabling takes effect at once; structural changes apply at the end of that phase.
         // ...if one side is the player and the other an enabled Collectible:
-        // A handler writes fields with ctx.set(e, &Component::field, value), so that telemetry records
-        // the write with this event as its cause (srs.fr.8.19).
+        // EventContext allows only const component references, so field writes go through
+        // ctx.set(e, &Component::field, value) and telemetry records every write (srs.fr.8.19).
         ctx.publish(ItemCollectedEvent{/* ... */});  // waits for the next dispatch point (2.76)
     }
 };
@@ -155,7 +155,7 @@ public:
 };
 ```
 
-`Handler<E>` is `std::function<void(const EventInfo&, const E&, SystemContext&)>`; `SystemContext::subscribe` builds it from the member-function pointer.
+`Handler<E>` is `std::function<void(const EventInfo&, const E&, EventContext&)>`; `SystemContext::subscribe` builds it from the member-function pointer.
 
 ## 6. Dispatch algorithm
 

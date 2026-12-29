@@ -100,14 +100,14 @@ public:
     }
     void update(SystemContext& /*ctx*/) override {}
 
-    void onPing(const EventInfo& /*info*/, const PingEvent& ping, SystemContext& ctx) {
+    void onPing(const EventInfo& /*info*/, const PingEvent& ping, engine::EventContext& ctx) {
         counts_.pings.push_back(ping.value);
         if (answers_) {
             answers_ = false;
             ctx.publish(PongEvent{-1});
         }
     }
-    void onPong(const EventInfo& /*info*/, const PongEvent& pong, SystemContext& /*ctx*/) {
+    void onPong(const EventInfo& /*info*/, const PongEvent& pong, engine::EventContext& /*ctx*/) {
         counts_.pongs.push_back(pong.value);
     }
 

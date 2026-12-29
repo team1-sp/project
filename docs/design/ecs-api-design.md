@@ -129,7 +129,6 @@ public:
     Entity createEntity();                        // next runtime EntityId (srs.fr.2.64)
     Entity createEntity(EntityId id);             // explicit ID (scene load, Editor)
     void destroyEntity(Entity e);                 // with all descendants (srs.fr.2.4)
-    template <typename T, typename M> void set(Entity e, M T::* member, const M& value);
     bool isAlive(Entity e) const;
     std::optional<Entity> find(EntityId id) const;
     EntityId idOf(Entity e) const;
@@ -497,9 +496,11 @@ Observers fill the role of Unity's cleanup components: the owner of an outside r
 class SystemContext {
 public:
     template <typename... Ts, typename Fn> void each(Fn&& fn);
-    template <typename... Ts> Query<Ts...> query();
+    template <typename... Ts> Query<SystemContext, Ts...> query();
     template <typename T> T& get(Entity e);           // T may be const
     template <typename T> T* tryGet(Entity e);
+    template <ComponentType T, typename M>
+    void set(Entity e, M T::* member, const std::type_identity_t<M>& value);
     template <typename T> bool has(Entity e) const;
     template <typename T> T& single();
     bool isAlive(Entity e) const;
@@ -510,7 +511,7 @@ public:
     CommandBuffer& commands();
     template <typename E> EventSeq publish(E event);  // companion document
     template <typename E, typename S>
-    SubscriptionId subscribe(void (S::*handler)(const EventInfo&, const E&, SystemContext&));
+    SubscriptionId subscribe(void (S::*handler)(const EventInfo&, const E&, EventContext&));
     void unsubscribe(SubscriptionId id);
     Tick tick() const;
     double fixedDeltaSeconds() const;                 // 1/60 (R-5); never wall-clock time
@@ -523,7 +524,7 @@ public:
 | Operation | Must be declared |
 | --- | --- |
 | `each`, `query`, `get`, `tryGet`, `single` with `const T` | `T` in `reads` or `writes` |
-| The same with non-const `T` | `T` in `writes` |
+| The same with non-const `T` (`SystemContext` only) | `T` in `writes` |
 | `set(e, &T::field, value)` | `T` in `writes` |
 | `query` with `withTag` or `withLayer` | also `EntityInfoComponent` in `reads` or `writes` |
 | `has<T>`, `with<T>`, `without<T>` | `T` in `reads` or `writes` |
@@ -533,10 +534,10 @@ public:
 | `commands().destroy` | `destroysEntities()` |
 | `setEnabled` | `togglesEnabled()` |
 | `random()` | `usesRandom()`; draws happen in system run order, so the seed fixes the sequence (srs.fr.7.5, 7.24) |
-| `writeUntracked<T>` | `T` in `writesUntracked` (engine systems only) |
+| `writeUntracked<T>` (`SystemContext` only) | `T` in `writesUntracked` (engine systems only) |
 | `publish<E>` / `subscribe<E>` | `E` in `publishes` / `subscribes` |
 
-**Writing one field (US-8.4, DEC-290.1).** `ctx.set(door, &UnlockableComponent::locked, false)` does what an assignment through `ctx.get<T>()` does, the pending-write mark included (D-27). While an event handler runs it also tells the World's `IFieldWriteObserver`s about the write: the event, the handling system and its subscription, the field, and the old and new values. Telemetry records these (srs.fr.8.19). The engine cannot see a write through a reference, so event handlers, in project scripts too, write fields with `set()`. Outside a handler, or with no recorder, it costs no more than the assignment and the access check.
+**Writing one field and `EventContext` (US-8.4, DEC-290.1, DEC-569.1).** `ctx.set(door, &UnlockableComponent::isUnlocked, true)` does what an assignment through `ctx.get<T>()` does, the pending-write mark included (D-27). While an event handler runs it also tells the World's `IFieldWriteObserver`s about the write: the event, the handling system and its subscription, the field, and the old and new values. Telemetry records these (srs.fr.8.19). Event handlers receive an `EventContext&` wrapping the system's `SystemContext` (E-1): it enforces the same declarations and shares the phase's `CommandBuffer`, but its `each`, `query`, `get`, `tryGet`, and `single` accept only `const T` (compile-time check), so handlers write component fields exclusively through `set()`. `EventContext` is implicitly constructible from `SystemContext&` (one-way) so shared read/`set()` helpers work from both `update()` and event handlers. Outside a handler, or with no recorder, `set()` costs no more than the assignment and the access check.
 
 Destroying or disabling an entity removes or hides every one of its components, so these are declared like writes (D-21). The calls are also recorded in telemetry with the system's name, and the schema exports the three flags, so the Semantic Graph can answer "which systems can destroy or disable entities?" and telemetry answers "which one did".
 

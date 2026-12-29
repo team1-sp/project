@@ -312,7 +312,7 @@ TEST(TelemetryRecorder, EventWithOnlyDisabledSubscribers_IsDispatched) {
         void setup(SystemContext& ctx) override { ctx.subscribe(&Listener::onPing); }
         void update(SystemContext& /*ctx*/) override {}
         void onPing(const engine::EventInfo& /*info*/, const PingEvent& /*ping*/,
-                    SystemContext& /*ctx*/) {
+                    engine::EventContext& /*ctx*/) {
             ADD_FAILURE() << "a disabled system received an event";
         }
     };
@@ -341,7 +341,8 @@ TEST(TelemetryRecorder, EventOfTheLastDispatch_IsPendingUntilTheNextTick) {
                 ctx.publish(PingEvent{engine::noEntity, 1});
             }
         }
-        void onPing(const engine::EventInfo& /*info*/, const PingEvent& ping, SystemContext& ctx) {
+        void onPing(const engine::EventInfo& /*info*/, const PingEvent& ping,
+                    engine::EventContext& ctx) {
             if (ping.value == 1) {
                 ctx.publish(PingEvent{engine::noEntity, 2});
             }

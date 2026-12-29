@@ -25,6 +25,8 @@
 
 namespace engine {
 
+class EventContext;
+
 // A system's view of its World (design/ecs-api-design.md §10). Every call is checked against
 // the system's declaration in every build (srs.fr.2.16, 2.127): a `const T` needs T in reads or
 // writes, a plain `T` needs it in writes, and entity creation, destruction, enabled-flag changes
@@ -108,10 +110,11 @@ public:
         }
     }
 
-    // Writes one field: ctx.set(door, &UnlockableComponent::locked, false). The same as assigning
-    // through get<T>(), and in an event handler telemetry also records the write with its cause
-    // and its old and new values (srs.fr.8.19). A write through a reference from get(), tryGet(),
-    // single() or each() cannot be seen, so handlers write fields with set(). Needs T in writes().
+    // Writes one field: ctx.set(door, &UnlockableComponent::isUnlocked, true). The same as
+    // assigning through get<T>(), and in an event handler telemetry also records the write with its
+    // cause and its old and new values (srs.fr.8.19). Event handlers receive an EventContext, which
+    // exposes only const component references, so field writes in handlers go through set(). Needs
+    // T in writes().
     template <ComponentType T, typename M>
     void set(Entity e, M T::* member, const std::type_identity_t<M>& value) {
         check<T>("set");
@@ -198,11 +201,11 @@ public:
     }
 
     // Subscribes a member function of this system to E (E-1): it runs at the dispatch point of
-    // the phase where each event was published, with this context, for the events published
-    // from now on (srs.fr.2.78) while the system runs (srs.fr.2.114). Usually called in setup().
-    // Needs E in subscribes() (E-3); S must be the system's own class.
+    // the phase where each event was published, with an EventContext wrapping this context, for
+    // the events published from now on (srs.fr.2.78) while the system runs (srs.fr.2.114). Usually
+    // called in setup(). Needs E in subscribes() (E-3); S must be the system's own class.
     template <EcsType E, typename S>
-    SubscriptionId subscribe(void (S::*handler)(const EventInfo&, const E&, SystemContext&)) {
+    SubscriptionId subscribe(void (S::*handler)(const EventInfo&, const E&, EventContext&)) {
         static_assert(std::is_base_of_v<ISystem, S>, "handlers are member functions of a system");
         const EventTypeInfo& info = world_.eventInfoOf<E>("subscribe");
         access_.checkSubscribe(info, "subscribe");
@@ -212,7 +215,7 @@ public:
                            " needs a member function of the system's own class");
         }
         return addSubscription(info, [receiver, handler](const EventInfo& envelope,
-                                                         const void* payload, SystemContext& ctx) {
+                                                         const void* payload, EventContext& ctx) {
             E event{};
             std::memcpy(static_cast<void*>(&event), payload, sizeof(E));
             (receiver->*handler)(envelope, event, ctx);
@@ -290,6 +293,107 @@ private:
     const InputActionState* input_ = nullptr; // the running tick's
     Tick tick_ = 0;
     TickPhase phase_ = TickPhase::InputApplication;
+};
+
+// An event handler's view of its system's World (design/ecs-event-bus-design.md E-1,
+// design/ecs-api-design.md §10). It enforces the same access declarations and shares the phase's
+// CommandBuffer, but exposes only const component references so handlers write component fields
+// through set() and telemetry records every write (srs.fr.8.19). Implicitly constructible from
+// SystemContext& so shared read/set helpers work in both update() and event handlers; never
+// convertible back to SystemContext&.
+class EventContext {
+public:
+    // NOLINTNEXTLINE(google-explicit-constructor) -- one-way view from SystemContext&
+    EventContext(SystemContext& ctx) noexcept
+        : ctx_(ctx) {}
+
+    template <typename... Ts, typename Fn>
+        requires(... && std::is_const_v<Ts>)
+    void each(Fn&& fn) {
+        ctx_.each<Ts...>(std::forward<Fn>(fn));
+    }
+
+    template <typename... Ts>
+        requires(... && std::is_const_v<Ts>)
+    [[nodiscard]] Query<EventContext, Ts...> query() {
+        return Query<EventContext, Ts...>(*this);
+    }
+
+    template <typename... Ts, typename Fn>
+        requires(... && std::is_const_v<Ts>)
+    void eachFiltered(const EntityFilter& filter, Fn&& fn) {
+        ctx_.eachFiltered<Ts...>(filter, std::forward<Fn>(fn));
+    }
+
+    template <typename T>
+        requires std::is_const_v<T>
+    [[nodiscard]] T& single() {
+        return ctx_.single<T>();
+    }
+
+    template <typename T>
+        requires std::is_const_v<T>
+    [[nodiscard]] T& get(Entity e) {
+        return ctx_.get<T>(e);
+    }
+
+    template <typename T>
+        requires std::is_const_v<T>
+    [[nodiscard]] T* tryGet(Entity e) {
+        return ctx_.tryGet<T>(e);
+    }
+
+    template <ComponentType T, typename M>
+    void set(Entity e, M T::* member, const std::type_identity_t<M>& value) {
+        ctx_.set(e, member, value);
+    }
+
+    template <typename T>
+    [[nodiscard]] bool has(Entity e) const {
+        return ctx_.has<T>(e);
+    }
+
+    template <typename T>
+    void setComponentEnabled(Entity e, bool enabled) {
+        ctx_.setComponentEnabled<T>(e, enabled);
+    }
+
+    template <typename T>
+    [[nodiscard]] bool isComponentEnabled(Entity e) const {
+        return ctx_.isComponentEnabled<T>(e);
+    }
+
+    [[nodiscard]] bool isAlive(Entity e) const { return ctx_.isAlive(e); }
+    [[nodiscard]] std::optional<Entity> find(EntityId id) const { return ctx_.find(id); }
+    [[nodiscard]] EntityId idOf(Entity e) const { return ctx_.idOf(e); }
+    [[nodiscard]] bool isEnabled(Entity e) const { return ctx_.isEnabled(e); }
+
+    void setEnabled(Entity e, bool enabled) { ctx_.setEnabled(e, enabled); }
+
+    [[nodiscard]] CommandBuffer& commands() { return ctx_.commands(); }
+
+    template <EcsType E>
+    EventSeq publish(const E& event) {
+        return ctx_.publish(event);
+    }
+
+    template <EcsType E, typename S>
+    SubscriptionId subscribe(void (S::*handler)(const EventInfo&, const E&, EventContext&)) {
+        return ctx_.subscribe(handler);
+    }
+
+    void unsubscribe(SubscriptionId subscription) { ctx_.unsubscribe(subscription); }
+
+    [[nodiscard]] Tick tick() const { return ctx_.tick(); }
+    [[nodiscard]] TickPhase phase() const { return ctx_.phase(); }
+    [[nodiscard]] static double fixedDeltaSeconds() { return SystemContext::fixedDeltaSeconds(); }
+
+    [[nodiscard]] GameplayRandom& random() { return ctx_.random(); }
+
+    [[nodiscard]] std::string_view systemName() const { return ctx_.systemName(); }
+
+private:
+    SystemContext& ctx_;
 };
 
 } // namespace engine

@@ -29,7 +29,7 @@ recorder.recording().samples();                             // events(), totals(
 - An `EventRecord` is made at publication and gets its dispatch tick at dispatch (srs.fr.2.80). An event over the limit of 10,000 dispatched events per tick gets the status dropped with the reason "limit" (srs.fr.2.79, US-2.15). The reason "run ended" comes with US-2.21; until then an event that is still queued when the run ends stays pending.
 - `TelemetryTotals` adds up the tick time and the telemetry phase time of every completed tick (srs.fr.8.7).
 - A `LifecycleRecord` (US-8.4, srs.fr.8.18) is one creation, destruction or enabled-state change, whatever N, with the system that asked for it or the part of the Engine (`World::requester()`, `RequesterScope`). Entities that exist when the recorder is made get creation records without a tick: the run's initial state. A creation record is made once the entity is complete, at the end of the phase's command playback, with its name, source scene, runtime flag, enabled flag and world position and rotation. A change between two ticks belongs to the later one.
-- A `FieldWriteRecord` (US-8.4, srs.fr.8.19) is one component field written with `ctx.set(entity, &Component::field, value)` while an event handler ran, with its cause and its old and new values. Writes through references from `get()`, `tryGet()`, `single()` or `each()` are not recorded (DEC-290.1).
+- A `FieldWriteRecord` (US-8.4, srs.fr.8.19) is one component field written with `ctx.set(entity, &Component::field, value)` while an event handler ran, with its cause and its old and new values. Event handlers receive `EventContext&`, which allows only `const` component references so field writes in handlers cannot bypass `set()`.
 - Every record has a `RecordSequence`, one increasing numbering for all kinds over the whole recording (srs.fr.8.27). It is not the event's `seq`. Numbers can be missing, because a tick that is not sampled leaves out its sample's number.
 
 **State at a tick (US-8.8, srs.fr.8.26, DEC-294.1).** Recorded state is always state at a **tick boundary** (`TickBoundary`): after tick N completed, or "Start" (`runStart`), the initial state before tick 0. Replay (US-30.3), samples and records all use this meaning.
@@ -82,7 +82,7 @@ Later: final event status records in the file (`eventStatus`, srs.fr.2.80; the r
 ## 5. Rules for developers
 
 - A new component or event is registered with descriptions (`ecs-api-design.md` §11); it then appears in the schema record automatically. Add it to `ecs-design.md` §2 or §4.
-- **An event handler writes component fields with `ctx.set()`**, not through a reference, so that the recording shows what the event changed (srs.fr.8.19).
+- **An event handler writes component fields with `ctx.set()`** (enforced at compile time by `EventContext`), so that the recording shows what the event changed (srs.fr.8.19).
 - Only the recorder writes telemetry files (single writer).
 - No telemetry call inside physics or system inner loops; the recorder samples at the end of the tick.
 - Telemetry must not change simulation results (R-6).
@@ -100,5 +100,6 @@ Later: final event status records in the file (`eventStatus`, srs.fr.2.80; the r
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-29 | Event handlers receive `EventContext&` so handler field writes go through `ctx.set()` at compile time (DEC-569.1) | antigravity/gemini/569 |
 | 2026-12-22 | The recorder lives in `engine/telemetry`, not `semantic/`; what US-8.1, US-8.4 and US-8.8 built (DEC-287.1, DEC-290.1, DEC-294.1) | claude-code/opus-5.6/implementation-stack |
 | 2026-11-05 | Rewritten for DEC-042: ticks instead of frames, recorder instead of TelemetrySystem, schema and entity records, SRS event names and bug classes | claude (PR #28 review) |

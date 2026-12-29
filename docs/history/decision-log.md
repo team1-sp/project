@@ -1452,6 +1452,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/ecs-event-bus-design.md` (final SRS numbers, built items), `design/ecs-api-design.md` §9, §12, §13, §17, `design/ecs-design.md` §4.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** completes DEC-46.2 for E-1 to E-5; D-18, D-22; DEC-48.1, DEC-49.1.
+- **Amendments:** 2026-12-29 — `E-1`'s `SystemContext&` handler parameter is replaced by `EventContext&` (wrapping the same `SystemContext`) by DEC-569.1.
 
 ### DEC-51.1 — US-2.12 keeps entity IDs stable across loads and copies; the project metadata file and prefab IDs come later
 - **Date:** 2026-11-30
@@ -1509,7 +1510,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Supersedes / Related:** DEC-042 item 4, DEC-051, DEC-059; DEC-038 (AgentBridge).
 ### DEC-166.1 — The agent boot budget is 60 KB
 - **Date:** 2026-12-01
-- **Status:** Accepted (carried by pull request #166, binding once a human merges it, DEC-052)
+- **Status:** Superseded by DEC-569.2
 - **Decided by:** Işık Dönger (raise the budget) and Arda Karabulut (60 KB), 2026-12-01   **Recorded by:** claude-code/opus-5.5/166
 - **Human's words:** told that the boot files were full, Işık answered that the budget should be raised ("size arttırsın o zaman", relayed by Arda); asked how large, Arda chose "60 yap o zaman" (make it 60).
 - **Context:** DEC-152.1 item 6 set the boot budget at 50 KB when the boot files were 50,132 bytes, about 1 KB below it, and four pull requests filled it the same day. On 2026-12-01 `main` is at 51,186 of 51,200 bytes. Every decision adds a 70 to 100 byte row to `decision-index.md`, so a pull request that records a decision fails the `docs` check. About 33 Increment 1 stories are still open.
@@ -2752,6 +2753,7 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Consequences:** gameplay handlers of later stories (Collect, Unlock, Objective) use `set()`. US-8.3 connects the recorder to Play mode, where Inspector edits must not be recorded (srs.fr.8.23): an enabled-state change by the Inspector is recorded as asked for by "Engine" until then.
 - **Docs updated:** `design/telemetry-and-events.md`, `design/ecs-api-design.md` §9 and §10, `design/ecs-event-bus-design.md`, `design/project-scripts.md`, `testing/test-checklists.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** DEC-287.1, DEC-46.4, DEC-50.1.
+- **Amendments:** 2026-12-29 — item 1's allowance of unrecorded reference writes inside event handlers is superseded by DEC-569.1 (`EventContext` enforces `const` reads and `ctx.set()` writes at compile time).
 
 ### DEC-294.1 — US-8.8: a tick boundary is "Start" or a completed tick, and every record of a tick has one order
 - **Date:** 2026-12-22
@@ -2914,3 +2916,37 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `design/run-report-format.md`, `testing/headless-testing.md`, `testing/test-checklists.md`; `agents/state/current-status.md` got shorter for the boot budget.
 - **Course documents affected (for humans):** none known.
 - **Supersedes / Related:** item 5 of DEC-275.1; DEC-304.1, DEC-308.1.
+
+### DEC-569.1 — Event handlers take `EventContext&` so component field writes go through `ctx.set()` at compile time
+- **Date:** 2026-12-29
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-29   **Recorded by:** antigravity/gemini/569
+- **Human's words:** "Okey then lets go with this approach." (choosing separate `EventContext` over keeping mutable `ctx.get<T>()` open in event handlers during PR #488 review).
+- **Context:** Under DEC-290.1, event handlers received `SystemContext&` and could still write fields through mutable `ctx.get<T>()`, `tryGet<T>()`, `single<T>()`, `each<T>()`, or `query<T>()` references; those writes worked in gameplay but were silently omitted from telemetry (`srs.fr.8.19`) and Semantic Graph `triggered` edges (`srs.fr.10.4`). Two existing test/script handlers (`tests/scripting/events.cpp`, `tests/unit/telemetry/tick_boundary_test.cpp`) already exhibited this silent omission.
+- **Options considered:**
+  1. Runtime `RunError` check in `SystemContext` when `!std::is_const_v<T>` and `world_.handler_ != nullptr` — small diff, preserves `SystemContext&` handler signature, but fails only at runtime.
+  2. Separate `EventContext` wrapping `SystemContext&` — compile-time enforcement, one-way conversion from `SystemContext&` so shared read/`set()` helpers work in both `update()` and handlers, zero runtime cost.
+  3. Keep doc-only convention (DEC-290.1) — silent telemetry gaps remain possible.
+- **Decision:** Event handlers take `EventContext&` instead of `SystemContext&`. `EventContext` wraps the subscribing system's `SystemContext&` (preserving all D-11 access checks and the shared phase `CommandBuffer`), constrains `each`, `query`, `eachFiltered`, `single`, `get`, and `tryGet` to `const T` at compile time, omits `writeUntracked` and `tickInput`, and exposes `set()` as the sole component field mutation path. `EventContext` is implicitly constructible from `SystemContext&` (one-way) so shared read/`set()` helpers work from both `update()` and handlers.
+- **Rationale:** Turning an accidental mutable reference write in a handler into a compile error eliminates silent `srs.fr.8.19` / `srs.fr.10.4` telemetry loss while keeping `update()` hot-path ergonomics untouched.
+- **Consequences:** All event handler signatures in engine systems, tests, and project scripts use `EventContext&`; `SystemContext` keeps mutable reference access for `update()`.
+- **Docs updated:** `design/ecs-api-design.md` §5 and §10, `design/ecs-event-bus-design.md` E-1/§4/§5, `design/project-scripts.md` §8, `design/telemetry-and-events.md` §2/§5.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** amends DEC-50.1 (`E-1` handler context type) and DEC-290.1 item 1; srs.fr.8.19, srs.fr.10.4.
+
+### DEC-569.2 — The agent boot budget is 100 KB
+- **Date:** 2026-12-29
+- **Status:** Accepted
+- **Decided by:** Işık Dönger, 2026-12-29   **Recorded by:** antigravity/gemini/569
+- **Human's words:** "Raise the budget to 100KB."
+- **Context:** DEC-166.1 set the agent boot budget (`tools/check_boot.py`) at 60 KB (61,440 bytes). By the top of the open implementation stack (`#551`), the boot files reached 61,430 bytes (10 bytes remaining), blocking any further decision index rows.
+- **Options considered:**
+  1. Raise the boot budget in `tools/check_boot.py` to 100 KB (102,400 bytes).
+  2. Tighten or archive older decision index rows to stay under 60 KB.
+- **Decision:** `tools/check_boot.py` keeps the boot files other than the handoff log under 100 KB (102,400 bytes) instead of 60 KB. The rest of DEC-152.1 stays.
+- **Rationale:** Gives ample headroom for the remaining project decisions without repeatedly halting PRs on boot-budget checks.
+- **Consequences:** ~40 KB of headroom for future decision rows and boot docs.
+- **Docs updated:** `tools/check_boot.py`, `docs/agents/README.md`.
+- **Course documents affected (for humans):** none known.
+- **Supersedes / Related:** supersedes DEC-166.1; amends DEC-152.1 item 6.
+

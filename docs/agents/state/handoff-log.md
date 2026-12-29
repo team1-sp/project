@@ -189,3 +189,18 @@
 - **Traps:** the checks need the standard component types in the World's registry.
 - **Records:** DEC-302.1.
 - **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-569.1 — Enforce recorded event handler writes at compile time with `EventContext`
+- **Date:** 2026-12-29
+- **Agent:** antigravity/gemini/569
+- **Work:** PR #569 (`no-issue`) on `fix/569-event-context-handlers`, stacked on #551 (`feat/us-9.4-bug-class-rules`), in a cloud copy, requested by Işık Dönger during review of #488.
+- **Goal:** prevent event handlers from silently bypassing telemetry (`srs.fr.8.19`) via mutable `ctx.get<T>()`/`tryGet<T>()`/`single<T>()`/`each<T>()`/`query<T>()` references, and raise the agent boot file budget to 100 KB.
+- **Result:** Done, awaiting review. Added `engine::EventContext` (one-way wrapper over `SystemContext&` allowing only `const` component reads and `set()`), updated `EventHandler`, `SystemContext::subscribe`, `SystemScheduler::deliver`, all 11 handler test/script files (converting 5 unrecorded `ctx.get<T>()` handler writes to `ctx.set()`), fixed misplaced `World::set()` in `ecs-api-design.md`, and raised `tools/check_boot.py` budget to 100 KB.
+- **Files changed:** `engine/ecs/{include/engine/ecs/{event_bus,system,system_context}.hpp,src/system_scheduler.cpp}`, `tests/scripting/{events.cpp,key-and-door-project/Scripts/DemoMechanics.{h,cpp}}`, `tests/unit/{ecs/{event_bus,event_limit,system_access}_test.cpp,physics-sync/{gameplay_physics,motion_timing,physics_sync_out}_test.cpp,telemetry/{cause_records,recorder,tick_boundary}_test.cpp}`, `tools/check_boot.py`, `docs/agents/README.md`, `docs/design/{ecs-api-design,ecs-event-bus-design,project-scripts,telemetry-and-events}.md`, `docs/history/{decision-log,decision-index}.md`, `docs/agents/state/handoff-log.md`.
+- **Verified (Linux, GCC 13.3):** `headless` preset builds clean and `ctest --preset headless` passes 1413/1413 (1 new compile-time concept test `EventContext.AllowsOnlyConstReadsAndSetAtCompileTime`). `clang-format 19.1.7 --dry-run -Werror`, `check_md_links.py`, `check_requirements.py`, `renumber_requirements.py --check`, `apply_requirement_changes.py --check`, `check_boot.py`, `check_ids.py`, `check_includes.py`, and `tools/tests` (37/37) all pass.
+- **Not verified:** Windows, macOS, raylib/Editor build, and gRPC bridge build (left to CI once retargeted to `main`).
+- **Next:** Merge after `#551` (and the rest of the stack) lands on `main`, and verify the other 5 side-leaves of the stack do not add new `SystemContext&` event handlers.
+- **Traps:** `tests/scripting/events.cpp` and `tests/unit/telemetry/tick_boundary_test.cpp` both had handler writes through `ctx.get<T>()` that were silently omitted from telemetry; converting `LastPhase::onPing` changed `recordsOf(1)` from `"EWLLS"` to `"EWWLLS"`.
+- **Records:** DEC-569.1, DEC-569.2.
+- **Effort:** agent 0.5 h; total 0.5 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from session timestamps.
+

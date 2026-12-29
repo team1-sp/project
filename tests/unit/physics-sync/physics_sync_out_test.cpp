@@ -210,7 +210,7 @@ public:
     }
     void update(SystemContext&) override {}
     void onCollision(const engine::EventInfo&, const engine::CollisionEvent& event,
-                     SystemContext&) {
+                     engine::EventContext&) {
         received_.push_back(event);
     }
 
@@ -344,7 +344,7 @@ namespace {
 // Reacts to every Collision event in the PhysicsSyncOut dispatch.
 class CollisionHandler final : public engine::ISystem {
 public:
-    using Handler = std::function<void(const engine::CollisionEvent&, SystemContext&)>;
+    using Handler = std::function<void(const engine::CollisionEvent&, engine::EventContext&)>;
     explicit CollisionHandler(Handler handler)
         : handler_(std::move(handler)) {}
     void describe(engine::SystemDescription& d) const override {
@@ -360,7 +360,7 @@ public:
     }
     void update(SystemContext&) override {}
     void onCollision(const engine::EventInfo&, const engine::CollisionEvent& event,
-                     SystemContext& ctx) {
+                     engine::EventContext& ctx) {
         handler_(event, ctx);
     }
 
@@ -385,7 +385,7 @@ struct CoinAndTwoCrates {
 TEST(DestructionTiming, HandlerDestroysInSyncOut_EveryEventStillFindsTheEntity) {
     engine::EntityId coinId = engine::noEntity;
     int found = 0;
-    CoinAndTwoCrates scene([&](const engine::CollisionEvent&, SystemContext& ctx) {
+    CoinAndTwoCrates scene([&](const engine::CollisionEvent&, engine::EventContext& ctx) {
         const std::optional<Entity> coin = ctx.find(coinId);
         ASSERT_TRUE(coin.has_value());
         ++found;
@@ -406,7 +406,7 @@ TEST(DestructionTiming, HandlerDestroysInSyncOut_EveryEventStillFindsTheEntity) 
 TEST(DisableTiming, HandlerDisablesInSyncOut_LaterHandlersSeeTheFlagAndTheBodyStopsNextTick) {
     engine::EntityId coinId = engine::noEntity;
     std::vector<bool> enabledSeen;
-    CoinAndTwoCrates scene([&](const engine::CollisionEvent&, SystemContext& ctx) {
+    CoinAndTwoCrates scene([&](const engine::CollisionEvent&, engine::EventContext& ctx) {
         const Entity coin = *ctx.find(coinId);
         enabledSeen.push_back(ctx.isEnabled(coin));
         ctx.setEnabled(coin, false);

@@ -52,8 +52,10 @@ public:
     }
     void update(engine::SystemContext&) override {}
     void onScoreChanged(const engine::EventInfo&, const ScoreChangedEvent& event,
-                        engine::SystemContext& ctx) {
-        ctx.get<engine::PositionComponent>(*ctx.find(event.player)).xMeters += event.points;
+                        engine::EventContext& ctx) {
+        const engine::Entity target = *ctx.find(event.player);
+        const float nextX = ctx.get<const engine::PositionComponent>(target).xMeters + event.points;
+        ctx.set(target, &engine::PositionComponent::xMeters, nextX);
     }
 };
 

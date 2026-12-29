@@ -57,7 +57,7 @@ public:
 
 private:
     void onCollision(const engine::EventInfo& info, const engine::CollisionEvent& hit,
-                     engine::SystemContext& ctx);
+                     engine::EventContext& ctx);
 };
 
 // Reports an Objective that the player touches, once per run (srs.fr.12.5).
@@ -69,7 +69,7 @@ public:
 
 private:
     void onCollision(const engine::EventInfo& info, const engine::CollisionEvent& hit,
-                     engine::SystemContext& ctx);
+                     engine::EventContext& ctx);
 
     // Reached in `tick_`: their Reached component appears only at the end of the phase, and a
     // contact and a sensor overlap with the same Objective are two events.

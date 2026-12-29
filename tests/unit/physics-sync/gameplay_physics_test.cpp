@@ -50,7 +50,7 @@ const engine::TypeRegistry& types() {
 }
 
 // What the gameplay system does when the player starts touching the pad.
-using Reaction = std::function<void(SystemContext&, Entity player, Entity pad)>;
+using Reaction = std::function<void(engine::EventContext&, Entity player, Entity pad)>;
 
 // A gameplay system as a project script writes it: GameplayRules, a Collision handler, and
 // component writes as its only way to change physics.
@@ -70,7 +70,7 @@ public:
     }
     void setup(SystemContext& ctx) override { ctx.subscribe<CollisionEvent>(&PadSystem::onHit); }
     void update(SystemContext&) override {}
-    void onHit(const engine::EventInfo&, const CollisionEvent& event, SystemContext& ctx) {
+    void onHit(const engine::EventInfo&, const CollisionEvent& event, engine::EventContext& ctx) {
         const auto a = ctx.find(event.a);
         const auto b = ctx.find(event.b);
         const bool playerAndPad =
@@ -139,8 +139,8 @@ struct PadGame {
 } // namespace
 
 TEST(GameplayPhysics, BouncePad_VelocityWrittenOnCollisionLaunchesThePlayerNextStep) {
-    PadGame game([](SystemContext& ctx, Entity player, Entity) {
-        ctx.get<VelocityComponent>(player).yMetersPerSecond = 6.0f;
+    PadGame game([](engine::EventContext& ctx, Entity player, Entity) {
+        ctx.set(player, &VelocityComponent::yMetersPerSecond, 6.0f);
     });
     ASSERT_TRUE(game.tickUntilReacted());
     EXPECT_EQ(game.reactions, 1);
@@ -156,8 +156,8 @@ TEST(GameplayPhysics, BouncePad_VelocityWrittenOnCollisionLaunchesThePlayerNextS
 }
 
 TEST(GameplayPhysics, CrumblingPlatform_TurnedIntoASensorOnCollisionLetsThePlayerFall) {
-    PadGame game([](SystemContext& ctx, Entity, Entity pad) {
-        ctx.get<BoxColliderComponent>(pad).isSensor = true;
+    PadGame game([](engine::EventContext& ctx, Entity, Entity pad) {
+        ctx.set(pad, &BoxColliderComponent::isSensor, true);
     });
     ASSERT_TRUE(game.tickUntilReacted());
     const float restingY = game.world.get<PositionComponent>(game.player).yMeters;

@@ -139,7 +139,7 @@ namespace {
 // A system that declares only its subscription and does something in the handler.
 class Handler final : public engine::ISystem {
 public:
-    explicit Handler(std::function<void(SystemContext&)> act)
+    explicit Handler(std::function<void(engine::EventContext&)> act)
         : act_(std::move(act)) {}
     void describe(SystemDescription& d) const override {
         d.name("Handler")
@@ -149,19 +149,21 @@ public:
     }
     void setup(SystemContext& ctx) override { ctx.subscribe<PingEvent>(&Handler::onPing); }
     void update(SystemContext&) override {}
-    void onPing(const engine::EventInfo&, const PingEvent&, SystemContext& ctx) { act_(ctx); }
+    void onPing(const engine::EventInfo&, const PingEvent&, engine::EventContext& ctx) {
+        act_(ctx);
+    }
 
 private:
-    std::function<void(SystemContext&)> act_;
+    std::function<void(engine::EventContext&)> act_;
 };
 
 // What Handler's act throws when another system, which declares everything, sends the event.
-std::string violationInHandler(const std::function<void(SystemContext&, Entity)>& act) {
+std::string violationInHandler(const std::function<void(engine::EventContext&, Entity)>& act) {
     World world{ecs_test::types()};
     const Entity e = world.createEntity();
     world.add<HealthComponent>(e);
     world.systems().add([&act, e] {
-        return std::make_unique<Handler>([&act, e](SystemContext& ctx) { act(ctx, e); });
+        return std::make_unique<Handler>([&act, e](engine::EventContext& ctx) { act(ctx, e); });
     });
     world.systems().add(testSystem(
         [](SystemDescription& d) {
@@ -190,59 +192,88 @@ std::string violationInHandler(const std::function<void(SystemContext&, Entity)>
 // srs.fr.2.127: every operation is checked, in update() and in an event handler alike. A handler
 // is checked against its own system's declaration, not the sender's.
 TEST(SystemAccessCheck, EveryUndeclaredOperation_StopsTheRunFromUpdateAndFromAHandler) {
-    struct Case {
+    struct SharedCase {
         std::string operation; // and the type or flag the message names
         std::string subject;
-        std::function<void(SystemContext&, Entity)> act;
+        std::function<void(engine::EventContext&, Entity)> act;
     };
-    const std::vector<Case> cases = {
+    const std::vector<SharedCase> shared = {
         {"each", "read of Health",
-         [](SystemContext& ctx, Entity) {
+         [](engine::EventContext& ctx, Entity) {
              ctx.each<const HealthComponent>([](const HealthComponent&) {});
          }},
-        {"each", "write of Health",
-         [](SystemContext& ctx, Entity) { ctx.each<HealthComponent>([](HealthComponent&) {}); }},
         {"single", "read of Health",
-         [](SystemContext& ctx, Entity) { (void)ctx.single<const HealthComponent>(); }},
+         [](engine::EventContext& ctx, Entity) { (void)ctx.single<const HealthComponent>(); }},
         {"get", "read of Health",
-         [](SystemContext& ctx, Entity e) { (void)ctx.get<const HealthComponent>(e); }},
-        {"tryGet", "write of Health",
-         [](SystemContext& ctx, Entity e) { (void)ctx.tryGet<HealthComponent>(e); }},
+         [](engine::EventContext& ctx, Entity e) { (void)ctx.get<const HealthComponent>(e); }},
+        {"tryGet", "read of Health",
+         [](engine::EventContext& ctx, Entity e) { (void)ctx.tryGet<const HealthComponent>(e); }},
         {"set", "write of Health",
-         [](SystemContext& ctx, Entity e) { ctx.set(e, &HealthComponent::points, 1); }},
-        {"writeUntracked", "untracked write of Health",
-         [](SystemContext& ctx, Entity e) { ctx.writeUntracked(e, HealthComponent{}); }},
+         [](engine::EventContext& ctx, Entity e) { ctx.set(e, &HealthComponent::points, 1); }},
         {"has", "read of Health",
-         [](SystemContext& ctx, Entity e) { (void)ctx.has<HealthComponent>(e); }},
+         [](engine::EventContext& ctx, Entity e) { (void)ctx.has<HealthComponent>(e); }},
         {"isComponentEnabled", "read of Health",
-         [](SystemContext& ctx, Entity e) { (void)ctx.isComponentEnabled<HealthComponent>(e); }},
+         [](engine::EventContext& ctx, Entity e) {
+             (void)ctx.isComponentEnabled<HealthComponent>(e);
+         }},
         {"setComponentEnabled", "write of Health",
-         [](SystemContext& ctx, Entity e) { ctx.setComponentEnabled<HealthComponent>(e, false); }},
+         [](engine::EventContext& ctx, Entity e) {
+             ctx.setComponentEnabled<HealthComponent>(e, false);
+         }},
         {"setEnabled", "togglesEnabled()",
-         [](SystemContext& ctx, Entity e) { ctx.setEnabled(e, false); }},
+         [](engine::EventContext& ctx, Entity e) { ctx.setEnabled(e, false); }},
         {"createEntity", "createsEntities()",
-         [](SystemContext& ctx, Entity) { (void)ctx.commands().createEntity(); }},
+         [](engine::EventContext& ctx, Entity) { (void)ctx.commands().createEntity(); }},
         {"destroy", "destroysEntities()",
-         [](SystemContext& ctx, Entity e) { ctx.commands().destroy(e); }},
+         [](engine::EventContext& ctx, Entity e) { ctx.commands().destroy(e); }},
         {"setParent", "write of Hierarchy",
-         [](SystemContext& ctx, Entity e) { ctx.commands().setParent(e, engine::nullEntity); }},
+         [](engine::EventContext& ctx, Entity e) {
+             ctx.commands().setParent(e, engine::nullEntity);
+         }},
         {"add", "write of Marker",
-         [](SystemContext& ctx, Entity e) { ctx.commands().add<MarkerTag>(e); }},
+         [](engine::EventContext& ctx, Entity e) { ctx.commands().add<MarkerTag>(e); }},
         {"remove", "write of Health",
-         [](SystemContext& ctx, Entity e) { ctx.commands().remove<HealthComponent>(e); }},
-        {"random", "usesRandom()", [](SystemContext& ctx, Entity) { (void)ctx.random(); }},
-        {"publish", "event Pong", [](SystemContext& ctx, Entity) { ctx.publish(PongEvent{}); }},
+         [](engine::EventContext& ctx, Entity e) { ctx.commands().remove<HealthComponent>(e); }},
+        {"random", "usesRandom()", [](engine::EventContext& ctx, Entity) { (void)ctx.random(); }},
+        {"publish", "event Pong",
+         [](engine::EventContext& ctx, Entity) { ctx.publish(PongEvent{}); }},
     };
-    for (const Case& c : cases) {
+    for (const SharedCase& c : shared) {
         for (const bool handler : {false, true}) {
-            const std::string message =
-                handler ? violationInHandler(c.act) : violation(none, c.act);
+            const std::string message = handler
+                                            ? violationInHandler(c.act)
+                                            : violation(none, [&c](SystemContext& ctx, Entity e) {
+                                                  engine::EventContext view(ctx);
+                                                  c.act(view, e);
+                                              });
             SCOPED_TRACE(c.operation + (handler ? " in a handler: " : ": ") + message);
             EXPECT_NE(message.find(handler ? "system Handler: " : "system Probe: "),
                       std::string::npos);
             EXPECT_NE(message.find(c.operation), std::string::npos);
             EXPECT_NE(message.find(c.subject), std::string::npos);
         }
+    }
+
+    // Mutable reference access and writeUntracked exist only on SystemContext (in update()).
+    struct UpdateOnlyCase {
+        std::string operation;
+        std::string subject;
+        std::function<void(SystemContext&, Entity)> act;
+    };
+    const std::vector<UpdateOnlyCase> updateOnly = {
+        {"each", "write of Health",
+         [](SystemContext& ctx, Entity) { ctx.each<HealthComponent>([](HealthComponent&) {}); }},
+        {"tryGet", "write of Health",
+         [](SystemContext& ctx, Entity e) { (void)ctx.tryGet<HealthComponent>(e); }},
+        {"writeUntracked", "untracked write of Health",
+         [](SystemContext& ctx, Entity e) { ctx.writeUntracked(e, HealthComponent{}); }},
+    };
+    for (const UpdateOnlyCase& c : updateOnly) {
+        const std::string message = violation(none, c.act);
+        SCOPED_TRACE(c.operation + ": " + message);
+        EXPECT_NE(message.find("system Probe: "), std::string::npos);
+        EXPECT_NE(message.find(c.operation), std::string::npos);
+        EXPECT_NE(message.find(c.subject), std::string::npos);
     }
 }
 

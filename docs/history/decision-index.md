@@ -104,7 +104,6 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-51.1 | US-2.12: stable IDs on load and copy | Accepted | 2026-11-30 |
 | DEC-63.1 | US-6.1: `addGameplay()` | Accepted | 2026-11-30 |
 | DEC-61.1 | US-5.1: Input Map, agent input, recordings | Accepted | 2026-11-30 |
-| DEC-166.1 | Agent boot budget is 60 KB | Accepted | 2026-12-01 |
 | DEC-196.1 | CI builds run one compile per core | Accepted | 2026-12-02 |
 | DEC-196.2 | PRs stacked on another PR run only quick CI checks and warn on open blockers until they target main | Accepted | 2026-12-02 |
 | DEC-196.3 | Windows CI build uses ccache through the Visual Studio generator (CLToolExe, /Z7) | Accepted | 2026-12-02 |
@@ -193,6 +192,8 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-275.1 | US-7.2: run limits and report | Accepted | 2026-12-24 |
 | DEC-304.1 | US-9.6 and six more: agent rules | Accepted | 2026-12-24 |
 | DEC-302.1 | US-9.4: two bug checks | Accepted | 2026-12-24 |
+| DEC-569.1 | Event handlers take `EventContext&` (`const` reads + `set()`) so handler writes cannot bypass telemetry | Accepted | 2026-12-29 |
+| DEC-569.2 | Agent boot budget is 100 KB | Accepted | 2026-12-29 |
 
 ## Archived
 
@@ -207,3 +208,4 @@ Superseded and rejected decisions. Agents skip this table unless they trace a de
 | DEC-025 | AI agents push only after a human approves; humans approve and merge every PR | Superseded by DEC-053 | 2026-10-15 |
 | DEC-028 | GitHub issues are created from ClickUp tasks with ClickUp's GitHub integration | Superseded by DEC-050 | 2026-10-15 |
 | DEC-035 | PR titles put the PB id in the Conventional Commit scope | Superseded by DEC-050 | 2026-10-24 |
+| DEC-166.1 | Agent boot budget is 60 KB | Superseded by DEC-569.2 | 2026-12-01 |

@@ -1,8 +1,10 @@
 // Lifecycle and field-write records (US-8.4; srs.fr.8.18, 8.19, 8.27).
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -72,12 +74,12 @@ public:
             ctx.publish(PingEvent{editorId(1), 0});
         }
     }
-    void onFirst(const EventInfo& /*info*/, const PingEvent& ping, SystemContext& ctx) {
+    void onFirst(const EventInfo& /*info*/, const PingEvent& ping, engine::EventContext& ctx) {
         const Entity target = *ctx.find(ping.target);
         ctx.set(target, &HealthComponent::points, 90);
         ctx.set(target, &HealthComponent::points, 80);
     }
-    void onSecond(const EventInfo& /*info*/, const PingEvent& ping, SystemContext& ctx) {
+    void onSecond(const EventInfo& /*info*/, const PingEvent& ping, engine::EventContext& ctx) {
         const Entity target = *ctx.find(ping.target);
         ctx.set(target, &VelocityComponent::xMetersPerSecond, 2.5f);
         ctx.set(target, &HealthComponent::points, 80); // the same value again
@@ -330,4 +332,70 @@ TEST(SystemContextSet, ChecksTheDeclarationAndMarksThePendingWrite) {
 
     EXPECT_THROW(run.runTicks(1), engine::RunError);
     EXPECT_EQ(run.world.get<HealthComponent>(e).points, 100);
+}
+
+template <typename Ctx>
+concept CanConstGet = requires(Ctx& ctx, Entity e) {
+    { ctx.template get<const HealthComponent>(e) } -> std::same_as<const HealthComponent&>;
+    { ctx.template tryGet<const HealthComponent>(e) } -> std::same_as<const HealthComponent*>;
+    { ctx.template single<const HealthComponent>() } -> std::same_as<const HealthComponent&>;
+    ctx.template each<const HealthComponent>([](const HealthComponent&) {});
+    ctx.template query<const HealthComponent>().count();
+    ctx.set(e, &HealthComponent::points, 42);
+};
+
+template <typename Ctx>
+concept CanMutableGet = requires(Ctx& ctx, Entity e) { ctx.template get<HealthComponent>(e); };
+
+template <typename Ctx>
+concept CanMutableTryGet =
+    requires(Ctx& ctx, Entity e) { ctx.template tryGet<HealthComponent>(e); };
+
+template <typename Ctx>
+concept CanMutableSingle = requires(Ctx& ctx) { ctx.template single<HealthComponent>(); };
+
+template <typename Ctx>
+concept CanMutableEach =
+    requires(Ctx& ctx) { ctx.template each<HealthComponent>([](HealthComponent&) {}); };
+
+template <typename Ctx>
+concept CanMutableQuery = requires(Ctx& ctx) { ctx.template query<HealthComponent>(); };
+
+template <typename Ctx>
+concept CanWriteUntracked =
+    requires(Ctx& ctx, Entity e) { ctx.writeUntracked(e, HealthComponent{}); };
+
+template <typename Ctx>
+concept CanReadTickInput = requires(Ctx& ctx) { ctx.tickInput(); };
+
+// Compile-time check (srs.fr.8.19): EventContext exposes only const component references,
+// enforces field writes through set(), and cannot convert back to SystemContext&.
+TEST(EventContext, AllowsOnlyConstReadsAndSetAtCompileTime) {
+    using engine::EventContext;
+    static_assert(std::is_convertible_v<SystemContext&, EventContext>);
+    static_assert(!std::is_convertible_v<EventContext&, SystemContext&>);
+
+    static_assert(CanConstGet<SystemContext>);
+    static_assert(CanConstGet<EventContext>);
+
+    static_assert(CanMutableGet<SystemContext>);
+    static_assert(!CanMutableGet<EventContext>);
+
+    static_assert(CanMutableTryGet<SystemContext>);
+    static_assert(!CanMutableTryGet<EventContext>);
+
+    static_assert(CanMutableSingle<SystemContext>);
+    static_assert(!CanMutableSingle<EventContext>);
+
+    static_assert(CanMutableEach<SystemContext>);
+    static_assert(!CanMutableEach<EventContext>);
+
+    static_assert(CanMutableQuery<SystemContext>);
+    static_assert(!CanMutableQuery<EventContext>);
+
+    static_assert(CanWriteUntracked<SystemContext>);
+    static_assert(!CanWriteUntracked<EventContext>);
+
+    static_assert(CanReadTickInput<SystemContext>);
+    static_assert(!CanReadTickInput<EventContext>);
 }
