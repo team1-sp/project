@@ -4,20 +4,6 @@
 
 ---
 
-### HND-477.1 — #477: the AI Assistant chat scrolls to the answer, and Enter empties the box
-- **Date:** 2026-12-14
-- **Agent:** claude-code/opus-5.5, for Arda Sarıtaş
-- **Work:** #477, branch `fix/477-assistant-chat-scroll-and-enter`, on Arda's computer
-- **Goal:** the sent question and its answer are visible without scrolling, and Enter leaves an empty message box.
-- **Result:** Done, awaiting review. `ChatAutoScroll` (window-free) decides when the list scrolls to its end: a question was sent, another chat was opened, or the list was at its end. The message box reloads the draft when the model changes it (PRB-477.1).
-- **Files changed:** `editor/` (`chat_auto_scroll.*` new, `assistant_chat_panel.*`, `CMakeLists.txt`: the panel is now the library `editor_assistant_panel`, so tests can use it), `tests/unit/editor/{chat_auto_scroll,assistant_chat_panel}_test.cpp` (new), `history/problems/` (editor.md, README).
-- **Verified:** macOS (Apple Clang, `macos-debug` with the gRPC bridge): build, `ctest` 1036/1036 (8 new), clang-format 19.1.7. By hand with the demo service, before the Enter fix and sending with the button: the list follows the answer, stays when scrolled up, and goes down on the next question.
-- **Not verified:** by hand: Enter in the Editor, opening a chat from History. Windows and Linux (CI).
-- **Next:** 1. Review. 2. Hand test: send two questions with Enter.
-- **Traps:** the panel shows an answer only when it is complete, so an answer taller than the panel is shown from its end.
-- **Records:** PRB-477.1, HND-477.1.
-- **Effort:** agent 0.3 h; total 0.4 h; human 0.1 h (total − agent); tokens 8.40M (input 62, output 0.02M, cache write 0.08M, cache read 8.29M); measured (session_effort.py)
-
 ### HND-479.1 — #479: the AI Assistant offers Graph only when the Semantic Graph has data
 - **Date:** 2026-12-14
 - **Agent:** claude-code/opus-5.5, for Arda Sarıtaş
@@ -150,3 +136,18 @@
 - **Traps:** `unsubscribe()` with an ended subscription, or another system's, throws `RunError`.
 - **Records:** HND-233.1; no decision entry, the event bus design already fixed the API.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:37 to 19:40 UTC.
+
+### HND-234.1 — US-2.26: destruction and disable timing
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #234 (US-2.26) on `feat/us-2.26-destruction-and-disable-timing`, stacked on US-2.25, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.2.117, 2.118: a destroyed or disabled entity stops taking part at an exact moment, in physics too.
+- **Result:** Done, awaiting review. New `IPhysicsAdapter::setBodyEnabled()`; PhysicsSyncIn disables and enables bodies with the entity's flag (steps 1 and 8 of srs.fr.3.58). The destruction timing was already built; tests were added.
+- **Files changed:** `engine/physics`, `engine/physics-box2d`, `engine/physics-sync`, a comment in `engine/ecs`, tests, docs.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1104/1104 (10 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-3.6: disabled colliders and RigidBodies, required components.
+- **Traps:** Box2D forgets the velocity of a disabled body, so the adapter keeps it in `World::Body::whileDisabled`.
+- **Records:** HND-234.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:40 to 19:44 UTC.
