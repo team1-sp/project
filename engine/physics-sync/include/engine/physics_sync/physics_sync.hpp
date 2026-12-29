@@ -73,8 +73,7 @@ private:
         physics::BodyType type;
         std::array<std::optional<physics::ShapeId>, colliderKindCount> shapes;
         std::array<physics::ShapeDesc, colliderKindCount>
-            shapeDescs; // as last given to the adapter
-        bool hasRigidBody;
+            shapeDescs;      // as last given to the adapter
         bool enabled = true; // as last given to the adapter
     };
 
@@ -93,18 +92,19 @@ private:
 
 // The PhysicsSyncIn system (TickPhase::PhysicsSyncIn, srs.fr.3.63), in the order of srs.fr.3.58:
 // (1) destroys the bodies of destroyed entities and disables those of entities disabled since the
-//     last synchronization-in, so they take part in no later step (srs.fr.2.117);
+//     last synchronization-in, so they take part in no later step (srs.fr.2.117), and those whose
+//     colliders are all disabled (srs.fr.3.30);
 // (2) creates a body for each entity with a collider and no body, in ascending EntityId, typed by
 //     its RigidBody or static without one, at the entity's world transform, with its Velocity
 //     and one shape per collider (srs.fr.3.2);
-// (3, 4) adds and removes shapes as colliders come and go, destroys the body with the last
-//     collider, makes it static when the RigidBody is removed (srs.fr.3.8);
-// (8) enables the bodies of entities enabled again;
+// (3, 4) adds and removes shapes as colliders come and go or are enabled and disabled, destroys
+//     the body with the last collider, makes it static when the RigidBody is removed (srs.fr.3.8)
+//     and while it is disabled (srs.fr.3.31);
+// (8) enables the bodies of entities and colliders enabled again;
 // then applies pending writes (srs.fr.3.11, 3.22): a Position write moves the body to the
 // entity's new world transform and a Velocity write sets the velocity of a kinematic or dynamic
 // body; both marks are cleared. Static and kinematic bodies of child entities follow their
 // parent's world transform (srs.fr.3.39). Physics never moves a static body (srs.fr.3.18).
-// Disabled colliders and RigidBodies join with US-3.6.
 class PhysicsSyncInSystem final : public ISystem {
 public:
     explicit PhysicsSyncInSystem(PhysicsSync& sync)
