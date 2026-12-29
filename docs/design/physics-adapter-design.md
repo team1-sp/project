@@ -45,7 +45,7 @@ Written in PB-025. The interface is `engine::physics::IPhysicsAdapter` in the `e
 
 All values are meters, kilograms, seconds and radians, y up (DEC-036). No exceptions cross the interface; misuse (an unknown id, a second body for an entity, an invalid shape) is logged as an error and the call ignored, or `noBody` / `noShape` returned. Contract tests with a fake adapter: `tests/unit/physics/physics_adapter_test.cpp`; Box2D tests: `tests/unit/physics-box2d/box2d_physics_adapter_test.cpp`.
 
-**Mass (srs.fr.3.46).** Box2D computes the mass data from the shapes; the adapter then sets the RigidBody mass, keeps the computed centre and scales the rotational inertia by the mass ratio. A dynamic body without shapes gets its centre at the body origin and inertia 0.
+**Mass (srs.fr.3.46).** Box2D computes the mass data from the shapes; the adapter then sets the RigidBody mass, keeps the computed centre and scales the rotational inertia by the mass ratio. When the shapes are too small to have a mass, the centre is the body origin and the inertia that of a solid box around all the shapes with the RigidBody mass (US-3.9); without shapes, or with fixed rotation, the inertia is 0. The adapter gives such a shape density 0, because Box2D v3.1.1 asserts on an area below `FLT_EPSILON` and loses the inertia of a tiny shape far from the body origin.
 
 **Boundary (R-3).** `engine::physics` never links Box2D. `tools/check_includes.py` (CI `format` job) fails a PR that includes Box2D outside `engine/physics-box2d/` or raylib outside `engine/rendering-raylib/`, anywhere in `engine/` or `editor/`. `sandbox/` is not checked because of the PB-008 spike (DEC-037).
 
