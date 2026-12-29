@@ -38,14 +38,28 @@ BodyType toBodyType(RigidBodyType type) {
     return BodyType::Static;
 }
 
-// srs.fr.3.2: the RigidBody sets the body; without one the body is static. Box2D gets world
-// transforms (srs.fr.3.39).
-BodyDesc bodyDescOf(const WorldTransform& world, const RigidBodyComponent* rigidBody) {
+// The component when the entity has it and it is enabled. The entity's own flag doesn't count.
+template <typename C>
+const C* enabledComponent(SystemContext& ctx, Entity e) {
+    const C* component = ctx.tryGet<const C>(e);
+    return component != nullptr && ctx.isComponentEnabled<const C>(e) ? component : nullptr;
+}
+
+// How the entity's body moves: as its RigidBody says, or static without one (srs.fr.3.2) and
+// while it is disabled (srs.fr.3.31).
+BodyType bodyTypeOf(SystemContext& ctx, Entity e) {
+    const auto* rigidBody = enabledComponent<RigidBodyComponent>(ctx, e);
+    return rigidBody != nullptr ? toBodyType(rigidBody->bodyType) : BodyType::Static;
+}
+
+// The body of an entity. Box2D gets world transforms (srs.fr.3.39). A disabled RigidBody still
+// gives its mass and other properties, for when it is enabled again.
+BodyDesc bodyDescOf(SystemContext& ctx, Entity e, const WorldTransform& world) {
     BodyDesc desc;
     desc.positionMeters = world.position;
     desc.angleRadians = world.rotationRadians;
-    if (rigidBody != nullptr) {
-        desc.type = toBodyType(rigidBody->bodyType);
+    desc.type = bodyTypeOf(ctx, e);
+    if (const auto* rigidBody = ctx.tryGet<const RigidBodyComponent>(e)) {
         desc.massKilograms = rigidBody->massKilograms;
         desc.gravityScale = rigidBody->gravityScale;
         desc.linearDamping = rigidBody->linearDamping;
@@ -119,22 +133,23 @@ ShapeDesc shapeDescOf(const PolygonColliderComponent& polygon, Vec2 scale) {
     return desc;
 }
 
-// The collider of kind `kind` on the entity as a shape, if it has one.
+// The collider of kind `kind` on the entity as a shape, if it has an enabled one: a disabled
+// collider has no shape (srs.fr.3.30).
 std::optional<ShapeDesc> colliderShapeOfKind(SystemContext& ctx, Entity e, ColliderKind kind,
                                              Vec2 scale) {
     switch (kind) {
     case ColliderKind::Box:
-        if (const auto* box = ctx.tryGet<const BoxColliderComponent>(e)) {
+        if (const auto* box = enabledComponent<BoxColliderComponent>(ctx, e)) {
             return shapeDescOf(*box, scale);
         }
         break;
     case ColliderKind::Circle:
-        if (const auto* circle = ctx.tryGet<const CircleColliderComponent>(e)) {
+        if (const auto* circle = enabledComponent<CircleColliderComponent>(ctx, e)) {
             return shapeDescOf(*circle, scale);
         }
         break;
     case ColliderKind::Polygon:
-        if (const auto* polygon = ctx.tryGet<const PolygonColliderComponent>(e)) {
+        if (const auto* polygon = enabledComponent<PolygonColliderComponent>(ctx, e)) {
             return shapeDescOf(*polygon, scale);
         }
         break;
@@ -152,6 +167,19 @@ std::optional<ShapeDesc> colliderShape(SystemContext& ctx, Entity e, ColliderKin
         shape->layer = ctx.get<const EntityInfoComponent>(e).layer;
     }
     return shape;
+}
+
+bool hasCollider(SystemContext& ctx, Entity e) {
+    return ctx.has<const BoxColliderComponent>(e) || ctx.has<const CircleColliderComponent>(e) ||
+           ctx.has<const PolygonColliderComponent>(e);
+}
+
+// srs.fr.3.29, 3.30: a body takes part in physics while its entity and at least one of its
+// colliders are enabled.
+bool takesPart(SystemContext& ctx, Entity e) {
+    return ctx.isEnabled(e) && (enabledComponent<BoxColliderComponent>(ctx, e) != nullptr ||
+                                enabledComponent<CircleColliderComponent>(ctx, e) != nullptr ||
+                                enabledComponent<PolygonColliderComponent>(ctx, e) != nullptr);
 }
 
 constexpr std::array<ColliderKind, colliderKindCount> colliderKinds{
@@ -219,7 +247,9 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
     physics::IPhysicsAdapter& adapter = *sync_.adapter_;
     auto& bodies = sync_.bodies_;
 
-    // (1) Bodies of destroyed and disabled entities (srs.fr.2.117, 3.8; 3.58 step 1).
+    // (1) Bodies of destroyed and disabled entities (srs.fr.2.117, 3.8; 3.58 step 1). A body
+    // whose colliders are all disabled goes here too, before (3) takes its shapes and with them
+    // its centre of mass, so that it keeps its velocity (srs.fr.3.30).
     std::sort(sync_.destroyed_.begin(), sync_.destroyed_.end());
     for (const EntityId id : sync_.destroyed_) {
         if (const auto it = bodies.find(id); it != bodies.end()) {
@@ -229,7 +259,7 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
     }
     sync_.destroyed_.clear();
     for (auto& [id, tracked] : bodies) {
-        if (tracked.enabled && !ctx.isEnabled(*ctx.find(id))) {
+        if (tracked.enabled && !takesPart(ctx, *ctx.find(id))) {
             adapter.setBodyEnabled(tracked.body, false);
             tracked.enabled = false;
         }
@@ -248,7 +278,7 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
     for (const EntityId id : candidates) {
         const Entity e = *ctx.find(id);
         const WorldTransform transform = worldTransformOf(ctx, e);
-        const BodyDesc desc = bodyDescOf(transform, ctx.tryGet<const RigidBodyComponent>(e));
+        const BodyDesc desc = bodyDescOf(ctx, e, transform);
         const physics::BodyId body = adapter.createBody(id, desc);
         if (body == physics::noBody) {
             continue; // the adapter logged why
@@ -258,8 +288,7 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             adapter.setLinearVelocity(body,
                                       Vec2{velocity->xMetersPerSecond, velocity->yMetersPerSecond});
         }
-        PhysicsSync::Tracked tracked{body, desc.type, {}, {}, ctx.has<const RigidBodyComponent>(e),
-                                     true};
+        PhysicsSync::Tracked tracked{body, desc.type, {}, {}, true};
         for (const ColliderKind kind : colliderKinds) {
             if (const std::optional<ShapeDesc> shape =
                     colliderShape(ctx, e, kind, transform.scale)) {
@@ -271,8 +300,8 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
         bodies.emplace(id, tracked);
     }
 
-    // (3) Colliders and RigidBodies added or removed on entities that already had a body
-    // (srs.fr.3.8; 3.58 steps 3 and 4).
+    // (3) Colliders and RigidBodies added, removed, enabled or disabled on entities that already
+    // had a body (srs.fr.3.8, 3.30, 3.31; 3.58 steps 3 and 4).
     for (auto it = bodies.begin(); it != bodies.end();) {
         const EntityId id = it->first;
         PhysicsSync::Tracked& tracked = it->second;
@@ -281,14 +310,17 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             ++it; // destroyed entities were handled in (1); new bodies are up to date
             continue;
         }
+        if (!hasCollider(ctx, *e)) {
+            adapter.destroyBody(tracked.body); // the last collider was removed
+            it = bodies.erase(it);
+            continue;
+        }
         const Vec2 scale = worldTransformOf(ctx, *e).scale;
-        bool anyCollider = false;
         for (const ColliderKind kind : colliderKinds) {
             const auto slot = static_cast<std::size_t>(kind);
             auto& shapeId = tracked.shapes[slot];
             ShapeDesc& applied = tracked.shapeDescs[slot];
             const std::optional<ShapeDesc> shape = colliderShape(ctx, *e, kind, scale);
-            anyCollider = anyCollider || shape.has_value();
             if (shape && !shapeId) {
                 shapeId = adapter.addShape(tracked.body, *shape);
                 applied = *shape;
@@ -307,24 +339,22 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
                 applied = *shape;
             }
         }
-        if (!anyCollider) {
-            adapter.destroyBody(tracked.body); // the last collider was removed
-            it = bodies.erase(it);
-            continue;
-        }
-        const RigidBodyComponent* rigidBody = ctx.tryGet<const RigidBodyComponent>(*e);
-        if (tracked.hasRigidBody != (rigidBody != nullptr)) {
-            tracked.type =
-                rigidBody != nullptr ? toBodyType(rigidBody->bodyType) : BodyType::Static;
-            adapter.setBodyType(tracked.body, tracked.type);
-            tracked.hasRigidBody = rigidBody != nullptr;
+        if (const BodyType type = bodyTypeOf(ctx, *e); type != tracked.type) {
+            adapter.setBodyType(tracked.body, type);
+            tracked.type = type;
+            // srs.fr.3.19, 3.28: a kinematic body moves at its Velocity, also after it was static.
+            if (const auto* velocity = ctx.tryGet<const VelocityComponent>(*e);
+                velocity != nullptr && type == BodyType::Kinematic) {
+                adapter.setLinearVelocity(
+                    tracked.body, Vec2{velocity->xMetersPerSecond, velocity->yMetersPerSecond});
+            }
         }
         ++it;
     }
 
-    // (8) Bodies of entities enabled again.
+    // (8) Bodies of entities and colliders enabled again.
     for (auto& [id, tracked] : bodies) {
-        if (!tracked.enabled && ctx.isEnabled(*ctx.find(id))) {
+        if (!tracked.enabled && takesPart(ctx, *ctx.find(id))) {
             adapter.setBodyEnabled(tracked.body, true);
             tracked.enabled = true;
         }
