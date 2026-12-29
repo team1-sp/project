@@ -193,6 +193,18 @@ TEST_F(EntryPointTest, DiagnoseLastRun_AttachesDefinedLastRunContextWithDefaultT
     EXPECT_EQ(context.eventAndSampleRange, (editor::TickRange{401, 1'000}));
 }
 
+// srs.fr.1.20: a run that ended before tick 0 completed has no last tick, so no tick range either.
+TEST_F(EntryPointTest, DiagnoseLastRun_RunWithoutACompletedTickHasNoTickRange) {
+    runs.run = editor::LatestRun{42, std::nullopt};
+    editor::AssistantEntryPoints entryPoints = makeEntryPoints();
+
+    entryPoints.diagnoseLastRun();
+
+    const auto& context =
+        std::get<editor::LastRunContext>(questions.questions.front().contexts.front());
+    EXPECT_EQ(context.eventAndSampleRange, std::nullopt);
+}
+
 TEST_F(EntryPointTest, AiSettings_OpensProjectSettingsOnAiAndPrivacyTab) {
     editor::AssistantEntryPoints entryPoints = makeEntryPoints();
 
