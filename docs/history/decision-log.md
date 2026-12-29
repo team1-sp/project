@@ -2698,3 +2698,18 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** `ai-services/README.md`.
 - **Supersedes / Related:** HND-479.1, US-10.1, US-10.3, US-33.6.
 
+
+### DEC-215.1 — US-1.5: the last tick number is optional and comes from one function
+- **Date:** 2026-12-22
+- **Status:** Accepted (carried by the US-1.5 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-1.5 session), for review by Işık Dönger (owner of US-1.5, #215)   **Recorded by:** claude (US-1.5 session)
+- **Human's words:** "Lets work with only straight implementation. [...] I do not want decisions stopping the implementation." (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.1.19 and 1.20 separate "ticks executed" from "last tick number" and want "—" when tick 0 did not complete. The code used one `Tick` type for both, and the last tick was computed as count - 1 in several places.
+- **Decision:**
+  1. `lastTickNumber(ticksExecuted)` in `engine/core/tick.hpp` is the only conversion; it returns `std::optional<Tick>`. `Application::lastCompletedTick()` uses it. `Tick` stays one type; names say which is meant (`tick` for a number, `ticks...` for a count).
+  2. `tickNumberText()` writes "—" for no tick. The player's statistics overlay writes "-", because raylib's default font has no em dash.
+  3. The sandbox prints `last tick:` after `ticks executed:`. The Editor's Diagnose Last Run gives no tick range for a run without a completed tick.
+  4. A failed write of the input recording is logged with the last completed tick, and its message says after how many ticks it failed.
+- **Rationale:** an optional makes the compiler ask for the "no tick" case. Two separate types would touch every simulation signature for little gain.
+- **Docs updated:** `architecture/engine-layer.md`.
+- **Supersedes / Related:** DEC-047, DEC-057.

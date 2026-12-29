@@ -14,7 +14,9 @@ namespace editor {
 
 struct LatestRun {
     std::uint64_t runNumber = 0;
-    engine::Tick lastTick = 0;
+    // The number of the last completed tick; nothing when the run ended before tick 0 completed
+    // (srs.fr.1.19, 1.20).
+    std::optional<engine::Tick> lastTick;
 
     bool operator==(const LatestRun&) const = default;
 };
@@ -41,9 +43,10 @@ struct SelectionContext {
 struct LastRunContext {
     // The consent-aware receiver resolves this typed run reference to the test report, findings,
     // recording header/schema/initial state (including colliders and debug injections), events and
-    // telemetry samples required by srs.fr.33.35. The range limits only events and samples.
+    // telemetry samples required by srs.fr.33.35. The range limits only events and samples;
+    // a run without a completed tick has none.
     LatestRun run;
-    TickRange eventAndSampleRange;
+    std::optional<TickRange> eventAndSampleRange;
 
     bool operator==(const LastRunContext&) const = default;
 };
