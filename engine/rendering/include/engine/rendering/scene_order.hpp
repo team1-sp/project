@@ -8,6 +8,7 @@
 #include "engine/ecs/asset_id.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/transform.hpp"
+#include "engine/ecs/world_transform.hpp"
 
 namespace engine {
 
@@ -47,8 +48,7 @@ struct OrderedEntity {
 void forEachInHierarchyOrder(const World& world, const SceneOrder& sceneOrder,
                              const std::function<void(const OrderedEntity&)>& visit);
 
-// The world transform of `e`, composed through its parents (srs.fr.3.37); worldOrigin for an
-// entity without a Position anywhere on its path.
-[[nodiscard]] WorldTransform worldTransformOf(const World& world, Entity e);
+// The ECS computes world transforms; rendering code finds the function here too.
+using engine::worldTransformOf;
 
 } // namespace engine::rendering
