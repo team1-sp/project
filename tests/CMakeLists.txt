@@ -16,6 +16,7 @@ add_executable(engine_tests
     unit/core/input_source_test.cpp
     unit/core/run_options_test.cpp
     unit/core/tick_phase_test.cpp
+    unit/core/tick_test.cpp
     unit/core/version_test.cpp
     unit/core/window_placement_test.cpp
     unit/ecs/command_buffer_components_test.cpp
@@ -186,7 +187,7 @@ if(TARGET sandbox)
     add_test(NAME Sandbox.HeadlessWithoutMaxTicks_RunsTenThousandTicks
              COMMAND sandbox --headless --seed 42)
     set_tests_properties(Sandbox.HeadlessWithoutMaxTicks_RunsTenThousandTicks PROPERTIES
-        PASS_REGULAR_EXPRESSION "outcome: Max ticks.*ticks executed: 10000 ")
+        PASS_REGULAR_EXPRESSION "outcome: Max ticks.*ticks executed: 10000 .*last tick: 9999\n")
 
     # srs.fr.7.33: an invalid option runs no tick and exits with a non-zero code.
     add_test(NAME Sandbox.InvalidSeed_ExitsNonZeroWithoutTicks
@@ -202,4 +203,10 @@ if(TARGET sandbox)
              COMMAND sandbox --headless --max-ticks 100 --fail-at-tick 41)
     set_tests_properties(Sandbox.RunError_LogsMessageAndTick PROPERTIES
         PASS_REGULAR_EXPRESSION "error: tick 41: sandbox: --fail-at-tick")
+
+    # srs.fr.1.20: a run that ends before tick 0 completes has 0 ticks executed and no last tick.
+    add_test(NAME Sandbox.RunErrorInTickZero_HasNoLastTick
+             COMMAND sandbox --headless --max-ticks 100 --fail-at-tick 0)
+    set_tests_properties(Sandbox.RunErrorInTickZero_HasNoLastTick PROPERTIES
+        PASS_REGULAR_EXPRESSION "ticks executed: 0 .*last tick: —\n")
 endif()

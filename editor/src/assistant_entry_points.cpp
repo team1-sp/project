@@ -123,10 +123,13 @@ const std::vector<AssistantContext>& AssistantEntryPoints::attachedContexts() co
 }
 
 LastRunContext AssistantEntryPoints::makeLastRunContext(LatestRun run) {
-    const engine::Tick first = run.lastTick >= defaultLastRunTickCount - 1
-                                   ? run.lastTick - (defaultLastRunTickCount - 1)
-                                   : 0;
-    return LastRunContext{run, TickRange{first, run.lastTick}};
+    if (!run.lastTick) {
+        return LastRunContext{run, std::nullopt};
+    }
+    const engine::Tick last = *run.lastTick;
+    const engine::Tick first =
+        last >= defaultLastRunTickCount - 1 ? last - (defaultLastRunTickCount - 1) : 0;
+    return LastRunContext{run, TickRange{first, last}};
 }
 
 } // namespace editor

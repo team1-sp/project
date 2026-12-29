@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -151,7 +152,8 @@ void PlayMode::step() {
 std::string PlayMode::counterText() const {
     char seconds[32];
     std::snprintf(seconds, sizeof seconds, "%.2f", engine::simulatedSeconds(executed_));
-    const std::string last = executed_ == 0 ? std::string("\xE2\x80\x94") : grouped(executed_ - 1);
+    const std::optional<engine::Tick> lastTick = engine::lastTickNumber(executed_);
+    const std::string last = lastTick ? grouped(*lastTick) : std::string(engine::noTickText);
     return "Tick " + last + " \xC2\xB7 " + grouped(executed_) + " executed \xC2\xB7 " + seconds +
            " s";
 }
