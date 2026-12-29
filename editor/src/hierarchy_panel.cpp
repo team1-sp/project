@@ -12,6 +12,7 @@
 #include "engine/ecs/component_pool.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/ecs/world_transform.hpp"
 
 namespace editor {
 
@@ -119,6 +120,7 @@ HierarchyRow rowOf(const engine::World& world, engine::Entity e, int depth) {
     row.depth = depth;
     row.enabled = world.isEnabled(e);
     row.hasChildren = world.get<engine::HierarchyComponent>(e).childCount > 0;
+    row.approximated = engine::isShapeApproximated(world, e);
     return row;
 }
 
@@ -349,15 +351,34 @@ std::optional<std::string> dropProblem(const engine::World& world, engine::Entit
     return std::nullopt;
 }
 
+bool dropKeepsScale(const engine::World& world, engine::EntityId dragged, engine::EntityId target,
+                    DropPlace place) {
+    const std::optional<engine::Entity> moved = world.find(dragged);
+    if (!moved) {
+        return true;
+    }
+    engine::EntityId parent = target;
+    if (const std::optional<engine::Entity> row = world.find(target);
+        row && place != DropPlace::Onto) {
+        parent = world.get<engine::HierarchyComponent>(*row).parent;
+    }
+    if (parent == world.get<engine::HierarchyComponent>(*moved).parent) {
+        return true; // only a new place among its siblings
+    }
+    return engine::canKeepScaleUnder(world, *moved,
+                                     world.find(parent).value_or(engine::nullEntity));
+}
+
 bool dropEntity(engine::World& world, engine::EntityId dragged, engine::EntityId target,
                 DropPlace place) {
-    if (dropProblem(world, dragged, target, place)) {
+    if (dropProblem(world, dragged, target, place) ||
+        !dropKeepsScale(world, dragged, target, place)) {
         return false;
     }
     const engine::Entity moved = *world.find(dragged);
     const engine::Entity row = *world.find(target);
     if (place == DropPlace::Onto) {
-        world.setParent(moved, row);
+        world.reparent(moved, row);
         return true;
     }
     const engine::EntityId parentId = world.get<engine::HierarchyComponent>(row).parent;
@@ -374,16 +395,17 @@ bool dropEntity(engine::World& world, engine::EntityId dragged, engine::EntityId
         }
         before = next == siblings.end() ? engine::nullEntity : *next;
     }
-    world.setParent(moved, parent, before);
+    world.reparent(moved, parent, before);
     return true;
 }
 
 bool dropAtRoot(engine::World& world, engine::EntityId dragged) {
     const std::optional<engine::Entity> moved = world.find(dragged);
-    if (!moved || world.get<engine::HierarchyComponent>(*moved).parent == engine::noEntity) {
+    if (!moved || world.get<engine::HierarchyComponent>(*moved).parent == engine::noEntity ||
+        !dropKeepsScale(world, dragged, engine::noEntity, DropPlace::Onto)) {
         return false;
     }
-    world.setParent(*moved, engine::nullEntity);
+    world.reparent(*moved, engine::nullEntity);
     return true;
 }
 
