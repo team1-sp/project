@@ -215,6 +215,8 @@ int main(int argc, char** argv) {
     std::printf("outcome: %s\n", engine::runOutcomeName(app.outcome()));
     std::printf("ticks executed: %llu (%.2f s simulated)\n",
                 static_cast<unsigned long long>(app.ticksExecuted()), app.simulatedSeconds());
+    // srs.fr.1.19, 1.20.
+    std::printf("last tick: %s\n", engine::tickNumberText(app.lastCompletedTick()).c_str());
     // srs.fr.1.12: seven tick phases per tick, in either mode.
     std::printf("tick phases run: %llu\n", static_cast<unsigned long long>(simulation.phasesRun()));
     if (renderFrames > 0) {
