@@ -12,6 +12,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1413,4 +1414,31 @@ TEST_F(ApplicationTest, InputRecorder_RunErrorLeavesTheRecordingIncomplete) {
     EXPECT_NE(text.find("complete no \nentries\nexecuted 2\n"), std::string::npos);
     EXPECT_FALSE(recorder.isOpen());
     std::filesystem::remove(path);
+}
+
+// srs.fr.1.19: after N executed ticks the last tick number is N - 1; while tick n runs, the last
+// completed one is n - 1.
+TEST_F(ApplicationTest, LastCompletedTick_IsOneLessThanTheTicksExecuted) {
+    engine::Application app(simulation_);
+    std::vector<std::optional<engine::Tick>> duringTicks;
+    simulation_.onTick = [&] { duringTicks.push_back(app.lastCompletedTick()); };
+    ASSERT_TRUE(app.init(headlessConfig(3)));
+
+    ASSERT_EQ(app.run(), 0);
+
+    EXPECT_EQ(duringTicks, (std::vector<std::optional<engine::Tick>>{std::nullopt, 0, 1}));
+    EXPECT_EQ(app.ticksExecuted(), 3u);
+    EXPECT_EQ(app.lastCompletedTick(), std::optional<engine::Tick>(2));
+}
+
+// srs.fr.1.20: a run that ends before tick 0 completes executed 0 ticks and has no last tick.
+TEST_F(ApplicationTest, LastCompletedTick_RunErrorInTickZero_IsNothing) {
+    engine::Application app(simulation_);
+    simulation_.onTick = [] { throw engine::RunError("invalid entity handle"); };
+    ASSERT_TRUE(app.init(headlessConfig(3)));
+
+    ASSERT_NE(app.run(), 0);
+
+    EXPECT_EQ(app.ticksExecuted(), 0u);
+    EXPECT_EQ(app.lastCompletedTick(), std::nullopt);
 }

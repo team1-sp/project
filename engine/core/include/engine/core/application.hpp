@@ -161,6 +161,9 @@ public:
     // The tick counter (srs.fr.1.5): 0 when a run starts, one more after every completed tick.
     // While a tick runs, this is that tick's number.
     [[nodiscard]] Tick ticksExecuted() const;
+    // The number of the last completed tick (srs.fr.1.19); nothing before tick 0 has completed,
+    // also when the run ended that early (srs.fr.1.20).
+    [[nodiscard]] std::optional<Tick> lastCompletedTick() const;
     // Simulated time of the run: the tick counter times 1/60 s (srs.fr.1.6).
     [[nodiscard]] double simulatedSeconds() const;
     // Why the last run ended; NotRun before the first run.
@@ -184,8 +187,9 @@ private:
     [[nodiscard]] bool runRequestedSteps();
     // Step (1) of a render frame: the window's key changes as action transitions in the queue.
     void collectKeyboard();
-    // Writes a failure of the input recording to the log once (srs.fr.5.21).
-    void reportRecordingProblem(Tick tick);
+    // Writes a failure of the input recording to the log once, with the last completed tick
+    // (srs.fr.5.21).
+    void reportRecordingProblem();
     // Makes a pending pause request take effect at this tick boundary.
     void enterPause();
 

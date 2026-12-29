@@ -202,7 +202,7 @@ TEST_F(QuestionConsentTest, OfflineSendAndEnterSendNothingShowTheToastAndKeepThe
 TEST_F(QuestionConsentTest, OfflineEntryPointsKeepTheirQuestionAndChipsInTheMessageBox) {
     editor::ChatEntryPointSender entryPoints(*chat);
     const std::vector<editor::AssistantContext> lastRun = {
-        editor::LastRunContext{{7, 120}, {0, 120}}};
+        editor::LastRunContext{{7, 120}, editor::TickRange{0, 120}}};
 
     entryPoints.sendNewQuestion({"Diagnose the last run.", lastRun});
 
@@ -430,7 +430,7 @@ TEST_F(QuestionConsentTest, EntryPointQuestionIsSentThroughTheSameConsent) {
     connect();
     editor::ChatEntryPointSender entryPoints(*chat);
     entryPoints.sendNewQuestion(
-        {"Diagnose the last run.", {editor::LastRunContext{{7, 120}, {0, 120}}}});
+        {"Diagnose the last run.", {editor::LastRunContext{{7, 120}, editor::TickRange{0, 120}}}});
     ASSERT_NO_FATAL_FAILURE(expectAsks(ProjectDataCategory::Telemetry));
     consent->allowOnce();
     finishAnswer();
