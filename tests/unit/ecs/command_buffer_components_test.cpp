@@ -1,13 +1,18 @@
-// Deferred component adds and removes (US-2.2; srs.fr.2.6, 2.7, 2.116;
+// Deferred component adds and removes (US-2.2, US-3.6; srs.fr.2.6, 2.7, 2.116, 3.35, 3.36;
 // design/ecs-api-design.md §9).
+#include <string>
+
 #include <gtest/gtest.h>
 
 #include "ecs_test_helpers.hpp"
+#include "engine/core/logging.hpp"
 #include "engine/core/run_error.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/command_buffer.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/entity.hpp"
+#include "engine/ecs/physics_components.hpp"
+#include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
 
 using ecs_test::HealthComponent;
@@ -114,5 +119,91 @@ TEST(CommandBufferComponents, ComponentsOfAnUnplayedEntity_AreDroppedQuietly) {
 
     EXPECT_FALSE(world.isAlive(e));
     EXPECT_EQ(world.pool<HealthComponent>().size(), 0u);
+    EXPECT_TRUE(log.entries.empty());
+}
+
+namespace {
+
+const engine::TypeRegistry& physicsTypes() {
+    static const engine::TypeRegistry registry = [] {
+        engine::TypeRegistry r;
+        engine::registerCoreComponents(r);
+        engine::registerPhysicsComponents(r);
+        r.finalize();
+        return r;
+    }();
+    return registry;
+}
+
+} // namespace
+
+// srs.fr.3.35: what the component needs comes with it, a Box Collider for a RigidBody.
+TEST(CommandBufferComponents, AddWithoutWhatItNeeds_AddsThatTooAndSaysSo) {
+    World world{physicsTypes()};
+    RecordingLogSink log;
+    world.setLogSink(&log);
+    const Entity e = world.createEntity();
+    CommandBuffer commands{world};
+
+    commands.add(e, engine::RigidBodyComponent{});
+    commands.playback();
+
+    EXPECT_TRUE(world.has<engine::PositionComponent>(e));
+    EXPECT_TRUE(world.has<engine::VelocityComponent>(e));
+    EXPECT_TRUE(world.has<engine::BoxColliderComponent>(e));
+    EXPECT_FALSE(world.has<engine::CircleColliderComponent>(e));
+    ASSERT_EQ(log.entries.size(), 1u);
+    EXPECT_EQ(log.entries[0].severity, engine::LogSeverity::Info);
+    EXPECT_EQ(log.entries[0].entity, world.idOf(e));
+    EXPECT_NE(log.entries[0].message.find("Position, Velocity, BoxCollider"), std::string::npos);
+    EXPECT_NE(log.entries[0].message.find("RigidBody needs them"), std::string::npos);
+}
+
+TEST(CommandBufferComponents, NeedsAddedByLaterCommands_KeepTheirValues) {
+    World world{physicsTypes()};
+    RecordingLogSink log;
+    world.setLogSink(&log);
+    const Entity e = world.createEntity();
+    CommandBuffer commands{world};
+
+    commands.add(e, engine::RigidBodyComponent{});
+    commands.add(e, engine::CircleColliderComponent{.radiusMeters = 2.0f});
+    commands.add(e, engine::VelocityComponent{3.0f, 0.0f});
+    commands.add(e, engine::PositionComponent{});
+    commands.playback();
+
+    EXPECT_FALSE(world.has<engine::BoxColliderComponent>(e));
+    EXPECT_EQ(world.get<engine::VelocityComponent>(e).xMetersPerSecond, 3.0f);
+    EXPECT_TRUE(log.entries.empty());
+}
+
+// srs.fr.3.36: refused while another component needs it, with an error that names both.
+TEST(CommandBufferComponents, RemoveOfANeededComponent_IsRefusedWithAnError) {
+    World world{physicsTypes()};
+    RecordingLogSink log;
+    world.setLogSink(&log);
+    const Entity e = world.createEntity();
+    CommandBuffer commands{world};
+    commands.add(e, engine::RigidBodyComponent{});
+    commands.playback();
+    log.entries.clear();
+
+    commands.remove<engine::BoxColliderComponent>(e);
+    commands.playback();
+    EXPECT_TRUE(world.has<engine::BoxColliderComponent>(e));
+    ASSERT_EQ(log.entries.size(), 1u);
+    EXPECT_EQ(log.entries[0].severity, engine::LogSeverity::Error);
+    EXPECT_NE(log.entries[0].message.find("BoxCollider"), std::string::npos);
+    EXPECT_NE(log.entries[0].message.find("RigidBody"), std::string::npos);
+    log.entries.clear();
+
+    // With another collider the box can go; with the RigidBody gone the rest can.
+    commands.add(e, engine::CircleColliderComponent{});
+    commands.remove<engine::BoxColliderComponent>(e);
+    commands.remove<engine::RigidBodyComponent>(e);
+    commands.remove<engine::VelocityComponent>(e);
+    commands.playback();
+    EXPECT_FALSE(world.has<engine::BoxColliderComponent>(e));
+    EXPECT_FALSE(world.has<engine::VelocityComponent>(e));
     EXPECT_TRUE(log.entries.empty());
 }
