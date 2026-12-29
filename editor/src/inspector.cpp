@@ -7,6 +7,7 @@
 #include <cstring>
 #include <utility>
 
+#include "editor/field_editing.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/schema.hpp"
@@ -470,7 +471,7 @@ ComponentInfo componentInfo(const engine::World& world, engine::TypeId type) {
     result.label = componentLabel(info->name);
     result.description = info->description;
     for (const engine::FieldInfo& field : info->fields) {
-        result.fields.push_back({field.name, engine::unitName(field.unit), field.description});
+        result.fields.push_back({field.name, shownUnit(field.unit), field.description});
     }
     for (const std::vector<engine::TypeId>& anyOf : info->requiredComponents) {
         if (std::string label = needLabel(world, anyOf); !label.empty()) {
