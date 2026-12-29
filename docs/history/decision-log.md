@@ -2777,3 +2777,57 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Rationale:** an optional makes the compiler ask for the "no tick" case. Two separate types would touch every simulation signature for little gain.
 - **Docs updated:** `architecture/engine-layer.md`.
 - **Supersedes / Related:** DEC-047, DEC-057.
+
+### DEC-287.1 — US-8.1: the telemetry recorder is an engine module that observes a run and records it in memory
+- **Date:** 2026-12-22
+- **Status:** Accepted (1 and 2 decided in the conversation; carried by the US-8.1 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (1, 2 and the status part of 4); claude (US-8.1 session) for the rest, for review by Işık Dönger (owner of US-8.1, #287)   **Recorded by:** claude (US-8.1 session)
+- **Human's words:** "question 1-2 both A", "2.option" (option 2: leave "dropped" to US-8.9; US-8.1, 8.4 and 8.8 get built).
+- **Context:** `telemetry-and-events.md` put the recorder in `semantic/`, while the ECS design and the repository structure named `engine/telemetry`. Files, format and the connection to runs are other stories (US-8.2, 8.3), and the event limit that drops events is US-2.21.
+- **Decision:**
+  1. US-8.1 builds the recorder with default settings and tests; records stay in memory. No files, no Play mode or headless connection, no settings tab.
+  2. The recorder is `engine/telemetry` (target `engine::telemetry`, links `engine::ecs` only).
+  3. It learns about a run through observers: `IEventObserver` on the event bus and `ITickObserver` on `EcsSimulation`, which Play mode and headless runs both use. Without a recorder nothing is measured.
+  4. An event record is made at publication and gets the tick of dispatch, just before delivery, also when no system handles it. "Dropped" is US-8.9.
+  5. The state is read after every tick into one reused buffer, and kept only for sampled ticks. Only this gives a true last sample (srs.fr.8.6) when the run ends with an error or after edits during a pause. Measured (GCC -O2, 1 000 entities with Position and Velocity): 0.05 ms per tick with N = 1, 0.03 ms with N = 10.
+  6. Samples include disabled entities, because srs.fr.8.3 names every entity that has the component.
+  7. A recording copies names and event types, so it can be read after its World is gone. Payloads are kept as raw bytes and turned into fields when read.
+  8. `worldTransformOf()` moves from rendering to the ECS (`engine/ecs/world_transform.hpp`); rendering code still finds it under its old name.
+- **Rationale:** the engine records and the semantic layer interprets (R-1); observers keep the ECS free of telemetry.
+- **Docs updated:** `design/telemetry-and-events.md`, `design/ecs-event-bus-design.md`, `architecture/engine-layer.md`, `guidelines/repository-structure.md`, `agents/state/current-status.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** corrects the module named in DEC-042's telemetry document; DEC-043, DEC-50.1.
+
+### DEC-290.1 — US-8.4: event handlers write fields with `ctx.set()`, and the World knows who asks for a change
+- **Date:** 2026-12-22
+- **Status:** Accepted (1 decided in the conversation; carried by the US-8.4 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Işık Dönger (1); claude (US-8.4 session) for the rest, for review by Işık Dönger (owner of US-8.4, #290)   **Recorded by:** claude (US-8.4 session)
+- **Human's words:** "3B" (option B: a new "set field" call that records every write exactly; scripts must use it to get exact records).
+- **Context:** srs.fr.8.19 wants every field write of an event handler in order, each with its old and new value. Handlers write through references (`ctx.get<T>(e).field = x`), which the ECS cannot see. srs.fr.8.18 wants the system that asked for each creation, destruction and enabled-state change, which World observers were not told.
+- **Options considered:** (a) compare components before and after each handler: one record per changed field, but several writes to one field become one and equal writes disappear; (b) a call that writes one field and reports it.
+- **Decision:**
+  1. (b): `SystemContext::set(entity, &Component::field, value)`. It is in the scripts SDK. A write through a reference still works and is not recorded; nothing warns about it.
+  2. Only `set()` calls made while a handler runs are recorded, and a write of an equal value too. `setComponentEnabled()` and commands are not field writes.
+  3. The subscription index and the write index count from 0. The write index counts the writes of one phase's dispatch, over all its events.
+  4. `World::requester()` names who asks: the scheduler and command playback set the system, other Engine code names itself with `RequesterScope`, and the default is "Engine". The initial state is asked for by "Scene loading".
+  5. `IWorldObserver::onEntityCreated()` is new. The recorder makes the creation record when the entity is complete: at the end of the phase, or just before the entity is destroyed.
+  6. A change between two ticks belongs to the later tick, because the earlier tick's sample does not have it.
+  7. This story adds the record numbering of srs.fr.8.27 that its records need, and the name, source scene and runtime flag of srs.fr.8.20. The rest of US-8.5 stays there.
+- **Rationale:** the user chose exact records over a smaller API; telling observers through the World keeps their other calls unchanged.
+- **Consequences:** gameplay handlers of later stories (Collect, Unlock, Objective) use `set()`. US-8.3 connects the recorder to Play mode, where Inspector edits must not be recorded (srs.fr.8.23): an enabled-state change by the Inspector is recorded as asked for by "Engine" until then.
+- **Docs updated:** `design/telemetry-and-events.md`, `design/ecs-api-design.md` §9 and §10, `design/ecs-event-bus-design.md`, `design/project-scripts.md`, `testing/test-checklists.md`, `agents/state/current-status.md`.
+- **Supersedes / Related:** DEC-287.1, DEC-46.4, DEC-50.1.
+
+### DEC-294.1 — US-8.8: a tick boundary is "Start" or a completed tick, and every record of a tick has one order
+- **Date:** 2026-12-22
+- **Status:** Accepted (carried by the US-8.8 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-8.8 session), for review by Işık Dönger (owner of US-8.8, #294)   **Recorded by:** claude (US-8.8 session)
+- **Human's words:** "Lets work with only straight implementation. [...] I do not want decisions stopping the implementation." (no design choice asked; listed under "Decisions for review").
+- **Context:** srs.fr.8.26 and 8.27 give one meaning to "the state at a tick" and one order to the records of a tick.
+- **Decision:**
+  1. `TickBoundary` is an optional tick, and no tick is the initial state "Start". So the type cannot confuse Start with tick 0.
+  2. The record number runs over the whole recording instead of starting again in every tick. It keeps the order within a tick that srs.fr.8.27 asks for, and also orders records of different ticks.
+  3. A tick's sample gets its number when the tick ends, also when the tick is not sampled. The last tick's sample, which is added at the end of the run, so stays before later records. Numbers can therefore be missing.
+  4. `recordsOf(boundary)` gives one tick's records in order. Rebuilding the whole state at a boundary from them is left to replay (US-30.3), which has its own rules for sparse samples (srs.fr.30.13).
+- **Rationale:** readers get one function and one order, and cannot mix up Start and tick 0.
+- **Docs updated:** `design/telemetry-and-events.md`, `testing/test-checklists.md`, `agents/state/current-status.md`.
+- **Supersedes / Related:** DEC-215.1, DEC-287.1, DEC-290.1.

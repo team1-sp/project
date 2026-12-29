@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -16,6 +17,7 @@
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/event.hpp"
 #include "engine/ecs/event_bus.hpp"
+#include "engine/ecs/field.hpp"
 #include "engine/ecs/gameplay_random.hpp"
 #include "engine/ecs/system.hpp"
 #include "engine/ecs/system_access.hpp"
@@ -91,6 +93,29 @@ public:
         }
     }
 
+    // Writes one field: ctx.set(door, &UnlockableComponent::locked, false). The same as assigning
+    // through get<T>(), and in an event handler telemetry also records the write with its cause
+    // and its old and new values (srs.fr.8.19). A write through a reference from get(), tryGet(),
+    // single() or each() cannot be seen, so handlers write fields with set(). Needs T in writes().
+    template <ComponentType T, typename M>
+    void set(Entity e, M T::* member, const std::type_identity_t<M>& value) {
+        check<T>("set");
+        T& component = world_.get<T>(e);
+        markIfWrite<T>(e);
+        if (world_.handler_ == nullptr || world_.fieldWriteObservers_.empty()) {
+            component.*member = value;
+            return;
+        }
+        const ComponentTypeInfo& info = world_.infoOf<T>("set");
+        const FieldInfo& field = fieldAt(
+            info,
+            static_cast<std::size_t>(reinterpret_cast<const std::byte*>(&(component.*member)) -
+                                     reinterpret_cast<const std::byte*>(&component)));
+        FieldValue oldValue = readField(field, &component);
+        component.*member = value;
+        reportWrite(e, info, field, std::move(oldValue), readField(field, &component));
+    }
+
     // D-27, engine systems only: sets the component without a pending-write mark (PhysicsSyncOut
     // writing a body back, srs.fr.3.12, 3.13). Needs T in writesUntracked().
     template <typename T>
@@ -162,7 +187,7 @@ public:
     // from now on (srs.fr.2.78) while the system runs (srs.fr.2.114). Usually called in setup().
     // Needs E in subscribes() (E-3); S must be the system's own class.
     template <EcsType E, typename S>
-    void subscribe(void (S::*handler)(const EventInfo&, const E&, SystemContext&)) {
+    SubscriptionId subscribe(void (S::*handler)(const EventInfo&, const E&, SystemContext&)) {
         static_assert(std::is_base_of_v<ISystem, S>, "handlers are member functions of a system");
         const EventTypeInfo& info = world_.eventInfoOf<E>("subscribe");
         access_.checkSubscribe(info, "subscribe");
@@ -171,13 +196,18 @@ public:
             throw RunError("system " + access_.name + ": subscribe to the event " + info.name +
                            " needs a member function of the system's own class");
         }
-        addSubscription(info, [receiver, handler](const EventInfo& envelope, const void* payload,
-                                                  SystemContext& ctx) {
+        return addSubscription(info, [receiver, handler](const EventInfo& envelope,
+                                                         const void* payload, SystemContext& ctx) {
             E event{};
             std::memcpy(static_cast<void*>(&event), payload, sizeof(E));
             (receiver->*handler)(envelope, event, ctx);
         });
     }
+
+    // Ends a subscription this system made. During a dispatch, also in the handler that ends, it
+    // takes effect after that dispatch (srs.fr.2.115). A subscription that ended already, or that
+    // is another system's, throws RunError.
+    void unsubscribe(SubscriptionId subscription);
 
     // The running tick (srs.fr.1.5) and the fixed step (R-5). Systems never read real time.
     [[nodiscard]] Tick tick() const { return tick_; }
@@ -209,8 +239,15 @@ public:
 private:
     friend class SystemScheduler;
 
+    // The field at a byte offset of the component; every member of a registered type is one.
+    [[nodiscard]] static const FieldInfo& fieldAt(const ComponentTypeInfo& type,
+                                                  std::size_t offset);
+    // Tells the World's field-write observers about a write of the running handler.
+    void reportWrite(Entity e, const ComponentTypeInfo& type, const FieldInfo& field,
+                     FieldValue oldValue, FieldValue newValue) const;
+
     // Adds the subscription with the system's place in the run order.
-    void addSubscription(const EventTypeInfo& info, EventHandler handler);
+    SubscriptionId addSubscription(const EventTypeInfo& info, EventHandler handler);
 
     template <typename T>
     void markIfWrite(Entity e) {

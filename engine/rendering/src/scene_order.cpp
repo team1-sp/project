@@ -74,23 +74,4 @@ void forEachInHierarchyOrder(const World& world, const SceneOrder& sceneOrder,
     }
 }
 
-WorldTransform worldTransformOf(const World& world, Entity e) {
-    std::vector<Entity> path{e};
-    for (EntityId parent = world.get<HierarchyComponent>(e).parent; parent != noEntity;) {
-        const std::optional<Entity> found = world.find(parent);
-        if (!found) {
-            break;
-        }
-        path.push_back(*found);
-        parent = world.get<HierarchyComponent>(*found).parent;
-    }
-    WorldTransform transform = worldOrigin;
-    for (auto it = path.rbegin(); it != path.rend(); ++it) {
-        if (const PositionComponent* position = world.tryGet<PositionComponent>(*it)) {
-            transform = compose(transform, *position);
-        }
-    }
-    return transform;
-}
-
 } // namespace engine::rendering

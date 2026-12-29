@@ -79,6 +79,14 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] Entity↔body mapping correct both ways (3.4)
 - [ ] Write-back: PositionComponent == body position after Step (3.5)
 - [ ] DestroyBody on entity destruction leaves no orphan body
+- [x] A handler that destroys or disables an entity in the PhysicsSyncOut dispatch: every event of the step still finds it, later handlers see it disabled, its body goes or is disabled in the next sync-in (srs.fr.2.117, 2.118)
+- [x] Colliders follow the world scale: sizes absolute, circle by the larger axis, offsets and polygon vertices mirrored by a negative scale (srs.fr.3.40)
+- [x] Reparenting in the Hierarchy or from a system keeps the world position, rotation and scale (srs.fr.3.41)
+- [x] A reparent that needs a local scale below 0.001 is refused; entering or leaving the approximate case logs a warning (srs.fr.3.43, 3.45)
+- [ ] By hand: the warning badge in the Hierarchy and the Inspector, and the toast of a refused drop (srs.fr.3.43, 3.45)
+- [x] The Inspector shows and takes rotations in degrees, the component stores radians (srs.fr.3.38)
+- [x] A Position or Velocity write or a push from phases 1 and 2, or their handlers, acts in the same tick's step; a later one in the next tick's; a kinematic body keeps its Velocity (srs.fr.3.27, 3.28)
+- [x] A disabled body does not move, collide, get hit by a raycast or publish an End event; enabled again it keeps its position and velocity (srs.fr.2.117, 3.29)
 
 ## Rendering data (ip.fr.4.*)
 
@@ -111,13 +119,20 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] Run limited by max frames or terminated by goal/failure event (7.4)
 - [ ] Test report produced (outcome, frames, bugs) (7.5)
 
-## Telemetry (ip.fr.8.*)
+## Telemetry (ip.fr.8.*, srs.fr.8.*)
 
-- [ ] Per-frame state recorded (8.1)
-- [ ] Events recorded with frame number (8.2)
-- [ ] Frame and physics-step timings recorded (8.3)
-- [ ] Export file matches documented schema (8.4)
-- [ ] Recording can be switched off (8.5); off ⇒ no overhead/alloc
+- [ ] Every sampled tick has the ticked fields only, as the state after the tick (8.1, 8.3)
+- [ ] Every Nth tick from tick 0 and the last completed tick are sampled, also after a run error (8.6)
+- [ ] Every event is recorded with its publication tick and gets its dispatch tick, whatever N (8.2, 2.80)
+- [ ] A subscription ended during a dispatch still receives the rest of it, and nothing after it (2.115)
+- [ ] An event over the 10,000 of a tick is dropped with the reason "limit", and the tick logs one error (2.79)
+- [ ] Every creation, destruction and enabled-state change is recorded with who asked for it, from the initial state on (8.18)
+- [ ] Every `ctx.set()` in an event handler is recorded with its event, order and old and new values (8.19)
+- [ ] The records of a tick have one order with the sample last, and the initial state is "Start", before tick 0 (8.26, 8.27)
+- [ ] Tick time and telemetry phase time are totalled for every completed tick (8.7)
+- [ ] A run computes the same with and without recording (R-6)
+- [ ] Recording can be switched off (ip.fr.8.5); off ⇒ no overhead/alloc
+- [ ] Export file matches documented schema (ip.fr.8.4)
 - [ ] Overhead ≤ 10% (ip.nfr.1.3)
 
 ## Bug detection (ip.fr.9.*, 12.2)
