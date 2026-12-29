@@ -40,6 +40,8 @@ struct EntityHeader {
     std::optional<engine::EntityId> id;
     std::optional<engine::TagId> tag;
     std::optional<std::uint8_t> layer;
+    // srs.fr.3.43: a shown entity's world shape is approximated (warning badge).
+    bool approximated = false;
     // The components all of them have, in the first entity's component order (srs.fr.22.16). The
     // built-in Name, EntityInfo and Hierarchy components are left out: the header shows them.
     std::vector<SharedComponent> components;

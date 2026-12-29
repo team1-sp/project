@@ -17,6 +17,11 @@ namespace editor {
 
 class EntityNavigation;
 
+// What the warning badge in the Hierarchy and the Inspector says (srs.fr.3.43).
+inline constexpr const char* approximatedShapeText =
+    "World shape is approximated: the parent is scaled differently in X and Y and this entity is "
+    "turned";
+
 // The modifier keys held during a click on a row (srs.fr.18.8 to 18.10).
 struct RowClick {
     bool ctrl = false;
@@ -39,6 +44,8 @@ struct HierarchyRow {
     bool enabled = true;      // a disabled entity's row is muted (srs.fr.18.2)
     bool hasChildren = false; // the row has a fold arrow (srs.fr.18.7)
     bool expanded = true;     // its children are shown below it
+    // srs.fr.3.43: the row has a warning badge, because the entity's world shape is approximated.
+    bool approximated = false;
     std::vector<TextRange> highlights;
 
     friend bool operator==(const HierarchyRow&, const HierarchyRow&) = default;
@@ -141,14 +148,21 @@ struct DropTarget {
                                                      engine::EntityId dragged,
                                                      engine::EntityId target, DropPlace place);
 
-// Moves `dragged` as the drop asks; false, changing nothing, when dropProblem() finds a problem.
+// srs.fr.3.45: whether `dragged` can keep its world scale under its new parent; `target` is
+// noEntity for a drop at the root. A drop that cannot is refused with the toast scaleDropProblem.
+inline constexpr const char* scaleDropProblem = "Can't reparent: local scale would be below 0.001";
+[[nodiscard]] bool dropKeepsScale(const engine::World& world, engine::EntityId dragged,
+                                  engine::EntityId target, DropPlace place);
+
+// Moves `dragged` as the drop asks; false, changing nothing, when dropProblem() finds a problem or
+// dropKeepsScale() is false.
 // Above or below a row places it there among that row's siblings, or among the roots for a root
 // (DEC-89.1).
 bool dropEntity(engine::World& world, engine::EntityId dragged, engine::EntityId target,
                 DropPlace place);
 
 // Makes `dragged` a root, as a drop on the empty area under the rows does; false when it already
-// is one or does not exist.
+// is one, does not exist or cannot keep its scale.
 bool dropAtRoot(engine::World& world, engine::EntityId dragged);
 
 // The parts of `name` that contain `text`, ignoring ASCII letter case; nothing for empty text.

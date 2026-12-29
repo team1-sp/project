@@ -109,6 +109,14 @@ public:
     // already there (the Hierarchy's drag and drop, srs.fr.18.18). Refused like setParent(), and
     // when `before` is `child` or not another child of `parent` (another root).
     void setParent(Entity child, Entity parent, Entity before);
+    // setParent() for an entity that already has its place in the world: its Position is computed
+    // again so that its world position, rotation and scale stay the same (srs.fr.3.41, 3.45). The
+    // Position gets no pending-write mark. Refused like setParent(), and when the new local scale
+    // would be below minScale (canKeepScaleUnder(), srs.fr.3.45). Logs a warning when the entity's
+    // world shape starts or stops being approximated (srs.fr.3.43). Loading and copying use
+    // setParent(), which keeps the Position relative to the parent. An entity without a Position
+    // has nothing to keep.
+    void reparent(Entity child, Entity parent, Entity before = nullEntity);
 
     // The roots have an order of their own, which scene files keep (DEC-89.1): a new entity, or
     // one that becomes a root, comes after every other root. rootOrder() is the sort key of that
@@ -311,6 +319,8 @@ private:
 
     // Writes an error of tick `tick` to the log sink, or to the standard error output.
     void logError(std::string message, Tick tick);
+    // The same for an error about one entity.
+    void logError(std::string message, EntityId id);
 
     template <ComponentType T>
     [[nodiscard]] const ComponentTypeInfo& infoOf(std::string_view operation) const {
@@ -358,6 +368,8 @@ private:
     void clearReferences();
     // Why `child` cannot get `parent`, or nothing when it can.
     [[nodiscard]] std::optional<std::string> parentProblem(Entity child, Entity parent) const;
+    // What to log when canKeepScaleUnder() refuses a reparent (srs.fr.3.45).
+    [[nodiscard]] static std::string scaleProblem(EntityId child);
     // Moves `child` under `parent` (or to the roots); parentProblem() must have found nothing.
     void link(Entity child, Entity parent);
     // Inserts the unlinked `child` under `parent` before its child `before` (null: last).

@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <cstring>
 #include <optional>
+#include <set>
 #include <string>
 
 #include "engine/ecs/system_access.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/ecs/world_transform.hpp"
 
 namespace engine {
 
@@ -93,6 +95,7 @@ void CommandBuffer::recordRemove(Entity e, TypeId type, std::string_view typeNam
 
 void CommandBuffer::playback() {
     findUnplayed();
+    std::set<EntityId> created;
     for (const Command& command : commands_) {
         if (isUnplayed(command.entity) && command.kind != Kind::Destroy) {
             continue; // the entity never appears
@@ -110,6 +113,7 @@ void CommandBuffer::playback() {
         case Kind::Create:
             world_.addBuiltIns(command.entity, command.id);
             world_.notifyCreated(command.entity, command.id);
+            created.insert(command.id);
             break;
         case Kind::Destroy:
             if (isUnplayed(command.entity)) {
@@ -124,8 +128,13 @@ void CommandBuffer::playback() {
                 world_.warn(source(command) + ": skipped setParent of " + text(command.id) + ": " +
                                 *problem,
                             command.id);
-            } else {
+            } else if (created.contains(command.id)) {
                 world_.link(command.entity, command.parent);
+            } else if (!canKeepScaleUnder(world_, command.entity, command.parent)) {
+                world_.logError(source(command) + ": " + World::scaleProblem(command.id),
+                                command.id); // srs.fr.3.45
+            } else {
+                world_.reparent(command.entity, command.parent);
             }
             break;
         case Kind::Add: {
