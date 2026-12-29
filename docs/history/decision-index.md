@@ -187,6 +187,9 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-420.1 | US-33.8: only the field naming a file is source | Accepted | 2026-12-24 |
 | DEC-421.1 | US-33.9: default AI address in Editor settings | Accepted | 2026-12-24 |
 | DEC-215.1 | Tick numbers are optional: lastTickNumber() turns a count into the last tick, "—" when none | Accepted | 2026-12-22 |
+| DEC-287.1 | Telemetry recorder in `engine/telemetry`, in memory, as an observer of World, bus and phases | Accepted | 2026-12-22 |
+| DEC-290.1 | Event handlers write fields with `ctx.set()`; telemetry records those writes and who asked for changes | Accepted | 2026-12-22 |
+| DEC-294.1 | Recorded state is at "Start" or after tick N; one record order, sample last | Accepted | 2026-12-22 |
 
 ## Archived
 
