@@ -19,6 +19,34 @@
 - **Records:** DEC-377.1, HND-377.1.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens 4.08M (input 64, output 0.03M, cache write 0.26M, cache read 3.78M); measured (session_effort.py), before the end of the session
 
+### HND-100.1 — US-22.3: editing fields in the Inspector
+- **Date:** 2026-12-13
+- **Agent:** claude (US-22.3 session), working with Zeynep Ertürk
+- **Work:** #100 (US-22.3), branch from `main` after US-22.2 (#463)
+- **Goal:** srs.fr.22.22 to 22.33: number, vector, colour, asset and body-type fields in the component foldouts, Edit Collider, one undo step per change.
+- **Result:** Done except list fields (srs.fr.22.31), which wait for the ECS's list fields (DEC-100.1). `editor/field_editing.{hpp,cpp}`: rows (X and Y pairs), the ranges of srs.fr.22.56, the body-type rule, writing to every shown entity, `FieldDrag`, colour hex, `ProjectAssetCatalog` and the `AEGIS_ASSET` drop. `editor/collider_editing.{hpp,cpp}`: handles and their drags. The panel in `inspector_panel.cpp` (typed numbers, label drags, checkboxes, enum combos, asset picker with ✕, colour picker with hex, entity fields that take Hierarchy drops, Edit Collider). Engine: `FieldInfo::assetKind` and `rgbaColor`.
+- **Files changed:** `engine/ecs` (field, type registry, component registrations), `editor` (field and collider editing, inspector, panel, main window, main), tests, docs below.
+- **Verified (Linux, GCC):** `headless` with `ENGINE_WARNINGS_AS_ERRORS=ON` builds with no warnings and `ctest` passes (15 new tests); the windowed Editor builds on Linux with warnings as errors. Hand test under Xvfb: sprite picker lists the project's images and the picked sprite is drawn, tint by hex, width 0 and "abc" flash red and revert, Static hides the dynamic fields and greys Mass, a Friction label drag is one undo step, Edit Collider's right-edge drag keeps the left edge and is one undo step. clang-format 19.1.7, check_ids, check_boot, check_md_links, check_includes, check_requirements pass.
+- **Not verified:** Windows and macOS (CI); drops from a Project panel (none exists yet); several selected entities by hand.
+- **Next:** EP-23 (#102) replaces `ProjectAssetCatalog` and sends `AEGIS_ASSET` drops. List fields with + and − when the ECS gets lists (Inventory). Polygon vertex handles with srs.fr.22.57.
+- **Traps:** the boot files are at the 60 KB budget again: DEC-036, 53.1, 55.1, 56.1 and 99.1 index titles were shortened to fit DEC-100.1. Number boxes keep the typed text only while focused, so a value that changes during typing is overwritten on Enter.
+- **Records:** DEC-100.1, HND-100.1.
+- **Effort:** agent ? h; total 0.4 h; human ? h; tokens ?; measured (thread message times; usage not read)
+
+### HND-101.1 — US-22.5: adding components (Add Component picker and Component menu)
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5 (project thread "Build US-22.5 on stack 468"), for Işık Dönger
+- **Work:** #101 (US-22.5), branch `feat/us-22.5-adding-components`, stacked on #466 (US-3.21) in stack 468 (#467 US-22.3 → #466 → this PR)
+- **Goal:** srs.fr.22.47 to 22.55: the Inspector's Add Component button opens the picker (F-03) with search, categories, a description pane and disabled rows; the Component menu (D-05) adds to every selected entity and opens the picker.
+- **Result:** Done, awaiting review. Window-free `editor/component_picker.{hpp,cpp}`: the menu layout, the picker catalog (with a Custom category for project-script types), `ComponentPickerModel` (search, category, Back, highlight, choose), `addComponentToEntities` (adds last in the component order, reports skipped entities) and the Console warning text. `component_picker_panel.cpp` draws the button and the popup (search focused, arrow keys and Enter, hover highlights, right pane); the Component menu is enabled only with a selection (`Menu::enabled`), and its items call the same add path. DEC-101.1.
+- **Files changed:** `editor/include/editor/component_picker.hpp`, `editor/src/component_picker.cpp`, `editor/src/component_picker_panel.cpp`, `editor/include/editor/main_menu.hpp`, `editor/src/main_menu.cpp`, `editor/src/main_window_view.{hpp,cpp}`, `editor/src/inspector_panel.cpp`, `editor/CMakeLists.txt`, `tests/CMakeLists.txt`, `tests/unit/editor/component_picker_test.cpp` (12), `tests/unit/editor/main_menu_test.cpp` (1), decision log and index.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 985/985 before formatting, the 32 picker and menu tests after. Hand test under Xvfb: Component menu greyed without a selection; picker opens under the button with the search focused, "coll" lists the three colliders and Collectible, Down + Enter adds Circle Collider at the bottom, open; Component ▸ Physics ▸ Circle Collider again logs "Entity already has a Circle Collider; it was not added again."; Search… opens the picker in the middle, Physics lists the colliders with Circle Collider greyed and explained. clang-format 19.1.7; check_ids, check_boot, check_includes, check_md_links, check_requirements pass.
+- **Not verified:** Windows and macOS builds (CI); several selected entities by hand; Play mode by hand.
+- **Next:** the Audio Source and Inventory stories only register their types; the menu and the picker then enable them.
+- **Traps:** the boot files were over the 60 KB budget with this PR's index row; four long index titles (DEC-048, 049, 055, 059) were shortened. Under Xvfb with no window manager, keys only reach raylib after a click in the window, and a key press must last over one frame.
+- **Records:** DEC-101.1, HND-101.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T19:38 (request) to 19:48 UTC (PR ready to open).
+
 ### HND-120.1 — US-33.4: AI service state and per-question consent
 - **Date:** 2026-12-14
 - **Agent:** claude-code/opus-5.5 (US-33.4 session)
@@ -143,3 +171,32 @@
 - **Traps:** `union` merges of the decision index keep both versions of a row that both sides reworded; `tools/check_ids.py` reports it.
 - **Records:** HND-377.2.
 - **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-24T21:53 (request) to 22:02 UTC
+
+### HND-215.1 — US-1.5: tick numbers and tick counts
+- **Date:** 2026-12-22
+- **Agent:** claude-code/opus-5.6/implementation-stack
+- **Work:** #215 (US-1.5) on `feat/us-1.5-tick-numbers-and-counts`, the bottom of the stack US-1.5 → US-8.1 → US-8.4 → US-8.8, in a cloud copy
+- **Goal:** srs.fr.1.19 and 1.20: every place that shows or stores a tick says whether it is a count of ticks executed or a tick number, and a run without a completed tick has no last tick.
+- **Result:** Done, awaiting review (DEC-215.1). `lastTickNumber()` and `tickNumberText()` in `engine/core/tick.hpp`, `Application::lastCompletedTick()`; used by the input recording's failure log, the Play mode counter, the player's statistics overlay, the sandbox output and Diagnose Last Run. Also: US-16.2 waits for US-16.3 (`dependencies.md`, asked by Işık Dönger), and the boot files are trimmed to stay under the 60 KB budget (Q-014 keeps only what is open; "(extracted)" removed from the decision index).
+- **Files changed:** `engine/core` (tick, application, input_recording), `editor` (play_mode, assistant_entry_points, assistant_chat_context), `player/src/main.cpp`, `sandbox/src/main.cpp`, tests, docs.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1049/1049; clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI); the player's overlay by eye.
+- **Repo state:** committed and pushed.
+- **Next:** test reports (US-7.x) and the Test Runner write both values with these functions.
+- **Traps:** open PR #470 (US-24.2) edits the same `assistant_entry_points` and `assistant_chat_context` files: `LatestRun::lastTick` and `LastRunContext::eventAndSampleRange` are optional now. raylib's default font has no "—", so the player's overlay shows "-".
+- **Records:** DEC-215.1, HND-215.1.
+- **Effort:** agent 0.3 h; total 0.5 h; human 0.2 h (total − agent; answers to the questions asked for the whole stack before the start); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-22T18:31 (request) to 19:02 UTC, the questions included.
+
+### HND-377.3 — US-24.2: merge `main` again after US-1.5
+- **Date:** 2026-12-29
+- **Agent:** claude-code/opus-5.6 (project thread "Resolve log entry menu conflicts"), for Arda Sarıtaş
+- **Work:** #377, PR #470, branch `feat/us-24.2-log-entry-context-menu`, in a cloud copy
+- **Goal:** clear the conflict with #486.
+- **Result:** Done, awaiting review. Only `handoff-archive/2026-12.md` conflicted: both sides had rotated the log. `main`'s archive is kept; HND-100.1 and HND-101.1 stay in the live log. No code was resolved by hand.
+- **Files changed:** handoff log, blank line in the decision log.
+- **Verified:** Linux (GCC, `ENGINE_WARNINGS_AS_ERRORS=ON`): `headless` and the raylib build with the Editor build and pass `ctest`; the repo's check tools pass.
+- **Not verified:** macOS and Windows (CI).
+- **Next:** 1. Review. 2. PR #470 can merge once #419 is closed.
+- **Traps:** none.
+- **Records:** HND-377.3.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps

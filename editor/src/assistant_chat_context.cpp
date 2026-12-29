@@ -216,8 +216,11 @@ std::optional<aa::ContextItem> toContextItem(const AssistantContext& context) {
         return logEntryContextItem(logEntry->entry);
     }
     const auto& lastRun = std::get<LastRunContext>(context);
+    if (!lastRun.eventAndSampleRange) {
+        return aa::LastRunContext{}; // the run completed no tick (srs.fr.1.20)
+    }
     return aa::LastRunContext{
-        aa::TickRange{lastRun.eventAndSampleRange.first, lastRun.eventAndSampleRange.last}};
+        aa::TickRange{lastRun.eventAndSampleRange->first, lastRun.eventAndSampleRange->last}};
 }
 
 } // namespace editor
