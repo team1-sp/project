@@ -140,6 +140,59 @@ TEST(Box2DPhysicsAdapter, DynamicBody_KeepsRigidBodyMassWhenShapesChange) {
     EXPECT_FLOAT_EQ(physics.bodyMassKilograms(body), 3.0f);
 }
 
+// srs.fr.3.46: Box2D's centre and inertia, scaled to the RigidBody mass.
+TEST(Box2DPhysicsAdapter, MassData_FollowsTheShapesAndTheRigidBodyMass) {
+    Box2DPhysicsAdapter physics;
+    const BodyId body = physics.createBody(crate, dynamicAt({}, 6.0f));
+    ShapeDesc shape = box(2.0f, 1.0f);
+    shape.offsetMeters = Vec2{3.0f, 0.0f};
+    const ShapeId id = physics.addShape(body, shape);
+    EXPECT_FLOAT_EQ(physics.bodyMassKilograms(body), 6.0f);
+    EXPECT_NEAR(physics.bodyCentreOfMassMeters(body).x, 3.0f, 1e-5f);
+    EXPECT_NEAR(physics.bodyInertiaKilogramMetersSquared(body), 6.0f * (4.0f + 1.0f) / 12.0f,
+                1e-3f);
+
+    shape.boxSizeMeters = Vec2{4.0f, 4.0f};
+    physics.updateShape(id, shape);
+    EXPECT_FLOAT_EQ(physics.bodyMassKilograms(body), 6.0f);
+    EXPECT_NEAR(physics.bodyInertiaKilogramMetersSquared(body), 6.0f * 32.0f / 12.0f, 1e-2f);
+}
+
+// srs.fr.3.46: shapes too small for a mass give the inertia of a box around them all.
+TEST(Box2DPhysicsAdapter, MassDataOfTinyShapes_IsThatOfABoxAroundThem) {
+    Box2DPhysicsAdapter physics;
+    const BodyId body = physics.createBody(crate, dynamicAt({}, 3.0f));
+    EXPECT_EQ(physics.bodyInertiaKilogramMetersSquared(body), 0.0f); // no shapes
+
+    ShapeDesc speck = box(0.0001f, 0.0001f);
+    speck.offsetMeters = Vec2{-2.0f, 0.0f};
+    physics.addShape(body, speck);
+    ShapeDesc dot; // big enough for Box2D, but too far out for its inertia
+    dot.type = ShapeType::Circle;
+    dot.circleRadiusMeters = 0.001f;
+    dot.offsetMeters = Vec2{2.0f, 0.0f};
+    const ShapeId far = physics.addShape(body, dot);
+    EXPECT_FLOAT_EQ(physics.bodyMassKilograms(body), 3.0f);
+    EXPECT_EQ(physics.bodyCentreOfMassMeters(body), (Vec2{0.0f, 0.0f}));
+    EXPECT_NEAR(physics.bodyInertiaKilogramMetersSquared(body), 3.0f * 16.0f / 12.0f, 1e-2f);
+
+    dot.circleRadiusMeters = 1.0f; // now it has a mass of its own
+    physics.updateShape(far, dot);
+    EXPECT_NEAR(physics.bodyCentreOfMassMeters(body).x, 2.0f, 1e-3f);
+    EXPECT_NEAR(physics.bodyInertiaKilogramMetersSquared(body), 3.0f * 0.5f, 1e-2f);
+}
+
+TEST(Box2DPhysicsAdapter, FixedRotation_HasNoInertia) {
+    Box2DPhysicsAdapter physics;
+    BodyDesc desc = dynamicAt({}, 3.0f);
+    desc.fixedRotation = true;
+    const BodyId body = physics.createBody(crate, desc);
+    const ShapeId tiny = physics.addShape(body, box(0.0001f, 0.0001f));
+    EXPECT_EQ(physics.bodyInertiaKilogramMetersSquared(body), 0.0f);
+    physics.updateShape(tiny, box(1.0f, 1.0f));
+    EXPECT_EQ(physics.bodyInertiaKilogramMetersSquared(body), 0.0f);
+}
+
 TEST(Box2DPhysicsAdapter, ConvexPolygon_IsAddedAndCollides) {
     FloorAndCrate scene(5.0f, dynamicAt({}),
                         polygon({{-0.5f, -0.5f}, {0.5f, -0.5f}, {0.5f, 0.5f}, {-0.5f, 0.5f}}));
