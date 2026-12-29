@@ -111,13 +111,15 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] Run limited by max frames or terminated by goal/failure event (7.4)
 - [ ] Test report produced (outcome, frames, bugs) (7.5)
 
-## Telemetry (ip.fr.8.*)
+## Telemetry (ip.fr.8.*, srs.fr.8.*)
 
-- [ ] Per-frame state recorded (8.1)
-- [ ] Events recorded with frame number (8.2)
-- [ ] Frame and physics-step timings recorded (8.3)
-- [ ] Export file matches documented schema (8.4)
-- [ ] Recording can be switched off (8.5); off ⇒ no overhead/alloc
+- [ ] Every sampled tick has the ticked fields only, as the state after the tick (8.1, 8.3)
+- [ ] Every Nth tick from tick 0 and the last completed tick are sampled, also after a run error (8.6)
+- [ ] Every event is recorded with its publication tick and gets its dispatch tick, whatever N (8.2, 2.80)
+- [ ] Tick time and telemetry phase time are totalled for every completed tick (8.7)
+- [ ] A run computes the same with and without recording (R-6)
+- [ ] Recording can be switched off (ip.fr.8.5); off ⇒ no overhead/alloc
+- [ ] Export file matches documented schema (ip.fr.8.4)
 - [ ] Overhead ≤ 10% (ip.nfr.1.3)
 
 ## Bug detection (ip.fr.9.*, 12.2)

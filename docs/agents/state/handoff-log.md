@@ -4,6 +4,34 @@
 
 ---
 
+### HND-100.1 — US-22.3: editing fields in the Inspector
+- **Date:** 2026-12-13
+- **Agent:** claude (US-22.3 session), working with Zeynep Ertürk
+- **Work:** #100 (US-22.3), branch from `main` after US-22.2 (#463)
+- **Goal:** srs.fr.22.22 to 22.33: number, vector, colour, asset and body-type fields in the component foldouts, Edit Collider, one undo step per change.
+- **Result:** Done except list fields (srs.fr.22.31), which wait for the ECS's list fields (DEC-100.1). `editor/field_editing.{hpp,cpp}`: rows (X and Y pairs), the ranges of srs.fr.22.56, the body-type rule, writing to every shown entity, `FieldDrag`, colour hex, `ProjectAssetCatalog` and the `AEGIS_ASSET` drop. `editor/collider_editing.{hpp,cpp}`: handles and their drags. The panel in `inspector_panel.cpp` (typed numbers, label drags, checkboxes, enum combos, asset picker with ✕, colour picker with hex, entity fields that take Hierarchy drops, Edit Collider). Engine: `FieldInfo::assetKind` and `rgbaColor`.
+- **Files changed:** `engine/ecs` (field, type registry, component registrations), `editor` (field and collider editing, inspector, panel, main window, main), tests, docs below.
+- **Verified (Linux, GCC):** `headless` with `ENGINE_WARNINGS_AS_ERRORS=ON` builds with no warnings and `ctest` passes (15 new tests); the windowed Editor builds on Linux with warnings as errors. Hand test under Xvfb: sprite picker lists the project's images and the picked sprite is drawn, tint by hex, width 0 and "abc" flash red and revert, Static hides the dynamic fields and greys Mass, a Friction label drag is one undo step, Edit Collider's right-edge drag keeps the left edge and is one undo step. clang-format 19.1.7, check_ids, check_boot, check_md_links, check_includes, check_requirements pass.
+- **Not verified:** Windows and macOS (CI); drops from a Project panel (none exists yet); several selected entities by hand.
+- **Next:** EP-23 (#102) replaces `ProjectAssetCatalog` and sends `AEGIS_ASSET` drops. List fields with + and − when the ECS gets lists (Inventory). Polygon vertex handles with srs.fr.22.57.
+- **Traps:** the boot files are at the 60 KB budget again: DEC-036, 53.1, 55.1, 56.1 and 99.1 index titles were shortened to fit DEC-100.1. Number boxes keep the typed text only while focused, so a value that changes during typing is overwritten on Enter.
+- **Records:** DEC-100.1, HND-100.1.
+- **Effort:** agent ? h; total 0.4 h; human ? h; tokens ?; measured (thread message times; usage not read)
+
+### HND-101.1 — US-22.5: adding components (Add Component picker and Component menu)
+- **Date:** 2026-12-13
+- **Agent:** claude-code/opus-5.5 (project thread "Build US-22.5 on stack 468"), for Işık Dönger
+- **Work:** #101 (US-22.5), branch `feat/us-22.5-adding-components`, stacked on #466 (US-3.21) in stack 468 (#467 US-22.3 → #466 → this PR)
+- **Goal:** srs.fr.22.47 to 22.55: the Inspector's Add Component button opens the picker (F-03) with search, categories, a description pane and disabled rows; the Component menu (D-05) adds to every selected entity and opens the picker.
+- **Result:** Done, awaiting review. Window-free `editor/component_picker.{hpp,cpp}`: the menu layout, the picker catalog (with a Custom category for project-script types), `ComponentPickerModel` (search, category, Back, highlight, choose), `addComponentToEntities` (adds last in the component order, reports skipped entities) and the Console warning text. `component_picker_panel.cpp` draws the button and the popup (search focused, arrow keys and Enter, hover highlights, right pane); the Component menu is enabled only with a selection (`Menu::enabled`), and its items call the same add path. DEC-101.1.
+- **Files changed:** `editor/include/editor/component_picker.hpp`, `editor/src/component_picker.cpp`, `editor/src/component_picker_panel.cpp`, `editor/include/editor/main_menu.hpp`, `editor/src/main_menu.cpp`, `editor/src/main_window_view.{hpp,cpp}`, `editor/src/inspector_panel.cpp`, `editor/CMakeLists.txt`, `tests/CMakeLists.txt`, `tests/unit/editor/component_picker_test.cpp` (12), `tests/unit/editor/main_menu_test.cpp` (1), decision log and index.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 985/985 before formatting, the 32 picker and menu tests after. Hand test under Xvfb: Component menu greyed without a selection; picker opens under the button with the search focused, "coll" lists the three colliders and Collectible, Down + Enter adds Circle Collider at the bottom, open; Component ▸ Physics ▸ Circle Collider again logs "Entity already has a Circle Collider; it was not added again."; Search… opens the picker in the middle, Physics lists the colliders with Circle Collider greyed and explained. clang-format 19.1.7; check_ids, check_boot, check_includes, check_md_links, check_requirements pass.
+- **Not verified:** Windows and macOS builds (CI); several selected entities by hand; Play mode by hand.
+- **Next:** the Audio Source and Inventory stories only register their types; the menu and the picker then enable them.
+- **Traps:** the boot files were over the 60 KB budget with this PR's index row; four long index titles (DEC-048, 049, 055, 059) were shortened. Under Xvfb with no window manager, keys only reach raylib after a click in the window, and a key press must last over one frame.
+- **Records:** DEC-101.1, HND-101.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-13T19:38 (request) to 19:48 UTC (PR ready to open).
+
 ### HND-120.1 — US-33.4: AI service state and per-question consent
 - **Date:** 2026-12-14
 - **Agent:** claude-code/opus-5.5 (US-33.4 session)
@@ -115,19 +143,6 @@
 - **Records:** DEC-484.1, HND-484.1.
 - **Effort:** agent 0.6 h; total 0.7 h; human 0.1 h (total − agent: card answer, scenario list); tokens not available (no transcript in the cloud copy); estimated from thread timestamps 13:24–14:05 UTC
 
-### HND-564.1 — Requirement change: rule-breaking as a third agent strategy
-- **Date:** 2026-12-25
-- **Agent:** claude-code/opus-5.6, for Arda Sarıtaş
-- **Work:** PR #564 (no issue), branch `docs/564-rule-breaking-strategy`, in a cloud copy
-- **Goal:** draft the requirement change that a preliminary strategy comparison suggests.
-- **Result:** Done, awaiting review. `docs/requirements/changes/564.md` adds one story (5 points, no milestone) with RC-564.1 to RC-564.7 and rewords srs.fr.9.2 and 9.32.
-- **Files changed:** the change file, decision log and index, handoff log and its archive; one sentence cut from `current-status.md` (its Health table says the same) for the boot budget.
-- **Verified:** `apply_requirement_changes.py --check`, `check_requirements.py`, `check_ids.py`, `check_md_links.py`, `check_boot.py`; the change also applies cleanly in a throwaway copy.
-- **Not verified:** no product code was written. RC-564.6, RC-564.7 and map bounds of several rectangles were not part of the experiment.
-- **Next:** 1. The team reviews the strategy, its points and its milestone. 2. When the change is applied, add the story's "blocked by" row (US-9.3, US-9.7, US-9.16) to `requirements/dependencies.md`. 3. Build it after the playtest PRs #543 to #551 merge.
-- **Traps:** the experiment (branch `claude/project-thread-bc743n`, `experiments/playtest-strategies/`) is built on PR #551, not on `main`.
-- **Records:** DEC-564.1, HND-564.1.
-- **Effort:** not measured (no transcript in the cloud copy).
 ### HND-215.1 — US-1.5: tick numbers and tick counts
 - **Date:** 2026-12-22
 - **Agent:** claude-code/opus-5.6/implementation-stack
@@ -142,3 +157,32 @@
 - **Traps:** open PR #470 (US-24.2) edits the same `assistant_entry_points` and `assistant_chat_context` files: `LatestRun::lastTick` and `LastRunContext::eventAndSampleRange` are optional now. raylib's default font has no "—", so the player's overlay shows "-".
 - **Records:** DEC-215.1, HND-215.1.
 - **Effort:** agent 0.3 h; total 0.5 h; human 0.2 h (total − agent; answers to the questions asked for the whole stack before the start); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-22T18:31 (request) to 19:02 UTC, the questions included.
+
+### HND-287.1 — US-8.1: the telemetry recorder
+- **Date:** 2026-12-22
+- **Agent:** claude-code/opus-5.6/implementation-stack
+- **Work:** #287 (US-8.1) on `feat/us-8.1-recording`, stacked on US-1.5, in a cloud copy
+- **Goal:** srs.fr.8.1 to 8.7: samples with chosen fields every N ticks, every event, and the totals of tick time and telemetry time.
+- **Result:** Done, awaiting review (DEC-287.1). New module `engine/telemetry`: `TelemetryRecorder` records one run into a `TelemetryRecording` in memory. New ECS seams: `IEventObserver`, `ITickObserver`. Nothing is visible in the Editor yet, and nothing starts a recorder yet.
+- **Files changed:** `engine/telemetry` (new), `engine/ecs` (event_bus, ecs_simulation, event_observer, tick_observer, world_transform, world), `engine/rendering` (scene_order: `worldTransformOf` moved), `tests/unit/telemetry` (new), docs.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1066/1066 (17 new); recording cost measured (DEC-287.1); clang-format 19.1.7, check_ids, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI); the 10 % overhead limit (ip.nfr.1.3) on a real scene.
+- **Repo state:** committed and pushed.
+- **Next:** US-8.2 (files, on/off) and US-8.3 (format, Play mode, headless) make the recorder: after `World::beginRun()` and scene loading, before tick 0; `finish()` after the run, before runtime entities are destroyed.
+- **Traps:** do not call `World::reset()` while a recorder listens. An event that is never dispatched stays pending until US-8.9.
+- **Records:** DEC-287.1, HND-287.1.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-22T19:02 to 19:06 UTC.
+
+### HND-564.1 — Requirement change: rule-breaking as a third agent strategy
+- **Date:** 2026-12-25
+- **Agent:** claude-code/opus-5.6, for Arda Sarıtaş
+- **Work:** PR #564 (no issue), branch `docs/564-rule-breaking-strategy`, in a cloud copy
+- **Goal:** draft the requirement change that a preliminary strategy comparison suggests.
+- **Result:** Done, awaiting review. `docs/requirements/changes/564.md` adds one story (5 points, no milestone) with RC-564.1 to RC-564.7 and rewords srs.fr.9.2 and 9.32.
+- **Files changed:** the change file, decision log and index, handoff log.
+- **Verified:** `apply_requirement_changes.py --check`, `check_requirements.py`, `check_ids.py`, `check_md_links.py`, `check_boot.py`; the change also applies cleanly in a throwaway copy.
+- **Not verified:** no product code was written. RC-564.6, RC-564.7 and map bounds of several rectangles were not part of the experiment.
+- **Next:** 1. The team reviews the strategy, its points and its milestone. 2. When the change is applied, add the story's "blocked by" row (US-9.3, US-9.7, US-9.16) to `requirements/dependencies.md`. 3. Build it after the playtest PRs #543 to #551 merge.
+- **Traps:** the experiment (branch `claude/project-thread-bc743n`, `experiments/playtest-strategies/`) is built on PR #551, not on `main`.
+- **Records:** DEC-564.1, HND-564.1.
+- **Effort:** not measured (no transcript in the cloud copy).
