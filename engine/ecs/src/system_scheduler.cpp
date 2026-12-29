@@ -84,6 +84,9 @@ SystemId SystemScheduler::addSystem(const SystemFactory& factory, bool gameplay)
     if (find(declared.name).has_value() || findGroup(declared.name) != nullptr) {
         throw RunError(where + ": a system or group already has this name");
     }
+    if (declared.place != PhasePlace::Ordered && !declared.group.empty()) {
+        throw RunError(where + ": a system with a fixed place belongs to no system group");
+    }
     std::optional<TickPhase> phase = declared.phase;
     if (!declared.group.empty()) {
         const SystemGroup* group = findGroup(declared.group);
@@ -223,6 +226,9 @@ bool SystemScheduler::isGroupEnabled(std::string_view group) const {
 
 bool SystemScheduler::runs(SystemId system) const {
     const Entry& candidate = entry(system);
+    if (candidate.declaration.place != PhasePlace::Ordered) {
+        return true; // srs.fr.2.128
+    }
     if (!candidate.enabled) {
         return false;
     }
@@ -264,6 +270,7 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
         CommandBuffer& commands;
         ~IssuerGuard() { commands.setIssuer(nullptr); }
     } guard{commands_};
+    world_.settleMoves(); // edits made between ticks
     for (const SystemId system : runOrder_[indexOf(phase)]) {
         if (entries_[system].declaration.place != PhasePlace::AfterDispatch) {
             runSystem(system, phase, context);
@@ -295,6 +302,7 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
         logLimitDrops(); // the tick's last dispatch point is over
     }
     commands_.playback();
+    world_.settleMoves();
     for (const SystemId system : runOrder_[indexOf(phase)]) {
         if (entries_[system].declaration.place == PhasePlace::AfterDispatch) {
             runSystem(system, phase, context);
@@ -314,6 +322,7 @@ void SystemScheduler::runSystem(SystemId system, TickPhase phase, const TickCont
     const RequesterScope requester(world_, Requester{running.access->name, true});
     const auto start = std::chrono::steady_clock::now();
     running.system->update(*running.context);
+    world_.settleMoves();
     running.lastMilliseconds += millisecondsSince(start);
     commands_.setIssuer(nullptr);
     running.ranLastTick = true;
@@ -350,6 +359,7 @@ void SystemScheduler::deliver(SystemId system, std::uint32_t subscription,
     world_.handler_ = &run;
     const auto start = std::chrono::steady_clock::now();
     handler(info, payload, *receiving.context);
+    world_.settleMoves();
     receiving.lastMilliseconds += millisecondsSince(start);
     commands_.setIssuer(nullptr);
     receiving.ranLastTick = true;

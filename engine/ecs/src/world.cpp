@@ -57,6 +57,7 @@ void World::reset(const TypeRegistry& types) {
     lastRootOrder_ = 0;
     random_ = GameplayRandom{};
     destroyed_.clear();
+    moved_.clear();
     for (const ComponentTypeInfo& info : types.components()) {
         pools_.push_back(types.makePool(info));
     }
@@ -495,12 +496,38 @@ void World::notifyAdded(Entity e, TypeId type) {
     for (IWorldObserver* observer : observers_) {
         observer->onComponentAdded(e, type);
     }
+    if (type == typeIdOf<PositionComponent>()) {
+        noteMoved(e);
+    }
 }
 
 void World::notifyRemoved(Entity e, TypeId type) {
     for (IWorldObserver* observer : observers_) {
         observer->onComponentRemoved(e, type);
     }
+    if (type == typeIdOf<PositionComponent>()) {
+        noteMoved(e);
+    }
+}
+
+void World::noteMoved(Entity e) {
+    const HierarchyComponent* links = hierarchies_->tryGet(e);
+    if (links != nullptr && links->firstChild != noEntity &&
+        (moved_.empty() || moved_.back() != e)) {
+        moved_.push_back(e);
+    }
+}
+
+void World::settleMoves() {
+    for (const Entity e : moved_) {
+        if (!entities_.isAlive(e)) {
+            continue;
+        }
+        for (IWorldObserver* observer : observers_) {
+            observer->onAncestorMoved(*this, e);
+        }
+    }
+    moved_.clear();
 }
 
 Entity World::reserveEntity() {

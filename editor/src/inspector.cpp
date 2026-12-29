@@ -229,6 +229,7 @@ std::string componentLabel(std::string_view typeName) {
 void markWrittenIfTracked(engine::World& world, engine::Entity e, engine::TypeId type) {
     if (type == engine::typeIdOf<engine::PositionComponent>()) {
         world.markWritten<engine::PositionComponent>(e);
+        world.settleMoves();
     } else if (type == engine::typeIdOf<engine::VelocityComponent>()) {
         world.markWritten<engine::VelocityComponent>(e);
     }
