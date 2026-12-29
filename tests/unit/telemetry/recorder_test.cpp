@@ -1,7 +1,10 @@
-// The telemetry recorder: samples, events and timing totals (US-8.1; srs.fr.8.1 to 8.7, 2.80).
+// The telemetry recorder: samples, events and timing totals (US-8.1; srs.fr.8.1
+// to 8.7, 2.79, 2.80).
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <variant>
@@ -12,6 +15,8 @@
 #include "engine/core/application.hpp"
 #include "engine/core/run_error.hpp"
 #include "engine/ecs/core_components.hpp"
+#include "engine/ecs/event.hpp"
+#include "engine/ecs/event_bus.hpp"
 #include "engine/ecs/system_context.hpp"
 #include "telemetry_test_helpers.hpp"
 
@@ -296,6 +301,31 @@ TEST(TelemetryRecorder, Event_GetsItsDispatchTick) {
     EXPECT_EQ(event.dispatchedTick, std::optional<Tick>{0});
 }
 
+// srs.fr.2.114: an event whose subscribers are all disabled is dispatched too.
+TEST(TelemetryRecorder, EventWithOnlyDisabledSubscribers_IsDispatched) {
+    class Listener final : public engine::ISystem {
+    public:
+        void describe(SystemDescription& d) const override {
+            d.name("Listener").purpose("Never runs.").phase(TickPhase::GameplayRules);
+            d.subscribes<PingEvent>();
+        }
+        void setup(SystemContext& ctx) override { ctx.subscribe(&Listener::onPing); }
+        void update(SystemContext& /*ctx*/) override {}
+        void onPing(const engine::EventInfo& /*info*/, const PingEvent& /*ping*/,
+                    SystemContext& /*ctx*/) {
+            ADD_FAILURE() << "a disabled system received an event";
+        }
+    };
+    RecordedRun run;
+    run.world.systems().add(pingEveryTick(TickPhase::GameplayRules));
+    run.world.systems().setEnabled(run.world.systems().add<Listener>(), false);
+    run.start();
+
+    run.runTicks(1);
+
+    EXPECT_EQ(run.recording().events()[0].status(), EventStatus::Dispatched);
+}
+
 // srs.fr.2.77: an event a handler publishes in the last phase waits for the next tick; until then
 // its status is not final.
 TEST(TelemetryRecorder, EventOfTheLastDispatch_IsPendingUntilTheNextTick) {
@@ -329,6 +359,37 @@ TEST(TelemetryRecorder, EventOfTheLastDispatch_IsPendingUntilTheNextTick) {
     run.runTicks(1);
     EXPECT_EQ(run.recording().events()[1].tick, 0u);
     EXPECT_EQ(run.recording().events()[1].dispatchedTick, std::optional<Tick>{1});
+}
+
+// srs.fr.2.79, 2.80: an event over the limit is recorded at publication and ends as dropped.
+TEST(TelemetryRecorder, EventOverTheLimit_IsDropped) {
+    constexpr std::size_t limit = engine::EventBus::maxDispatchedPerTick;
+    RecordedRun run;
+    ecs_test::RecordingLogSink log;
+    run.world.setLogSink(&log);
+    run.world.systems().add(ecs_test::testSystem(
+        [](SystemDescription& d) {
+            d.name("Flood")
+                .purpose("Publishes one event too many.")
+                .phase(TickPhase::GameplayRules);
+            d.publishes<PingEvent>();
+        },
+        [](SystemContext& ctx) {
+            for (std::size_t i = 0; i <= limit; ++i) {
+                ctx.publish(PingEvent{engine::noEntity, 0});
+            }
+        }));
+    run.start();
+
+    run.runTicks(1);
+
+    const std::span<const engine::telemetry::EventRecord> events = run.recording().events();
+    ASSERT_EQ(events.size(), limit + 1);
+    EXPECT_EQ(events[limit - 1].status(), EventStatus::Dispatched);
+    EXPECT_EQ(events[limit - 1].dropReason, std::nullopt);
+    EXPECT_EQ(events[limit].status(), EventStatus::Dropped);
+    EXPECT_EQ(events[limit].dropReason, std::optional{engine::DropReason::Limit});
+    EXPECT_EQ(events[limit].dispatchedTick, std::nullopt);
 }
 
 // srs.fr.8.7: both totals cover every tick, and the telemetry phase is part of the tick.

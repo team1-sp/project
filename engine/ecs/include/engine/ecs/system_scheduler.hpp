@@ -155,6 +155,8 @@ private:
     [[nodiscard]] std::vector<SystemId> resolve(std::string_view name) const;
     // Tells the event bus each system's place after the run order changed.
     void reorderSubscriptions();
+    // Logs one error when the event limit dropped events in the tick (srs.fr.2.79).
+    void logLimitDrops();
     // Runs one event handler of `system` with its context, in the phase being dispatched.
     void deliver(SystemId system, std::uint32_t subscription, const EventHandler& handler,
                  const EventInfo& info, const void* payload, TickPhase phase, Tick tick);

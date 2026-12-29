@@ -6,7 +6,10 @@
 #include <iostream>
 #include <utility>
 
+#include "engine/ecs/core_components.hpp"
 #include "engine/ecs/system_scheduler.hpp"
+#include "engine/ecs/transform.hpp"
+#include "engine/ecs/world_transform.hpp"
 
 namespace engine {
 
@@ -145,6 +148,38 @@ void World::setParent(Entity child, Entity parent, Entity before) {
     for (const Entity root : order) {
         rootOrder_[root.index] = ++lastRootOrder_;
     }
+}
+
+void World::reparent(Entity child, Entity parent, Entity before) {
+    const bool sameParent =
+        entities_.isAlive(child) &&
+        hierarchyOf(child).parent == (parent == nullEntity ? noEntity : idOf(parent));
+    const bool hasPosition = types_->find(typeIdOf<PositionComponent>()) != nullptr &&
+                             entities_.isAlive(child) && has<PositionComponent>(child);
+    if (sameParent || !hasPosition) {
+        setParent(child, parent, before); // a new place among the same siblings, or no Position
+        return;
+    }
+    if (!parentProblem(child, parent) && !canKeepScaleUnder(*this, child, parent)) {
+        throw RunError("World::reparent: " + scaleProblem(entities_.idOf(child)));
+    }
+    const WorldTransform kept = worldTransformOf(*this, child);
+    const bool wasApproximated = isShapeApproximated(*this, child);
+    setParent(child, parent, before);
+    const WorldTransform above =
+        parent == nullEntity ? worldOrigin : worldTransformOf(*this, parent);
+    get<PositionComponent>(child) = localFromWorld(above, kept);
+    if (isShapeApproximated(*this, child) != wasApproximated) {
+        const std::string name(get<NameComponent>(child).name.view());
+        warn(text(child) + " \"" + name + "\": its world shape is " +
+                 (wasApproximated ? "exact again" : "approximated") + " under its new parent",
+             entities_.idOf(child));
+    }
+}
+
+std::string World::scaleProblem(EntityId child) {
+    return "cannot reparent entity " + std::to_string(static_cast<std::uint64_t>(child)) +
+           ": its local scale would be below 0.001";
 }
 
 std::uint64_t World::rootOrder(Entity e) const {
@@ -608,6 +643,30 @@ void World::warn(std::string message, EntityId id) {
     entry.severity = LogSeverity::Warning;
     entry.message = std::move(message);
     entry.entity = id;
+    logSink_->write(std::move(entry));
+}
+
+void World::logError(std::string message, EntityId id) {
+    if (logSink_ == nullptr) {
+        std::cerr << "error: " << message << '\n';
+        return;
+    }
+    LogEntry entry;
+    entry.severity = LogSeverity::Error;
+    entry.message = std::move(message);
+    entry.entity = id;
+    logSink_->write(std::move(entry));
+}
+
+void World::logError(std::string message, Tick tick) {
+    if (logSink_ == nullptr) {
+        std::cerr << "error: " << message << '\n';
+        return;
+    }
+    LogEntry entry;
+    entry.severity = LogSeverity::Error;
+    entry.message = std::move(message);
+    entry.tick = tick;
     logSink_->write(std::move(entry));
 }
 

@@ -22,9 +22,16 @@ double millisecondsSince(std::chrono::steady_clock::time_point start) {
 
 } // namespace
 
-void SystemContext::addSubscription(const EventTypeInfo& info, EventHandler handler) {
-    world_.events_.subscribe(info, systemId_, world_.systems_->orderIndex(systemId_),
-                             std::move(handler));
+SubscriptionId SystemContext::addSubscription(const EventTypeInfo& info, EventHandler handler) {
+    return world_.events_.subscribe(info, systemId_, world_.systems_->orderIndex(systemId_),
+                                    std::move(handler));
+}
+
+void SystemContext::unsubscribe(SubscriptionId subscription) {
+    if (!world_.events_.unsubscribe(systemId_, subscription)) {
+        throw RunError("system " + access_.name + ": unsubscribe needs a subscription of its own " +
+                       "that has not ended");
+    }
 }
 
 SystemScheduler::SystemScheduler(World& world)
@@ -292,7 +299,23 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
     } delivery{*this, phase, context.tick};
     tickInput_ = &context.input;
     world_.events_.dispatch(delivery, context.tick);
+    if (phase == tickPhases.back()) {
+        logLimitDrops(); // the tick's last dispatch point is over
+    }
     commands_.playback();
+}
+
+void SystemScheduler::logLimitDrops() {
+    const std::optional<EventBus::LimitDrops> drops = world_.events_.takeLimitDrops();
+    if (!drops) {
+        return;
+    }
+    world_.logError("Event limit reached: " + std::to_string(EventBus::maxDispatchedPerTick) +
+                        " events were dispatched in one tick and " +
+                        std::to_string(drops->dropped) + " more were dropped, most of them " +
+                        world_.types().events()[drops->mostDroppedType].name + " (" +
+                        std::to_string(drops->mostDroppedCount) + ")",
+                    drops->tick);
 }
 
 void SystemScheduler::deliver(SystemId system, std::uint32_t subscription,

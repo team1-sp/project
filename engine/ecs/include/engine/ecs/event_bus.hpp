@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -33,15 +34,30 @@ using EventHandler = std::function<void(const EventInfo&, const void* payload, S
 // published after it subscribed (srs.fr.2.78). An event published by a handler during a dispatch
 // waits for the next dispatch point and keeps its publication tick; after the last phase of a tick
 // that is the end of the first phase of the next tick (srs.fr.2.77). A subscription made during a
-// dispatch takes effect after it. Each event leaves the queue before it is delivered, so no event
-// is delivered twice. Payloads are copied into a byte buffer that is reused, so publishing
+// dispatch takes effect after it, and so does one taken back: the subscribers of a dispatch point
+// are fixed while it runs (srs.fr.2.115). Each event leaves the queue before it is delivered, so no
+// event is delivered twice. Payloads are copied into a byte buffer that is reused, so publishing
 // allocates nothing once warm (E-5).
 //
-// Later (event bus design §11): the 10,000-per-tick limit and dropped events (srs.fr.2.79),
-// the status "dropped" for telemetry (2.80, 2.82, US-8.9), run-end drops (2.99), unsubscribing
-// (2.114) and managed payloads.
+// A tick dispatches at most maxDispatchedPerTick events, those deferred from the tick before
+// counted first; every further event that reaches a dispatch point in that tick is dropped: no
+// subscriber receives it, then or later (srs.fr.2.79). Publishing is never limited.
+//
+// Later (event bus design §11): run-end drops (srs.fr.2.100) and managed payloads.
 class EventBus {
 public:
+    static constexpr std::size_t maxDispatchedPerTick = 10'000; // srs.fr.2.79
+
+    // What the limit dropped in one tick.
+    struct LimitDrops {
+        Tick tick = 0;
+        std::size_t dropped = 0; // all events the limit dropped
+        // The event type with the most dropped events, the one registered first when several have
+        // as many, by its place in TypeRegistry::events(); and how many of it were dropped.
+        std::uint32_t mostDroppedType = 0;
+        std::size_t mostDroppedCount = 0;
+    };
+
     // What a dispatch needs from the scheduler: who receives events now, and the call of one
     // handler with its system's context. `subscription` counts the system's own subscriptions from
     // 0, in the order it made them.
@@ -65,10 +81,18 @@ public:
     EventSeq publish(const EventTypeInfo& type, const void* payload, Tick tick, TickPhase phase,
                      std::string_view publisher);
     // Adds a subscription of `system`, whose position in the run order is `rank`.
-    void subscribe(const EventTypeInfo& type, SystemId system, std::uint32_t rank,
-                   EventHandler handler);
-    // Delivers the events queued before this call; called at the end of every phase of tick `tick`.
+    SubscriptionId subscribe(const EventTypeInfo& type, SystemId system, std::uint32_t rank,
+                             EventHandler handler);
+    // Ends a subscription of `system`: it receives no event dispatched after this call, or, during
+    // a dispatch, after that dispatch. False when `system` has no such subscription, because it
+    // ended already or belongs to another system.
+    [[nodiscard]] bool unsubscribe(SystemId system, SubscriptionId id);
+    // Delivers the events queued before this call, or drops them once tick `tick` has reached the
+    // limit; called at the end of every phase of tick `tick`.
     void dispatch(Receivers& receivers, Tick tick);
+    // What the limit has dropped since the last call, or nothing. The scheduler asks at the end of
+    // each tick, so that a tick logs one error (srs.fr.2.79).
+    [[nodiscard]] std::optional<LimitDrops> takeLimitDrops();
     // The run order changed: `rankOf[system]` is each system's new position.
     void reorder(std::span<const std::uint32_t> rankOf);
     // A new run: sequence numbers start at 1 again, queued events of the earlier run are
@@ -100,8 +124,8 @@ private:
 
     struct Subscription {
         SystemId system = 0;
-        std::uint32_t rank = 0;          // the system's position in the run order
-        std::uint64_t order = 0;         // when it subscribed, across all systems
+        std::uint32_t rank = 0;  // the system's position in the run order
+        std::uint64_t order = 0; // when it subscribed, across all systems; its SubscriptionId
         std::uint32_t indexInSystem = 0; // its place among the system's subscriptions
         EventSeq after{};                // the last event published before it subscribed
         EventHandler handler;
@@ -113,7 +137,9 @@ private:
     };
 
     void add(std::uint32_t typeIndex, Subscription subscription);
+    void removeSubscription(std::uint64_t order);
     void finishDispatch();
+    void startLimit(Tick tick);
 
     std::uint64_t lastSeq_ = 0;
     std::uint64_t subscriptionCount_ = 0;
@@ -123,8 +149,14 @@ private:
     Queue batch_;    // the events the running dispatch delivers
     std::vector<std::vector<Subscription>> subscribers_; // by event type index, in delivery order
     std::vector<PendingSubscription> pending_;           // made during the running dispatch
+    std::vector<std::uint64_t> ended_; // the orders of those ended during the running dispatch
     std::vector<IEventObserver*> observers_;
     bool dispatching_ = false;
+    // srs.fr.2.79, for the tick of the last dispatch that had events.
+    std::optional<Tick> limitTick_;
+    std::size_t dispatchedInTick_ = 0;
+    std::size_t droppedInTick_ = 0;
+    std::vector<std::size_t> droppedByType_; // by event type index
 };
 
 } // namespace engine

@@ -187,7 +187,7 @@ public:
     // from now on (srs.fr.2.78) while the system runs (srs.fr.2.114). Usually called in setup().
     // Needs E in subscribes() (E-3); S must be the system's own class.
     template <EcsType E, typename S>
-    void subscribe(void (S::*handler)(const EventInfo&, const E&, SystemContext&)) {
+    SubscriptionId subscribe(void (S::*handler)(const EventInfo&, const E&, SystemContext&)) {
         static_assert(std::is_base_of_v<ISystem, S>, "handlers are member functions of a system");
         const EventTypeInfo& info = world_.eventInfoOf<E>("subscribe");
         access_.checkSubscribe(info, "subscribe");
@@ -196,13 +196,18 @@ public:
             throw RunError("system " + access_.name + ": subscribe to the event " + info.name +
                            " needs a member function of the system's own class");
         }
-        addSubscription(info, [receiver, handler](const EventInfo& envelope, const void* payload,
-                                                  SystemContext& ctx) {
+        return addSubscription(info, [receiver, handler](const EventInfo& envelope,
+                                                         const void* payload, SystemContext& ctx) {
             E event{};
             std::memcpy(static_cast<void*>(&event), payload, sizeof(E));
             (receiver->*handler)(envelope, event, ctx);
         });
     }
+
+    // Ends a subscription this system made. During a dispatch, also in the handler that ends, it
+    // takes effect after that dispatch (srs.fr.2.115). A subscription that ended already, or that
+    // is another system's, throws RunError.
+    void unsubscribe(SubscriptionId subscription);
 
     // The running tick (srs.fr.1.5) and the fixed step (R-5). Systems never read real time.
     [[nodiscard]] Tick tick() const { return tick_; }
@@ -242,7 +247,7 @@ private:
                      FieldValue oldValue, FieldValue newValue) const;
 
     // Adds the subscription with the system's place in the run order.
-    void addSubscription(const EventTypeInfo& info, EventHandler handler);
+    SubscriptionId addSubscription(const EventTypeInfo& info, EventHandler handler);
 
     template <typename T>
     void markIfWrite(Entity e) {

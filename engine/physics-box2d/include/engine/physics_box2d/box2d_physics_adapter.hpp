@@ -41,6 +41,7 @@ public:
     void destroyBody(physics::BodyId body) override;
     std::optional<physics::BodyId> findBody(EntityId entity) const override;
     void setBodyType(physics::BodyId body, physics::BodyType type) override;
+    void setBodyEnabled(physics::BodyId body, bool enabled) override;
 
     physics::ShapeId addShape(physics::BodyId body, const physics::ShapeDesc& desc) override;
     void removeShape(physics::ShapeId shape) override;
@@ -61,8 +62,11 @@ public:
                                                physics::LayerMask layers = physics::allLayers,
                                                bool includeSensors = false) const override;
 
-    // The mass Box2D uses for a body now (kilograms); for tests and diagnostics.
+    // The mass data Box2D uses for a body now, for tests and diagnostics (srs.fr.3.46): its mass,
+    // its rotational inertia about its centre of mass (kg m^2) and that centre in body space.
     float bodyMassKilograms(physics::BodyId body) const;
+    float bodyInertiaKilogramMetersSquared(physics::BodyId body) const;
+    Vec2 bodyCentreOfMassMeters(physics::BodyId body) const;
 
 private:
     struct World;

@@ -26,12 +26,22 @@ recorder.recording().samples();                             // events(), totals(
 
 - `TelemetrySettings` holds the sample fields and N with the defaults of srs.fr.8.4 (srs.fr.8.3 to 8.6). The settings tab is US-27.5.
 - A `TickSample` is the state after the tick: world transforms and velocities in ascending `EntityId`, disabled entities included, and the times. The recorder takes the state of every tick into one reused buffer and keeps it when the tick is a sampled one, so the last tick of the run can be added at `finish()` whatever happened to the World after it.
-- An `EventRecord` is made at publication and gets its dispatch tick at dispatch (srs.fr.2.80). The status "dropped" comes with US-8.9, once US-2.21 can drop events; until then an event that never gets dispatched stays pending.
+- An `EventRecord` is made at publication and gets its dispatch tick at dispatch (srs.fr.2.80). An event over the limit of 10,000 dispatched events per tick gets the status dropped with the reason "limit" (srs.fr.2.79, US-2.15). The reason "run ended" comes with US-2.21; until then an event that is still queued when the run ends stays pending.
 - `TelemetryTotals` adds up the tick time and the telemetry phase time of every completed tick (srs.fr.8.7).
 - A `LifecycleRecord` (US-8.4, srs.fr.8.18) is one creation, destruction or enabled-state change, whatever N, with the system that asked for it or the part of the Engine (`World::requester()`, `RequesterScope`). Entities that exist when the recorder is made get creation records without a tick: the run's initial state. A creation record is made once the entity is complete, at the end of the phase's command playback, with its name, source scene, runtime flag, enabled flag and world position and rotation. A change between two ticks belongs to the later one.
 - A `FieldWriteRecord` (US-8.4, srs.fr.8.19) is one component field written with `ctx.set(entity, &Component::field, value)` while an event handler ran, with its cause and its old and new values. Writes through references from `get()`, `tryGet()`, `single()` or `each()` are not recorded (DEC-290.1).
-- Every record has a `RecordSequence`, one numbering for all kinds (srs.fr.8.27). It is not the event's `seq`.
-- Not built yet: switching recording on and off, files and export (US-8.2), the JSON Lines format and the connection to Play mode and headless runs (US-8.3), the schema record (US-8.10).
+- Every record has a `RecordSequence`, one increasing numbering for all kinds over the whole recording (srs.fr.8.27). It is not the event's `seq`. Numbers can be missing, because a tick that is not sampled leaves out its sample's number.
+
+**State at a tick (US-8.8, srs.fr.8.26, DEC-294.1).** Recorded state is always state at a **tick boundary** (`TickBoundary`): after tick N completed, or "Start" (`runStart`), the initial state before tick 0. Replay (US-30.3), samples and records all use this meaning.
+
+| Boundary | What belongs to it |
+| --- | --- |
+| Start | the creation records of the entities the run starts with, after scene loading and debug injection; it is not a tick, and it stays when no tick completes |
+| tick N | the events published while N ran, the field writes and lifecycle changes made in it or between N - 1 and N, and last its sample: the state after its last dispatch and command playback |
+
+An event that is published in the last dispatch of tick N and handled in tick N + 1 stays an event of N; what its handler changes belongs to N + 1. `TelemetryRecording::recordsOf(boundary)` gives everything of one boundary in order. `lastCompletedTick()` is the last boundary a run reached; records of a later tick are of a tick that did not complete.
+
+Not built yet: switching recording on and off, files and export (US-8.2), the JSON Lines format and the connection to Play mode and headless runs (US-8.3), the schema record (US-8.10).
 
 ## 3. Phase 1 records
 
@@ -47,7 +57,7 @@ One JSON object per line. The first two records are always the run header and th
 | `sample` | every Nth tick and the last tick | tick; position and rotation of every entity with Position; velocity of every entity with Velocity; tick time and physics step time in ms; system times when ticked | srs.fr.8.1–8.7 |
 | `bug` | when a check fires | class, tick, entity IDs, message | ip.fr.9.3 |
 
-Later: final event status records (`eventStatus`, srs.fr.2.82, 2.83), Play-mode start-state records, delta or binary encoding if overhead requires it (measure first).
+Later: final event status records in the file (`eventStatus`, srs.fr.2.80; the recorder already has the status), Play-mode start-state records, delta or binary encoding if overhead requires it (measure first).
 
 ```json
 {"type":"run","runId":"r-0001","mode":"headless","scene":"test-scene","seed":42,"input":"agent","format":1,"sampleEvery":1}
@@ -90,5 +100,5 @@ Later: final event status records (`eventStatus`, srs.fr.2.82, 2.83), Play-mode 
 
 | Date | Change | By |
 | --- | --- | --- |
-| 2026-12-22 | The recorder lives in `engine/telemetry`, not `semantic/`; what US-8.1 and US-8.4 built (DEC-287.1, DEC-290.1) | claude-code/opus-5.6/implementation-stack |
+| 2026-12-22 | The recorder lives in `engine/telemetry`, not `semantic/`; what US-8.1, US-8.4 and US-8.8 built (DEC-287.1, DEC-290.1, DEC-294.1) | claude-code/opus-5.6/implementation-stack |
 | 2026-11-05 | Rewritten for DEC-042: ticks instead of frames, recorder instead of TelemetrySystem, schema and entity records, SRS event names and bug classes | claude (PR #28 review) |

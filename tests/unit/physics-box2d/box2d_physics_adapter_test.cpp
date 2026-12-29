@@ -140,6 +140,59 @@ TEST(Box2DPhysicsAdapter, DynamicBody_KeepsRigidBodyMassWhenShapesChange) {
     EXPECT_FLOAT_EQ(physics.bodyMassKilograms(body), 3.0f);
 }
 
+// srs.fr.3.46: Box2D's centre and inertia, scaled to the RigidBody mass.
+TEST(Box2DPhysicsAdapter, MassData_FollowsTheShapesAndTheRigidBodyMass) {
+    Box2DPhysicsAdapter physics;
+    const BodyId body = physics.createBody(crate, dynamicAt({}, 6.0f));
+    ShapeDesc shape = box(2.0f, 1.0f);
+    shape.offsetMeters = Vec2{3.0f, 0.0f};
+    const ShapeId id = physics.addShape(body, shape);
+    EXPECT_FLOAT_EQ(physics.bodyMassKilograms(body), 6.0f);
+    EXPECT_NEAR(physics.bodyCentreOfMassMeters(body).x, 3.0f, 1e-5f);
+    EXPECT_NEAR(physics.bodyInertiaKilogramMetersSquared(body), 6.0f * (4.0f + 1.0f) / 12.0f,
+                1e-3f);
+
+    shape.boxSizeMeters = Vec2{4.0f, 4.0f};
+    physics.updateShape(id, shape);
+    EXPECT_FLOAT_EQ(physics.bodyMassKilograms(body), 6.0f);
+    EXPECT_NEAR(physics.bodyInertiaKilogramMetersSquared(body), 6.0f * 32.0f / 12.0f, 1e-2f);
+}
+
+// srs.fr.3.46: shapes too small for a mass give the inertia of a box around them all.
+TEST(Box2DPhysicsAdapter, MassDataOfTinyShapes_IsThatOfABoxAroundThem) {
+    Box2DPhysicsAdapter physics;
+    const BodyId body = physics.createBody(crate, dynamicAt({}, 3.0f));
+    EXPECT_EQ(physics.bodyInertiaKilogramMetersSquared(body), 0.0f); // no shapes
+
+    ShapeDesc speck = box(0.0001f, 0.0001f);
+    speck.offsetMeters = Vec2{-2.0f, 0.0f};
+    physics.addShape(body, speck);
+    ShapeDesc dot; // big enough for Box2D, but too far out for its inertia
+    dot.type = ShapeType::Circle;
+    dot.circleRadiusMeters = 0.001f;
+    dot.offsetMeters = Vec2{2.0f, 0.0f};
+    const ShapeId far = physics.addShape(body, dot);
+    EXPECT_FLOAT_EQ(physics.bodyMassKilograms(body), 3.0f);
+    EXPECT_EQ(physics.bodyCentreOfMassMeters(body), (Vec2{0.0f, 0.0f}));
+    EXPECT_NEAR(physics.bodyInertiaKilogramMetersSquared(body), 3.0f * 16.0f / 12.0f, 1e-2f);
+
+    dot.circleRadiusMeters = 1.0f; // now it has a mass of its own
+    physics.updateShape(far, dot);
+    EXPECT_NEAR(physics.bodyCentreOfMassMeters(body).x, 2.0f, 1e-3f);
+    EXPECT_NEAR(physics.bodyInertiaKilogramMetersSquared(body), 3.0f * 0.5f, 1e-2f);
+}
+
+TEST(Box2DPhysicsAdapter, FixedRotation_HasNoInertia) {
+    Box2DPhysicsAdapter physics;
+    BodyDesc desc = dynamicAt({}, 3.0f);
+    desc.fixedRotation = true;
+    const BodyId body = physics.createBody(crate, desc);
+    const ShapeId tiny = physics.addShape(body, box(0.0001f, 0.0001f));
+    EXPECT_EQ(physics.bodyInertiaKilogramMetersSquared(body), 0.0f);
+    physics.updateShape(tiny, box(1.0f, 1.0f));
+    EXPECT_EQ(physics.bodyInertiaKilogramMetersSquared(body), 0.0f);
+}
+
 TEST(Box2DPhysicsAdapter, ConvexPolygon_IsAddedAndCollides) {
     FloorAndCrate scene(5.0f, dynamicAt({}),
                         polygon({{-0.5f, -0.5f}, {0.5f, -0.5f}, {0.5f, 0.5f}, {-0.5f, 0.5f}}));
@@ -316,6 +369,79 @@ TEST(Box2DPhysicsAdapter, CrateFallingThroughSensor_BeginsAndEndsASensorOverlap)
     EXPECT_EQ(events[0].entityA, ground);
     EXPECT_EQ(events[1].phase, ContactPhase::End);
     EXPECT_LT(physics.bodyState(body).positionMeters.y, -2.0f); // the sensor pushed nothing
+}
+
+// --- US-2.26: disabled bodies (srs.fr.2.117, 3.29, 3.32) ---
+
+TEST(Box2DPhysicsAdapter, DisabledBody_StandsStillAndGoesOnWithItsVelocityWhenEnabled) {
+    Box2DPhysicsAdapter physics;
+    BodyDesc desc = dynamicAt({0.0f, 5.0f}, 2.5f);
+    desc.gravityScale = 0.0f;
+    const BodyId body = physics.createBody(crate, desc);
+    physics.addShape(body, box(1.0f, 1.0f));
+    physics.setLinearVelocity(body, Vec2{3.0f, 0.0f});
+    physics.setBodyEnabled(body, false);
+    physics.setBodyEnabled(body, false); // a repeated call changes nothing
+    stepFor(physics, 60);
+    EXPECT_EQ(physics.bodyState(body).positionMeters, (Vec2{0.0f, 5.0f}));
+    EXPECT_EQ(physics.bodyState(body).linearVelocityMetersPerSecond, (Vec2{3.0f, 0.0f}));
+
+    physics.setBodyEnabled(body, true);
+    stepFor(physics, 60);
+    EXPECT_NEAR(physics.bodyState(body).positionMeters.x, 3.0f, 1e-3f);
+    EXPECT_FLOAT_EQ(physics.bodyMassKilograms(body), 2.5f);
+}
+
+TEST(Box2DPhysicsAdapter, DisabledBody_TakesPositionAndVelocityChanges) {
+    Box2DPhysicsAdapter physics;
+    BodyDesc desc = dynamicAt({0.0f, 0.0f});
+    desc.gravityScale = 0.0f;
+    const BodyId body = physics.createBody(crate, desc);
+    physics.addShape(body, box(1.0f, 1.0f));
+    physics.setBodyEnabled(body, false);
+    physics.setTransform(body, Vec2{7.0f, 1.0f}, 0.0f);
+    physics.setLinearVelocity(body, Vec2{0.0f, 2.0f});
+    EXPECT_EQ(physics.bodyState(body).positionMeters, (Vec2{7.0f, 1.0f}));
+
+    physics.setBodyEnabled(body, true);
+    EXPECT_EQ(physics.bodyState(body).linearVelocityMetersPerSecond, (Vec2{0.0f, 2.0f}));
+}
+
+TEST(Box2DPhysicsAdapter, DisablingATouchedFloor_PublishesNoEndAndLetsTheCrateFall) {
+    FloorAndCrate scene(1.0f);
+    ASSERT_EQ(eventsDuring(scene.physics, 90).size(), 1u); // landed
+
+    scene.physics.setBodyEnabled(scene.floor, false);
+    EXPECT_TRUE(eventsDuring(scene.physics, 60).empty());
+    EXPECT_LT(scene.physics.bodyState(scene.body).positionMeters.y, 0.0f);
+    EXPECT_EQ(scene.physics.raycast({5.0f, 5.0f}, {0.0f, -1.0f}, 20.0f), std::nullopt);
+}
+
+TEST(Box2DPhysicsAdapter, DisablingABodyInASensor_PublishesNoEnd) {
+    Box2DPhysicsAdapter physics;
+    ShapeDesc zone = box(20.0f, 20.0f);
+    zone.isSensor = true;
+    const BodyId sensor = physics.createBody(ground, BodyDesc{});
+    physics.addShape(sensor, zone);
+    const BodyId body = physics.createBody(crate, dynamicAt({0.0f, 2.0f}));
+    physics.addShape(body, box(1.0f, 1.0f));
+    ASSERT_EQ(eventsDuring(physics, 5).size(), 1u);
+
+    physics.setBodyEnabled(body, false);
+    EXPECT_TRUE(eventsDuring(physics, 5).empty());
+    physics.setBodyEnabled(body, true);
+    ASSERT_EQ(eventsDuring(physics, 5).size(), 1u); // touching again after a break
+    physics.setBodyEnabled(sensor, false);
+    EXPECT_TRUE(eventsDuring(physics, 5).empty());
+}
+
+TEST(Box2DPhysicsAdapter, SetBodyEnabledOnADestroyedBody_LogsAnError) {
+    LogCollector log;
+    Box2DPhysicsAdapter physics({}, &log);
+    const BodyId body = physics.createBody(crate, BodyDesc{});
+    physics.destroyBody(body);
+    physics.setBodyEnabled(body, false);
+    EXPECT_EQ(log.entries.size(), 1u);
 }
 
 // --- US-3.3: raycasts (srs.fr.3.17) ---
