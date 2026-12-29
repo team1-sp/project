@@ -10,7 +10,7 @@
 #include "editor/systems_panel.hpp"
 #include "engine/ecs/world.hpp"
 #include "main_window_view.hpp"
-#include "theme.hpp"
+#include "ui_style.hpp"
 #include <IconsFontAwesome6.h>
 
 namespace editor {
@@ -100,15 +100,8 @@ void MainWindowView::drawComponentsPanel() {
 
 void MainWindowView::drawComponentsToolbar() {
     const auto filter = [this](const char* label, ComponentFilter value) {
-        const bool active = components_.filter() == value;
-        if (active) {
-            ImGui::PushStyleColor(ImGuiCol_Button, themeColor::accent);
-        }
-        if (ImGui::Button(label)) {
+        if (toggleButton(label, components_.filter() == value)) {
             components_.setFilter(value);
-        }
-        if (active) {
-            ImGui::PopStyleColor();
         }
         ImGui::SameLine();
     };

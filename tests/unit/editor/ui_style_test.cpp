@@ -2,7 +2,9 @@
 // gives the same style, font size and menu bar and toolbar layout as a fresh start at the last
 // scale. They use a Dear ImGui context without a window or renderer.
 #include <array>
+#include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -286,6 +288,113 @@ TEST(UiStyle, FontSize_FollowsTheScaleOnly) {
         }
     }
     EXPECT_EQ(ui.settled().fontSize, at100);
+}
+
+// Draws one item in a window of its own under a scripted mouse and reads the item's background
+// from what Dear ImGui would draw.
+class ItemUnderMouse {
+public:
+    explicit ItemUnderMouse(std::function<bool()> item)
+        : item_(std::move(item))
+        , context_(ImGui::CreateContext()) {
+        ImGui::SetCurrentContext(context_);
+        ImGuiIO& io = ImGui::GetIO();
+        io.DisplaySize = ImVec2(400.0F, 300.0F);
+        io.DeltaTime = 1.0F / 60.0F;
+        io.IniFilename = nullptr;
+        io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+        io.Fonts->AddFontDefaultVector();
+        ImGui::GetStyle() = editor::designStyle();
+        (void)background();
+    }
+    ~ItemUnderMouse() { ImGui::DestroyContext(context_); }
+    ItemUnderMouse(const ItemUnderMouse&) = delete;
+    ItemUnderMouse& operator=(const ItemUnderMouse&) = delete;
+
+    void hover() {
+        ImGui::GetIO().AddMousePosEvent(centre_.x, centre_.y);
+        (void)background();
+    }
+    void leave() {
+        ImGui::GetIO().AddMousePosEvent(390.0F, 290.0F);
+        (void)background();
+    }
+    void press(bool down) {
+        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, down);
+        (void)background();
+    }
+
+    // The colour behind the item in a new frame; 0 when nothing is drawn there.
+    ImU32 background() {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(0.0F, 0.0F));
+        ImGui::SetNextWindowSize(ImVec2(300.0F, 200.0F));
+        ImGui::Begin("Items", nullptr, ImGuiWindowFlags_NoDecoration);
+        const ImDrawList& drawn = *ImGui::GetWindowDrawList();
+        const int before = drawn.VtxBuffer.Size;
+        (void)item_();
+        // The label is empty, so the background is all the item draws.
+        const ImU32 colour = drawn.VtxBuffer.Size > before ? drawn.VtxBuffer[before].col : 0;
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+        centre_ = ImVec2((min.x + max.x) / 2.0F, (min.y + max.y) / 2.0F);
+        ImGui::End();
+        ImGui::Render();
+        return colour;
+    }
+
+private:
+    std::function<bool()> item_;
+    ImGuiContext* context_;
+    ImVec2 centre_;
+};
+
+TEST(UiStyle, Selectable_IsGrayUnderTheMouseAndStaysBlueOnceSelected) {
+    bool selected = false;
+    ItemUnderMouse row([&selected] {
+        const bool clicked = editor::selectable("##Row", selected);
+        selected = selected || clicked;
+        return clicked;
+    });
+    const ImU32 gray = ImGui::GetColorU32(ImGuiCol_HeaderHovered);
+    const ImU32 blue = ImGui::GetColorU32(ImGuiCol_Header);
+    EXPECT_EQ(row.background(), 0U);
+    row.hover();
+    EXPECT_EQ(row.background(), gray);
+    row.press(true);
+    row.press(false);
+    ASSERT_TRUE(selected);
+    EXPECT_EQ(row.background(), blue); // the mouse is still on the row
+    row.leave();
+    EXPECT_EQ(row.background(), blue);
+    row.hover();
+    EXPECT_EQ(row.background(), blue);
+}
+
+TEST(UiStyle, ToggleButton_IsGrayUnderTheMouseAndStaysBlueWhileOn) {
+    bool on = false;
+    ItemUnderMouse button([&on] {
+        const bool clicked = editor::toggleButton("##Toggle", on, ImVec2(40.0F, 20.0F));
+        on = on != clicked;
+        return clicked;
+    });
+    const ImU32 off = ImGui::GetColorU32(ImGuiCol_Button);
+    const ImU32 gray = ImGui::GetColorU32(ImGuiCol_ButtonHovered);
+    const ImU32 blue = ImGui::GetColorU32(ImGuiCol_ButtonActive);
+    EXPECT_EQ(button.background(), off);
+    button.hover();
+    EXPECT_EQ(button.background(), gray);
+    button.press(true);
+    button.press(false);
+    ASSERT_TRUE(on);
+    EXPECT_EQ(button.background(), blue); // the mouse is still on the button
+    button.leave();
+    EXPECT_EQ(button.background(), blue);
+    button.hover();
+    button.press(true);
+    button.press(false);
+    ASSERT_FALSE(on);
+    EXPECT_EQ(button.background(), gray);
 }
 
 } // namespace

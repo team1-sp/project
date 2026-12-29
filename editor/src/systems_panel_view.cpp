@@ -16,6 +16,7 @@
 #include "engine/ecs/world.hpp"
 #include "main_window_view.hpp"
 #include "theme.hpp"
+#include "ui_style.hpp"
 #include <IconsFontAwesome6.h>
 
 namespace editor {
@@ -108,7 +109,7 @@ std::optional<engine::SystemId> MainWindowView::drawSystemRow(const SystemRow& r
         ImGui::PushStyleColor(ImGuiCol_Text, themeColor::mutedText);
     }
     // srs.fr.25.5: a click shows, or hides, the system's components below the list.
-    if (ImGui::Selectable(label.c_str(), selectedSystem_ == row.name)) {
+    if (selectable(label.c_str(), selectedSystem_ == row.name)) {
         selectedSystem_ = selectedSystem_ == row.name ? std::string() : row.name;
     }
     if (!row.enabled) {

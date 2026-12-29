@@ -153,3 +153,20 @@
 - **Traps:** none
 - **Records:** HND-380.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T22:13 to 22:14 UTC.
+
+### HND-566.1 — #563 and #566: selected rows and switched-on buttons stay blue under the mouse
+- **Date:** 2026-12-25
+- **Agent:** claude-code/opus-5.6, for Arda Sarıtaş
+- **Work:** #563 (PR #565, on `main`) and #566 (`fix/566-stack-selected-stays-blue`, stacked on #542), in a cloud copy
+- **Goal:** gray under the mouse, blue once clicked, and still blue when the mouse is over it.
+- **Result:** Done, awaiting review. `selectable()` and `toggleButton()` in `ui_style.hpp` (PRB-566.1). #565 fixes what is on `main`; #566 merges it and fixes the Systems rows, the component filters, Grid and the entity picker, which exist only on the stack.
+- **Files changed:** `editor/src/` (`ui_style.*`, `main_window_view.cpp`, `inspector_panel.cpp`, `systems_panel_view.cpp`, `components_panel_view.cpp`), `tests/unit/editor/ui_style_test.cpp`, `history/problems/`.
+- **Verified:** Linux (GCC, raylib on, Debug): #565 `ctest` 1044/1044, #566 1322/1322 (2 new); clang-format 19.1.7. Pixel colours in the running Editor (Xvfb), before and after: Hierarchy, Move, Snap, Systems, component filter, Grid, entity picker.
+- **Not verified:** the other changed controls by hand. #566 on Windows and macOS.
+- **Repo state:** committed and pushed.
+- **Next:** 1. Review #565, then the stack.
+- **Traps:** the Hierarchy row sets its colour around `ImGui::Selectable()` instead of calling `selectable()`, because the open PRs change that line; switch it when they are merged. The component picker keeps `ImGui::Selectable()`: there the mouse itself moves the highlight.
+- **Records:** PRB-566.1, HND-566.1.
+- **Effort:** agent 0.6 h; total 0.6 h; human 0.0 h (total − agent); tokens not available (no transcript in the cloud copy); estimated from thread timestamps
+
+---

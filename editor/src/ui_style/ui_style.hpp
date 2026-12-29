@@ -34,4 +34,14 @@ private:
     float userScale_ = 1.0F;
 };
 
+// ImGui::Selectable() for a list where a click selects: gray under the mouse, blue when selected.
+// Dear ImGui alone draws every row under the mouse gray, also a selected one (#563).
+bool selectable(const char* label, bool selected,
+                ImGuiSelectableFlags flags = ImGuiSelectableFlags_None,
+                const ImVec2& size = ImVec2(0.0F, 0.0F));
+
+// ImGui::Button() for a toggle or one choice of several: gray under the mouse, blue while `on`,
+// also under the mouse.
+bool toggleButton(const char* label, bool on, const ImVec2& size = ImVec2(0.0F, 0.0F));
+
 } // namespace editor
