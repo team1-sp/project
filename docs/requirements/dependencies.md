@@ -172,7 +172,7 @@ A row lists the stories that must be done before the story can be built or teste
 | US-15.7 | US-15.1 | set of items with unsaved changes |
 | US-15.8 | US-15.5, US-29.2 | leaving during a running headless run |
 | US-16.1 | US-15.1 | existing GitHub link (Increment 1 plan) |
-| US-16.2 | US-16.1, US-18.2 | undoable clipboard actions on selected entities |
+| US-16.2 | US-16.1, US-16.3, US-18.2 | undoable clipboard actions on selected entities, found through the list of keyboard shortcuts |
 | US-16.3 | US-16.1, US-18.2, US-23.1 | undoable delete and rename of selected entities and assets |
 | US-16.4 | US-16.1 | scope of undo |
 | US-16.5 | US-16.1, US-2.18, US-2.19 | undo across Save As and prefab changes |
