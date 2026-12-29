@@ -22,9 +22,16 @@ double millisecondsSince(std::chrono::steady_clock::time_point start) {
 
 } // namespace
 
-void SystemContext::addSubscription(const EventTypeInfo& info, EventHandler handler) {
-    world_.events_.subscribe(info, systemId_, world_.systems_->orderIndex(systemId_),
-                             std::move(handler));
+SubscriptionId SystemContext::addSubscription(const EventTypeInfo& info, EventHandler handler) {
+    return world_.events_.subscribe(info, systemId_, world_.systems_->orderIndex(systemId_),
+                                    std::move(handler));
+}
+
+void SystemContext::unsubscribe(SubscriptionId subscription) {
+    if (!world_.events_.unsubscribe(systemId_, subscription)) {
+        throw RunError("system " + access_.name + ": unsubscribe needs a subscription of its own " +
+                       "that has not ended");
+    }
 }
 
 SystemScheduler::SystemScheduler(World& world)

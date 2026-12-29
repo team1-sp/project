@@ -79,6 +79,9 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] Entity↔body mapping correct both ways (3.4)
 - [ ] Write-back: PositionComponent == body position after Step (3.5)
 - [ ] DestroyBody on entity destruction leaves no orphan body
+- [x] A handler that destroys or disables an entity in the PhysicsSyncOut dispatch: every event of the step still finds it, later handlers see it disabled, its body goes or is disabled in the next sync-in (srs.fr.2.117, 2.118)
+- [x] A Position or Velocity write or a push from phases 1 and 2, or their handlers, acts in the same tick's step; a later one in the next tick's; a kinematic body keeps its Velocity (srs.fr.3.27, 3.28)
+- [x] A disabled body does not move, collide, get hit by a raycast or publish an End event; enabled again it keeps its position and velocity (srs.fr.2.117, 3.29)
 
 ## Rendering data (ip.fr.4.*)
 
@@ -116,6 +119,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] Every sampled tick has the ticked fields only, as the state after the tick (8.1, 8.3)
 - [ ] Every Nth tick from tick 0 and the last completed tick are sampled, also after a run error (8.6)
 - [ ] Every event is recorded with its publication tick and gets its dispatch tick, whatever N (8.2, 2.80)
+- [ ] A subscription ended during a dispatch still receives the rest of it, and nothing after it (2.115)
 - [ ] An event over the 10,000 of a tick is dropped with the reason "limit", and the tick logs one error (2.79)
 - [ ] Every creation, destruction and enabled-state change is recorded with who asked for it, from the initial state on (8.18)
 - [ ] Every `ctx.set()` in an event handler is recorded with its event, order and old and new values (8.19)

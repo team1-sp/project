@@ -206,7 +206,7 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
     physics::IPhysicsAdapter& adapter = *sync_.adapter_;
     auto& bodies = sync_.bodies_;
 
-    // (1) Bodies of destroyed entities (srs.fr.3.8, srs.fr.3.58 step 1).
+    // (1) Bodies of destroyed and disabled entities (srs.fr.2.117, 3.8; 3.58 step 1).
     std::sort(sync_.destroyed_.begin(), sync_.destroyed_.end());
     for (const EntityId id : sync_.destroyed_) {
         if (const auto it = bodies.find(id); it != bodies.end()) {
@@ -215,6 +215,12 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
         }
     }
     sync_.destroyed_.clear();
+    for (auto& [id, tracked] : bodies) {
+        if (tracked.enabled && !ctx.isEnabled(*ctx.find(id))) {
+            adapter.setBodyEnabled(tracked.body, false);
+            tracked.enabled = false;
+        }
+    }
 
     // (2) New entities with a collider, ascending EntityId (srs.fr.3.2, 3.26; 3.58 step 2).
     std::set<EntityId> candidates;
@@ -239,7 +245,8 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             adapter.setLinearVelocity(body,
                                       Vec2{velocity->xMetersPerSecond, velocity->yMetersPerSecond});
         }
-        PhysicsSync::Tracked tracked{body, desc.type, {}, {}, ctx.has<const RigidBodyComponent>(e)};
+        PhysicsSync::Tracked tracked{body, desc.type, {}, {}, ctx.has<const RigidBodyComponent>(e),
+                                     true};
         for (const ColliderKind kind : colliderKinds) {
             if (const std::optional<ShapeDesc> shape = colliderShape(ctx, e, kind)) {
                 const auto slot = static_cast<std::size_t>(kind);
@@ -300,6 +307,14 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
         ++it;
     }
 
+    // (8) Bodies of entities enabled again.
+    for (auto& [id, tracked] : bodies) {
+        if (!tracked.enabled && ctx.isEnabled(*ctx.find(id))) {
+            adapter.setBodyEnabled(tracked.body, true);
+            tracked.enabled = true;
+        }
+    }
+
     // Pending writes (srs.fr.3.11, 3.22, 3.55), then marks cleared; children's static and
     // kinematic bodies follow their parent (srs.fr.3.39). Only entities with a body.
     for (const auto& [id, tracked] : bodies) {
@@ -317,7 +332,9 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
             ctx.clearPendingWrite<PositionComponent>(e);
         }
         if (ctx.hasPendingWrite<VelocityComponent>(e)) {
-            if (tracked.type != BodyType::Static) {
+            if (!tracked.enabled) { // srs.fr.3.59
+                sync_.dropped(id, "a Velocity write to a disabled body");
+            } else if (tracked.type != BodyType::Static) {
                 const VelocityComponent& velocity = ctx.get<const VelocityComponent>(e);
                 adapter.setLinearVelocity(
                     tracked.body, Vec2{velocity.xMetersPerSecond, velocity.yMetersPerSecond});
@@ -333,6 +350,8 @@ void PhysicsSyncInSystem::update(SystemContext& ctx) {
         const auto it = bodies.find(command.entity);
         if (it == bodies.end()) {
             sync_.dropped(command.entity, "a force or impulse on an entity without a body");
+        } else if (!it->second.enabled) {
+            sync_.dropped(command.entity, "a force or impulse on a disabled body");
         } else if (it->second.type != BodyType::Dynamic) {
             sync_.dropped(command.entity, "a force or impulse on a static or kinematic body");
         } else if (command.impulse) {
@@ -359,8 +378,8 @@ void PhysicsSyncOutSystem::update(SystemContext& ctx) {
     }
     physics::IPhysicsAdapter& adapter = *sync_.adapter_;
     for (const auto& [id, tracked] : sync_.bodies_) {
-        if (tracked.type == BodyType::Static) {
-            continue; // physics never moves a static body (srs.fr.3.18)
+        if (tracked.type == BodyType::Static || !tracked.enabled) {
+            continue; // physics never moves a static or disabled body (srs.fr.2.117, 3.18)
         }
         const std::optional<Entity> e = ctx.find(id);
         if (!e) {
