@@ -80,6 +80,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 - [ ] Write-back: PositionComponent == body position after Step (3.5)
 - [ ] DestroyBody on entity destruction leaves no orphan body
 - [x] A handler that destroys or disables an entity in the PhysicsSyncOut dispatch: every event of the step still finds it, later handlers see it disabled, its body goes or is disabled in the next sync-in (srs.fr.2.117, 2.118)
+- [x] Late notifications of replaced shapes change nothing; under random changes every pair begins and ends in turn, the same in every run (srs.fr.3.62)
 - [x] A shape recreated or moved to another layer publishes nothing itself, and nothing while the pair touches through another collider (srs.fr.3.56)
 - [x] One Begin and one End per entity pair with several colliders, contacts and sensors apart, none for pairs the adapter removes (srs.fr.3.53, 3.54)
 - [x] Mass data: the RigidBody mass, the shapes' centre and scaled inertia; tiny shapes give a box around them (srs.fr.3.46)
