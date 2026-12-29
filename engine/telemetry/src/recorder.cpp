@@ -1,8 +1,12 @@
 #include "engine/telemetry/recorder.hpp"
 
+#include <algorithm>
 #include <cstring>
+#include <string>
+#include <utility>
 
 #include "engine/core/run_error.hpp"
+#include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/ecs_simulation.hpp"
 #include "engine/ecs/system_scheduler.hpp"
@@ -28,6 +32,14 @@ TelemetryRecorder::TelemetryRecorder(World& world, EcsSimulation& simulation,
     if (settings.sampleEveryTicks == 0) {
         throw RunError("telemetry: \"Sample every N ticks\" must be at least 1");
     }
+    // srs.fr.8.18, 8.26: the entities the run starts with, in ascending EntityId.
+    const ComponentPool<NameComponent>& entities = world_.pool<NameComponent>();
+    const NameId loading = recording_.nameId("Scene loading");
+    for (std::size_t pos = 0; pos < entities.size(); ++pos) {
+        recordCreation(NewEntity{entities.entityAt(pos), entities.idAt(pos), loading, false});
+    }
+    world_.addObserver(*this);
+    world_.addFieldWriteObserver(*this);
     world_.events().addObserver(*this);
     simulation_.setTickObserver(this);
 }
@@ -40,6 +52,7 @@ void TelemetryRecorder::finish() {
     if (!listening_) {
         return;
     }
+    recordCreations();
     detach();
     if (sampleWaiting_) {
         recording_.samples_.push_back(sample_);
@@ -52,13 +65,100 @@ void TelemetryRecorder::detach() {
         return;
     }
     listening_ = false;
+    world_.removeObserver(*this);
+    world_.removeFieldWriteObserver(*this);
     world_.events().removeObserver(*this);
     simulation_.setTickObserver(nullptr);
+}
+
+void TelemetryRecorder::onEntityCreated(Entity e, EntityId id) {
+    const Requester& by = world_.requester();
+    newEntities_.push_back(NewEntity{e, id, recording_.nameId(by.name), by.isSystem});
+}
+
+void TelemetryRecorder::onEntityDestroyed(Entity e, EntityId id) {
+    const auto created =
+        std::find_if(newEntities_.begin(), newEntities_.end(),
+                     [e](const NewEntity& candidate) { return candidate.entity == e; });
+    if (created != newEntities_.end()) {
+        recordCreation(*created);
+        newEntities_.erase(created);
+    }
+    recordChange(LifecycleChange::Destroyed, id, world_.isEnabled(e));
+}
+
+void TelemetryRecorder::onEntityEnabledChanged(Entity e, bool enabled) {
+    const bool isNew =
+        std::any_of(newEntities_.begin(), newEntities_.end(),
+                    [e](const NewEntity& candidate) { return candidate.entity == e; });
+    if (isNew) {
+        return; // part of its creation, like the components it still gets
+    }
+    recordChange(enabled ? LifecycleChange::Enabled : LifecycleChange::Disabled, world_.idOf(e),
+                 enabled);
+}
+
+void TelemetryRecorder::recordChange(LifecycleChange change, EntityId id, bool enabled) {
+    LifecycleRecord record;
+    record.sequence = recording_.nextSequence();
+    record.tick = tick_;
+    record.change = change;
+    record.entity = id;
+    record.enabled = enabled;
+    record.requestedBy = recording_.nameId(world_.requester().name);
+    record.requestedBySystem = world_.requester().isSystem;
+    recording_.lifecycle_.push_back(std::move(record));
+}
+
+void TelemetryRecorder::recordCreation(const NewEntity& created) {
+    LifecycleRecord record;
+    record.sequence = recording_.nextSequence();
+    record.tick = tick_;
+    record.change = LifecycleChange::Created;
+    record.entity = created.id;
+    record.enabled = world_.isEnabled(created.entity);
+    record.requestedBy = created.requestedBy;
+    record.requestedBySystem = created.requestedBySystem;
+    CreationDetails details;
+    details.name = std::string(world_.get<NameComponent>(created.entity).name.view());
+    details.sourceScene = world_.get<EntityInfoComponent>(created.entity).sourceScene;
+    details.createdAtRuntime = created.id >= firstRuntimeEntityId;
+    if (world_.has<PositionComponent>(created.entity)) {
+        const WorldTransform transform = worldTransformOf(world_, created.entity);
+        details.place = WorldPlace{transform.position, transform.rotationRadians};
+    }
+    record.creation = std::move(details);
+    recording_.lifecycle_.push_back(std::move(record));
+}
+
+void TelemetryRecorder::recordCreations() {
+    for (const NewEntity& created : newEntities_) {
+        recordCreation(created);
+    }
+    newEntities_.clear();
+}
+
+void TelemetryRecorder::onFieldWritten(const FieldWrite& write) {
+    FieldWriteRecord record;
+    record.sequence = recording_.nextSequence();
+    record.tick = tick_.value_or(0);
+    record.event = write.handler.event.seq;
+    record.eventTypeIndex = world_.types().findEvent(write.handler.event.type)->index;
+    record.system = recording_.nameId(write.handler.system);
+    record.subscription = write.handler.subscription;
+    record.writeIndex = writesInDispatch_++;
+    record.entity = write.entity;
+    record.component = recording_.nameId(write.component.name);
+    record.field = recording_.nameId(write.field.name);
+    record.oldValue = write.oldValue;
+    record.newValue = write.newValue;
+    recording_.fieldWrites_.push_back(std::move(record));
 }
 
 void TelemetryRecorder::onPublished(const EventInfo& info, const void* payload) {
     const EventTypeInfo& type = *world_.types().findEvent(info.type);
     EventRecord event;
+    event.sequence = recording_.nextSequence();
     event.seq = info.seq;
     event.tick = info.publishedTick;
     event.phase = info.publishedPhase;
@@ -81,7 +181,10 @@ void TelemetryRecorder::onDispatched(const EventInfo& info, Tick tick) {
     events[static_cast<std::size_t>(at)].dispatchedTick = tick;
 }
 
-void TelemetryRecorder::onPhaseStarted(TickPhase phase, const TickContext& /*context*/) {
+void TelemetryRecorder::onPhaseStarted(TickPhase phase, const TickContext& context) {
+    tick_ = context.tick;
+    recordCreations();
+    writesInDispatch_ = 0; // each phase has one dispatch
     if (phase == tickPhases.front()) {
         tickStart_ = Clock::now();
         physicsMilliseconds_ = 0.0;
@@ -95,6 +198,7 @@ void TelemetryRecorder::onPhysicsStepped(double milliseconds) {
 }
 
 void TelemetryRecorder::onPhaseEnded(TickPhase phase, const TickContext& context) {
+    recordCreations(); // the phase's command playback is over
     if (phase != TickPhase::TelemetryRecording) {
         return;
     }
@@ -118,6 +222,7 @@ void TelemetryRecorder::onPhaseEnded(TickPhase phase, const TickContext& context
     if (settings.tickTime) {
         (sampled ? recording_.samples_.back() : sample_).tickMilliseconds = tickMilliseconds;
     }
+    tick_ = context.tick + 1; // what changes from here on is not in this tick's state
 }
 
 void TelemetryRecorder::takeSample(Tick tick) {

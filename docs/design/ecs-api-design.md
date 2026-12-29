@@ -129,6 +129,7 @@ public:
     Entity createEntity();                        // next runtime EntityId (srs.fr.2.64)
     Entity createEntity(EntityId id);             // explicit ID (scene load, Editor)
     void destroyEntity(Entity e);                 // with all descendants (srs.fr.2.4)
+    template <typename T, typename M> void set(Entity e, M T::* member, const M& value);
     bool isAlive(Entity e) const;
     std::optional<Entity> find(EntityId id) const;
     EntityId idOf(Entity e) const;
@@ -471,6 +472,7 @@ runPhase(phase):
 class IWorldObserver {                     // engine-internal: Physics Adapter, telemetry
 public:
     virtual ~IWorldObserver() = default;
+    virtual void onEntityCreated(Entity e, EntityId id) {} // built-ins only; the rest follows (US-8.4)
     virtual void onEntityDestroyed(Entity e, EntityId id) {}
     virtual void onEntityEnabledChanged(Entity e, bool enabled) {}
     virtual void onComponentAdded(Entity e, TypeId type) {}
@@ -478,6 +480,8 @@ public:
     virtual void onRestored() {}           // after World::restore (D-24): rebuild outside resources
 };
 ```
+
+`World::requester()` tells an observer who asked for the change: the running system, at playback the system that recorded the command, or a part of the Engine that named itself with a `RequesterScope` (US-8.4, DEC-290.1). Observers can be removed again.
 
 Observers fill the role of Unity's cleanup components: the owner of an outside resource (a Box2D body) is told before the entity disappears.
 
@@ -514,6 +518,7 @@ public:
 | --- | --- |
 | `each`, `query`, `get`, `tryGet`, `single` with `const T` | `T` in `reads` or `writes` |
 | The same with non-const `T` | `T` in `writes` |
+| `set(e, &T::field, value)` | `T` in `writes` |
 | `has<T>`, `with<T>`, `without<T>` | `T` in `reads` or `writes` |
 | `commands().add<T>` / `remove<T>`, `setComponentEnabled<T>` | `T` in `writes` |
 | `commands().setParent` | `HierarchyComponent` in `writes` |
@@ -523,6 +528,8 @@ public:
 | `random()` | `usesRandom()`; draws happen in system run order, so the seed fixes the sequence (srs.fr.7.5, 7.24) |
 | `writeUntracked<T>` | `T` in `writesUntracked` (engine systems only) |
 | `publish<E>` / `subscribe<E>` | `E` in `publishes` / `subscribes` |
+
+**Writing one field (US-8.4, DEC-290.1).** `ctx.set(door, &UnlockableComponent::locked, false)` does what an assignment through `ctx.get<T>()` does, the pending-write mark included (D-27). While an event handler runs it also tells the World's `IFieldWriteObserver`s about the write: the event, the handling system and its subscription, the field, and the old and new values. Telemetry records these (srs.fr.8.19). The engine cannot see a write through a reference, so event handlers, in project scripts too, write fields with `set()`. Outside a handler, or with no recorder, it costs no more than the assignment and the access check.
 
 Destroying or disabling an entity removes or hides every one of its components, so these are declared like writes (D-21). The calls are also recorded in telemetry with the system's name, and the schema exports the three flags, so the Semantic Graph can answer "which systems can destroy or disable entities?" and telemetry answers "which one did".
 

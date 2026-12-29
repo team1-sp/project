@@ -12,6 +12,7 @@
 #include "engine/core/tick.hpp"
 #include "engine/core/tick_phase.hpp"
 #include "engine/core/vec2.hpp"
+#include "engine/ecs/asset_id.hpp"
 #include "engine/ecs/event.hpp"
 #include "engine/ecs/field.hpp"
 #include "engine/ecs/type_registry.hpp"
@@ -22,6 +23,11 @@ namespace engine::telemetry {
 // A name of the recording's own name list, such as a system's; TelemetryRecording::name() gives
 // the text. Records hold these instead of strings, so making one allocates no text.
 enum class NameId : std::uint32_t {};
+
+// The place of a lifecycle, event or field-write record in the order the Engine made them
+// (srs.fr.8.27): from 1 and one higher for every record of the recording, whatever its kind. It is
+// not the event's own number (EventSeq), which counts only events.
+enum class RecordSequence : std::uint64_t {};
 
 // Where an entity with a Position is, in world space (srs.fr.3.37).
 struct TransformSample {
@@ -58,6 +64,7 @@ enum class EventStatus : std::uint8_t { Pending, Dispatched };
 
 // One published event, recorded at publication (srs.fr.8.2, 2.80).
 struct EventRecord {
+    RecordSequence sequence{};
     EventSeq seq{};
     Tick tick = 0;                              // publication tick
     TickPhase phase = TickPhase::GameplayRules; // publication phase
@@ -69,6 +76,53 @@ struct EventRecord {
     [[nodiscard]] EventStatus status() const {
         return dispatchedTick ? EventStatus::Dispatched : EventStatus::Pending;
     }
+};
+
+enum class LifecycleChange : std::uint8_t { Created, Destroyed, Enabled, Disabled };
+
+// A position and rotation in world space.
+struct WorldPlace {
+    Vec2 positionMeters{};
+    float rotationRadians = 0.0f; // counter-clockwise
+};
+
+// What a creation record says about the new entity (srs.fr.8.18, 8.20).
+struct CreationDetails {
+    std::string name;
+    AssetId sourceScene{};
+    bool createdAtRuntime = false;   // it has a runtime ID (srs.fr.2.64), not one from a scene file
+    std::optional<WorldPlace> place; // nothing for an entity without a Position
+};
+
+// An entity was created, destroyed, enabled or disabled (srs.fr.8.18).
+struct LifecycleRecord {
+    RecordSequence sequence{};
+    // The tick it belongs to; nothing for the run's initial state. A change made between two ticks,
+    // such as by the Editor during a pause, belongs to the later one.
+    std::optional<Tick> tick;
+    LifecycleChange change = LifecycleChange::Created;
+    EntityId entity = noEntity;
+    // The entity's enabled flag after the change; the last one it had when it was destroyed.
+    bool enabled = true;
+    NameId requestedBy{};           // a system, or the part of the Engine when no system asked
+    bool requestedBySystem = false; // which of the two
+    std::optional<CreationDetails> creation; // Created only
+};
+
+// One component field written with SystemContext::set() while an event handler ran (srs.fr.8.19).
+struct FieldWriteRecord {
+    RecordSequence sequence{};
+    Tick tick = 0;    // the tick of the dispatch
+    EventSeq event{}; // the event that was handled
+    std::uint32_t eventTypeIndex = 0;
+    NameId system{};                // the handling system
+    std::uint32_t subscription = 0; // the callback's place among the system's subscriptions, from 0
+    std::uint32_t writeIndex = 0;   // the write's place among the writes of that dispatch, from 0
+    EntityId entity = noEntity;
+    NameId component{};
+    NameId field{};
+    FieldValue oldValue;
+    FieldValue newValue;
 };
 
 struct RecordedField {
@@ -113,10 +167,20 @@ public:
     [[nodiscard]] const EventTypeInfo& eventType(const EventRecord& event) const {
         return eventTypes_[event.typeIndex];
     }
+    // The type of the event whose handler made the write.
+    [[nodiscard]] const EventTypeInfo& eventType(const FieldWriteRecord& write) const {
+        return eventTypes_[write.eventTypeIndex];
+    }
     // The payload's fields in registration order.
     [[nodiscard]] std::vector<RecordedField> payload(const EventRecord& event) const;
     // The entities the payload names, in field order, without empty references.
     [[nodiscard]] std::vector<EntityId> entities(const EventRecord& event) const;
+
+    // Every creation, destruction and enabled-state change in the order they were recorded, from
+    // the creation records of the entities the run started with (srs.fr.8.18).
+    [[nodiscard]] std::span<const LifecycleRecord> lifecycle() const { return lifecycle_; }
+    // Every field write of an event handler in order (srs.fr.8.19).
+    [[nodiscard]] std::span<const FieldWriteRecord> fieldWrites() const { return fieldWrites_; }
 
     [[nodiscard]] std::string_view name(NameId id) const {
         return names_[static_cast<std::size_t>(id)];
@@ -126,11 +190,15 @@ private:
     friend class TelemetryRecorder;
 
     [[nodiscard]] NameId nameId(std::string_view name);
+    [[nodiscard]] RecordSequence nextSequence() { return RecordSequence{++lastSequence_}; }
 
     TelemetrySettings settings_;
     TelemetryTotals totals_;
     std::vector<TickSample> samples_;
+    std::uint64_t lastSequence_ = 0;
     std::vector<EventRecord> events_;
+    std::vector<LifecycleRecord> lifecycle_;
+    std::vector<FieldWriteRecord> fieldWrites_;
     std::vector<std::byte> payloads_; // the raw payloads of all events
     std::vector<EventTypeInfo> eventTypes_;
     std::vector<std::string> names_;
