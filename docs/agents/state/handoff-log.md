@@ -160,7 +160,7 @@
 - **Work:** PR #564 (no issue), branch `docs/564-rule-breaking-strategy`, in a cloud copy
 - **Goal:** draft the requirement change that a preliminary strategy comparison suggests.
 - **Result:** Done, awaiting review. `docs/requirements/changes/564.md` adds one story (5 points, no milestone) with RC-564.1 to RC-564.7 and rewords srs.fr.9.2 and 9.32.
-- **Files changed:** the change file, decision log and index, handoff log.
+- **Files changed:** the change file, decision log and index, handoff log; one sentence cut from `current-status.md` (its Health table says the same) for the boot budget.
 - **Verified:** `apply_requirement_changes.py --check`, `check_requirements.py`, `check_ids.py`, `check_md_links.py`, `check_boot.py`; the change also applies cleanly in a throwaway copy.
 - **Not verified:** no product code was written. RC-564.6, RC-564.7 and map bounds of several rectangles were not part of the experiment.
 - **Next:** 1. The team reviews the strategy, its points and its milestone. 2. When the change is applied, add the story's "blocked by" row (US-9.3, US-9.7, US-9.16) to `requirements/dependencies.md`. 3. Build it after the playtest PRs #543 to #551 merge.

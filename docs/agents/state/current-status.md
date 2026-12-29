@@ -4,7 +4,7 @@ Increment-level snapshot of the project (DEC-149.1). **Edit it only when your ch
 
 ## Phase
 
-Increment 1 (prototype): the Increment 1 stories (SRS B) are the issues in the Increment 1 milestone (DEC-050). The C++ skeleton builds on Windows, macOS and headless Linux. For which stories are done, in review or next, read the project board, the milestone and the last handoff entries.
+Increment 1 (prototype): the Increment 1 stories (SRS B) are the issues in the Increment 1 milestone (DEC-050). For which stories are done, in review or next, read the project board, the milestone and the last handoff entries.
 
 ## What exists
 
