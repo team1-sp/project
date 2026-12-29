@@ -115,13 +115,15 @@ private:
         // Runs at the dispatch point of the phase that published the event (PhysicsSyncOut).
         // Disabling takes effect at once; structural changes apply at the end of that phase.
         // ...if one side is the player and the other an enabled Collectible:
+        // A handler writes fields with ctx.set(e, &Component::field, value), so that telemetry records
+        // the write with this event as its cause (srs.fr.8.19).
         ctx.publish(ItemCollectedEvent{/* ... */});  // waits for the next dispatch point (2.76)
     }
 };
 ```
 
 - `ctx.publish(event)` returns the `EventSeq`, stamps the current tick and phase, and notifies the observers immediately (2.79).
-- `ctx.subscribe<E>(&S::handler)` binds to the calling system's instance; `S` must be that system's class. It returns a `SubscriptionId`; `ctx.unsubscribe(id)` removes it. Both may be called at any time; during a dispatch they take effect after it (2.114). US-2.8 builds `subscribe` without `unsubscribe`, so it returns nothing yet (DEC-50.1).
+- `ctx.subscribe<E>(&S::handler)` binds to the calling system's instance; `S` must be that system's class. It returns a `SubscriptionId`; `ctx.unsubscribe(id)` removes it. Both may be called at any time; during a dispatch they take effect after it (2.114). Ending a subscription that has ended already, or another system's, stops the run (`RunError`).
 - A handler runs at the dispatch point of the phase **where the event was published**, not in the subscriber's own phase. Its timing is added to the subscriber's per-tick time (srs.fr.2.17). Its writes happen in that phase too, so the schema exports each subscription with the phases it actually runs in (`runsIn`, main document §12, D-22). For `CollectSystem` above that is `PhysicsSyncOut`, not `GameplayRules`.
 - Engine modules that are not systems publish directly on the bus: `world.events().publish(PublisherId::engine(name), event)`. They declare what they publish and in which phase once, at registration: `types.enginePublisher(name, phase).publishes<E>()`. Phase 1 has none: `Collision` comes from the `PhysicsSyncOut` system. An undeclared engine publish stops the run like a system's (E-3), and the declaration feeds `runsIn`.
 
@@ -136,9 +138,9 @@ public:
     template <EventType E> SubscriptionId subscribe(SystemId system, Handler<E> handler);
     void unsubscribe(SubscriptionId id);
 
-    void beginTick(Tick tick);          // resets the per-tick limit counters
-    void dispatch(TickPhase phase);     // end of every phase, before command playback
-    void endTick();                     // logs the one "limit" error for this tick, if any
+    void dispatch(Receivers& receivers, Tick tick); // end of every phase, before command playback;
+                                        // the first one of a tick resets the limit counters
+    std::optional<LimitDrops> takeLimitDrops(); // the scheduler logs the tick's one "limit" error
     void endRun();                      // drops everything still queued (2.99)
 
     void addObserver(IEventObserver& observer);
@@ -148,7 +150,8 @@ class IEventObserver {                  // telemetry; engine-internal
 public:
     virtual ~IEventObserver() = default;
     virtual void onPublished(const EventInfo& info, const void* payload) = 0;
-    virtual void onFinalized(EventSeq seq, EventStatus status, Tick tick, DropReason reason) = 0;
+    virtual void onDispatched(const EventInfo& info, Tick tick) = 0;       // final status
+    virtual void onDropped(const EventInfo& info, DropReason reason) = 0;  // final status
 };
 ```
 
@@ -180,7 +183,8 @@ dispatch(phase):                          // after the phase's systems, before c
 - `subscribedAfterSeq` is the last sequence number published when the subscription was made.
 - Events published by **systems** during `update()` go straight to `queue_` and are dispatched at the end of the same phase. Events published by **handlers** go to `deferred_`.
 - The queue survives the end of a tick: events deferred during the last phase's dispatch reach the first dispatch point of the next tick, carry their old publication tick, and have the lowest sequence numbers, so they count toward the next tick's limit first (2.76, 2.78).
-- `finalize` updates the status and calls `IEventObserver::onFinalized`.
+- `finalize` calls `IEventObserver::onDispatched` (just before the delivery) or `onDropped`.
+- After the dispatch of the last phase the scheduler logs one error when the limit dropped events in the tick. It names the event type with the most dropped events; of several with as many, the one registered first.
 
 ## 7. Place in the tick
 
@@ -220,6 +224,12 @@ The record shapes follow the `[PROPOSED]` format in `telemetry-and-events.md` an
 Following the main document §17 (about 20 % of the project is built this semester), **Phase 1** builds typed publish and subscribe with declarations (E-1, E-3), sequence numbers and publication tick, dispatch at the end of the publishing phase in system run order, handler-published events waiting for the next dispatch point (2.76), engine publishers, and the telemetry observer's publication record. **Later:** the 10,000-per-tick limit and its drop records (2.78), final-status records (2.79, 2.81), run-end drops (2.99), subscribe and unsubscribe during a dispatch (2.114), disabled-subscriber rules (2.113, these need system enable/disable) and managed payloads.
 
 **Built in US-2.8 (DEC-50.1):** typed publish and subscribe with declarations, sequence numbers, publication tick and phase, dispatch at the end of the publishing phase in system run order, handler-published events at the next dispatch point (also across the tick boundary), only later events for a new subscriber (2.77), the disabled-subscriber rule (2.113), subscriptions made during a dispatch taking effect after it, handler times in the system timings, and `runsIn` in the schema. Engine publishers and the telemetry observer come with the first engine publisher and the telemetry story; the other **Later** items stay later.
+
+**Built in US-8.1 (DEC-287.1):** `IEventObserver` with `onPublished(info, payload)` and `onDispatched(info, tick)`, called for an event just before its delivery, also when nobody subscribes. `EventBus::addObserver` and `removeObserver`.
+
+**Built in US-2.15:** the limit of 10,000 dispatched events per tick (§6), `IEventObserver::onDropped` with `DropReason::Limit`, the one error per tick, and the final status of an event in the telemetry recording. Run-end drops are US-2.21.
+
+**Built in US-2.25:** `SubscriptionId` and `ctx.unsubscribe(id)`. A subscription ended during a dispatch still receives the rest of that dispatch, also when the running handler ends its own.
 
 ## 12. Test checklist
 

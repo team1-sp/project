@@ -26,6 +26,7 @@ add_executable(engine_tests
     unit/ecs/entity_reference_test.cpp
     unit/ecs/entity_table_test.cpp
     unit/ecs/event_bus_test.cpp
+    unit/ecs/event_limit_test.cpp
     unit/ecs/field_test.cpp
     unit/ecs/gameplay_system_test.cpp
     unit/ecs/input_systems_test.cpp
@@ -44,6 +45,7 @@ add_executable(engine_tests
     unit/ecs/world_components_test.cpp
     unit/ecs/world_entities_test.cpp
     unit/ecs/world_hierarchy_test.cpp
+    unit/ecs/reparent_test.cpp
     unit/ecs/world_reset_test.cpp
     unit/game/game_manifest_test.cpp
     unit/scripting/game_types_test.cpp
@@ -52,6 +54,9 @@ add_executable(engine_tests
     unit/scene/scene_file_test.cpp
     unit/scene/scene_migration_test.cpp
     unit/ecs/write_tracking_test.cpp
+    unit/telemetry/cause_records_test.cpp
+    unit/telemetry/recorder_test.cpp
+    unit/telemetry/tick_boundary_test.cpp
     unit/editor/build_controller_test.cpp
     unit/editor/selection_graph_test.cpp
     unit/editor/build_job_test.cpp
@@ -101,6 +106,8 @@ add_executable(engine_tests
     unit/physics-box2d/box2d_physics_adapter_test.cpp
     unit/physics-sync/physics_sync_in_test.cpp
     unit/physics-sync/physics_sync_out_test.cpp
+    unit/physics-sync/motion_timing_test.cpp
+    unit/physics-sync/collider_scale_test.cpp
     unit/physics-sync/gameplay_physics_test.cpp
     unit/physics-sync/physics_runtime_test.cpp
     unit/rendering/camera_view_test.cpp
@@ -122,6 +129,7 @@ target_link_libraries(engine_tests PRIVATE
     engine::physics_sync
     engine::rendering
     engine::scripting
+    engine::telemetry
     GTest::gtest_main
 )
 engine_set_warnings(engine_tests)
