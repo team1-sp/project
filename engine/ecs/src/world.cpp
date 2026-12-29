@@ -71,6 +71,7 @@ Entity World::createEntity(EntityId id) {
     const Entity e = entities_.create(id);
     addBuiltIns(e, id);
     sortPools();
+    notifyCreated(e, id);
     return e;
 }
 
@@ -94,6 +95,9 @@ void World::setEnabled(Entity e, bool enabled) {
     }
     entities_.setEnabled(e, enabled);
     pendingEnables_.push_back(e);
+    if (!hierarchies_->contains(e)) {
+        return; // created by a CommandBuffer and not played back: observers have not heard of it
+    }
     for (IWorldObserver* observer : observers_) {
         observer->onEntityEnabledChanged(e, enabled);
     }
@@ -381,6 +385,12 @@ void World::checkNewId(EntityId id, std::string_view operation) const {
 
 std::string World::text(Entity e) const {
     return engine::text(entities_.idOf(e));
+}
+
+void World::notifyCreated(Entity e, EntityId id) {
+    for (IWorldObserver* observer : observers_) {
+        observer->onEntityCreated(e, id);
+    }
 }
 
 void World::notifyAdded(Entity e, TypeId type) {

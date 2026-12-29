@@ -28,6 +28,9 @@ recorder.recording().samples();                             // events(), totals(
 - A `TickSample` is the state after the tick: world transforms and velocities in ascending `EntityId`, disabled entities included, and the times. The recorder takes the state of every tick into one reused buffer and keeps it when the tick is a sampled one, so the last tick of the run can be added at `finish()` whatever happened to the World after it.
 - An `EventRecord` is made at publication and gets its dispatch tick at dispatch (srs.fr.2.80). The status "dropped" comes with US-8.9, once US-2.21 can drop events; until then an event that never gets dispatched stays pending.
 - `TelemetryTotals` adds up the tick time and the telemetry phase time of every completed tick (srs.fr.8.7).
+- A `LifecycleRecord` (US-8.4, srs.fr.8.18) is one creation, destruction or enabled-state change, whatever N, with the system that asked for it or the part of the Engine (`World::requester()`, `RequesterScope`). Entities that exist when the recorder is made get creation records without a tick: the run's initial state. A creation record is made once the entity is complete, at the end of the phase's command playback, with its name, source scene, runtime flag, enabled flag and world position and rotation. A change between two ticks belongs to the later one.
+- A `FieldWriteRecord` (US-8.4, srs.fr.8.19) is one component field written with `ctx.set(entity, &Component::field, value)` while an event handler ran, with its cause and its old and new values. Writes through references from `get()`, `tryGet()`, `single()` or `each()` are not recorded (DEC-290.1).
+- Every record has a `RecordSequence`, one numbering for all kinds (srs.fr.8.27). It is not the event's `seq`.
 - Not built yet: switching recording on and off, files and export (US-8.2), the JSON Lines format and the connection to Play mode and headless runs (US-8.3), the schema record (US-8.10).
 
 ## 3. Phase 1 records
@@ -38,12 +41,13 @@ One JSON object per line. The first two records are always the run header and th
 | --- | --- | --- | --- |
 | `run` | first line | run ID, mode (windowed/headless), scene, seed, input source, build, format version, sample every N ticks | srs.fr.8.10 |
 | `schema` | second line | the ECS schema: phases, components with fields, units, layout and descriptions, events, enums, systems with declarations and `runsIn`, derived readBy/writtenBy (`ecs-api-design.md` §12) | ip.fr.10.*, Q-013 |
-| `entity` | at creation, destruction, enable and disable | tick, `EntityId`, change, issuing system | srs.fr.8.28 |
+| `entity` | at creation, destruction, enable and disable | sequence, tick (none in the initial state), `EntityId`, change, enabled flag, who asked for it; at creation also name, source scene, created at runtime, world position and rotation | srs.fr.8.18, 8.20 |
+| `fieldWrite` | when an event handler writes a field with `ctx.set()` | sequence, tick, event seq and type, handling system, subscription index, write index in the dispatch, entity, component, field, old and new value | srs.fr.8.19 |
 | `event` | at publication | seq, tick, phase, name, publisher, entity IDs, payload | srs.fr.2.82, 8.2 |
 | `sample` | every Nth tick and the last tick | tick; position and rotation of every entity with Position; velocity of every entity with Velocity; tick time and physics step time in ms; system times when ticked | srs.fr.8.1–8.7 |
 | `bug` | when a check fires | class, tick, entity IDs, message | ip.fr.9.3 |
 
-Later: final event status records (`eventStatus`, srs.fr.2.82, 2.83), field-change records, Play-mode start-state records, delta or binary encoding if overhead requires it (measure first).
+Later: final event status records (`eventStatus`, srs.fr.2.82, 2.83), Play-mode start-state records, delta or binary encoding if overhead requires it (measure first).
 
 ```json
 {"type":"run","runId":"r-0001","mode":"headless","scene":"test-scene","seed":42,"input":"agent","format":1,"sampleEvery":1}
@@ -68,6 +72,7 @@ Later: final event status records (`eventStatus`, srs.fr.2.82, 2.83), field-chan
 ## 5. Rules for developers
 
 - A new component or event is registered with descriptions (`ecs-api-design.md` §11); it then appears in the schema record automatically. Add it to `ecs-design.md` §2 or §4.
+- **An event handler writes component fields with `ctx.set()`**, not through a reference, so that the recording shows what the event changed (srs.fr.8.19).
 - Only the recorder writes telemetry files (single writer).
 - No telemetry call inside physics or system inner loops; the recorder samples at the end of the tick.
 - Telemetry must not change simulation results (R-6).
@@ -85,5 +90,5 @@ Later: final event status records (`eventStatus`, srs.fr.2.82, 2.83), field-chan
 
 | Date | Change | By |
 | --- | --- | --- |
-| 2026-12-22 | The recorder lives in `engine/telemetry`, not `semantic/`; what US-8.1 built (DEC-287.1) | claude-code/opus-5.6/implementation-stack |
+| 2026-12-22 | The recorder lives in `engine/telemetry`, not `semantic/`; what US-8.1 and US-8.4 built (DEC-287.1, DEC-290.1) | claude-code/opus-5.6/implementation-stack |
 | 2026-11-05 | Rewritten for DEC-042: ticks instead of frames, recorder instead of TelemetrySystem, schema and entity records, SRS event names and bug classes | claude (PR #28 review) |
