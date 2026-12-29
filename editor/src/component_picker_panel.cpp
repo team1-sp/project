@@ -174,6 +174,7 @@ void MainWindowView::drawComponentPicker() {
 
     // srs.fr.22.49: the open category's title with the Back arrow.
     if (picker_.canGoBack()) {
+        const std::string category = *picker_.category();
         if (ImGui::Button(ICON_FA_ARROW_LEFT "##Back")) {
             picker_.back();
             refocus = true;
@@ -181,7 +182,7 @@ void MainWindowView::drawComponentPicker() {
         ImGui::SetItemTooltip("Back to the categories");
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(picker_.category()->c_str());
+        ImGui::TextUnformatted(category.c_str());
     } else {
         ImGui::AlignTextToFramePadding();
         ImGui::TextDisabled("%s", picker_.search().empty() ? "Categories" : "Search results");
