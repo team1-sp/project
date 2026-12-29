@@ -142,3 +142,35 @@ TEST(SystemOrder, RuleNamingAnUnknownSystem_IsIgnored) {
 
     EXPECT_EQ(namesInOrder(world, rules), (std::vector<std::string>{"A"}));
 }
+
+// srs.fr.3.47: a fixed place wins over registration and the manual order; a rule against it is
+// refused like a cycle.
+TEST(SystemOrder, FixedPlaces_HoldWhateverTheManualOrder) {
+    World world{ecs_test::types()};
+    const auto placed = [](std::string name, engine::PhasePlace place) {
+        return testSystem([=](SystemDescription& d) {
+            d.name(name).purpose("Placed system.").phase(rules).place(place);
+        });
+    };
+    world.systems().add(placed("Last", engine::PhasePlace::AfterDispatch));
+    world.systems().add(ruled("A", {}, {}));
+    world.systems().add(placed("First", engine::PhasePlace::First));
+    world.systems().add(ruled("B", {}, {}));
+
+    EXPECT_EQ(namesInOrder(world, rules), (std::vector<std::string>{"First", "A", "B", "Last"}));
+    EXPECT_TRUE(world.systems().setManualOrder(std::vector<SystemId>{0, 3, 1, 2}).accepted);
+    EXPECT_EQ(namesInOrder(world, rules), (std::vector<std::string>{"First", "B", "A", "Last"}));
+    EXPECT_THROW(world.systems().add(ruled("C", {"First"}, {})), RunError);
+}
+
+TEST(SystemOrder, FixedPlace_IsRefusedForAGameplaySystem) {
+    World world{ecs_test::types()};
+    world.systems().defineGroup("Rules", rules, "The game's rules.");
+    EXPECT_THROW(world.systems().addGameplay(testSystem([](SystemDescription& d) {
+        d.name("Eager")
+            .purpose("Wants to be first.")
+            .group("Rules")
+            .place(engine::PhasePlace::First);
+    })),
+                 RunError);
+}
