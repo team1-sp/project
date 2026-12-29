@@ -88,12 +88,17 @@ public:
         last_ = now;
         char fps[48];
         char frame[48];
-        char ticks[48];
+        char ticks[72];
         char entities[48];
         std::snprintf(fps, sizeof fps, "FPS %.0f", fps_);
         std::snprintf(frame, sizeof frame, "Frame %.2f ms", frameMs_);
-        std::snprintf(ticks, sizeof ticks, "Tick %llu",
-                      static_cast<unsigned long long>(app_ != nullptr ? app_->ticksExecuted() : 0));
+        // srs.fr.1.19: the last completed tick's number and, apart from it, the ticks executed.
+        // The overlay's font has no em dash, so "-" stands for "no tick yet" (srs.fr.1.20).
+        const engine::Tick executed = app_ != nullptr ? app_->ticksExecuted() : 0;
+        const std::optional<engine::Tick> lastTick = engine::lastTickNumber(executed);
+        std::snprintf(ticks, sizeof ticks, "Tick %s, %llu executed",
+                      lastTick ? engine::tickNumberText(lastTick).c_str() : "-",
+                      static_cast<unsigned long long>(executed));
         std::snprintf(entities, sizeof entities, "Entities %zu", world_.entityCount());
         return {fps, frame, ticks, entities};
     }
