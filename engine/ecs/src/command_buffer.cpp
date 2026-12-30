@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <cstring>
 #include <optional>
+#include <set>
 #include <string>
 
 #include "engine/ecs/system_access.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/ecs/world_transform.hpp"
 
 namespace engine {
 
@@ -93,6 +95,8 @@ void CommandBuffer::recordRemove(Entity e, TypeId type, std::string_view typeNam
 
 void CommandBuffer::playback() {
     findUnplayed();
+    std::set<EntityId> created;
+    std::vector<const Command*> added;
     for (const Command& command : commands_) {
         if (isUnplayed(command.entity) && command.kind != Kind::Destroy) {
             continue; // the entity never appears
@@ -103,9 +107,14 @@ void CommandBuffer::playback() {
                         command.id);
             continue;
         }
+        const RequesterScope requester(world_, command.issuer != nullptr
+                                                   ? Requester{command.issuer->name, true}
+                                                   : world_.requester());
         switch (command.kind) {
         case Kind::Create:
             world_.addBuiltIns(command.entity, command.id);
+            world_.notifyCreated(command.entity, command.id);
+            created.insert(command.id);
             break;
         case Kind::Destroy:
             if (isUnplayed(command.entity)) {
@@ -120,8 +129,13 @@ void CommandBuffer::playback() {
                 world_.warn(source(command) + ": skipped setParent of " + text(command.id) + ": " +
                                 *problem,
                             command.id);
-            } else {
+            } else if (created.contains(command.id)) {
                 world_.link(command.entity, command.parent);
+            } else if (!canKeepScaleUnder(world_, command.entity, command.parent)) {
+                world_.logError(source(command) + ": " + World::scaleProblem(command.id),
+                                command.id); // srs.fr.3.45
+            } else {
+                world_.reparent(command.entity, command.parent);
             }
             break;
         case Kind::Add: {
@@ -135,11 +149,21 @@ void CommandBuffer::playback() {
             }
             components.addRaw(command.entity, command.id, bytes_.data() + command.bytesAt);
             world_.notifyAdded(command.entity, command.type);
+            added.push_back(&command);
             break;
         }
         case Kind::Remove: {
             const ComponentTypeInfo& info = *world_.types_->find(command.type);
-            if (!world_.pools_[info.index]->removeIfPresent(command.entity)) {
+            IComponentPool& components = *world_.pools_[info.index];
+            if (const ComponentTypeInfo* needing =
+                    world_.componentNeeding(command.entity, command.type);
+                needing != nullptr && components.contains(command.entity)) {
+                world_.logError(source(command) + ": refused to remove " + info.name + " from " +
+                                    text(command.id) + ": its " + needing->name + " needs it",
+                                command.id); // srs.fr.3.36
+                break;
+            }
+            if (!components.removeIfPresent(command.entity)) {
                 world_.warn(source(command) + ": skipped removing " + info.name + " from " +
                                 text(command.id) + ": it has none",
                             command.id);
@@ -149,6 +173,18 @@ void CommandBuffer::playback() {
             break;
         }
         }
+    }
+    // srs.fr.3.35, once every command has run: a component needs nothing that a later command
+    // added itself.
+    for (const Command* command : added) {
+        if (!world_.isAlive(command->entity) ||
+            !world_.pools_[world_.types_->find(command->type)->index]->contains(command->entity)) {
+            continue;
+        }
+        const RequesterScope requester(world_, command->issuer != nullptr
+                                                   ? Requester{command->issuer->name, true}
+                                                   : world_.requester());
+        (void)world_.addRequiredComponents(command->entity, command->type);
     }
     commands_.clear();
     bytes_.clear();

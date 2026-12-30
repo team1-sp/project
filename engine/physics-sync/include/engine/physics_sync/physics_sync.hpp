@@ -52,6 +52,11 @@ public:
     // srs.fr.2.117, 3.58: the body is destroyed in the next synchronization-in.
     void onEntityDestroyed(Entity e, EntityId id) override;
 
+    // srs.fr.3.51: keeps the entities with a dynamic body below `ancestor` where they are, by
+    // computing their Position again without marking it written. One with a pending Position write
+    // keeps the written value.
+    void onAncestorMoved(World& world, Entity ancestor) override;
+
     // The body PhysicsSyncIn made for an entity, if any (srs.fr.3.10).
     [[nodiscard]] std::optional<physics::BodyId> bodyOf(EntityId entity) const;
 
@@ -73,8 +78,11 @@ private:
         physics::BodyType type;
         std::array<std::optional<physics::ShapeId>, colliderKindCount> shapes;
         std::array<physics::ShapeDesc, colliderKindCount>
-            shapeDescs; // as last given to the adapter
-        bool hasRigidBody;
+            shapeDescs;      // as last given to the adapter
+        bool enabled = true; // as last given to the adapter
+        // Where the body is: the ECS world transform when it was last brought in step.
+        Vec2 positionMeters{};
+        float angleRadians = 0.0f;
     };
 
     // srs.fr.3.59: one Info message per entity per run for a dropped write or command.
@@ -90,18 +98,23 @@ private:
     std::set<EntityId> droppedOnce_;
 };
 
-// The PhysicsSyncIn system (TickPhase::PhysicsSyncIn, srs.fr.3.63), in the order of srs.fr.3.58:
-// (1) destroys the bodies of destroyed entities;
+// The PhysicsSyncIn system (TickPhase::PhysicsSyncIn, srs.fr.3.63). It runs after the other
+// systems of its phase, their events' handlers and the command playback (srs.fr.3.47), in the
+// order of srs.fr.3.58:
+// (1) destroys the bodies of destroyed entities and disables those of entities disabled since the
+//     last synchronization-in, so they take part in no later step (srs.fr.2.117), and those whose
+//     colliders are all disabled (srs.fr.3.30);
 // (2) creates a body for each entity with a collider and no body, in ascending EntityId, typed by
 //     its RigidBody or static without one, at the entity's world transform, with its Velocity
 //     and one shape per collider (srs.fr.3.2);
-// (3, 4) adds and removes shapes as colliders come and go, destroys the body with the last
-//     collider, makes it static when the RigidBody is removed (srs.fr.3.8);
+// (3, 4) adds and removes shapes as colliders come and go or are enabled and disabled, destroys
+//     the body with the last collider, makes it static when the RigidBody is removed (srs.fr.3.8)
+//     and while it is disabled (srs.fr.3.31);
+// (8) enables the bodies of entities and colliders enabled again;
 // then applies pending writes (srs.fr.3.11, 3.22): a Position write moves the body to the
 // entity's new world transform and a Velocity write sets the velocity of a kinematic or dynamic
 // body; both marks are cleared. Static and kinematic bodies of child entities follow their
 // parent's world transform (srs.fr.3.39). Physics never moves a static body (srs.fr.3.18).
-// Disabled entities and components join with US-3.6.
 class PhysicsSyncInSystem final : public ISystem {
 public:
     explicit PhysicsSyncInSystem(PhysicsSync& sync)
@@ -114,7 +127,8 @@ private:
     PhysicsSync& sync_;
 };
 
-// The PhysicsSyncOut system (TickPhase::PhysicsSyncOut, srs.fr.3.63): writes the world position
+// The PhysicsSyncOut system (TickPhase::PhysicsSyncOut, srs.fr.3.63) runs before the other systems
+// of its phase (srs.fr.3.47): writes the world position
 // and rotation of each kinematic and dynamic body to its entity's Position, converted to the
 // entity's local transform (srs.fr.3.12, 3.37), and each dynamic body's linear velocity to its
 // Velocity (srs.fr.3.13), without pending-write marks; it skips a component that has a pending

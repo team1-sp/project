@@ -22,9 +22,16 @@ double millisecondsSince(std::chrono::steady_clock::time_point start) {
 
 } // namespace
 
-void SystemContext::addSubscription(const EventTypeInfo& info, EventHandler handler) {
-    world_.events_.subscribe(info, systemId_, world_.systems_->orderIndex(systemId_),
-                             std::move(handler));
+SubscriptionId SystemContext::addSubscription(const EventTypeInfo& info, EventHandler handler) {
+    return world_.events_.subscribe(info, systemId_, world_.systems_->orderIndex(systemId_),
+                                    std::move(handler));
+}
+
+void SystemContext::unsubscribe(SubscriptionId subscription) {
+    if (!world_.events_.unsubscribe(systemId_, subscription)) {
+        throw RunError("system " + access_.name + ": unsubscribe needs a subscription of its own " +
+                       "that has not ended");
+    }
 }
 
 SystemScheduler::SystemScheduler(World& world)
@@ -77,6 +84,9 @@ SystemId SystemScheduler::addSystem(const SystemFactory& factory, bool gameplay)
     if (find(declared.name).has_value() || findGroup(declared.name) != nullptr) {
         throw RunError(where + ": a system or group already has this name");
     }
+    if (declared.place != PhasePlace::Ordered && !declared.group.empty()) {
+        throw RunError(where + ": a system with a fixed place belongs to no system group");
+    }
     std::optional<TickPhase> phase = declared.phase;
     if (!declared.group.empty()) {
         const SystemGroup* group = findGroup(declared.group);
@@ -108,6 +118,9 @@ SystemId SystemScheduler::addSystem(const SystemFactory& factory, bool gameplay)
         }
         if (!declared.writesUntracked.empty()) {
             throw RunError(where + ": only engine systems may declare untracked writes");
+        }
+        if (declared.place != PhasePlace::Ordered) {
+            throw RunError(where + ": only engine systems have a fixed place in their phase");
         }
     }
 
@@ -213,6 +226,9 @@ bool SystemScheduler::isGroupEnabled(std::string_view group) const {
 
 bool SystemScheduler::runs(SystemId system) const {
     const Entry& candidate = entry(system);
+    if (candidate.declaration.place != PhasePlace::Ordered) {
+        return true; // srs.fr.2.128
+    }
     if (!candidate.enabled) {
         return false;
     }
@@ -254,20 +270,11 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
         CommandBuffer& commands;
         ~IssuerGuard() { commands.setIssuer(nullptr); }
     } guard{commands_};
+    world_.settleMoves(); // edits made between ticks
     for (const SystemId system : runOrder_[indexOf(phase)]) {
-        if (!runs(system)) {
-            continue;
+        if (entries_[system].declaration.place != PhasePlace::AfterDispatch) {
+            runSystem(system, phase, context);
         }
-        Entry& running = entries_[system];
-        running.context->tick_ = context.tick;
-        running.context->phase_ = phase;
-        running.context->input_ = &context.input;
-        commands_.setIssuer(running.access.get());
-        const auto start = std::chrono::steady_clock::now();
-        running.system->update(*running.context);
-        running.lastMilliseconds += millisecondsSince(start);
-        commands_.setIssuer(nullptr);
-        running.ranLastTick = true;
     }
 
     // The dispatch point at the end of the phase (srs.fr.2.47): handlers run here, before the
@@ -283,25 +290,76 @@ void SystemScheduler::runPhase(TickPhase phase, const TickContext& context) {
             , dispatchTick(atTick) {}
 
         [[nodiscard]] bool receives(SystemId system) const override { return owner.runs(system); }
-        void deliver(SystemId system, const EventHandler& handler, const EventInfo& info,
-                     const void* payload) override {
-            owner.deliver(system, handler, info, payload, dispatchPhase, dispatchTick);
+        void deliver(SystemId system, std::uint32_t subscription, const EventHandler& handler,
+                     const EventInfo& info, const void* payload) override {
+            owner.deliver(system, subscription, handler, info, payload, dispatchPhase,
+                          dispatchTick);
         }
     } delivery{*this, phase, context.tick};
     tickInput_ = &context.input;
-    world_.events_.dispatch(delivery);
+    world_.events_.dispatch(delivery, context.tick);
+    if (phase == tickPhases.back()) {
+        logLimitDrops(); // the tick's last dispatch point is over
+    }
     commands_.playback();
+    world_.settleMoves();
+    for (const SystemId system : runOrder_[indexOf(phase)]) {
+        if (entries_[system].declaration.place == PhasePlace::AfterDispatch) {
+            runSystem(system, phase, context);
+        }
+    }
 }
 
-void SystemScheduler::deliver(SystemId system, const EventHandler& handler, const EventInfo& info,
+void SystemScheduler::runSystem(SystemId system, TickPhase phase, const TickContext& context) {
+    if (!runs(system)) {
+        return;
+    }
+    Entry& running = entries_[system];
+    running.context->tick_ = context.tick;
+    running.context->phase_ = phase;
+    running.context->input_ = &context.input;
+    commands_.setIssuer(running.access.get());
+    const RequesterScope requester(world_, Requester{running.access->name, true});
+    const auto start = std::chrono::steady_clock::now();
+    running.system->update(*running.context);
+    world_.settleMoves();
+    running.lastMilliseconds += millisecondsSince(start);
+    commands_.setIssuer(nullptr);
+    running.ranLastTick = true;
+}
+
+void SystemScheduler::logLimitDrops() {
+    const std::optional<EventBus::LimitDrops> drops = world_.events_.takeLimitDrops();
+    if (!drops) {
+        return;
+    }
+    world_.logError("Event limit reached: " + std::to_string(EventBus::maxDispatchedPerTick) +
+                        " events were dispatched in one tick and " +
+                        std::to_string(drops->dropped) + " more were dropped, most of them " +
+                        world_.types().events()[drops->mostDroppedType].name + " (" +
+                        std::to_string(drops->mostDroppedCount) + ")",
+                    drops->tick);
+}
+
+void SystemScheduler::deliver(SystemId system, std::uint32_t subscription,
+                              const EventHandler& handler, const EventInfo& info,
                               const void* payload, TickPhase phase, Tick tick) {
     Entry& receiving = entries_[system];
     receiving.context->tick_ = tick;
     receiving.context->phase_ = phase;
     receiving.context->input_ = tickInput_;
     commands_.setIssuer(receiving.access.get());
+    const RequesterScope requester(world_, Requester{receiving.access->name, true});
+    const HandlerRun run{info, receiving.access->name, subscription};
+    // Field writes are reported while the handler runs, also when it throws.
+    struct HandlerGuard {
+        const HandlerRun*& handler;
+        ~HandlerGuard() { handler = nullptr; }
+    } handlerGuard{world_.handler_};
+    world_.handler_ = &run;
     const auto start = std::chrono::steady_clock::now();
     handler(info, payload, *receiving.context);
+    world_.settleMoves();
     receiving.lastMilliseconds += millisecondsSince(start);
     commands_.setIssuer(nullptr);
     receiving.ranLastTick = true;
@@ -441,6 +499,18 @@ std::optional<std::string> SystemScheduler::computeOrder(std::span<const SystemI
                 if (std::optional<std::string> problem = rule(other, system)) {
                     return problem;
                 }
+            }
+        }
+    }
+    // The fixed places (srs.fr.3.47), as rules between the systems of one phase.
+    for (std::size_t i = 0; i < count; ++i) {
+        for (std::size_t j = 0; j < count; ++j) {
+            if (entries_[i].phase == entries_[j].phase &&
+                entries_[i].declaration.place != entries_[j].declaration.place &&
+                (entries_[i].declaration.place == PhasePlace::First ||
+                 entries_[j].declaration.place == PhasePlace::AfterDispatch)) {
+                successors[i].push_back(static_cast<SystemId>(j));
+                ++predecessors[j];
             }
         }
     }

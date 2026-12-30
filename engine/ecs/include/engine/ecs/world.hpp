@@ -19,9 +19,11 @@
 #include "engine/core/run_error.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/component_pool.hpp"
+#include "engine/ecs/core_components.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/entity_table.hpp"
 #include "engine/ecs/event_bus.hpp"
+#include "engine/ecs/field_write_observer.hpp"
 #include "engine/ecs/gameplay_random.hpp"
 #include "engine/ecs/missing_component.hpp"
 #include "engine/ecs/type_id.hpp"
@@ -33,6 +35,13 @@ namespace engine {
 class CommandBuffer;
 class SystemContext;
 class SystemScheduler;
+
+// Who asks for a change of the World: a system, or a part of the Engine when no system does
+// (srs.fr.8.18).
+struct Requester {
+    std::string_view name = "Engine";
+    bool isSystem = false;
+};
 
 // Everything one simulation holds: its entities and their components (design/ecs-api-design.md
 // §3, §5). A process may hold several Worlds that share one finalized TypeRegistry; nothing in a
@@ -101,6 +110,14 @@ public:
     // already there (the Hierarchy's drag and drop, srs.fr.18.18). Refused like setParent(), and
     // when `before` is `child` or not another child of `parent` (another root).
     void setParent(Entity child, Entity parent, Entity before);
+    // setParent() for an entity that already has its place in the world: its Position is computed
+    // again so that its world position, rotation and scale stay the same (srs.fr.3.41, 3.45). The
+    // Position gets no pending-write mark. Refused like setParent(), and when the new local scale
+    // would be below minScale (canKeepScaleUnder(), srs.fr.3.45). Logs a warning when the entity's
+    // world shape starts or stops being approximated (srs.fr.3.43). Loading and copying use
+    // setParent(), which keeps the Position relative to the parent. An entity without a Position
+    // has nothing to keep.
+    void reparent(Entity child, Entity parent, Entity before = nullEntity);
 
     // The roots have an order of their own, which scene files keep (DEC-89.1): a new entity, or
     // one that becomes a root, comes after every other root. rootOrder() is the sort key of that
@@ -173,7 +190,15 @@ public:
     void markWritten(Entity e) {
         checkAlive(e, "World::markWritten");
         typedPool<T>("World::markWritten").markWritten(e);
+        if constexpr (std::same_as<T, PositionComponent>) {
+            noteMoved(e);
+        }
     }
+    // Tells the observers about every entity with children whose Position was marked written,
+    // added or removed since the last call (srs.fr.3.50, IWorldObserver::onAncestorMoved). The
+    // scheduler calls it after every system, handler and playback; code that edits a running
+    // World between ticks calls it after its edit.
+    void settleMoves();
     template <ComponentType T>
     [[nodiscard]] bool hasPendingWrite(Entity e) const {
         checkAlive(e, "World::hasPendingWrite");
@@ -211,6 +236,13 @@ public:
     [[nodiscard]] void* component(Entity e, TypeId type);
     void setComponentEnabled(Entity e, TypeId type, bool enabled);
     [[nodiscard]] bool isComponentEnabled(Entity e, TypeId type) const;
+
+    // srs.fr.3.35: adds what a `type` component needs beside it and `e` lacks, with default
+    // values, and what those need in turn; where one of several types will do (a RigidBody's
+    // collider), the first. Logs one Info message that names them and returns their types in the
+    // order added. Component add commands and the Editor call it; add() and addComponent() don't,
+    // so spawn code and scene loading can add an entity's components in any order.
+    std::vector<TypeId> addRequiredComponents(Entity e, TypeId type);
 
     // The order of an entity's components that are not built in, as the Inspector shows them and
     // scene files keep them (srs.fr.22.16, DEC-99.1): registration order of the types until
@@ -274,9 +306,21 @@ public:
 
     // --- Observers and warnings ---
 
-    // Observers are told in the order they were added. They are not owned and must outlive the
-    // World.
+    // Observers are told in the order they were added. They are not owned; one that goes
+    // before the World removes itself first.
     void addObserver(IWorldObserver& observer) { observers_.push_back(&observer); }
+    void removeObserver(IWorldObserver& observer) { std::erase(observers_, &observer); }
+    // Told about the field writes of event handlers (srs.fr.8.19). Not owned.
+    void addFieldWriteObserver(IFieldWriteObserver& observer) {
+        fieldWriteObservers_.push_back(&observer);
+    }
+    void removeFieldWriteObserver(IFieldWriteObserver& observer) {
+        std::erase(fieldWriteObservers_, &observer);
+    }
+    // Who asked for the change an observer is being told about: the running system or handler's
+    // system, at command playback the system that recorded the command, otherwise the part of the
+    // Engine named by a RequesterScope.
+    [[nodiscard]] const Requester& requester() const { return requester_; }
     // Where warnings go, such as a skipped command at playback. Without a sink they are written
     // to the standard error output. The sink is not owned.
     void setLogSink(ILogSink* sink) { logSink_ = sink; }
@@ -285,8 +329,16 @@ public:
 
 private:
     friend class CommandBuffer;
+    friend class RequesterScope;
     friend class SystemContext;
     friend class SystemScheduler;
+
+    // Writes an error of tick `tick` to the log sink, or to the standard error output.
+    void logError(std::string message, Tick tick);
+    // The same for an error about one entity.
+    void logError(std::string message, EntityId id);
+    // A component on `e` whose needs are met now but would not be without `type`, if there is one.
+    [[nodiscard]] const ComponentTypeInfo* componentNeeding(Entity e, TypeId type) const;
 
     template <ComponentType T>
     [[nodiscard]] const ComponentTypeInfo& infoOf(std::string_view operation) const {
@@ -317,8 +369,11 @@ private:
     void applyPendingEnables();
     // "entity <id>" for messages; `e` must be alive.
     [[nodiscard]] std::string text(Entity e) const;
+    void notifyCreated(Entity e, EntityId id);
     void notifyAdded(Entity e, TypeId type);
     void notifyRemoved(Entity e, TypeId type);
+    // Remembers `e` for settleMoves() when it has children.
+    void noteMoved(Entity e);
 
     // An entity created by a CommandBuffer: handle and ID now, components at playback (D-5).
     Entity reserveEntity();
@@ -333,6 +388,8 @@ private:
     void clearReferences();
     // Why `child` cannot get `parent`, or nothing when it can.
     [[nodiscard]] std::optional<std::string> parentProblem(Entity child, Entity parent) const;
+    // What to log when canKeepScaleUnder() refuses a reparent (srs.fr.3.45).
+    [[nodiscard]] static std::string scaleProblem(EntityId child);
     // Moves `child` under `parent` (or to the roots); parentProblem() must have found nothing.
     void link(Entity child, Entity parent);
     // Inserts the unlinked `child` under `parent` before its child `before` (null: last).
@@ -360,6 +417,9 @@ private:
     std::vector<std::unique_ptr<IComponentPool>> pools_; // by type index
     ComponentPool<HierarchyComponent>* hierarchies_ = nullptr;
     std::vector<IWorldObserver*> observers_;
+    std::vector<IFieldWriteObserver*> fieldWriteObservers_;
+    Requester requester_;
+    const HandlerRun* handler_ = nullptr; // the event handler that runs now, set by the scheduler
     ILogSink* logSink_ = nullptr;
     // Scratch buffers of destroyTree(), kept so that destroying allocates nothing once warm.
     std::vector<Entity> subtree_;
@@ -367,6 +427,7 @@ private:
     // Entities whose enabled flag changed since the last query started (srs.fr.2.117).
     std::vector<Entity> pendingEnables_;
     std::size_t queryDepth_ = 0;
+    std::vector<Entity> moved_; // since the last settleMoves()
     // The root order key of each entity slot (rootOrder()), and the last key given.
     std::vector<std::uint64_t> rootOrder_;
     std::uint64_t lastRootOrder_ = 0;
@@ -379,6 +440,27 @@ private:
     // Component orders set with setComponentOrder(); an entity without one uses registration
     // order, and a component added since comes last.
     std::map<EntityId, std::vector<TypeId>> componentOrders_;
+};
+
+// Names who asks for the World's changes while it exists, then restores the earlier requester. The
+// scheduler and command playback name the systems; other Engine code that changes a running World,
+// such as scene loading, names itself. `requester.name` must outlive the scope.
+class RequesterScope {
+public:
+    RequesterScope(World& world, const Requester& requester)
+        : world_(world)
+        , earlier_(world.requester_) {
+        world_.requester_ = requester;
+    }
+    ~RequesterScope() { world_.requester_ = earlier_; }
+    RequesterScope(const RequesterScope&) = delete;
+    RequesterScope& operator=(const RequesterScope&) = delete;
+    RequesterScope(RequesterScope&&) = delete;
+    RequesterScope& operator=(RequesterScope&&) = delete;
+
+private:
+    World& world_;
+    Requester earlier_;
 };
 
 // --- templates ---

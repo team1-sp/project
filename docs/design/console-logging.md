@@ -55,7 +55,7 @@ and runs the chosen item after the rows are drawn, on a copy of the entry.
 | Copy | always | copies the complete message |
 | Copy with Stack Trace | always | copies the message and, below it, the stack trace if there is one |
 | Select Entity | the entry names an entity | selects the entity with that ID, or shows the toast "Entity (ID n) no longer exists"; matching and replay for recorded runs come with US-35.6 |
-| Jump to Tick | the entry has a tick and its run has a recording | nothing yet: no run has a recording until US-8.1, and US-30.2 opens the panel (RC-377.1), so it is always disabled, with the tooltip "No telemetry recorded for this run" |
+| Jump to Tick | the entry has a tick and its run has a recording | nothing yet: the Editor does not record its runs, and US-30.2 opens the panel (RC-377.1), so it is always disabled, with the tooltip "No telemetry recorded for this run" |
 | Open Source | the entry names a file | opens the file at the line; a failed start shows a toast |
 | Collapse Duplicates | always | turns Collapse on |
 | Ask AI to Explain | always | opens the AI Assistant with the entry as a Log entry chip and the question "Explain this log entry." in the message box; nothing is sent until the user sends it |

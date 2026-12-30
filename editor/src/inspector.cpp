@@ -7,11 +7,13 @@
 #include <cstring>
 #include <utility>
 
+#include "editor/field_editing.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/schema.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/ecs/world_transform.hpp"
 #include "engine/scene/scene_file.hpp"
 
 namespace editor {
@@ -79,6 +81,7 @@ std::optional<EntityHeader> buildEntityHeader(const engine::World& world,
         merge(header.id, first, id);
         merge(header.tag, first, info.tag);
         merge(header.layer, first, info.layer);
+        header.approximated = header.approximated || engine::isShapeApproximated(world, *e);
         std::vector<SharedComponent> components = componentsOf(world, *e);
         if (first) {
             header.components = std::move(components);
@@ -226,6 +229,7 @@ std::string componentLabel(std::string_view typeName) {
 void markWrittenIfTracked(engine::World& world, engine::Entity e, engine::TypeId type) {
     if (type == engine::typeIdOf<engine::PositionComponent>()) {
         world.markWritten<engine::PositionComponent>(e);
+        world.settleMoves();
     } else if (type == engine::typeIdOf<engine::VelocityComponent>()) {
         world.markWritten<engine::VelocityComponent>(e);
     }
@@ -470,7 +474,7 @@ ComponentInfo componentInfo(const engine::World& world, engine::TypeId type) {
     result.label = componentLabel(info->name);
     result.description = info->description;
     for (const engine::FieldInfo& field : info->fields) {
-        result.fields.push_back({field.name, engine::unitName(field.unit), field.description});
+        result.fields.push_back({field.name, shownUnit(field.unit), field.description});
     }
     for (const std::vector<engine::TypeId>& anyOf : info->requiredComponents) {
         if (std::string label = needLabel(world, anyOf); !label.empty()) {

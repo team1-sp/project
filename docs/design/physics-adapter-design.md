@@ -30,6 +30,7 @@ Written in PB-025. The interface is `engine::physics::IPhysicsAdapter` in the `e
 | `destroyBody(BodyId)` | Remove body | Must be called when the entity is destroyed (E-001) |
 | `findBody(EntityId) → optional<BodyId>` | Entity → body lookup | For PhysicsSyncIn |
 | `setBodyType(BodyId, BodyType)` | Change static / kinematic / dynamic | Mass is set again for a dynamic body (srs.fr.3.8, 3.46) |
+| `setBodyEnabled(BodyId, bool)` | Take the body out of the simulation, or put it back (US-2.26) | Keeps shapes, position and velocity; its touching pairs go without an End event (srs.fr.3.32, 3.56) |
 | `addShape(BodyId, const ShapeDesc&) → ShapeId` | Add one collider shape (box, circle or convex polygon of 3 to 8 vertices) | One per collider component; a dynamic body keeps its RigidBody mass (srs.fr.3.33, 3.46) |
 | `removeShape(ShapeId)` | Remove one shape | Mass is set again, as for `addShape` |
 | `updateShape(ShapeId, const ShapeDesc&)` | New size, offset, friction or restitution for a shape of the same type and is-sensor value (srs.fr.3.25) | A type, is-sensor or layer change is a `removeShape` plus `addShape`, done by PhysicsSyncIn |
@@ -44,7 +45,7 @@ Written in PB-025. The interface is `engine::physics::IPhysicsAdapter` in the `e
 
 All values are meters, kilograms, seconds and radians, y up (DEC-036). No exceptions cross the interface; misuse (an unknown id, a second body for an entity, an invalid shape) is logged as an error and the call ignored, or `noBody` / `noShape` returned. Contract tests with a fake adapter: `tests/unit/physics/physics_adapter_test.cpp`; Box2D tests: `tests/unit/physics-box2d/box2d_physics_adapter_test.cpp`.
 
-**Mass (srs.fr.3.46).** Box2D computes the mass data from the shapes; the adapter then sets the RigidBody mass, keeps the computed centre and scales the rotational inertia by the mass ratio. A dynamic body without shapes gets its centre at the body origin and inertia 0.
+**Mass (srs.fr.3.46).** Box2D computes the mass data from the shapes; the adapter then sets the RigidBody mass, keeps the computed centre and scales the rotational inertia by the mass ratio. When the shapes are too small to have a mass, the centre is the body origin and the inertia that of a solid box around all the shapes with the RigidBody mass (US-3.9); without shapes, or with fixed rotation, the inertia is 0. The adapter gives such a shape density 0, because Box2D v3.1.1 asserts on an area below `FLT_EPSILON` and loses the inertia of a tiny shape far from the body origin.
 
 **Boundary (R-3).** `engine::physics` never links Box2D. `tools/check_includes.py` (CI `format` job) fails a PR that includes Box2D outside `engine/physics-box2d/` or raylib outside `engine/rendering-raylib/`, anywhere in `engine/` or `editor/`. `sandbox/` is not checked because of the PB-008 spike (DEC-037).
 
@@ -122,7 +123,17 @@ physics.start();                      // Play / game start: a new physics world
 physics.stop();                       // Stop / game close: the world and its bodies go
 ```
 
-Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled entities and components (srs.fr.3.29 to 3.31), ancestor-change marks and dynamic children keeping their world pose when an ancestor moves (srs.fr.3.50, 3.51), world scale applied to shapes (srs.fr.3.40, 3.60).
+**Colliders and scale (US-3.7).** PhysicsSyncIn gives the adapter each collider in the entity's world scale (srs.fr.3.40): box sizes follow the absolute scale, a circle's radius the larger absolute axis, offsets and polygon vertices the signed scale. `b2ComputeHull` puts mirrored vertices back in counter-clockwise order. The scale is part of the `ShapeDesc` that PhysicsSyncIn compares every tick, so a scale change in a run resizes the shape.
+
+**When motion takes effect (US-3.5).** A Position or Velocity write or a push made before PhysicsSyncIn, by a system or an event handler of the first three phases, acts in the same tick's step; one made after it stays pending and acts in the next tick's (srs.fr.3.27, 3.48). PhysicsSyncIn runs after the other systems of its phase and their events' handlers, PhysicsSyncOut before the other systems of its phase (srs.fr.3.47, US-3.10). A kinematic body keeps a written Velocity until the next write (srs.fr.3.28). `tests/unit/physics-sync/motion_timing_test.cpp` checks every phase.
+
+**Destroyed and disabled entities (US-2.26).** Step 1 of PhysicsSyncIn destroys the bodies of entities destroyed since the last synchronization-in and disables the bodies of entities whose enabled flag is off now (srs.fr.2.117); step 8 enables the bodies of entities enabled again, with their old position and velocity (srs.fr.3.29). Until then the body still takes part in the steps, so a handler in the PhysicsSyncOut dispatch that destroys or disables an entity does not lose the other collision events of that step (srs.fr.2.118). Box2D forgets the velocity of a disabled body, so the adapter keeps it. A disabled body takes a Position write; a Velocity write, force or impulse on it is dropped with the Info message of srs.fr.3.59. An entity that is disabled before it ever had a body gets one when it is enabled.
+
+**Disabled components (US-3.6).** A disabled collider has no shape until it is enabled again, then one made from its current values. A body whose colliders are all disabled is disabled in step 1, before its shapes go, so it keeps its velocity (srs.fr.3.30). A disabled RigidBody makes the body static; enabled again, the body gets its type and mass back, a kinematic one also its Velocity (srs.fr.3.31, 3.19), and a dynamic one starts at rest. None of these changes publishes a collision event (srs.fr.3.32).
+
+**Moving ancestors (US-3.12).** A Position write on an entity with children is noted when it is marked. When the system, handler, playback or edit that made it is over, `World::settleMoves()` tells the observers (`onAncestorMoved`), and `PhysicsSync` gives every dynamic entity below a new local Position, unmarked, so its world position and rotation stay (srs.fr.3.51). So the next system already sees them unmoved; the writing system itself still reads the old local value. A pending Position write on the child is kept. PhysicsSyncOut writes kinematic bodies first, relative to where their parent was during the step, so a child goes along when its parent moves; then dynamic ones, parents before children. The next PhysicsSyncIn compares each static and kinematic child body with its ECS world transform and moves it there: that comparison is the ancestor-change mark of srs.fr.3.50, never a pending write. `Tracked` keeps where each body is, so ECS and body are separate states (srs.fr.3.52). The adapter converts angles with `sin`, `cos` and `atan2`: Box2D's approximations would turn a followed body away over time.
+
+Not yet: runtime RigidBody property changes other than the body type (srs.fr.3.57).
 
 ## 8. Visualising physics (optional aid)
 
@@ -138,3 +149,4 @@ Not yet: runtime RigidBody property changes (srs.fr.3.57), disabled entities and
 | 2026-12-13 | Collision events with collider pairs, sensor events, touching sets; raycast with layers, sensors, ties, inside start; `PhysicsQueries` (US-3.3, DEC-55.1) | Zeynep Ertürk + claude (US-3.3 session) |
 | 2026-12-13 | `updateShape`; sub-steps and layer collision matrix in `Box2DPhysicsConfig`; `PhysicsCommands`; runtime collider changes; published-state rule (US-3.4, DEC-56.1) | Zeynep Ertürk + claude (US-3.4 session) |
 | 2026-12-13 | `PhysicsRuntime`: physics world per run, created by Play and the Aegis player, destroyed by Stop and at close; `PhysicsSync` attach/detach (US-3.21, DEC-465.1, DEC-465.2) | Işık Dönger + claude (US-3.21 session) |
+| 2026-12-23 | `setBodyEnabled`; bodies of disabled entities are disabled in PhysicsSyncIn and enabled again (US-2.26) | Işık Dönger + claude (US-2.26 session) |

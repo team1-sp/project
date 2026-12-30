@@ -6,7 +6,10 @@
 #include <iostream>
 #include <utility>
 
+#include "engine/ecs/core_components.hpp"
 #include "engine/ecs/system_scheduler.hpp"
+#include "engine/ecs/transform.hpp"
+#include "engine/ecs/world_transform.hpp"
 
 namespace engine {
 
@@ -46,7 +49,7 @@ void World::reset(const TypeRegistry& types) {
     pools_.clear();
     types_ = &types;
     entities_ = EntityTable{};
-    events_ = EventBus(types);
+    events_.reset(types);
     subtree_.clear();
     pending_.clear();
     pendingEnables_.clear();
@@ -54,6 +57,7 @@ void World::reset(const TypeRegistry& types) {
     lastRootOrder_ = 0;
     random_ = GameplayRandom{};
     destroyed_.clear();
+    moved_.clear();
     for (const ComponentTypeInfo& info : types.components()) {
         pools_.push_back(types.makePool(info));
     }
@@ -71,6 +75,7 @@ Entity World::createEntity(EntityId id) {
     const Entity e = entities_.create(id);
     addBuiltIns(e, id);
     sortPools();
+    notifyCreated(e, id);
     return e;
 }
 
@@ -94,6 +99,9 @@ void World::setEnabled(Entity e, bool enabled) {
     }
     entities_.setEnabled(e, enabled);
     pendingEnables_.push_back(e);
+    if (!hierarchies_->contains(e)) {
+        return; // created by a CommandBuffer and not played back: observers have not heard of it
+    }
     for (IWorldObserver* observer : observers_) {
         observer->onEntityEnabledChanged(e, enabled);
     }
@@ -141,6 +149,38 @@ void World::setParent(Entity child, Entity parent, Entity before) {
     for (const Entity root : order) {
         rootOrder_[root.index] = ++lastRootOrder_;
     }
+}
+
+void World::reparent(Entity child, Entity parent, Entity before) {
+    const bool sameParent =
+        entities_.isAlive(child) &&
+        hierarchyOf(child).parent == (parent == nullEntity ? noEntity : idOf(parent));
+    const bool hasPosition = types_->find(typeIdOf<PositionComponent>()) != nullptr &&
+                             entities_.isAlive(child) && has<PositionComponent>(child);
+    if (sameParent || !hasPosition) {
+        setParent(child, parent, before); // a new place among the same siblings, or no Position
+        return;
+    }
+    if (!parentProblem(child, parent) && !canKeepScaleUnder(*this, child, parent)) {
+        throw RunError("World::reparent: " + scaleProblem(entities_.idOf(child)));
+    }
+    const WorldTransform kept = worldTransformOf(*this, child);
+    const bool wasApproximated = isShapeApproximated(*this, child);
+    setParent(child, parent, before);
+    const WorldTransform above =
+        parent == nullEntity ? worldOrigin : worldTransformOf(*this, parent);
+    get<PositionComponent>(child) = localFromWorld(above, kept);
+    if (isShapeApproximated(*this, child) != wasApproximated) {
+        const std::string name(get<NameComponent>(child).name.view());
+        warn(text(child) + " \"" + name + "\": its world shape is " +
+                 (wasApproximated ? "exact again" : "approximated") + " under its new parent",
+             entities_.idOf(child));
+    }
+}
+
+std::string World::scaleProblem(EntityId child) {
+    return "cannot reparent entity " + std::to_string(static_cast<std::uint64_t>(child)) +
+           ": its local scale would be below 0.001";
 }
 
 std::uint64_t World::rootOrder(Entity e) const {
@@ -249,6 +289,69 @@ void* World::addComponent(Entity e, TypeId type) {
     components.sortIfDirty();
     notifyAdded(e, info.id);
     return components.rawOf(e);
+}
+
+std::vector<TypeId> World::addRequiredComponents(Entity e, TypeId type) {
+    checkNotQuerying("World::addRequiredComponents");
+    checkAlive(e, "World::addRequiredComponents");
+    const ComponentTypeInfo& start = typeInfo(type, "World::addRequiredComponents");
+    std::vector<TypeId> added;
+    std::string names;
+    const auto addFor = [&](const auto& self, const ComponentTypeInfo& info) -> void {
+        for (const std::vector<TypeId>& anyOf : info.requiredComponents) {
+            const ComponentTypeInfo* first = nullptr;
+            bool met = false;
+            for (const TypeId option : anyOf) {
+                const ComponentTypeInfo* candidate = types_->find(option);
+                if (candidate == nullptr) {
+                    continue; // a type that is not registered is never asked for
+                }
+                first = first == nullptr ? candidate : first;
+                met = met || option == type || pools_[candidate->index]->contains(e);
+            }
+            if (met || first == nullptr) {
+                continue;
+            }
+            IComponentPool& components = *pools_[first->index];
+            components.addDefault(e, entities_.idOf(e));
+            components.sortIfDirty();
+            notifyAdded(e, first->id);
+            added.push_back(first->id);
+            names += (names.empty() ? "" : ", ") + first->name;
+            self(self, *first);
+        }
+    };
+    addFor(addFor, start);
+    if (!added.empty() && logSink_ != nullptr) {
+        LogEntry entry;
+        entry.severity = LogSeverity::Info;
+        entry.message = "Added " + names + " to " + text(e) + ": " + start.name + " needs " +
+                        (added.size() == 1 ? "it" : "them");
+        entry.entity = entities_.idOf(e);
+        logSink_->write(std::move(entry));
+    }
+    return added;
+}
+
+const ComponentTypeInfo* World::componentNeeding(Entity e, TypeId type) const {
+    for (const ComponentTypeInfo& info : types_->components()) {
+        if (info.id == type || !pools_[info.index]->contains(e)) {
+            continue;
+        }
+        for (const std::vector<TypeId>& anyOf : info.requiredComponents) {
+            const auto isMet = [&](bool without) {
+                return std::any_of(anyOf.begin(), anyOf.end(), [&](TypeId option) {
+                    const ComponentTypeInfo* candidate = types_->find(option);
+                    return candidate != nullptr && !(without && option == type) &&
+                           pools_[candidate->index]->contains(e);
+                });
+            };
+            if (isMet(false) && !isMet(true)) {
+                return &info;
+            }
+        }
+    }
+    return nullptr;
 }
 
 const void* World::component(Entity e, TypeId type) const {
@@ -383,9 +486,18 @@ std::string World::text(Entity e) const {
     return engine::text(entities_.idOf(e));
 }
 
+void World::notifyCreated(Entity e, EntityId id) {
+    for (IWorldObserver* observer : observers_) {
+        observer->onEntityCreated(e, id);
+    }
+}
+
 void World::notifyAdded(Entity e, TypeId type) {
     for (IWorldObserver* observer : observers_) {
         observer->onComponentAdded(e, type);
+    }
+    if (type == typeIdOf<PositionComponent>()) {
+        noteMoved(e);
     }
 }
 
@@ -393,6 +505,29 @@ void World::notifyRemoved(Entity e, TypeId type) {
     for (IWorldObserver* observer : observers_) {
         observer->onComponentRemoved(e, type);
     }
+    if (type == typeIdOf<PositionComponent>()) {
+        noteMoved(e);
+    }
+}
+
+void World::noteMoved(Entity e) {
+    const HierarchyComponent* links = hierarchies_->tryGet(e);
+    if (links != nullptr && links->firstChild != noEntity &&
+        (moved_.empty() || moved_.back() != e)) {
+        moved_.push_back(e);
+    }
+}
+
+void World::settleMoves() {
+    for (const Entity e : moved_) {
+        if (!entities_.isAlive(e)) {
+            continue;
+        }
+        for (IWorldObserver* observer : observers_) {
+            observer->onAncestorMoved(*this, e);
+        }
+    }
+    moved_.clear();
 }
 
 Entity World::reserveEntity() {
@@ -598,6 +733,30 @@ void World::warn(std::string message, EntityId id) {
     entry.severity = LogSeverity::Warning;
     entry.message = std::move(message);
     entry.entity = id;
+    logSink_->write(std::move(entry));
+}
+
+void World::logError(std::string message, EntityId id) {
+    if (logSink_ == nullptr) {
+        std::cerr << "error: " << message << '\n';
+        return;
+    }
+    LogEntry entry;
+    entry.severity = LogSeverity::Error;
+    entry.message = std::move(message);
+    entry.entity = id;
+    logSink_->write(std::move(entry));
+}
+
+void World::logError(std::string message, Tick tick) {
+    if (logSink_ == nullptr) {
+        std::cerr << "error: " << message << '\n';
+        return;
+    }
+    LogEntry entry;
+    entry.severity = LogSeverity::Error;
+    entry.message = std::move(message);
+    entry.tick = tick;
     logSink_->write(std::move(entry));
 }
 

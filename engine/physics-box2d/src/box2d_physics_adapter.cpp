@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cfloat>
 #include <cmath>
 #include <map>
 #include <optional>
@@ -35,6 +36,16 @@ b2Vec2 toB2(Vec2 v) {
 
 Vec2 fromB2(b2Vec2 v) {
     return Vec2{v.x, v.y};
+}
+
+// Box2D's own b2MakeRot and b2Rot_GetAngle are approximations, up to about 0.002 rad off. A body
+// that takes its angle from the ECS and gives it back every tick would turn away with them.
+b2Rot rotationOf(float angleRadians) {
+    return b2Rot{std::cos(angleRadians), std::sin(angleRadians)};
+}
+
+float angleOf(b2Rot rotation) {
+    return std::atan2(rotation.s, rotation.c);
 }
 
 b2BodyType toB2(BodyType type) {
@@ -73,6 +84,13 @@ struct Box2DPhysicsAdapter::World {
         EntityId entity;
         BodyType type;
         float massKilograms;
+        // Box2D drops the velocity of a disabled body, so it is kept here until the body is
+        // enabled again (srs.fr.3.29).
+        struct Velocity {
+            b2Vec2 linear;
+            float angular;
+        };
+        std::optional<Velocity> whileDisabled;
     };
 
     b2WorldId id{};
@@ -105,8 +123,9 @@ struct Box2DPhysicsAdapter::World {
     // emptied itself leaves its pair here, so re-added pairs publish nothing (srs.fr.3.32, 3.56).
     std::set<PairKey> published;
 
-    // srs.fr.3.56: a shape the adapter removes takes its pairs with it, with no End event.
-    void forgetShape(ShapeId shape) {
+    // srs.fr.3.56: a shape the adapter removes or disables takes its pairs with it, with no End
+    // event.
+    void forgetPairs(ShapeId shape) {
         const auto it = colliders.find(shape);
         if (it == colliders.end()) {
             return;
@@ -120,6 +139,11 @@ struct Box2DPhysicsAdapter::World {
             });
             pair = pair->second.empty() ? touching.erase(pair) : std::next(pair);
         }
+    }
+
+    // The same for a shape that is destroyed.
+    void forgetShape(ShapeId shape) {
+        forgetPairs(shape);
         destroyedShapes.push_back(shape);
     }
 
@@ -146,10 +170,36 @@ struct Box2DPhysicsAdapter::World {
         return &it->second;
     }
 
+    // The rotational inertia of a solid box of `massKilograms` that just holds the body's shapes,
+    // in the body's own axes; 0 without shapes or with fixed rotation.
+    float inertiaOfBoxAround(BodyId body, float massKilograms) const {
+        const b2BodyId b2Body = toB2(body);
+        const int count = b2Body_GetShapeCount(b2Body);
+        if (count == 0 || b2Body_IsFixedRotation(b2Body)) {
+            return 0.0f;
+        }
+        std::vector<b2ShapeId> b2Shapes(static_cast<std::size_t>(count));
+        b2Body_GetShapes(b2Body, b2Shapes.data(), count);
+        std::optional<b2AABB> around;
+        for (const b2ShapeId shape : b2Shapes) {
+            b2AABB bounds{};
+            if (b2Shape_GetType(shape) == b2_circleShape) {
+                const b2Circle circle = b2Shape_GetCircle(shape);
+                bounds = b2ComputeCircleAABB(&circle, b2Transform_identity);
+            } else {
+                const b2Polygon polygon = b2Shape_GetPolygon(shape);
+                bounds = b2ComputePolygonAABB(&polygon, b2Transform_identity);
+            }
+            around = around ? b2AABB_Union(*around, bounds) : bounds;
+        }
+        const b2Vec2 size = b2Sub(around->upperBound, around->lowerBound);
+        return massKilograms * (size.x * size.x + size.y * size.y) / 12.0f;
+    }
+
     // srs.fr.3.46: Box2D computes the mass data from the shapes, then the RigidBody mass
     // replaces the mass and scales the rotational inertia by the same ratio; the centre of mass
-    // stays where the shapes put it. A body without shapes has no area: its centre is the body
-    // origin and its rotational inertia that of a box of zero size, 0.
+    // stays where the shapes put it. Shapes too small to have a mass (densityOf()) give a centre
+    // at the body origin and the rotational inertia of a solid box around them.
     void applyMass(BodyId body) const {
         const Body& record = bodies.at(body);
         if (record.type != BodyType::Dynamic) {
@@ -162,7 +212,7 @@ struct Box2DPhysicsAdapter::World {
             mass.rotationalInertia *= record.massKilograms / mass.mass;
         } else {
             mass.center = b2Vec2{0.0f, 0.0f};
-            mass.rotationalInertia = 0.0f;
+            mass.rotationalInertia = inertiaOfBoxAround(body, record.massKilograms);
         }
         mass.mass = record.massKilograms;
         b2Body_SetMassData(b2Body, mass);
@@ -216,14 +266,14 @@ BodyId Box2DPhysicsAdapter::createBody(EntityId entity, const BodyDesc& desc) {
     b2BodyDef def = b2DefaultBodyDef();
     def.type = toB2(desc.type);
     def.position = toB2(desc.positionMeters);
-    def.rotation = b2MakeRot(desc.angleRadians);
+    def.rotation = rotationOf(desc.angleRadians);
     def.gravityScale = desc.gravityScale;
     def.linearDamping = desc.linearDamping;
     def.fixedRotation = desc.fixedRotation;
     const BodyId body = toBodyId(b2CreateBody(world_->id, &def));
 
     world_->bodyOfEntity.emplace(entity, body);
-    world_->bodies.emplace(body, World::Body{entity, desc.type, mass});
+    world_->bodies.emplace(body, World::Body{entity, desc.type, mass, std::nullopt});
     world_->applyMass(body);
     return body;
 }
@@ -259,6 +309,33 @@ void Box2DPhysicsAdapter::setBodyType(BodyId body, BodyType type) {
     world_->bodies.at(body).type = type;
     b2Body_SetType(toB2(body), toB2(type));
     world_->applyMass(body);
+}
+
+void Box2DPhysicsAdapter::setBodyEnabled(BodyId body, bool enabled) {
+    if (world_->find(body, "setBodyEnabled") == nullptr) {
+        return;
+    }
+    std::optional<World::Body::Velocity>& kept = world_->bodies.at(body).whileDisabled;
+    if (enabled != kept.has_value()) {
+        return; // already so
+    }
+    const b2BodyId b2Body = toB2(body);
+    if (enabled) {
+        b2Body_Enable(b2Body);
+        b2Body_SetLinearVelocity(b2Body, kept->linear);
+        b2Body_SetAngularVelocity(b2Body, kept->angular);
+        kept.reset();
+        world_->applyMass(body); // srs.fr.3.57
+        return;
+    }
+    kept =
+        World::Body::Velocity{b2Body_GetLinearVelocity(b2Body), b2Body_GetAngularVelocity(b2Body)};
+    for (const auto& [shape, owner] : world_->shapes) {
+        if (owner == body) {
+            world_->forgetPairs(shape);
+        }
+    }
+    b2Body_Disable(b2Body);
 }
 
 namespace {
@@ -320,6 +397,35 @@ std::optional<Geometry> geometryOf(const ShapeDesc& desc, std::string& problem) 
 
 } // namespace
 
+namespace {
+
+// The density that lets Box2D compute a shape's part of the mass data: 1, as applyMass() replaces
+// the mass (srs.fr.3.46), or 0 for a shape that is too small for it. Box2D asserts that the area
+// is above FLT_EPSILON, and it subtracts the inertia of the offset from the whole, which leaves
+// nothing (or less) for a tiny shape far from the body origin.
+float densityOf(const Geometry& geometry) {
+    b2MassData mass{};
+    if (geometry.circle) {
+        mass = b2ComputeCircleMass(&geometry.round, 1.0f);
+    } else {
+        const b2Polygon& p = geometry.polygon;
+        float area = 0.0f;
+        for (int i = 1; i < p.count - 1; ++i) {
+            area += 0.5f * b2Cross(b2Sub(p.vertices[i], p.vertices[0]),
+                                   b2Sub(p.vertices[i + 1], p.vertices[0]));
+        }
+        if (!(area > 2.0f * FLT_EPSILON)) {
+            return 0.0f;
+        }
+        mass = b2ComputePolygonMass(&p, 1.0f);
+    }
+    constexpr float smallestShare = 1e-5f;
+    const float own = mass.rotationalInertia - mass.mass * b2Dot(mass.center, mass.center);
+    return own > smallestShare * mass.rotationalInertia ? 1.0f : 0.0f;
+}
+
+} // namespace
+
 ShapeId Box2DPhysicsAdapter::addShape(BodyId body, const ShapeDesc& desc) {
     if (world_->find(body, "addShape") == nullptr) {
         return physics::noShape;
@@ -336,7 +442,7 @@ ShapeId Box2DPhysicsAdapter::addShape(BodyId body, const ShapeDesc& desc) {
     }
 
     b2ShapeDef def = b2DefaultShapeDef();
-    def.density = 1.0f; // any value above 0: applyMass replaces the mass (srs.fr.3.46)
+    def.density = densityOf(*geometry);
     def.material.friction = desc.friction;
     def.material.restitution = desc.restitution;
     def.isSensor = desc.isSensor;
@@ -385,6 +491,7 @@ void Box2DPhysicsAdapter::updateShape(ShapeId shape, const ShapeDesc& desc) {
     } else {
         b2Shape_SetPolygon(b2Shape, &geometry->polygon);
     }
+    b2Shape_SetDensity(b2Shape, densityOf(*geometry), false);
     b2Shape_SetFriction(b2Shape, desc.friction);
     b2Shape_SetRestitution(b2Shape, desc.restitution);
     world_->applyMass(world_->shapes.at(shape)); // srs.fr.3.33
@@ -405,14 +512,19 @@ void Box2DPhysicsAdapter::removeShape(ShapeId shape) {
 
 void Box2DPhysicsAdapter::setTransform(BodyId body, Vec2 positionMeters, float angleRadians) {
     if (world_->find(body, "setTransform") != nullptr) {
-        b2Body_SetTransform(toB2(body), toB2(positionMeters), b2MakeRot(angleRadians));
+        b2Body_SetTransform(toB2(body), toB2(positionMeters), rotationOf(angleRadians));
     }
 }
 
 void Box2DPhysicsAdapter::setLinearVelocity(BodyId body, Vec2 velocityMetersPerSecond) {
-    if (world_->find(body, "setLinearVelocity") != nullptr) {
-        b2Body_SetLinearVelocity(toB2(body), toB2(velocityMetersPerSecond));
+    if (world_->find(body, "setLinearVelocity") == nullptr) {
+        return;
     }
+    if (auto& kept = world_->bodies.at(body).whileDisabled) {
+        kept->linear = toB2(velocityMetersPerSecond);
+        return;
+    }
+    b2Body_SetLinearVelocity(toB2(body), toB2(velocityMetersPerSecond));
 }
 
 void Box2DPhysicsAdapter::applyForce(BodyId body, Vec2 forceNewtons) {
@@ -541,11 +653,16 @@ void Box2DPhysicsAdapter::step(float dtSeconds) {
 }
 
 BodyState Box2DPhysicsAdapter::bodyState(BodyId body) const {
-    if (world_->find(body, "bodyState") == nullptr) {
+    const World::Body* record = world_->find(body, "bodyState");
+    if (record == nullptr) {
         return BodyState{};
     }
     const b2BodyId b2Body = toB2(body);
-    return BodyState{fromB2(b2Body_GetPosition(b2Body)), b2Rot_GetAngle(b2Body_GetRotation(b2Body)),
+    if (record->whileDisabled) {
+        return BodyState{fromB2(b2Body_GetPosition(b2Body)), angleOf(b2Body_GetRotation(b2Body)),
+                         fromB2(record->whileDisabled->linear), record->whileDisabled->angular};
+    }
+    return BodyState{fromB2(b2Body_GetPosition(b2Body)), angleOf(b2Body_GetRotation(b2Body)),
                      fromB2(b2Body_GetLinearVelocity(b2Body)), b2Body_GetAngularVelocity(b2Body)};
 }
 
@@ -623,6 +740,20 @@ float Box2DPhysicsAdapter::bodyMassKilograms(BodyId body) const {
         return 0.0f;
     }
     return b2Body_GetMass(toB2(body));
+}
+
+float Box2DPhysicsAdapter::bodyInertiaKilogramMetersSquared(BodyId body) const {
+    if (world_->find(body, "bodyInertiaKilogramMetersSquared") == nullptr) {
+        return 0.0f;
+    }
+    return b2Body_GetRotationalInertia(toB2(body));
+}
+
+Vec2 Box2DPhysicsAdapter::bodyCentreOfMassMeters(BodyId body) const {
+    if (world_->find(body, "bodyCentreOfMassMeters") == nullptr) {
+        return Vec2{};
+    }
+    return fromB2(b2Body_GetLocalCenterOfMass(toB2(body)));
 }
 
 } // namespace engine::physics_box2d

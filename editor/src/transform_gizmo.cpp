@@ -253,8 +253,10 @@ GizmoPose startPose(const GizmoTarget& target) {
 }
 
 engine::PositionComponent localPositionFor(const GizmoTarget& target, const GizmoPose& pose) {
-    return engine::localFromWorld(target.parent, pose.worldPosition, pose.worldRotationRadians,
-                                  pose.localScale);
+    // srs.fr.3.44: a drag to nothing stops at the smallest scale.
+    return engine::localFromWorld(
+        target.parent, pose.worldPosition, pose.worldRotationRadians,
+        Vec2{engine::limitedScale(pose.localScale.x), engine::limitedScale(pose.localScale.y)});
 }
 
 float rotateHandleRadians(const engine::World& world,
