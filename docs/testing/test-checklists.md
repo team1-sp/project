@@ -129,6 +129,7 @@ Tests are in `tests/unit/editor/console_model_test.cpp` and
 
 - [ ] No window and no render function invoked (7.1)
 - [ ] Accepts agent input stream (7.2)
+- [ ] A run played over the AgentBridge replays the same from its input recording (srs.fr.9.51)
 - [ ] Same results as windowed mode for identical inputs (7.3)
 - [ ] Run limited by max frames or terminated by goal/failure event (7.4)
 - [ ] Test report produced (outcome, frames, bugs) (7.5)
