@@ -4,21 +4,6 @@
 
 ---
 
-### HND-258.1 — US-3.19: touching sets that never drift
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #258 (US-3.19) on `feat/us-3.19-touching-sets`, stacked on US-3.15, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.62: a stale Box2D notification can never repeat or lose a collision event.
-- **Result:** Done, awaiting review. The rule was already built in US-3.3; this adds the tests that would catch a drift.
-- **Files changed:** tests (collision_pairs_test), docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1142/1142 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.6 (enabled state and component dependencies).
-- **Traps:** the random test counts a second Begin as right only after the adapter itself removed a pair of those entities.
-- **Records:** HND-258.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:01 to 20:01 UTC.
-
 ### HND-245.1 — US-3.6: enabled state and component dependencies
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -153,3 +138,18 @@
 - **Traps:** Box2D's `b2Body_SetTransform` wakes nothing by itself.
 - **Records:** HND-253.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:29 to 20:31 UTC.
+
+### HND-259.1 — US-3.20: physics synchronization systems
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #259 (US-3.20) on `feat/us-3.20-physics-systems`, stacked on US-3.14, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.63: physics changes only inside two declared systems.
+- **Result:** Done, awaiting review. 1190/1190 tests pass on Linux, 0 warnings. The two systems were built with US-3.1, US-3.2 and US-3.10; this adds the tests that hold them.
+- **Files changed:** tests (physics_systems_test; recording_adapter.hpp, moved out of sync_in_order_test).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1190/1190 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-2.10 (tags and layers).
+- **Traps:** a raycast through `PhysicsQueries` also asks the adapter from other systems (DEC-041); it can't change anything.
+- **Records:** HND-259.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:31 to 20:33 UTC.
