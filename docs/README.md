@@ -69,6 +69,8 @@ docs/
 │   └── code-quality.md             SonarQube Cloud reports, include rules (DEC-205.1)
 ├── research/                      WHAT we learned from spikes
 │   ├── box2d.md                    Box2D v3.1.1 notes and units (PB-008)
+│   ├── rl-testing-lit.md           RL game-testing literature, tools and AI-bridge context (PB-062)
+│   ├── code-graph-context.md       SpannerCG and graph-context research for the Semantic Graph (PR #25)
 │   ├── ipc.md                      C++/Python IPC option matrix (PB-065)
 │   ├── cpp-python-bridge.md        gRPC/ZeroMQ research and measurements (PB-065)
 │   ├── pb-065-benchmark-results.json raw bridge benchmark results (macOS)
