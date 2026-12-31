@@ -11,8 +11,9 @@ namespace engine {
 // Where a tick's input actions come from (srs.fr.5.11). Each tick takes its input from exactly
 // one source: None, the keyboard (windowed mode only), an input recording or the Playtest Agent.
 // The game loop asks the run's source once per tick, in the input application phase, and builds
-// the tick's InputActionState from the answer (srs.fr.1.14). Recording playback (US-5.4)
-// implements this interface too; KeyboardQueue, NoInputSource and AgentInputSource are here.
+// the tick's InputActionState from the answer (srs.fr.1.14). RecordedInputSource
+// (input_playback.hpp) plays a recording; KeyboardQueue, NoInputSource and AgentInputSource are
+// here.
 class IInputSource {
 public:
     virtual ~IInputSource() = default;
