@@ -1652,7 +1652,9 @@ void MainWindowView::drawHierarchyPanel() {
                      row.id == followed);
         ImGui::PopID();
     }
-    if (view.searching && view.rows.empty()) {
+    if (view.sceneIsEmpty) {
+        drawEmptyHierarchy();
+    } else if (view.searching && view.rows.empty()) {
         ImGui::TextDisabled("No matching entities");
     }
     // The empty area under the rows: a drop there makes the entity a root, and a right-click
@@ -1678,6 +1680,20 @@ void MainWindowView::drawHierarchyPanel() {
     }
     ImGui::EndChild();
     applyPendingDrop();
+}
+
+void MainWindowView::drawEmptyHierarchy() {
+    ImGui::Spacing();
+    const ImVec2 size(std::min(ImGui::GetContentRegionAvail().x, ImGui::GetFontSize() * 14.0F),
+                      0.0F);
+    ImGui::BeginDisabled(!canCreateEntity());
+    if (ImGui::Button(ICON_FA_PLUS " Create Entity", size)) {
+        createEntity(NewEntityKind::Empty); // srs.fr.14.33: opens its name for editing
+    }
+    if (ImGui::Button(ICON_FA_PLUS " Add Demo Player", size)) {
+        createEntity(NewEntityKind::DemoPlayer); // srs.fr.14.34
+    }
+    ImGui::EndDisabled();
 }
 
 void MainWindowView::drawRowIcons(const HierarchyRow& row, engine::Vec2 nameEnd,

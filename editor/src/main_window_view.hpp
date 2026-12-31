@@ -218,6 +218,8 @@ private:
     void drawConsolePanel();
     // The Hierarchy panel (C-02): search box and entity tree (US-18.1).
     void drawHierarchyPanel();
+    // The two first steps of a scene without entities (B-06, srs.fr.14.32 to 14.34).
+    void drawEmptyHierarchy();
     // US-18.4: drag and drop of the last drawn row (`textX` is where its name starts), applied
     // after the tree is drawn as one undo step; the entity and empty-area menus (E-01, E-02).
     // A row's badges and camera icon after its name, whose top right corner is `nameEnd`, and its
