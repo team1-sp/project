@@ -73,6 +73,9 @@ TEST(RunReport, HoldsTheFieldsOfTheRequirement) {
     report.outcome = RunOutcome::Failure;
     report.secondaryOutcomes = {RunOutcome::ObjectiveReached, RunOutcome::MaxTicks};
     report.reachedObjectives = {engine::EntityId{3}};
+    report.checkedBugClasses = {engine::headless::BugClass::MissingCollider,
+                                engine::headless::BugClass::OutOfBounds};
+    report.bugs = {{engine::headless::BugClass::OutOfBounds, 12, {engine::EntityId{3}}}};
     report.notes = {"The bounds are inferred."};
     report.ticksExecuted = 600;
     report.wallClockSeconds = 0.5;
@@ -88,7 +91,8 @@ TEST(RunReport, HoldsTheFieldsOfTheRequirement) {
         "startedAt": "2026-12-24T18:30:05Z",
         "outcome": "Failure", "secondaryOutcomes": ["Objective reached", "Max ticks"],
         "ticksExecuted": 600, "lastTick": 599, "wallClockSeconds": 0.5, "ticksPerSecond": 1200.0,
-        "reachedObjectives": [3], "warnings": [], "notes": ["The bounds are inferred."], "checkedBugClasses": [], "bugs": [],
+        "reachedObjectives": [3], "warnings": [], "notes": ["The bounds are inferred."], "checkedBugClasses": ["Missing collider", "Out of bounds"],
+        "bugs": [{"class": "Out of bounds", "tick": 12, "entities": [3]}],
         "settings": {"scene": "Scenes/Level.scene", "inputSource": "Agent",
                      "agentStrategy": "Random exploration", "seed": 4294967295, "maxTicks": 600,
                      "stopOnObjective": true, "stopOnFailure": false, "recordTelemetry": false}

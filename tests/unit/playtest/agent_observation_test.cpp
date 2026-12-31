@@ -253,6 +253,8 @@ TEST_F(AgentObservation, MapBounds_WithoutAny_AreInferredFromTheObstacles) {
 TEST_F(AgentObservation, MapBounds_WithoutScenesBoundsOrObstacles_AreNone) {
     world.add(entity(1), engine::BoxColliderComponent{});
     EXPECT_EQ(findMapBounds(world, {}), RunMapBounds{});
+    world.setEnabled(obstacle(2, {5.0F, 3.0F}), false);
+    EXPECT_EQ(findMapBounds(world, {}), (RunMapBounds{{}, false, true}));
 }
 
 // A list in an event, such as the player's items, reaches the agent as its IDs.

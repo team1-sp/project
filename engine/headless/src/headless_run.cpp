@@ -132,6 +132,13 @@ HeadlessRunResult HeadlessRun::run(const HeadlessRunConfig& config) {
 
     Application app(simulation_);
     ObjectiveWatch objective(world_);
+    std::optional<BugDetector> bugs;
+    bool newBug = false; // since the last tick ended
+    if (config.bugChecks) {
+        report.checkedBugClasses = config.bugChecks->classes();
+        bugs.emplace(world_, *config.bugChecks);
+        newBug = bugs->check(0); // srs.fr.9.4
+    }
     const Clock::time_point start = config.clock();
     Clock::time_point lastProgress = start;
     Tick lastProgressTicks = 0;
@@ -145,8 +152,9 @@ HeadlessRunResult HeadlessRun::run(const HeadlessRunConfig& config) {
     appConfig.afterHeadlessTick = [&] {
         RunEndConditions met;
         met.objectiveReached = objective.take() && config.settings.stopOnObjective;
-        met.failure = std::exchange(errorsBefore, log.errors()) != log.errors() &&
-                      config.settings.stopOnFailure;
+        newBug = (bugs && bugs->check(app.ticksExecuted() - 1)) || newBug;
+        const bool newError = std::exchange(errorsBefore, log.errors()) != log.errors();
+        met.failure = (std::exchange(newBug, false) || newError) && config.settings.stopOnFailure;
         if (stopRequested_) {
             (void)app.requestStop();
         }
@@ -185,6 +193,9 @@ HeadlessRunResult HeadlessRun::run(const HeadlessRunConfig& config) {
     if (report.outcome == RunOutcome::Error) {
         report.error = app.runError();
         report.errorTick = app.ticksExecuted(); // the tick that failed is not counted
+    }
+    if (bugs) {
+        report.bugs = bugs->bugs();
     }
     if (config.notes) {
         report.notes = config.notes();

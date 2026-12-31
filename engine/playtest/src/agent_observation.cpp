@@ -248,7 +248,11 @@ RunMapBounds findMapBounds(const World& world, std::span<const MapBounds> scenes
     }
     std::vector<Vec2> corners;
     for (const ObservedEntity& entity : observeEntities(world)) {
-        if (!entity.enabled || entity.tag != static_cast<std::uint32_t>(obstacleTag)) {
+        if (entity.tag != static_cast<std::uint32_t>(obstacleTag)) {
+            continue;
+        }
+        found.uselessObstacles = true;
+        if (!entity.enabled) {
             continue;
         }
         for (const ObservedCollider& collider : entity.colliders) {
@@ -262,6 +266,7 @@ RunMapBounds findMapBounds(const World& world, std::span<const MapBounds> scenes
     if (!corners.empty()) {
         found.rectangles.push_back(boundsOf(corners, WorldTransform{}));
         found.inferred = true;
+        found.uselessObstacles = false;
     }
     return found;
 }
