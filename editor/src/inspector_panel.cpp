@@ -19,6 +19,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "dialog_input.hpp"
 #include "editor/field_editing.hpp"
 #include "editor/inspector.hpp"
 #include "engine/ecs/built_in_components.hpp"
@@ -896,7 +897,11 @@ void MainWindowView::drawRemoveComponentDialog() {
     }
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
                             ImVec2(0.5F, 0.5F));
-    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    bool open = true;
+    if (!ImGui::BeginPopupModal(title, &open, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (!open) {
+            pendingRemove_.reset(); // srs.fr.35.2
+        }
         return;
     }
     bool close = !pendingRemove_ || scenes_ == nullptr;
@@ -922,9 +927,8 @@ void MainWindowView::drawRemoveComponentDialog() {
         if (ImGui::IsWindowAppearing()) {
             ImGui::SetKeyboardFocusHere();
         }
-        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-            ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-            ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)) {
+        if (ImGui::Button("Cancel") ||
+            dialogAnswer(DialogRule::Destructive, dialogInput()) == DialogAnswer::Cancel) {
             close = true;
         }
     }
@@ -1086,7 +1090,8 @@ void MainWindowView::drawAddTagDialog() {
     }
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
                             ImVec2(0.5F, 0.5F));
-    if (!ImGui::BeginPopupModal(addTagPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    bool open = true;
+    if (!ImGui::BeginPopupModal(addTagPopup, &open, ImGuiWindowFlags_AlwaysAutoResize)) {
         return;
     }
     // Play mode may start while the dialog is open (F5); then it adds nothing (srs.fr.17.26).
@@ -1096,12 +1101,25 @@ void MainWindowView::drawAddTagDialog() {
         ImGui::SetKeyboardFocusHere();
     }
     ImGui::SetNextItemWidth(260.0F);
-    const bool entered = ImGui::InputText("##NewTag", newTagName_.data(), newTagName_.size(),
-                                          ImGuiInputTextFlags_EnterReturnsTrue);
+    const TagsAndLayers& labels = tagsAndLayers_ != nullptr ? *tagsAndLayers_ : fallbackLabels();
+    if (ImGui::InputText("##NewTag", newTagName_.data(), newTagName_.size())) {
+        newTagError_ = tagNameProblem(labels, newTagName_.data());
+    }
+    const bool leftField = ImGui::IsItemDeactivated();
+    // srs.fr.35.3: Add waits for a valid name.
+    const bool valid = tagNameProblem(labels, newTagName_.data()).empty();
+    const DialogInput input = dialogInput();
+    const DialogAnswer keys = dialogAnswer(DialogRule::General, input, valid);
+    if (leftField && input.enter && !valid) {
+        ImGui::SetKeyboardFocusHere(-1); // Enter did nothing: the user goes on typing
+    }
     if (!newTagError_.empty()) {
         ImGui::TextColored(ImVec4(0.92F, 0.28F, 0.28F, 1.0F), "%s", newTagError_.c_str());
     }
-    if ((ImGui::Button("Add") || entered) && !close) {
+    ImGui::BeginDisabled(!valid);
+    const bool add = ImGui::Button("Add") || keys == DialogAnswer::Primary;
+    ImGui::EndDisabled();
+    if (add && !close) {
         const AddTagResult added = addTag_(newTagName_.data());
         if (added.tag && buildEntityHeader(scenes_->world(), addTagFor_)) {
             const engine::TagId tag = *added.tag;
@@ -1114,7 +1132,7 @@ void MainWindowView::drawAddTagDialog() {
         }
     }
     ImGui::SameLine();
-    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+    if (ImGui::Button("Cancel") || keys == DialogAnswer::Cancel) {
         close = true;
     }
     if (close) {
