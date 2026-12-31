@@ -66,9 +66,13 @@ std::optional<Vec2> SpriteRenderer::imagePixels(AssetId sprite) const {
                 static_cast<float>(found->second->height)};
 }
 
-int SpriteRenderer::drawSprites(Vec2 screen, const rendering::ViewTransform& view) {
+int SpriteRenderer::drawSprites(Vec2 screen, const rendering::ViewTransform& view,
+                                const std::function<bool(EntityId)>& shown) {
     int drawn = 0;
     for (const rendering::SpriteDraw& draw : rendering::buildSpriteDrawList(world_, sceneOrder_)) {
+        if (shown && !shown(draw.entity)) {
+            continue;
+        }
         auto [it, isNew] = textures_->byAsset.try_emplace(draw.sprite);
         if (isNew) {
             const std::optional<std::string> path = assets_.imagePathOf(draw.sprite);

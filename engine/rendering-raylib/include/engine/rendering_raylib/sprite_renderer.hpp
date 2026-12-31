@@ -1,8 +1,10 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <optional>
 
+#include "engine/core/entity_id.hpp"
 #include "engine/core/frame_renderer.hpp"
 #include "engine/core/vec2.hpp"
 #include "engine/ecs/asset_id.hpp"
@@ -66,8 +68,10 @@ public:
 
     // Draws the World's sprites on a target of `targetPixels` through `view`, without clearing it
     // and without looking for the active camera: a view with its own camera, such as the Editor's
-    // Scene view (US-19.1), clears and adds its helpers itself. Returns the sprites drawn.
-    int drawSprites(Vec2 targetPixels, const rendering::ViewTransform& view);
+    // Scene view (US-19.1), clears and adds its helpers itself. Sprites of entities that `shown`
+    // refuses are left out; empty draws all. Returns the sprites drawn.
+    int drawSprites(Vec2 targetPixels, const rendering::ViewTransform& view,
+                    const std::function<bool(EntityId)>& shown = {});
 
     // The size in pixels of `sprite`'s image once it has been loaded for drawing; nothing before
     // that, or when it cannot be loaded and is drawn as the 1 m placeholder. Picking in the

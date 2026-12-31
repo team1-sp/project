@@ -67,6 +67,7 @@ add_executable(engine_tests
     unit/editor/entity_creation_test.cpp
     unit/editor/game_build_test.cpp
     unit/editor/game_view_test.cpp
+    unit/editor/entity_problems_test.cpp
     unit/editor/hierarchy_panel_test.cpp
     unit/editor/inspector_test.cpp
     unit/editor/field_editing_test.cpp
@@ -77,6 +78,7 @@ add_executable(engine_tests
     unit/editor/project_paths_test.cpp
     unit/editor/scene_edit_controller_test.cpp
     unit/editor/scene_picking_test.cpp
+    unit/editor/scene_view_marks_test.cpp
     unit/editor/scene_view_test.cpp
     unit/editor/transform_gizmo_test.cpp
     unit/editor/scene_workspace_test.cpp
