@@ -1,12 +1,13 @@
 #include "editor/assistant_chat_services.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
 #include <thread>
 #include <utility>
 
 #include "aegis/assistant/grounded/answer_format.hpp"
-#include "aegis/assistant/grounded/diagnosis.hpp"
+#include "aegis/assistant/grounded/script_definitions.hpp"
 
 namespace editor {
 
@@ -64,16 +65,35 @@ public:
     [[nodiscard]] bool allows(std::string_view) const override { return true; }
 };
 
-// The document without a diagnosis, so the size reflects only what the item retrieves.
-[[nodiscard]] std::optional<std::size_t> documentBytes(const aa::GroundedQuestion& question,
-                                                       const aa::GroundedSources& sources) {
-    const MeasureEverything policy;
-    const aa::Chat noHistory;
-    const aa::AssemblyResult assembled = aa::assembleContext(question, noHistory, sources, policy);
-    if (!assembled.succeeded()) {
-        return std::nullopt;
+// The item alone, without a question or earlier messages.
+[[nodiscard]] aa::AssemblyResult assembleAlone(const aa::ContextItem& item,
+                                               const aa::GroundedSources& sources) {
+    return aa::assembleContext({measuringQuestion, {item}}, aa::Chat{}, sources,
+                               MeasureEverything{});
+}
+
+// srs.fr.33.37: the scripts that define the entities' component types, and the systems that work
+// on them: those that use such a script-defined type or can run on the entity. Sharing only an
+// engine type such as Position is not enough, since most systems do.
+[[nodiscard]] std::vector<std::string> defaultScripts(const aa::ProjectSourceReader& scripts,
+                                                      const EntityTypes& types) {
+    std::vector<std::string> defined;
+    for (const std::string& component : types.components) {
+        if (!aa::scriptsDefining(scripts, std::vector{component}, {}).empty()) {
+            defined.push_back(component);
+        }
     }
-    return aa::renderContextDocument(*assembled.context, aa::Diagnosis{}).size();
+    std::vector<std::string> systems;
+    for (const SystemUse& use : types.systems) {
+        const bool usesDefined = std::any_of(
+            use.components.begin(), use.components.end(), [&defined](const std::string& name) {
+                return std::find(defined.begin(), defined.end(), name) != defined.end();
+            });
+        if (usesDefined || use.canRunOnEntity) {
+            systems.push_back(use.system);
+        }
+    }
+    return aa::scriptsDefining(scripts, defined, systems);
 }
 
 [[nodiscard]] SendOutcome runAnswer(aa::StartAnswerResult started) {
@@ -136,46 +156,78 @@ aa::LoadResult ChatStoreLoader::load(const std::string& chatId) const {
     return store_.load(chatId);
 }
 
+aa::SentRequestResult ChatStoreLoader::loadSentRequest(const std::string& chatId,
+                                                       std::size_t messageIndex) const {
+    return store_.loadSentRequest(chatId, messageIndex);
+}
+
 GroundedContextSizeEstimator::GroundedContextSizeEstimator(aa::GroundedSources sources)
     : sources_(sources) {
 }
 
 std::optional<std::size_t>
 GroundedContextSizeEstimator::requestBytes(const aa::ContextItem& item) const {
-    // US-11.1 refuses an empty question; the same text is in both documents, so it cancels out.
-    const std::optional<std::size_t> without = documentBytes({measuringQuestion, {}}, sources_);
-    const std::optional<std::size_t> with = documentBytes({measuringQuestion, {item}}, sources_);
-    if (!without || !with) {
+    const aa::AssemblyResult assembled = assembleAlone(item, sources_);
+    if (!assembled.succeeded()) {
         return std::nullopt;
     }
-    return *with > *without ? *with - *without : 0;
+    return aa::renderEvidence(assembled.context->evidence).size();
+}
+
+std::optional<ContextPreview>
+GroundedContextSizeEstimator::preview(const aa::ContextItem& item) const {
+    ContextPreview preview;
+    aa::AssemblyResult assembled = assembleAlone(item, sources_);
+    if (!assembled.succeeded()) {
+        preview.error = std::move(assembled.error);
+        return preview;
+    }
+    aa::AssembledContext& context = *assembled.context;
+    preview.text = aa::renderEvidence(context.evidence);
+    preview.dataCategories = std::move(context.dataCategories);
+    preview.unavailable = std::move(context.unavailable);
+    for (const aa::GraphSlice& graph : context.evidence.graphs) {
+        preview.omittedNodes += graph.omittedNodes;
+    }
+    if (context.evidence.run) {
+        preview.ticks = context.evidence.run->includedTicks;
+    }
+    return preview;
+}
+
+std::size_t GroundedContextSizeEstimator::sourceBytes(const aa::SourceCodeContext& item) const {
+    std::size_t total = 0;
+    for (const std::string& path : item.files) {
+        total += sources_.scripts.scriptBytes(path).value_or(0);
+    }
+    return total;
 }
 
 EditorContextItemProvider::EditorContextItemProvider(const ISelectionSource& selection,
                                                      const ILatestRunSource& latestRun,
                                                      const ConsoleModel& console,
-                                                     const aa::SemanticGraphQuery& graph)
+                                                     const aa::SemanticGraphQuery& graph,
+                                                     const aa::ProjectSourceReader& scripts,
+                                                     const IEntityTypeSource& types)
     : selection_(selection)
     , latestRun_(latestRun)
     , console_(console)
-    , graph_(graph) {
+    , graph_(graph)
+    , scripts_(scripts)
+    , types_(types) {
 }
 
 std::optional<aa::ContextItem> EditorContextItemProvider::itemFor(ContextChipType type) const {
     switch (type) {
     case ContextChipType::Selection:
-        return selectionContextItem(selection_.currentSelection());
+        return selectionContextItem(selection_.currentSelection(), selection_.currentEntities());
     case ContextChipType::LastRun:
         if (!latestRun_.latestRun()) {
             return std::nullopt;
         }
         return aa::LastRunContext{};
     case ContextChipType::Graph: {
-        aa::GraphContext graph;
-        const EditorSelection selection = selection_.currentSelection();
-        if (const auto* entity = std::get_if<EntitySelection>(&selection)) {
-            graph.focus.push_back(entity->entity);
-        }
+        aa::GraphContext graph{selection_.currentEntities()};
         // One node is enough to know that there is something to attach.
         if (graph_.neighbourhood(graph.focus, 0, 1).nodes.empty()) {
             return std::nullopt;
@@ -191,13 +243,29 @@ std::optional<aa::ContextItem> EditorContextItemProvider::itemFor(ContextChipTyp
             aa::LogEntryFacts{engine::logSeverityName(entry->severity), entry->message, entry->tick,
                               entry->stackTrace.value_or(std::string()), entry->tick.has_value()}};
     }
+    case ContextChipType::SourceCode: {
+        if (scripts_.listScripts().empty()) {
+            return std::nullopt;
+        }
+        return aa::SourceCodeContext{
+            defaultScripts(scripts_, types_.typesOf(selection_.currentEntities()))};
+    }
     case ContextChipType::GraphNodes:
-    case ContextChipType::SourceCode:
     case ContextChipType::Asset:
     case ContextChipType::ComponentType:
         return std::nullopt;
     }
     return std::nullopt;
+}
+
+bool EditorContextItemProvider::canProvide(ContextChipType type) const {
+    // The default files need every script read; the menu only asks whether there are any.
+    return type == ContextChipType::SourceCode ? !scripts_.listScripts().empty()
+                                               : itemFor(type).has_value();
+}
+
+std::vector<std::string> EditorContextItemProvider::scriptFiles() const {
+    return scripts_.listScripts();
 }
 
 std::string makeChatId(std::chrono::system_clock::time_point now, unsigned int counter) {

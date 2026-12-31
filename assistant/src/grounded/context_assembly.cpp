@@ -109,10 +109,35 @@ private:
     }
 
     [[nodiscard]] std::string attachItem(const SelectionContext& item) {
-        if (std::string error =
-                requireCategories("Selection", {std::string(semanticGraphCategory)});
-            !error.empty()) {
+        std::optional<EventRecord> event;
+        if (item.event) {
+            event = sources_.telemetry.event(item.event->runNumber, item.event->tick,
+                                             item.event->eventIndex);
+        }
+        std::optional<BugFindingRecord> finding;
+        if (item.findingId) {
+            finding = sources_.telemetry.finding(*item.findingId);
+        }
+        std::vector<std::string> categories;
+        if (!item.entities.empty() || (!item.event && !item.findingId)) {
+            categories.emplace_back(semanticGraphCategory);
+        }
+        if (event || finding) {
+            categories.emplace_back(telemetryCategory);
+        }
+        if (std::string error = requireCategories("Selection", categories); !error.empty()) {
             return error;
+        }
+        // Without the record nothing of the run is named, so what is missing is not telemetry.
+        if (event) {
+            context_.evidence.selectedEvents.push_back({item.event->runNumber, std::move(*event)});
+        } else if (item.event) {
+            context_.unavailable.emplace_back("the record of the selected event");
+        }
+        if (finding) {
+            context_.evidence.selectedFindings.push_back(std::move(*finding));
+        } else if (item.findingId) {
+            context_.unavailable.emplace_back("the record of the selected bug finding");
         }
         for (const engine::EntityId id : item.entities) {
             if (auto facts = sources_.graph.entity(id)) {

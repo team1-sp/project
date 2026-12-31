@@ -87,6 +87,14 @@ with the chat.
 (srs.fr.35.15), and its buttons wait 0.4 s after it opens, so a double click on the source code
 dialog cannot answer the telemetry dialog that follows it.
 
+## What a question contains (US-33.6)
+
+Clicking a context chip shows the exact text it adds. Every sent question has Show what was sent: its
+items, files, tick ranges and sizes, also after the chat is reopened. The record stays in the user's
+area of the project beside the chat and contains what was sent, so also source code and telemetry the
+user allowed. Denying a category removes it before the record is made
+([architecture](../architecture/ai-assistant-layer.md), §12).
+
 ## Verification
 
 `tests/unit/editor/ai_privacy_settings_test.cpp` covers address forms and boundaries, focus-loss

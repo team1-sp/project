@@ -321,4 +321,72 @@ TEST_F(AssistantChatTest, DestroyingTheChatCancelsARunningAnswer) {
     EXPECT_EQ(control->cancelCalls, 1);
 }
 
+// srs.fr.33.35
+TEST_F(AssistantChatTest, RunTicks_CanBeChangedAndResetOnTheChip) {
+    ASSERT_TRUE(chat.attach(ContextChipType::LastRun));
+    const editor::ContextChipId id = chat.chips().chips().front().id;
+
+    EXPECT_FALSE(chat.setRunTicks(id, aa::TickRange{9, 5}));
+    ASSERT_TRUE(chat.setRunTicks(id, aa::TickRange{5, 9}));
+    chat.setDraft("Why?");
+    ASSERT_TRUE(chat.send());
+    EXPECT_EQ(std::get<aa::LastRunContext>(sender.questions[0].attachments[0]).ticks,
+              (aa::TickRange{5, 9}));
+
+    ASSERT_TRUE(chat.setRunTicks(id, std::nullopt));
+    EXPECT_EQ(chat.chips().chips().front().detail, "last 600 ticks");
+    EXPECT_FALSE(chat.setRunTicks(id + 1, std::nullopt));
+}
+
+// srs.fr.33.37
+TEST_F(AssistantChatTest, SourceFiles_AreAddedFromTheProjectsScriptsAndRemoved) {
+    items.items[ContextChipType::SourceCode] = aa::SourceCodeContext{{"Scripts/a.cpp"}};
+    items.scripts = {"Scripts/a.cpp", "Scripts/b.cpp"};
+    ASSERT_TRUE(chat.attach(ContextChipType::SourceCode));
+    const editor::ContextChipId id = chat.chips().chips().front().id;
+
+    EXPECT_EQ(chat.addableScripts(id), std::vector<std::string>{"Scripts/b.cpp"});
+    EXPECT_FALSE(chat.addScript(id, "Scripts/a.cpp"));
+    EXPECT_FALSE(chat.addScript(id, "../secret.cpp"));
+    ASSERT_TRUE(chat.addScript(id, "Scripts/b.cpp"));
+    EXPECT_EQ(chat.chips().chips().front().detail, "2 files");
+    ASSERT_TRUE(chat.removeScript(id, "Scripts/a.cpp"));
+    EXPECT_FALSE(chat.removeScript(id, "Scripts/a.cpp"));
+    EXPECT_EQ(chat.chips().chips().front().detail, "Scripts/b.cpp");
+}
+
+// srs.fr.33.38
+TEST_F(AssistantChatTest, SourceFilesOverTheLimit_DisableSendUntilTheyAreSmaller) {
+    items.items[ContextChipType::SourceCode] =
+        aa::SourceCodeContext{{"Scripts/a.cpp", "Scripts/b.cpp"}};
+    sizes.bytesPerSourceFile = aa::maximumSourceBytes / 2;
+    ASSERT_TRUE(chat.attach(ContextChipType::SourceCode));
+    chat.setDraft("Why?");
+    EXPECT_FALSE(chat.sourceSize().overLimit());
+    EXPECT_TRUE(chat.canSend());
+
+    // The file grew in another program: send() measures again before it decides.
+    sizes.bytesPerSourceFile += 1;
+    EXPECT_FALSE(chat.send());
+    EXPECT_TRUE(sender.questions.empty());
+    EXPECT_FALSE(chat.canSend());
+    EXPECT_EQ(chat.sourceSize().bytes, aa::maximumSourceBytes + 2);
+
+    sizes.bytesPerSourceFile = 10;
+    chat.measureSources();
+    EXPECT_TRUE(chat.canSend());
+}
+
+TEST_F(AssistantChatTest, SourceFilesOverTheLimit_RemovingTheChipEnablesSend) {
+    items.items[ContextChipType::SourceCode] = aa::SourceCodeContext{{"Scripts/a.cpp"}};
+    sizes.bytesPerSourceFile = aa::maximumSourceBytes + 1;
+    ASSERT_TRUE(chat.attach(ContextChipType::SourceCode));
+    chat.setDraft("Why?");
+    ASSERT_FALSE(chat.canSend());
+
+    chat.removeChip(chat.chips().chips().front().id);
+
+    EXPECT_TRUE(chat.canSend());
+}
+
 } // namespace

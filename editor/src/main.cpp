@@ -340,7 +340,12 @@ int main(int argc, char** argv) {
     aegis::assistant::ChatStore chatStore(
         project ? static_cast<const aegis::assistant::UserProjectPaths&>(project->paths)
                 : noChatArea);
-    editor::no_project::AssistantSources assistantSources;
+    editor::no_project::AssistantSources assistantSources =
+        project ? editor::no_project::AssistantSources(project->paths.root())
+                : editor::no_project::AssistantSources();
+    if (project) {
+        assistantSources.graph.setLabels(project->metadata.tagsAndLayers);
+    }
     editor::AiPrivacySettingsController* const aiSettings =
         project ? &project->aiSettings : nullptr;
     editor::ServiceQuestionSender serviceSender(chatStore, aiSettings, assistantSources.view(),
@@ -348,8 +353,9 @@ int main(int argc, char** argv) {
     editor::ConsentingQuestionSender chatSender(aiSettings, assistantSources.view(), serviceSender,
                                                 toasts);
     const editor::ChatStoreLoader chatLoader(chatStore);
-    const editor::EditorContextItemProvider chatItems(selection, latestRun, console,
-                                                      assistantSources.graph);
+    const editor::EditorContextItemProvider chatItems(
+        selection, latestRun, console, assistantSources.graph, *assistantSources.scripts,
+        assistantSources.graph);
     const editor::GroundedContextSizeEstimator chatSizes(assistantSources.view());
     unsigned int chatCounter = 0;
     editor::AssistantChat assistantChat(

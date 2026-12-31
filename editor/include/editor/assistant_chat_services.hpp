@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "aegis/assistant/chat_store.hpp"
 #include "aegis/assistant/grounded/context_assembly.hpp"
@@ -18,6 +19,7 @@
 #include "editor/console_model.hpp"
 #include "editor/question_consent.hpp"
 #include "editor/selection.hpp"
+#include "editor/selection_graph.hpp"
 #include "engine/bridge/agent_bridge.hpp"
 
 // Production implementations of the AssistantChat seams. They use only the public interfaces of
@@ -86,13 +88,14 @@ public:
         : store_(store) {}
 
     [[nodiscard]] aegis::assistant::LoadResult load(const std::string& chatId) const override;
+    [[nodiscard]] aegis::assistant::SentRequestResult
+    loadSentRequest(const std::string& chatId, std::size_t messageIndex) const override;
 
 private:
     const aegis::assistant::ChatStore& store_;
 };
 
-// Measures an item as the bytes its evidence adds to US-11.1's context document: the document
-// assembled with the item minus the document without it, both rendered without a diagnosis. It
+// Measures and previews an item as the text its evidence adds to US-11.1's context document. It
 // reads only the const sources and contacts no AI service; measuring is not sending, so it
 // ignores the data-sharing policy.
 class GroundedContextSizeEstimator final : public IContextSizeEstimator {
@@ -101,6 +104,10 @@ public:
 
     [[nodiscard]] std::optional<std::size_t>
     requestBytes(const aegis::assistant::ContextItem& item) const override;
+    [[nodiscard]] std::optional<ContextPreview>
+    preview(const aegis::assistant::ContextItem& item) const override;
+    [[nodiscard]] std::size_t
+    sourceBytes(const aegis::assistant::SourceCodeContext& item) const override;
 
 private:
     aegis::assistant::GroundedSources sources_;
@@ -108,23 +115,30 @@ private:
 
 // Builds items from the Editor's state. Selection and Graph come from the current entity
 // selection, Last run from the latest run, Log entry from the Console's selected entry. Graph is
-// offered only when the Semantic Graph has nodes for it, so not before EP-10 fills it. Graph nodes,
-// Source code, Asset and Component type have no Editor selection yet (their panels belong to later
-// stories), so they return nothing.
+// offered only when the Semantic Graph has nodes for it, so not before EP-10 fills it. Source code
+// lists the scripts that define the selected entities' types (srs.fr.33.37) and is offered when the
+// project has scripts. Graph nodes, Asset and Component type have no Editor selection yet (their
+// panels belong to later stories), so they return nothing.
 class EditorContextItemProvider final : public IContextItemProvider {
 public:
     EditorContextItemProvider(const ISelectionSource& selection, const ILatestRunSource& latestRun,
                               const ConsoleModel& console,
-                              const aegis::assistant::SemanticGraphQuery& graph);
+                              const aegis::assistant::SemanticGraphQuery& graph,
+                              const aegis::assistant::ProjectSourceReader& scripts,
+                              const IEntityTypeSource& types);
 
     [[nodiscard]] std::optional<aegis::assistant::ContextItem>
     itemFor(ContextChipType type) const override;
+    [[nodiscard]] bool canProvide(ContextChipType type) const override;
+    [[nodiscard]] std::vector<std::string> scriptFiles() const override;
 
 private:
     const ISelectionSource& selection_;
     const ILatestRunSource& latestRun_;
     const ConsoleModel& console_;
     const aegis::assistant::SemanticGraphQuery& graph_;
+    const aegis::assistant::ProjectSourceReader& scripts_;
+    const IEntityTypeSource& types_;
 };
 
 // "chat-<milliseconds since epoch>-<counter>", accepted by ChatStore.

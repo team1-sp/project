@@ -6,20 +6,12 @@
 #include <vector>
 
 #include "aegis/assistant/grounded/context_assembly.hpp"
+#include "aegis/assistant/grounded/sent_request.hpp"
 
 // What a question would send of one data category, and the same question without it (US-33.4,
 // srs.fr.33.24, 33.27 and 33.40). Both work on one assembled context, so the consent dialog lists
 // exactly the data that is sent or removed afterwards, even if the project changes meanwhile.
 namespace aegis::assistant {
-
-struct DisclosedItem {
-    // For example "Scripts/door.cpp" or "Run 7, Start and ticks 0-120: events, field writes".
-    std::string description;
-    // The bytes it adds to the request, as the context chips count them.
-    std::size_t bytes = 0;
-
-    bool operator==(const DisclosedItem&) const = default;
-};
 
 struct CategoryDisclosure {
     std::string category;
@@ -42,6 +34,9 @@ struct CategoryDisclosure {
 // 33.55): a path in Scripts/, a C, C++, Lua or Python file name, or "line N". It prefers asking
 // once too often over sending a name unasked.
 [[nodiscard]] bool namesSourceFile(std::string_view text);
+
+// "Run 7, Start and ticks 0-120: events, field writes".
+[[nodiscard]] std::string describeRun(const RunEvidence& run);
 
 [[nodiscard]] std::string leftOutPlaceholder(std::string_view category);
 

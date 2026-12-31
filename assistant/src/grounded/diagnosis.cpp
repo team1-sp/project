@@ -102,7 +102,9 @@ public:
         }
         const bool anyEvidence = evidence_.hasSemanticGraphData() || evidence_.run.has_value() ||
                                  !evidence_.sources.empty() || !evidence_.assets.empty() ||
-                                 !evidence_.logEntries.empty();
+                                 !evidence_.logEntries.empty() ||
+                                 !evidence_.selectedEvents.empty() ||
+                                 !evidence_.selectedFindings.empty();
         if (!anyEvidence) {
             result_.missing.emplace_back(
                 "Semantic Graph or telemetry data: no Selection, Graph, Graph nodes, Component "
@@ -126,7 +128,7 @@ private:
             }
             std::string statement = "entity " + idText(facts.id) + " \"" + facts.name + "\" has ";
             for (std::size_t index = 0; index < facts.components.size(); ++index) {
-                const std::string& line = facts.components[index];
+                const std::string& line = facts.components[index].values;
                 statement += (index == 0 ? "" : ", ") + line.substr(0, line.find(' '));
                 if (const std::size_t at = line.find(" bodyType="); at != std::string::npos) {
                     const std::size_t start = at + 10;

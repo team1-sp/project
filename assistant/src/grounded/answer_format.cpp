@@ -63,12 +63,29 @@ void writeEntity(std::ostream& out, const EntityFacts& facts) {
         << facts.sourceScene << "\" runtime=" << (facts.createdAtRuntime ? "true" : "false");
 }
 
+void writeDetails(std::ostream& out, const EntityDetails& details) {
+    out << "  tag \"" << details.tag << "\" layer \"" << details.layer << "\"\n";
+    out << "  parent " << (details.parent == engine::noEntity ? "none" : idText(details.parent))
+        << '\n';
+    out << "  children";
+    for (const engine::EntityId child : details.children) {
+        out << ' ' << idText(child);
+    }
+    out << (details.children.empty() ? " none\n" : "\n");
+}
+
 void writeGraph(std::ostream& out, const EvidenceSet& evidence) {
     for (const EntityFacts& facts : evidence.entities) {
         writeEntity(out, facts);
         out << '\n';
-        for (const std::string& component : facts.components) {
-            out << "  component " << component << '\n';
+        if (facts.details) {
+            writeDetails(out, *facts.details);
+        }
+        for (const ComponentFacts& component : facts.components) {
+            out << "  component " << component.values << '\n';
+            if (!component.description.empty()) {
+                out << "    description \"" << component.description << "\"\n";
+            }
         }
     }
     for (const GraphSlice& graph : evidence.graphs) {
@@ -99,15 +116,86 @@ void writeGraph(std::ostream& out, const EvidenceSet& evidence) {
     }
 }
 
+void writeEvent(std::ostream& out, const EventRecord& event) {
+    out << "tick " << event.tick << " seq=" << event.sequence << " event " << event.type;
+    for (const engine::EntityId id : event.entities) {
+        out << " entity=" << idText(id);
+    }
+    for (const auto& [key, value] : event.payload) {
+        out << ' ' << key << "=\"" << value << '"';
+    }
+    out << '\n';
+}
+
+void writeFinding(std::ostream& out, const BugFindingRecord& finding) {
+    out << "bug-finding " << finding.id << " class=\"" << finding.bugClass << '"';
+    for (const engine::EntityId id : finding.entities) {
+        out << " entity=" << idText(id);
+    }
+    out << " description=\"" << finding.description << "\"\n";
+    for (const FindingOccurrence& occurrence : finding.occurrences) {
+        out << "  occurred run=" << occurrence.runNumber;
+        if (occurrence.tick) {
+            out << " tick=" << *occurrence.tick;
+        }
+        out << '\n';
+    }
+}
+
+[[nodiscard]] std::string_view colliderKindName(ColliderKind kind) {
+    switch (kind) {
+    case ColliderKind::Box:
+        return "box";
+    case ColliderKind::Circle:
+        return "circle";
+    case ColliderKind::Polygon:
+        return "polygon";
+    }
+    return "unknown";
+}
+
+void writeCollider(std::ostream& out, const ColliderRecord& collider) {
+    out << "  collider " << colliderKindName(collider.kind);
+    switch (collider.kind) {
+    case ColliderKind::Box:
+        out << " size=(" << collider.sizeMeters.x << ',' << collider.sizeMeters.y << ')';
+        break;
+    case ColliderKind::Circle:
+        out << " radius=" << collider.radiusMeters;
+        break;
+    case ColliderKind::Polygon:
+        out << " vertices=";
+        for (const engine::Vec2& vertex : collider.verticesMeters) {
+            out << '(' << vertex.x << ',' << vertex.y << ')';
+        }
+        break;
+    }
+    out << " offset=(" << collider.offsetMeters.x << ',' << collider.offsetMeters.y
+        << ") sensor=" << (collider.sensor ? "true" : "false")
+        << " enabled=" << (collider.enabled ? "true" : "false") << '\n';
+}
+
 void writeRun(std::ostream& out, const RunEvidence& run) {
     out << "RUN " << run.runNumber << " recorded=" << (run.recorded ? "true" : "false");
     if (run.includedTicks) {
         out << " ticks=" << run.includedTicks->first << '-' << run.includedTicks->last;
     }
     out << '\n';
+    for (const auto& [key, value] : run.reportValues) {
+        out << "report " << key << "=\"" << value << "\"\n";
+    }
     for (const DebugFlagReportLine& line : run.report) {
         out << "report \"" << debugFlagName(line.flag) << "\" "
             << (line.applied ? "applied" : "not applied: " + line.reason) << '\n';
+    }
+    for (const BugFindingRecord& finding : run.findings) {
+        writeFinding(out, finding);
+    }
+    for (const auto& [key, value] : run.header) {
+        out << "header " << key << "=\"" << value << "\"\n";
+    }
+    for (const std::string& line : run.schema) {
+        out << "schema " << line << '\n';
     }
     for (const DebugInjectionRecord& record : run.injections) {
         out << "Start seq=" << record.sequence << " injection \"" << debugFlagName(record.flag)
@@ -119,16 +207,12 @@ void writeRun(std::ostream& out, const RunEvidence& run) {
         out << pointText(creation.at) << " seq=" << creation.sequence << " created ";
         writeEntity(out, creation.entity);
         out << " at=(" << creation.positionMeters.x << ',' << creation.positionMeters.y << ")\n";
+        for (const ColliderRecord& collider : creation.colliders) {
+            writeCollider(out, collider);
+        }
     }
     for (const EventRecord& event : run.events) {
-        out << "tick " << event.tick << " seq=" << event.sequence << " event " << event.type;
-        for (const engine::EntityId id : event.entities) {
-            out << " entity=" << idText(id);
-        }
-        for (const auto& [key, value] : event.payload) {
-            out << ' ' << key << "=\"" << value << '"';
-        }
-        out << '\n';
+        writeEvent(out, event);
     }
     for (const FieldWriteRecord& write : run.writes) {
         out << pointText(write.at) << " seq=" << write.sequence << " write " << write.field
@@ -239,6 +323,24 @@ std::vector<GroundedCitation> diagnosisCitations(const Diagnosis& diagnosis) {
     return all;
 }
 
+std::string renderEvidence(const EvidenceSet& evidence) {
+    std::ostringstream out;
+    writeGraph(out, evidence);
+    for (const SelectedEventRecord& selected : evidence.selectedEvents) {
+        out << "selected run=" << selected.runNumber << ' ';
+        writeEvent(out, selected.event);
+    }
+    for (const BugFindingRecord& finding : evidence.selectedFindings) {
+        out << "selected ";
+        writeFinding(out, finding);
+    }
+    if (evidence.run) {
+        writeRun(out, *evidence.run);
+    }
+    writeOtherItems(out, evidence);
+    return out.str();
+}
+
 std::string renderContextDocument(const AssembledContext& context, const Diagnosis& diagnosis) {
     std::ostringstream out;
     out << groundedContextMagic << '\n';
@@ -258,11 +360,7 @@ std::string renderContextDocument(const AssembledContext& context, const Diagnos
             << '\n';
     }
     out << "EVIDENCE\n";
-    writeGraph(out, context.evidence);
-    if (context.evidence.run) {
-        writeRun(out, *context.evidence.run);
-    }
-    writeOtherItems(out, context.evidence);
+    out << renderEvidence(context.evidence);
     out << "DIAGNOSIS\n";
     for (const DebugFlagAssessment& flag : diagnosis.debugFlags) {
         out << "debug-flag \"" << debugFlagName(flag.flag) << "\" " << statusName(flag.status)

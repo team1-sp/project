@@ -60,6 +60,8 @@ struct ContextChip {
     std::string detail;
     // Bytes this item adds to the request; empty when it could not be measured.
     std::optional<std::size_t> requestBytes;
+    // Graph nodes the 500-node limit cut off (srs.fr.33.36); `detail` names them too.
+    std::size_t omittedNodes = 0;
     aegis::assistant::ContextItem item;
 };
 
@@ -70,12 +72,36 @@ struct ContextChip {
 [[nodiscard]] std::string fittedChipText(const ContextChip& chip, float availableWidth,
                                          const std::function<float(const std::string&)>& widthOf);
 
+// The exact content an item adds to the request (srs.fr.33.39).
+struct ContextPreview {
+    std::string text;
+    std::vector<std::string> dataCategories;
+    // What the item asks for but the project does not have.
+    std::vector<std::string> unavailable;
+    std::size_t omittedNodes = 0;
+    // The ticks of a Last run item, also when it uses the default range.
+    std::optional<aegis::assistant::TickRange> ticks;
+    // Why the item cannot be sent; `text` is then empty.
+    std::string error;
+};
+
 // Measures how many bytes an item adds to the request without contacting the AI service.
 class IContextSizeEstimator {
 public:
     virtual ~IContextSizeEstimator() = default;
     [[nodiscard]] virtual std::optional<std::size_t>
     requestBytes(const aegis::assistant::ContextItem& item) const = 0;
+    [[nodiscard]] virtual std::optional<ContextPreview>
+    preview(const aegis::assistant::ContextItem& item) const {
+        static_cast<void>(item);
+        return std::nullopt;
+    }
+    // srs.fr.33.38: the size of the attached files together, also above the limit.
+    [[nodiscard]] virtual std::size_t
+    sourceBytes(const aegis::assistant::SourceCodeContext& item) const {
+        static_cast<void>(item);
+        return 0;
+    }
 };
 
 // Builds the item a chip type attaches from the Editor's current state (selection, latest run,
@@ -85,6 +111,12 @@ public:
     virtual ~IContextItemProvider() = default;
     [[nodiscard]] virtual std::optional<aegis::assistant::ContextItem>
     itemFor(ContextChipType type) const = 0;
+    // Whether itemFor() has an item; asked every frame while the + menu is open.
+    [[nodiscard]] virtual bool canProvide(ContextChipType type) const {
+        return itemFor(type).has_value();
+    }
+    // The scripts the user can add to a Source code chip (srs.fr.33.37).
+    [[nodiscard]] virtual std::vector<std::string> scriptFiles() const { return {}; }
 };
 
 // An immutable list of at most one chip per type. Every change returns a new set.
@@ -98,6 +130,10 @@ public:
     // Attaches `item`, replacing a chip of the same type. The new chip gets a fresh id.
     [[nodiscard]] ContextChipSet with(aegis::assistant::ContextItem item,
                                       const IContextSizeEstimator& sizes) const;
+    // Replaces the item of chip `id`, which keeps its id and place. Unknown ids and an item of
+    // another type leave the set unchanged.
+    [[nodiscard]] ContextChipSet updated(ContextChipId id, aegis::assistant::ContextItem item,
+                                         const IContextSizeEstimator& sizes) const;
     // srs.fr.33.9: removes the chip from the next question. Unknown ids leave the set unchanged.
     [[nodiscard]] ContextChipSet without(ContextChipId id) const;
     // The items the next question carries, in chip order.
@@ -108,11 +144,12 @@ private:
     ContextChipId nextId_ = 1;
 };
 
-// Converts a context attached by a US-33.1 entry point into US-11.1's item. Event and finding
-// selections have no US-11.1 item yet, so they convert to nothing.
+// Converts a context attached by a US-33.1 entry point into US-11.1's item. An empty selection
+// converts to nothing.
 [[nodiscard]] std::optional<aegis::assistant::ContextItem>
 toContextItem(const AssistantContext& context);
 [[nodiscard]] std::optional<aegis::assistant::ContextItem>
-selectionContextItem(const EditorSelection& selection);
+selectionContextItem(const EditorSelection& selection,
+                     const std::vector<engine::EntityId>& entities);
 
 } // namespace editor

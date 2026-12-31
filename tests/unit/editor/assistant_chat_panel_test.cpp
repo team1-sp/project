@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include "assistant_chat_fakes.hpp"
 #include "assistant_chat_panel.hpp"
@@ -31,12 +32,15 @@ protected:
 
     void frame(bool focusMessageBox = false) {
         ImGui::NewFrame();
+        drawWindow(focusMessageBox);
+        ImGui::Render();
+    }
+    void drawWindow(bool focusMessageBox) {
         ImGui::SetNextWindowPos(ImVec2(0.0F, 0.0F));
         ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
         ImGui::Begin("AI Assistant");
         panel.draw(focusMessageBox, {true, {}});
         ImGui::End();
-        ImGui::Render();
     }
     void frames(int count) {
         for (int i = 0; i < count; ++i) {
@@ -60,6 +64,25 @@ protected:
     FakeSizes sizes;
     editor::AssistantChat chat{sender, loader, items, sizes, [] { return std::string("chat-1"); }};
     editor::AssistantChatPanel panel{chat};
+
+    // Everything the next frame writes, popups included.
+    std::string drawnText() {
+        std::string text;
+        ImGui::NewFrame();
+        ImGui::LogToBuffer();
+        drawWindow(false);
+        text = context_->LogBuffer.c_str();
+        ImGui::LogFinish();
+        ImGui::Render();
+        return text;
+    }
+    // Presses the item `label` that is drawn after PushID(id) in the window `window`.
+    void activate(const char* window, int id, const char* label) {
+        const ImGuiWindow* found = ImGui::FindWindowByName(window);
+        ASSERT_NE(found, nullptr);
+        ImGui::ActivateItemByID(ImHashStr(label, 0, ImHashData(&id, sizeof id, found->ID)));
+        frames(3);
+    }
 
 private:
     ImGuiContext* context_;
@@ -104,6 +127,81 @@ TEST_F(AssistantChatPanelTest, DraftChangedWhileTheBoxIsEdited_ReplacesTheText) 
     type("er");
 
     EXPECT_EQ(chat.draft(), "Newer");
+}
+
+// srs.fr.33.38
+TEST_F(AssistantChatPanelTest,
+       SourceFilesOverTheLimit_ShowTheSizeAndTheLimitAndKeepEnterFromSending) {
+    items.items[editor::ContextChipType::SourceCode] = aa::SourceCodeContext{{"Scripts/a.cpp"}};
+    sizes.bytesPerSourceFile = 300U * 1024U;
+    ASSERT_TRUE(chat.attach(editor::ContextChipType::SourceCode));
+    type("Why?");
+
+    press(ImGuiKey_Enter);
+
+    EXPECT_TRUE(sender.questions.empty());
+    EXPECT_NE(drawnText().find("Source code: 300.0 KB attached, the limit is 200.0 KB."),
+              std::string::npos);
+}
+
+// srs.fr.33.39
+TEST_F(AssistantChatPanelTest, ClickingAChip_ShowsTheContentItAdds) {
+    items.items[editor::ContextChipType::Asset] = aa::AssetContext{"Assets/door.png"};
+    ASSERT_TRUE(chat.attach(editor::ContextChipType::Asset));
+    frames(2);
+    EXPECT_EQ(drawnText().find("It adds exactly this to the request:"), std::string::npos);
+
+    activate("AI Assistant", static_cast<int>(chat.chips().chips().front().id), "###Preview");
+
+    EXPECT_NE(drawnText().find("It adds exactly this to the request:"), std::string::npos);
+}
+
+TEST_F(AssistantChatPanelTest, ClickingALastRunChip_OffersItsTickRange) {
+    items.items[editor::ContextChipType::LastRun] = aa::LastRunContext{};
+    ASSERT_TRUE(chat.attach(editor::ContextChipType::LastRun));
+    frames(2);
+
+    activate("AI Assistant", static_cast<int>(chat.chips().chips().front().id), "###Preview");
+
+    const std::string text = drawnText();
+    EXPECT_NE(text.find("Events and samples of ticks"), std::string::npos) << text;
+    EXPECT_NE(text.find("301"), std::string::npos) << text;
+    EXPECT_NE(text.find("900"), std::string::npos) << text;
+}
+
+TEST_F(AssistantChatPanelTest, ClickingASourceCodeChip_ListsItsFiles) {
+    items.items[editor::ContextChipType::SourceCode] =
+        aa::SourceCodeContext{{"Scripts/a.cpp", "Scripts/b.cpp"}};
+    ASSERT_TRUE(chat.attach(editor::ContextChipType::SourceCode));
+    frames(2);
+
+    activate("AI Assistant", static_cast<int>(chat.chips().chips().front().id), "###Preview");
+
+    const std::string text = drawnText();
+    EXPECT_NE(text.find("Scripts/a.cpp"), std::string::npos) << text;
+    EXPECT_NE(text.find("Scripts/b.cpp"), std::string::npos) << text;
+    EXPECT_NE(text.find("Add a file from Scripts"), std::string::npos) << text;
+}
+
+// srs.fr.33.43
+TEST_F(AssistantChatPanelTest, ShowWhatWasSent_ListsTheItemsAndTheirSizes) {
+    loader.sent[0] = {{{"Your question", 4}, {"Source code: Scripts/door.cpp", 2048}}, "Why?"};
+    type("Why?");
+    press(ImGuiKey_Enter);
+    const ImGuiWindow* messages = nullptr;
+    for (const ImGuiWindow* window : ImGui::GetCurrentContext()->Windows) {
+        if (std::string(window->Name).find("##AssistantMessages") != std::string::npos) {
+            messages = window;
+        }
+    }
+    ASSERT_NE(messages, nullptr);
+
+    activate(messages->Name, 0, "Show what was sent");
+
+    const std::string text = drawnText();
+    EXPECT_NE(text.find("Source code: Scripts/door.cpp"), std::string::npos) << text;
+    EXPECT_NE(text.find("2.0 KB"), std::string::npos) << text;
+    EXPECT_NE(text.find("Total"), std::string::npos) << text;
 }
 
 } // namespace

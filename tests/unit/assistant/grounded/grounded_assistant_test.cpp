@@ -393,4 +393,82 @@ TEST(ScriptsFolderReader, ReadsOnlyRegularFilesInsideScripts) {
     std::filesystem::remove_all(project);
 }
 
+// srs.fr.33.43: the record holds the document the service received, and its sizes add up to it.
+TEST_F(GroundedAssistantTest, Ask_KeepsWhatWasSentBesideTheChat) {
+    sources.graph.entities = {grounded_test::playerFacts()};
+    chat.messages = {{MessageRole::Question, MessageState::Complete, {}, "Earlier?", {}, {}},
+                     {MessageRole::Answer, MessageState::Complete, {}, "Yes.", {}, {}}};
+    GroundedAssistant assistant = makeAssistant(&bridge);
+
+    StartAnswerResult started =
+        assistant.ask({"Why?",
+                       {SelectionContext{{engine::EntityId{1}}}, LastRunContext{TickRange{10, 60}},
+                        SourceCodeContext{{"Scripts/door.cpp"}}}});
+    ASSERT_TRUE(started.succeeded()) << started.error;
+    ASSERT_EQ(started.operation->run().state, MessageState::Complete);
+
+    const SentRequestResult sent = store.loadSentRequest("grounded", 2);
+    ASSERT_TRUE(sent.succeeded()) << sent.error;
+    EXPECT_EQ(sent.request->document, bridge.requests.at(0).semanticGraphStructure);
+    std::vector<std::string> names;
+    std::size_t total = 0;
+    for (const DisclosedItem& item : sent.request->items) {
+        names.push_back(item.description);
+        total += item.bytes;
+    }
+    EXPECT_EQ(names, (std::vector<std::string>{
+                         "Your question", "Selection: Player (ID 1)",
+                         "Last run: Run 7, Start and ticks 10-60: creation records, events",
+                         "Source code: Scripts/door.cpp", "2 earlier messages of this chat",
+                         "Instructions and findings the Editor added"}));
+    EXPECT_EQ(total, sent.request->document.size());
+    EXPECT_FALSE(store.loadSentRequest("grounded", 0).succeeded());
+}
+
+TEST_F(GroundedAssistantTest, Ask_WhenTheRecordCannotBeKept_SendsNothing) {
+    std::filesystem::create_directories(root / "assistant" / "chats");
+    std::ofstream(root / "assistant" / "chats" / "grounded.sent") << "a file, not a folder";
+    GroundedAssistant assistant = makeAssistant(&bridge);
+
+    const StartAnswerResult started = assistant.ask({"Why?", {}});
+
+    EXPECT_FALSE(started.succeeded());
+    EXPECT_TRUE(bridge.requests.empty());
+    EXPECT_TRUE(chat.messages.empty());
+}
+
+TEST_F(GroundedAssistantTest, Ask_ThatIsRefused_LeavesNoRecord) {
+    GroundedAssistant assistant(chat, store, &bridge, sources.view(), policy, "", 5s);
+
+    EXPECT_FALSE(assistant.ask({"Why?", {}}).succeeded());
+
+    EXPECT_FALSE(store.loadSentRequest("grounded", 0).succeeded());
+}
+
+TEST(ScriptsFolderReader, ListsScriptsInOrderAndMeasuresFilesTooLargeToRead) {
+    const std::filesystem::path project =
+        std::filesystem::temp_directory_path() / "aegis-us336-scripts-list";
+    std::filesystem::remove_all(project);
+    std::filesystem::create_directories(project / "Scripts" / "sub");
+    EXPECT_TRUE(ScriptsFolderReader(project).listScripts().empty());
+    std::ofstream(project / "Scripts" / "z.cpp") << "z";
+    std::ofstream(project / "Scripts" / "sub" / "a.cpp") << "a";
+    std::ofstream(project / "Scripts" / "large.cpp") << std::string(maximumSourceBytes + 1, 'x');
+    std::ofstream(project / "outside.cpp") << "outside";
+    std::error_code error;
+    std::filesystem::create_symlink(project / "outside.cpp", project / "Scripts" / "link.cpp",
+                                    error);
+
+    const ScriptsFolderReader reader(project);
+
+    EXPECT_EQ(
+        reader.listScripts(),
+        (std::vector<std::string>{"Scripts/large.cpp", "Scripts/sub/a.cpp", "Scripts/z.cpp"}));
+    EXPECT_FALSE(reader.readScript("Scripts/large.cpp").has_value());
+    EXPECT_EQ(reader.scriptBytes("Scripts/large.cpp"), maximumSourceBytes + 1);
+    EXPECT_FALSE(reader.scriptBytes("Scripts/../outside.cpp").has_value());
+    EXPECT_TRUE(ScriptsFolderReader(project / "missing").listScripts().empty());
+    std::filesystem::remove_all(project);
+}
+
 } // namespace

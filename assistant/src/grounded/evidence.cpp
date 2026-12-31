@@ -32,6 +32,13 @@ namespace {
 
 [[nodiscard]] CitationCheck checkState(const EvidenceSet& evidence, std::uint32_t runNumber,
                                        StatePoint point) {
+    if (std::any_of(evidence.selectedEvents.begin(), evidence.selectedEvents.end(),
+                    [&](const SelectedEventRecord& selected) {
+                        return selected.runNumber == runNumber &&
+                               point.tick() == selected.event.tick;
+                    })) {
+        return {true, {}};
+    }
     if (!evidence.run || evidence.run->runNumber != runNumber) {
         return {false, "run " + std::to_string(runNumber) + " is not in the attached context"};
     }
@@ -53,7 +60,7 @@ namespace {
                                         const EntityCitation& citation) {
     if (!citation.run) {
         const auto facts = evidence.currentEntity(citation.entity.id);
-        if (!facts || *facts != citation.entity) {
+        if (!facts || !facts->sameIdentity(citation.entity)) {
             return {false, "entity is not in the attached context or its facts differ"};
         }
         return {true, {}};
@@ -62,7 +69,7 @@ namespace {
         return {false, "the entity's run is not in the attached context"};
     }
     const auto facts = evidence.runEntity(citation.entity.id);
-    if (!facts || *facts != citation.entity) {
+    if (!facts || !facts->sameIdentity(citation.entity)) {
         return {false, "no creation record with these entity facts in the run"};
     }
     if (citation.run->point) {

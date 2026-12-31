@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -75,6 +77,13 @@ class IChatLoader {
 public:
     virtual ~IChatLoader() = default;
     [[nodiscard]] virtual aegis::assistant::LoadResult load(const std::string& chatId) const = 0;
+    // What the question at `messageIndex` sent (srs.fr.33.43).
+    [[nodiscard]] virtual aegis::assistant::SentRequestResult
+    loadSentRequest(const std::string& chatId, std::size_t messageIndex) const {
+        static_cast<void>(chatId);
+        static_cast<void>(messageIndex);
+        return {{}, "no record of what this question sent was kept"};
+    }
 };
 
 struct ChatHistoryEntry {
@@ -83,6 +92,15 @@ struct ChatHistoryEntry {
     std::string title;
 
     bool operator==(const ChatHistoryEntry&) const = default;
+};
+
+// srs.fr.33.38: the attached source files together.
+struct SourceSize {
+    std::size_t bytes = 0;
+
+    [[nodiscard]] bool overLimit() const noexcept {
+        return bytes > aegis::assistant::maximumSourceBytes;
+    }
 };
 
 class AssistantChat {
@@ -104,8 +122,9 @@ public:
     // Composer.
     [[nodiscard]] const std::string& draft() const noexcept { return draft_; }
     void setDraft(std::string draft);
-    // srs.fr.33.6: false while the message is empty, an answer is running or the question waits
-    // for consent. Whether the AI service can take it is the sender's decision (US-33.4).
+    // srs.fr.33.6: false while the message is empty, an answer is running, the question waits for
+    // consent or the attached source files are too large (srs.fr.33.38). Whether the AI service can
+    // take it is the sender's decision (US-33.4).
     [[nodiscard]] bool canSend() const;
     // srs.fr.33.6. On success the draft is cleared and the chips are kept for the next question; on
     // a rejected send the draft, chips and chat are unchanged and lastError() says why.
@@ -124,7 +143,8 @@ public:
     [[nodiscard]] bool canStop() const noexcept { return isAnswering() && !stopRequested_; }
     // Cancels the running answer once; the part received so far stays, marked Stopped.
     void stop();
-    // Call once per frame: collects a finished answer and the outcome of a decided consent.
+    // Call once per frame: collects a finished answer and the outcome of a decided consent, and
+    // measures the attached source files again about once a second.
     void update();
 
     // The messages the panel may draw now: every message, except the answer still being written by
@@ -138,9 +158,24 @@ public:
     [[nodiscard]] std::vector<ContextChipType> addableChipTypes() const;
     [[nodiscard]] bool canAttach(ContextChipType type) const;
     bool attach(ContextChipType type);
+    // The exact content the chip adds to the request (srs.fr.33.39).
+    [[nodiscard]] std::optional<ContextPreview> preview(ContextChipId id) const;
+    // srs.fr.33.35: limits a Last run chip's events and samples to `ticks`, or to the default last
+    // 600 ticks. A range that ends before it starts is refused.
+    bool setRunTicks(ContextChipId id, std::optional<aegis::assistant::TickRange> ticks);
+    // srs.fr.33.37: the files of a Source code chip. Only scripts of the project can be added.
+    [[nodiscard]] std::vector<std::string> addableScripts(ContextChipId id) const;
+    bool addScript(ContextChipId id, const std::string& path);
+    bool removeScript(ContextChipId id, const std::string& path);
+    [[nodiscard]] SourceSize sourceSize() const noexcept { return sourceSize_; }
+    // Reads the sizes of the attached files again, since the user edits them in another program.
+    void measureSources();
     // Takes the draft and contexts a US-33.1 entry point (Ask about selection) prepared. Ignored
     // while a question waits for consent, which it would replace.
     void importEntryPoint(std::string draft, const std::vector<AssistantContext>& contexts);
+
+    // What the question at `messageIndex` of settledMessages() sent (srs.fr.33.43).
+    [[nodiscard]] aegis::assistant::SentRequestResult sentRequest(std::size_t messageIndex) const;
 
     // Chats (srs.fr.33.11, srs.fr.33.12). Switching waits until no answer is running.
     [[nodiscard]] bool canSwitchChat() const noexcept {
@@ -155,6 +190,9 @@ private:
     bool finishSend(SendOutcome outcome);
     void collectFinishedAnswer();
     void keepCurrentChatInHistory();
+    void setChips(ContextChipSet chips);
+    template <typename Item>
+    [[nodiscard]] const Item* chipItem(ContextChipId id) const;
 
     IChatQuestionSender& sender_;
     const IChatLoader& loader_;
@@ -166,6 +204,8 @@ private:
     std::unique_ptr<aegis::assistant::Chat> chat_;
     std::string draft_;
     ContextChipSet chips_;
+    SourceSize sourceSize_;
+    std::chrono::steady_clock::time_point sourcesMeasuredAt_;
     std::vector<ChatHistoryEntry> history_;
     std::unique_ptr<IActiveAnswer> answer_;
     std::size_t answerIndex_ = 0;

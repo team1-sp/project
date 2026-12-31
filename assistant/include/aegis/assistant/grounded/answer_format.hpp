@@ -25,6 +25,9 @@ inline constexpr std::string_view unavailableHeading = "Information not availabl
 // Every citation of the diagnosis, in order of first use, without duplicates.
 [[nodiscard]] std::vector<GroundedCitation> diagnosisCitations(const Diagnosis& diagnosis);
 
+// The exact text `evidence` adds to the request document (srs.fr.33.39).
+[[nodiscard]] std::string renderEvidence(const EvidenceSet& evidence);
+
 // The versioned grounded-context document sent to the AI service. It contains only the assembled
 // context (question, permitted history, retrieved evidence) and the deterministic diagnosis.
 [[nodiscard]] std::string renderContextDocument(const AssembledContext& context,

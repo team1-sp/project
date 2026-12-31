@@ -79,7 +79,7 @@ void AssistantEntryPoints::askAboutSelection() {
         return;
     }
     openAssistant();
-    contexts_ = {SelectionContext{selection}};
+    contexts_ = {SelectionContext{selection, selection_.currentEntities()}};
     draft_ = "Why\xE2\x80\xA6";
 }
 
