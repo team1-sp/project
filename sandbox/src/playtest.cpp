@@ -76,7 +76,7 @@ public:
         if (loaded.mapBounds) {
             sceneBounds_.push_back(*loaded.mapBounds);
         }
-        mapBounds_ = engine::playtest::findMapBounds(world_, sceneBounds_).rectangles;
+        mapBounds_ = engine::playtest::findMapBounds(world_, sceneBounds_);
         physics_.connect(world_, simulation_);
         physics_.start();
     }
@@ -86,9 +86,7 @@ public:
 
     [[nodiscard]] engine::World& world() override { return world_; }
     [[nodiscard]] engine::ISimulation& simulation() override { return simulation_; }
-    [[nodiscard]] std::vector<engine::bridge::ObservedBounds> mapBounds() const override {
-        return mapBounds_;
-    }
+    [[nodiscard]] engine::playtest::RunMapBounds mapBounds() const override { return mapBounds_; }
     [[nodiscard]] const std::optional<std::string>& problem() const { return problem_; }
 
 private:
@@ -97,7 +95,7 @@ private:
     engine::EcsSimulation simulation_{world_};
     std::optional<std::string> problem_;
     std::vector<engine::MapBounds> sceneBounds_;
-    std::vector<engine::bridge::ObservedBounds> mapBounds_;
+    engine::playtest::RunMapBounds mapBounds_;
 };
 
 struct Options {
@@ -204,10 +202,19 @@ int main(int argc, char** argv) {
         return exitCodeCannotPlay;
     }
     const engine::scripting::GameTypes& types = *scripts.types;
-    if (const SceneGame check(types, options.scene, 0, log); check.problem()) {
-        std::fprintf(stderr, "error: cannot load %s: %s\n", options.scene.c_str(),
-                     check.problem()->c_str());
-        return exitCodeCannotPlay;
+    {
+        SceneGame scene(types, options.scene, 0, log);
+        if (scene.problem()) {
+            std::fprintf(stderr, "error: cannot load %s: %s\n", options.scene.c_str(),
+                         scene.problem()->c_str());
+            return exitCodeCannotPlay;
+        }
+        // srs.fr.9.30: refused before a run takes a number.
+        if (const std::optional<std::string> problem =
+                engine::playtest::sessionStartProblem(options.session, scene)) {
+            std::fprintf(stderr, "error: %s\n", problem->c_str());
+            return exitCodeCannotPlay;
+        }
     }
 
     options.session.logSink = &log;
@@ -220,6 +227,10 @@ int main(int argc, char** argv) {
                 engine::playtest::sessionOutcomeName(played.outcome),
                 static_cast<unsigned long>(played.runsCompleted),
                 static_cast<unsigned long>(played.runsRequested));
+    if (const std::optional<std::string> incomplete =
+            engine::playtest::sessionIncompleteText(played)) {
+        std::printf("%s\n", incomplete->c_str());
+    }
     if (played.problem) {
         std::fprintf(stderr, "error: %s\n", played.problem->c_str());
     }

@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "engine/bridge/playtest_exchange.hpp"
+#include "engine/core/input_map.hpp"
 #include "engine/core/map_bounds.hpp"
 #include "engine/ecs/system.hpp"
 
@@ -18,6 +19,11 @@ namespace engine::playtest {
 // What the Playtest Agent sees of each entity (srs.fr.9.41), in ascending EntityId. Only reads the
 // World, whose registry must have the standard component types. Call it between ticks.
 [[nodiscard]] std::vector<bridge::ObservedEntity> observeEntities(const World& world);
+
+// What the agent is shown of the state (srs.fr.9.41): the entities, the actions the Input Map has
+// and the map bounds. The exchange adds its tick, its game and the events.
+[[nodiscard]] bridge::Observation observeState(const World& world, const InputMap& inputMap,
+                                               std::vector<bridge::ObservedBounds> mapBounds);
 
 // A published event as the agent sees it; `payload` is the raw memory of a value of its type.
 [[nodiscard]] bridge::ObservedEvent observeEvent(const TypeRegistry& types, const EventInfo& info,

@@ -53,6 +53,9 @@ public:
 
     // The Objectives of the ObjectiveReached events so far, in that order (srs.fr.9.38).
     [[nodiscard]] const std::vector<EntityId>& reachedObjectives() const { return reached_; }
+    // What the run's report states about the agent's planning (srs.fr.9.26, 9.48), once it has
+    // decided the first tick.
+    [[nodiscard]] const std::vector<std::string>& notes() const { return notes_; }
 
 private:
     using Move = std::optional<InputAction>; // nothing: stand still
@@ -70,7 +73,6 @@ private:
                                 const bridge::ObservedEntity& entity, std::size_t group) const;
     [[nodiscard]] std::vector<std::size_t> goalsOf(const bridge::Observation& observation,
                                                    const bridge::ObservedEntity& target) const;
-    [[nodiscard]] EntityId passable(EntityId target) const;
     void readEvents(const bridge::Observation& observation);
     void interact(const bridge::Observation& observation, const bridge::ObservedEntity& target,
                   std::vector<bridge::ActionTransition>& out);
@@ -99,6 +101,7 @@ private:
     std::uint64_t progressAt_ = 0;
     std::map<EntityId, std::uint64_t> excludedUntil_;
     std::vector<EntityId> reached_;
+    std::vector<std::string> notes_;
 };
 
 } // namespace engine::playtest

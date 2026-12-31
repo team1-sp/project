@@ -63,6 +63,7 @@ std::string runReportText(const RunReport& report) {
         json["reachedObjectives"].push_back(static_cast<std::uint64_t>(objective));
     }
     json["warnings"] = report.warnings;
+    json["notes"] = report.notes;
     // No bug class is checked yet (US-9.2), which an empty list of bugs alone would hide.
     json["checkedBugClasses"] = Json::array();
     json["bugs"] = Json::array();

@@ -10,12 +10,12 @@
 #include <string>
 #include <vector>
 
-#include "engine/bridge/playtest_exchange.hpp"
 #include "engine/core/input_map.hpp"
 #include "engine/core/run_options.hpp"
 #include "engine/core/tick.hpp"
 #include "engine/headless/headless_run.hpp"
 #include "engine/headless/run_report.hpp"
+#include "engine/playtest/agent_observation.hpp"
 #include "engine/playtest/playtest_agent.hpp"
 
 namespace engine {
@@ -33,7 +33,7 @@ public:
     [[nodiscard]] virtual World& world() = 0;
     [[nodiscard]] virtual ISimulation& simulation() = 0;
     // Of the scene as it was saved: findMapBounds().
-    [[nodiscard]] virtual std::vector<bridge::ObservedBounds> mapBounds() const { return {}; }
+    [[nodiscard]] virtual RunMapBounds mapBounds() const { return {}; }
 };
 
 // Makes the game of a run in its start state, always from the same content, after
@@ -79,6 +79,15 @@ struct PlaytestSessionReport {
     // Why a run could not start or a report could not be saved.
     std::optional<std::string> problem;
 };
+
+// "Session incomplete: k of n runs completed" for a Stopped or Error session (srs.fr.9.40).
+[[nodiscard]] std::optional<std::string> sessionIncompleteText(const PlaytestSessionReport& report);
+
+// Why the session cannot start with this scene, or nothing (srs.fr.9.30). A host asks before it
+// starts one, with a game made from the saved scene; every run repeats the check on its own state
+// at tick 0 (srs.fr.9.31).
+[[nodiscard]] std::optional<std::string> sessionStartProblem(const PlaytestSessionConfig& config,
+                                                             PlaytestGame& scene);
 
 // The seed of run k: (base seed + k) modulo 2^32 (srs.fr.9.3).
 [[nodiscard]] std::uint32_t playtestRunSeed(std::uint32_t baseSeed, std::uint32_t k);

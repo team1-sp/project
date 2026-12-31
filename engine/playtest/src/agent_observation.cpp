@@ -9,8 +9,10 @@
 #include <span>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <variant>
 
+#include "engine/core/input_actions.hpp"
 #include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/event.hpp"
@@ -206,6 +208,20 @@ std::vector<ObservedEntity> observeEntities(const World& world) {
     for (std::size_t pos = 0; pos < all.size(); ++pos) {
         seen.push_back(observeEntity(world, all.entityAt(pos), all.idAt(pos)));
     }
+    return seen;
+}
+
+bridge::Observation observeState(const World& world, const InputMap& inputMap,
+                                 std::vector<ObservedBounds> mapBounds) {
+    bridge::Observation seen;
+    seen.entities = observeEntities(world);
+    for (std::size_t i = 0; i < inputActionCount; ++i) {
+        const auto action = static_cast<InputAction>(i);
+        if (inputMap.hasAction(action)) {
+            seen.inputActions.emplace_back(inputActionName(action));
+        }
+    }
+    seen.mapBounds = std::move(mapBounds);
     return seen;
 }
 

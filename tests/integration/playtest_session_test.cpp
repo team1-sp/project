@@ -74,9 +74,9 @@ public:
 
     [[nodiscard]] engine::World& world() override { return world_; }
     [[nodiscard]] engine::ISimulation& simulation() override { return simulation_; }
-    [[nodiscard]] std::vector<engine::bridge::ObservedBounds> mapBounds() const override {
-        return {{{-5.0F, -4.0F}, {5.0F, 4.0F}}};
-    }
+    [[nodiscard]] engine::playtest::RunMapBounds mapBounds() const override { return bounds; }
+
+    engine::playtest::RunMapBounds bounds{{{{-5.0F, -4.0F}, {5.0F, 4.0F}}}, false};
 
 private:
     void body(std::uint64_t id, Vec2 at, Vec2 size,
@@ -195,6 +195,62 @@ TEST(PlaytestSession, RunThatEndsWithError_EndsTheSession) {
     EXPECT_NE(session.runs[1].report.error.find("No player"), std::string::npos);
     ASSERT_FALSE(log.entries.empty());
     EXPECT_NE(log.entries.back().message.find("No player"), std::string::npos);
+}
+
+// srs.fr.9.19, 9.26, 9.48: the report says what the agent's plan rests on.
+TEST(PlaytestSession, Notes_StateTheModelAndInferredBounds) {
+    engine::playtest::PlaytestSessionConfig config;
+    config.maxTicks = 1;
+    const auto notesOf = [&config](AgentStrategy strategy,
+                                   const engine::playtest::RunMapBounds& bounds) {
+        config.strategy = strategy;
+        return PlaytestSession(config,
+                               [&bounds](std::uint32_t seed) {
+                                   auto room = std::make_unique<Room>(seed);
+                                   room->bounds = bounds;
+                                   return room;
+                               })
+            .run()
+            .runs.at(0)
+            .report.notes;
+    };
+    const engine::playtest::RunMapBounds given{{{{-5.0F, -4.0F}, {5.0F, 4.0F}}}, false};
+    engine::playtest::RunMapBounds inferred = given;
+    inferred.inferred = true;
+    using Notes = std::vector<std::string>;
+    const std::string model = "The agent plans with bounding boxes and a fixed player footprint.";
+    const std::string obstacles = "No scene has Map Bounds: the map bounds are inferred from the "
+                                  "entities tagged Obstacle.";
+    EXPECT_EQ(notesOf(AgentStrategy::ObjectiveSeeking, given), Notes{model});
+    EXPECT_EQ(notesOf(AgentStrategy::ObjectiveSeeking, inferred), (Notes{model, obstacles}));
+    EXPECT_EQ(notesOf(AgentStrategy::ObjectiveSeeking, {}),
+              (Notes{model, "No map bounds: the agent's planning area is inferred from the "
+                            "colliders other than the player's."}));
+    EXPECT_EQ(notesOf(AgentStrategy::RandomExploration, given), Notes{});
+}
+
+// srs.fr.9.30: the saved scene is checked before a run starts.
+TEST(PlaytestSession, StartProblem_IsThatOfTheAgent) {
+    engine::playtest::PlaytestSessionConfig config;
+    Room playable(0);
+    EXPECT_FALSE(sessionStartProblem(config, playable));
+    Room empty(0, false);
+    EXPECT_EQ(sessionStartProblem(config, empty),
+              "No player: add an enabled Player Input to an enabled entity");
+    config.inputMap = engine::InputMap{};
+    EXPECT_EQ(sessionStartProblem(config, playable), "The Input Map has no movement actions");
+}
+
+TEST(PlaytestSession, IncompleteText_CountsTheCompletedRuns) { // srs.fr.9.40
+    PlaytestSessionReport report;
+    report.runsRequested = 3;
+    report.runsCompleted = 3;
+    EXPECT_FALSE(sessionIncompleteText(report));
+    report.runsCompleted = 1;
+    report.outcome = SessionOutcome::Stopped;
+    EXPECT_EQ(sessionIncompleteText(report), "Session incomplete: 1 of 3 runs completed");
+    report.outcome = SessionOutcome::Error;
+    EXPECT_EQ(sessionIncompleteText(report), "Session incomplete: 1 of 3 runs completed");
 }
 
 // srs.fr.9.39: Stop ends the running run and starts no further one.

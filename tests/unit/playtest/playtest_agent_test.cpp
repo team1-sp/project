@@ -425,6 +425,79 @@ TEST(ObjectiveSeeking, BlockedPath_IsPlannedAgain) {
     EXPECT_TRUE(answer[1] == down("MoveUp") || answer[1] == down("MoveDown"));
 }
 
+// srs.fr.9.49: an obstacle anywhere on the rest of the path, not only in the next cell.
+TEST(ObjectiveSeeking, PathBlockedFartherOn_IsPlannedAgainAtOnce) {
+    Observation seen =
+        room({player({3.5F, 2.5F}), objective(2, {6.5F, 2.5F}), box(3, {5.0F, 3.5F}, {2.0F, 1.0F}),
+              box(4, {5.0F, 1.5F}, {2.0F, 1.0F})});
+    PlaytestAgent agent(AgentStrategy::ObjectiveSeeking, 1);
+    EXPECT_EQ(agent.decide(seen), Transitions{down("MoveRight")}); // through the corridor
+    ++seen.sequence;
+    seen.entities.push_back(box(5, {5.5F, 2.5F})); // its far end
+    const Transitions answer = agent.decide(seen);
+    ASSERT_EQ(answer.size(), 2U);
+    EXPECT_EQ(answer[0], up("MoveRight"));
+    EXPECT_TRUE(answer[1] == down("MoveUp") || answer[1] == down("MoveDown"));
+}
+
+// srs.fr.9.27: what the player's colliders become later does not change the plan.
+TEST(ObjectiveSeeking, Footprint_StaysAsItWasAtTheStart) {
+    Walk walk(AgentStrategy::ObjectiveSeeking, 1,
+              room({player({1.5F, 2.5F}), objective(2, {6.5F, 2.5F}),
+                    box(3, {4.0F, 3.5F}, {4.0F, 1.0F}), box(4, {4.0F, 1.5F}, {4.0F, 1.0F})}));
+    walk.tick();
+    walk.seen.entities[0].colliders[0].bounds = {{0.0F, 0.0F}, {3.0F, 5.0F}};
+    for (int i = 0; i < 60; ++i) {
+        walk.tick();
+    }
+    EXPECT_NEAR(walk.seen.entities[0].positionMeters->x, 6.5F, 0.2F);
+    EXPECT_NEAR(walk.seen.entities[0].positionMeters->y, 2.5F, 0.2F);
+}
+
+// srs.fr.9.45: a disabled Inventory is an empty one, and disabled roles are none.
+TEST(ObjectiveSeeking, InactiveInventoryKeyAndDoor_AreIgnored) {
+    ObservedEntity carrier = player({3.5F, 2.5F});
+    carrier.inventory = engine::bridge::ObservedInventory{true, {5}};
+    const Observation seen = room({carrier, door(2, {6.5F, 2.5F}, 1.2F), key(3, {0.5F, 2.5F}, 5)});
+    const auto first = [&](auto change) {
+        Observation changed = seen;
+        change(changed);
+        return PlaytestAgent(AgentStrategy::ObjectiveSeeking, 1).decide(changed);
+    };
+    const Transitions exploring = PlaytestAgent(AgentStrategy::RandomExploration, 1).decide(seen);
+    EXPECT_EQ(first([](Observation&) {}), Transitions{down("MoveRight")});
+    const auto noInventory = [](Observation& o) { o.entities[0].inventory->enabled = false; };
+    EXPECT_EQ(first(noInventory), Transitions{down("MoveLeft")});
+    EXPECT_EQ(first([&](Observation& o) {
+                  noInventory(o);
+                  o.entities[2].collectible->enabled = false;
+              }),
+              exploring);
+    EXPECT_EQ(first([&](Observation& o) {
+                  noInventory(o);
+                  o.entities[1].unlockable->enabled = false; // so nothing needs the key
+              }),
+              exploring);
+}
+
+// srs.fr.9.37, 9.38: an Objective that is also a locked Unlockable blocks like a door, and is
+// reached like an Objective: by going there, not by Interact from a distance.
+TEST(ObjectiveSeeking, LockedObjective_BlocksItsCells_AndIsNoDoorToOpen) {
+    ObservedEntity vault = objective(2, {6.5F, 2.5F});
+    vault.unlockable = engine::bridge::ObservedUnlockable{true, 5, 2.0F, false};
+    Walk walk(AgentStrategy::ObjectiveSeeking, 1, room({player({3.5F, 2.5F}), vault}));
+    EXPECT_EQ(walk.tick(), Transitions{down("MoveRight")});
+    for (int i = 0; i < 28; ++i) {
+        EXPECT_EQ(walk.tick(), Transitions{}) << i;
+    }
+
+    vault.unlockable->interactionRangeMeters = 0.1F;
+    vault.colliders[0].sensor = false;
+    const Observation solid = room({player({3.5F, 2.5F}), vault});
+    EXPECT_EQ(PlaytestAgent(AgentStrategy::ObjectiveSeeking, 1).decide(solid),
+              PlaytestAgent(AgentStrategy::RandomExploration, 1).decide(solid));
+}
+
 // srs.fr.9.26: without map bounds, the box around the other colliders, one player larger.
 TEST(ObjectiveSeeking, WithoutMapBounds_PlansAroundTheColliders) {
     Observation seen =

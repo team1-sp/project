@@ -230,6 +230,11 @@ add_test(NAME Playtest.KeyAndDoor_ReachesTheObjectiveBehindTheDoor
                  --max-ticks 900)
 set_tests_properties(Playtest.KeyAndDoor_ReachesTheObjectiveBehindTheDoor PROPERTIES
     PASS_REGULAR_EXPRESSION "Objective reached, [0-9]+ ticks, objectives reached: 6[\r\n]")
+# US-9.7: refused before a run starts (srs.fr.9.30).
+add_test(NAME Playtest.SceneWithoutPlayer_IsRefused
+         COMMAND aegis_playtest ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/no-player.scene)
+set_tests_properties(Playtest.SceneWithoutPlayer_IsRefused PROPERTIES
+    PASS_REGULAR_EXPRESSION "^error: No player: add an enabled Player Input to an enabled entity[\r\n]+$")
 add_test(NAME Playtest.UnknownStrategy_ExitsNonZero
          COMMAND aegis_playtest any.scene --strategy clever)
 set_tests_properties(Playtest.UnknownStrategy_ExitsNonZero PROPERTIES WILL_FAIL TRUE)
