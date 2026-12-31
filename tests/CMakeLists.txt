@@ -12,6 +12,7 @@ add_executable(engine_tests
     unit/core/fullscreen_switch_test.cpp
     unit/core/input_actions_test.cpp
     unit/core/input_map_test.cpp
+    unit/core/input_playback_test.cpp
     unit/core/input_recording_test.cpp
     unit/core/input_source_test.cpp
     unit/core/run_options_test.cpp
@@ -107,6 +108,7 @@ add_executable(engine_tests
     unit/physics-box2d/box2d_info_test.cpp
     unit/physics-box2d/box2d_physics_adapter_test.cpp
     unit/physics-box2d/collision_pairs_test.cpp
+    unit/physics-box2d/polygon_rule_test.cpp
     unit/physics-sync/physics_sync_in_test.cpp
     unit/physics-sync/physics_sync_out_test.cpp
     unit/physics-sync/motion_timing_test.cpp
@@ -209,6 +211,16 @@ if(TARGET sandbox)
              COMMAND sandbox --headless --seed 42)
     set_tests_properties(Sandbox.HeadlessWithoutMaxTicks_RunsTenThousandTicks PROPERTIES
         PASS_REGULAR_EXPRESSION "outcome: Max ticks.*ticks executed: 10000 .*last tick: 9999\n")
+
+    # srs.fr.5.13, 5.14: a headless run plays a hand-written recording and warns about its seed.
+    add_test(NAME Sandbox.InputRecording_IsPlayed
+             COMMAND sandbox --headless --max-ticks 20 --seed 7 --input-recording
+                     ${CMAKE_CURRENT_SOURCE_DIR}/unit/core/hand-written.input)
+    set_tests_properties(Sandbox.InputRecording_IsPlayed PROPERTIES
+        PASS_REGULAR_EXPRESSION "warning: .*seed \"42\".*ticks executed: 20 .*input recording ended at tick 12\n")
+    add_test(NAME Sandbox.MissingInputRecording_ExitsNonZero
+             COMMAND sandbox --headless --max-ticks 20 --input-recording no-such-file.input)
+    set_tests_properties(Sandbox.MissingInputRecording_ExitsNonZero PROPERTIES WILL_FAIL TRUE)
 
     # srs.fr.7.33: an invalid option runs no tick and exits with a non-zero code.
     add_test(NAME Sandbox.InvalidSeed_ExitsNonZeroWithoutTicks
