@@ -12,6 +12,7 @@
 #include "aegis/assistant/chat_store.hpp"
 #include "engine/core/entity_id.hpp"
 #include "engine/ecs/tag_id.hpp"
+#include "engine/physics/layer_collisions.hpp"
 #include "engine/rendering/rendering_settings.hpp"
 
 namespace editor {
@@ -56,11 +57,13 @@ private:
 // with the Phase 1 list (Untagged, Obstacle) keep their tags (DEC-98.1). Unnamed layer slots are
 // empty; the Tags and Layers tab (srs.fr.36.48) names them later.
 struct TagsAndLayers {
-    static constexpr std::size_t layerCount = 32;
+    static constexpr std::size_t layerCount = engine::physics::layerCount;
     static constexpr std::size_t maxNameBytes = 64;
 
     std::vector<std::string> tags{"Untagged", "Obstacle", "Player"};
     std::array<std::string, layerCount> layers{"Default"};
+    // Which layers collide (srs.fr.2.56); a run takes it when it starts.
+    engine::physics::LayerCollisions collisions = engine::physics::everyLayerCollides();
 
     friend bool operator==(const TagsAndLayers&, const TagsAndLayers&) = default;
 };
@@ -69,6 +72,14 @@ struct TagsAndLayers {
 // is 1 to 64 bytes, has no leading or trailing space and is not already in the list, whatever
 // its letter case.
 [[nodiscard]] std::string tagNameProblem(const TagsAndLayers& labels, std::string_view name);
+// Why the layer slot `layer` cannot be named `name`, or empty when it can: the slot is Default,
+// which cannot be renamed (srs.fr.2.81), or the name breaks the rules of a tag name among the
+// other layers.
+[[nodiscard]] std::string layerNameProblem(const TagsAndLayers& labels, std::size_t layer,
+                                           std::string_view name);
+// Untagged and Obstacle, and the layer Default, cannot be deleted (srs.fr.2.81).
+[[nodiscard]] bool isBuiltInTag(engine::TagId tag);
+[[nodiscard]] bool isBuiltInLayer(std::size_t layer);
 
 // What `aegis.project` holds.
 struct ProjectMetadata {
@@ -80,8 +91,9 @@ struct ProjectMetadata {
     // A missing member or value gives the factory default (srs.fr.27.43); Project Settings >
     // Rendering (EP-27) edits them later.
     engine::rendering::RenderingSettings rendering;
-    // The project's tag list and layer names (srs.fr.2.54, 2.55), kept as the `tags` and `layers`
-    // members. A missing or damaged member gives the new-project lists (srs.fr.2.81).
+    // The project's tag list, layer names and layer collision matrix (srs.fr.2.54 to 2.56), kept
+    // as the `tags`, `layers` and `nonCollidingLayers` members. A missing or damaged member gives
+    // the new-project lists (srs.fr.2.81).
     TagsAndLayers tagsAndLayers;
 };
 
