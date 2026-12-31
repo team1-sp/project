@@ -58,8 +58,8 @@ A scene file holds the entities of one scene: every entity whose `EntityInfo.sou
 | entity | `id` | The entity ID, 1 to 2^32 − 1 (the Editor range). |
 | entity | `name` | At most 64 bytes of UTF-8. A longer name is cut when it is loaded, with a warning. |
 | entity | `enabled` | The entity enabled flag (srs.fr.2.5). |
-| entity | `tag` | The index of the tag in the project's tag list; a new project: 0 Untagged, 1 Obstacle, 2 Player (DEC-042, DEC-98.1). |
-| entity | `layer` | 0 to 31; 0 is Default (srs.fr.2.55). |
+| entity | `tag` | The index of the tag in the project's tag list; a new project: 0 Untagged, 1 Obstacle, 2 Player (DEC-042, DEC-98.1). Deleting a tag rewrites every scene file of the project, here and in Tag fields: the tag becomes 0 and later tags move down by one (US-2.10). |
+| entity | `layer` | 0 to 31; 0 is Default (srs.fr.2.55). Deleting a layer sets it to 0 in every scene file of the project (srs.fr.2.58). |
 | entity | `parent` | The parent's ID, which must be an entity of the same file, or 0 for a root. |
 | entity | `components` | The entity's components in its component order, which the Inspector's Move Up and Move Down change (`World::componentOrder()`, srs.fr.22.16, DEC-99.1; registration order of the types until then), then the kept components of unregistered types. Loading keeps the file's order. |
 | component | `type` | The registered type name, such as `"Position"`. |
