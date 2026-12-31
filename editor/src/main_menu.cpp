@@ -150,6 +150,22 @@ Menu editMenu(IEditorActions& actions) {
     remove.command.enabled = [&actions] { return actions.canDeleteSelection(); };
     remove.command.run = [&actions] { actions.deleteSelection(); };
 
+    MenuEntry rename = notBuilt("Rename", plain(Key::F2));
+    rename.command.enabled = [&actions] { return actions.canRenameSelection(); };
+    rename.command.run = [&actions] { actions.renameSelection(); };
+
+    MenuEntry selectAll = notBuilt("Select All", ctrl(Key::A), true);
+    selectAll.command.enabled = [&actions] { return actions.canSelectAll(); };
+    selectAll.command.run = [&actions] { actions.selectAll(); };
+
+    MenuEntry frame = notBuilt("Frame Selected", plain(Key::F));
+    frame.command.enabled = [&actions] { return actions.canFrameSelection(); };
+    frame.command.run = [&actions] { actions.frameSelection(); };
+
+    MenuEntry find = notBuilt("Find", ctrl(Key::F));
+    find.command.enabled = [&actions] { return actions.canFind(); };
+    find.command.run = [&actions] { actions.find(); };
+
     return Menu{"Edit",
                 {
                     std::move(undo),
@@ -159,10 +175,10 @@ Menu editMenu(IEditorActions& actions) {
                     notBuilt("Paste", ctrl(Key::V)),
                     notBuilt("Duplicate", ctrl(Key::D)),
                     std::move(remove),
-                    notBuilt("Rename", plain(Key::F2)),
-                    notBuilt("Select All", ctrl(Key::A), true),
-                    notBuilt("Frame Selected", plain(Key::F)),
-                    notBuilt("Find", ctrl(Key::F)),
+                    std::move(rename),
+                    std::move(selectAll),
+                    std::move(frame),
+                    std::move(find),
                     std::move(projectSettings),
                     std::move(preferences),
                 },
