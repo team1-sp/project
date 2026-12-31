@@ -464,6 +464,8 @@ TEST(ComponentFoldoutText, QuestionAndDocumentationLink) {
               "Explain what the Box Collider component does in this entity.");
     EXPECT_EQ(editor::componentDocumentationUrl("BoxCollider"),
               "https://github.com/team1-sp/project/blob/main/docs/components.md#box-collider");
+    EXPECT_EQ(editor::componentDocumentationUrl("Inventory"),
+              "https://github.com/team1-sp/project/blob/main/docs/components.md#inventory");
     EXPECT_EQ(editor::componentDocumentationUrl("EdgePatrol"),
               "https://github.com/team1-sp/project/blob/main/docs/components.md#custom-components");
 }
