@@ -2767,3 +2767,18 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Rationale:** readers get one function and one order, and cannot mix up Start and tick 0.
 - **Docs updated:** `design/telemetry-and-events.md`, `testing/test-checklists.md`, `agents/state/current-status.md`.
 - **Supersedes / Related:** DEC-215.1, DEC-287.1, DEC-290.1.
+
+### DEC-293.1 — US-8.7: the recorder calls the writer, so writing is part of the measured tick
+- **Date:** 2026-12-24
+- **Status:** Accepted (carried by the US-8.7 PR, binding once a human merges it, DEC-052)
+- **Decided by:** claude (US-8.7 session), for review by the reviewer of the US-8.7 PR   **Recorded by:** claude-code/opus-5.6/us-8.7
+- **Human's words:** none; no design choice was asked.
+- **Context:** srs.fr.8.25 counts the writing of a tick's records in its times and wants a closing summary, but recordings are in memory until US-8.2 writes files.
+- **Decision:**
+  1. `TelemetryRecorder` takes an optional `IRecordingWriter` and calls it at step 5 of srs.fr.8.28, before it measures. US-8.2 implements it; without one nothing is written.
+  2. A tick's times are known only after its write. So the sample of the ending tick is written with the next tick, or with the final write.
+  3. `finish()` makes the `RecordingSummary`: both totals and the time of the final write, which is in neither total because it belongs to no tick. The summary is written after the final write, because it holds that write's time.
+  4. `TickSample::telemetryMilliseconds` is always set and is not a sample field.
+- **Consequences:** a file that is read while the run goes on (srs.fr.8.11) is one sample behind.
+- **Docs updated:** `design/telemetry-and-events.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** DEC-287.1, DEC-294.1.
