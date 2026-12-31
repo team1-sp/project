@@ -11,6 +11,7 @@
 #include <system_error>
 #include <utility>
 
+#include "engine/game/layer_collisions_json.hpp"
 #include "engine/game/rendering_json.hpp"
 #include "engine/scene/editor_ids.hpp"
 #include <nlohmann/json.hpp>
@@ -195,6 +196,10 @@ ProjectMetadataResult readProjectMetadata(const std::filesystem::path& file) {
     if (json.contains("layers")) {
         result.metadata.tagsAndLayers.layers = layersFromJson(json["layers"]);
     }
+    if (json.contains("nonCollidingLayers")) {
+        result.metadata.tagsAndLayers.collisions =
+            engine::game::layerCollisionsFromJson(json["nonCollidingLayers"]);
+    }
     return result;
 }
 
@@ -219,6 +224,8 @@ std::string writeProjectMetadata(const std::filesystem::path& file,
     json["rendering"] = engine::game::renderingToJson(metadata.rendering);
     json["tags"] = metadata.tagsAndLayers.tags;
     json["layers"] = metadata.tagsAndLayers.layers;
+    json["nonCollidingLayers"] =
+        engine::game::layerCollisionsToJson(metadata.tagsAndLayers.collisions);
     return writeFileAtomically(file, json.dump(2) + "\n");
 }
 
