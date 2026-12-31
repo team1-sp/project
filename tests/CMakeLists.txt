@@ -114,9 +114,12 @@ add_executable(engine_tests
     unit/physics-sync/ancestor_moves_test.cpp
     unit/physics-sync/enabled_components_test.cpp
     unit/physics-sync/runtime_properties_test.cpp
+    unit/physics-sync/sync_in_order_test.cpp
+    unit/physics-sync/transform_states_test.cpp
     unit/physics-sync/world_transform_test.cpp
     unit/physics-sync/gameplay_physics_test.cpp
     unit/physics-sync/physics_runtime_test.cpp
+    unit/physics-sync/physics_systems_test.cpp
     unit/rendering/camera_view_test.cpp
     unit/rendering/rendering_settings_test.cpp
     unit/rendering/sprite_draw_list_test.cpp
