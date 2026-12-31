@@ -21,6 +21,7 @@
 #include "engine/ecs/tag_id.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
+#include "engine/scene/label_removal.hpp"
 #include <nlohmann/json.hpp>
 
 namespace engine {
@@ -823,6 +824,77 @@ SceneMigration migrateSceneText(std::string_view sceneText, const TypeRegistry& 
                 fields.erase(key);
             }
             result.changed = result.changed || !dropped.empty();
+        }
+    }
+    if (result.changed) {
+        result.text = document.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
+    }
+    return result;
+}
+
+SceneLabelRemoval removeLabelFromScene(std::string_view sceneText, const TypeRegistry& types,
+                                       const LabelRemoval& removal) {
+    SceneLabelRemoval result;
+    result.text = std::string(sceneText);
+    Json document = Json::parse(sceneText.begin(), sceneText.end(), nullptr, false);
+    if (std::optional<std::string> problem = headerProblem(document)) {
+        result.problem = std::move(problem);
+        return result;
+    }
+    const auto replaceTag = [&](Json& tag) {
+        // A tag that is not a 32-bit index is not one: loading reports it (scene file format).
+        if (!tag.is_number_unsigned() ||
+            tag.get<std::uint64_t>() > std::numeric_limits<std::uint32_t>::max()) {
+            return;
+        }
+        const TagId before{tag.get<std::uint32_t>()};
+        const TagId after = tagAfter(removal, before);
+        if (after != before) {
+            tag = static_cast<std::uint32_t>(after);
+            result.changed = true;
+        }
+    };
+    for (Json& entity : document["entities"]) {
+        if (!entity.is_object()) {
+            continue;
+        }
+        if (const auto tag = entity.find("tag"); tag != entity.end()) {
+            replaceTag(*tag);
+        }
+        if (const auto layer = entity.find("layer");
+            layer != entity.end() && layer->is_number_unsigned() && removal.layer &&
+            layer->get<std::uint64_t>() == *removal.layer) {
+            *layer = 0u;
+            result.changed = true;
+        }
+        const auto components = entity.find("components");
+        if (components == entity.end() || !components->is_array()) {
+            continue;
+        }
+        for (Json& component : *components) {
+            const Json* typeName = component.is_object() ? member(component, "type") : nullptr;
+            if (typeName == nullptr || !typeName->is_string()) {
+                continue;
+            }
+            const std::string name = typeName->get<std::string>();
+            const ComponentTypeInfo* type = types.find(name);
+            if (type == nullptr) {
+                if (std::find(result.unknownTypes.begin(), result.unknownTypes.end(), name) ==
+                    result.unknownTypes.end()) {
+                    result.unknownTypes.push_back(name);
+                }
+                continue;
+            }
+            const auto fields = component.find("fields");
+            if (fields == component.end() || !fields->is_object()) {
+                continue;
+            }
+            for (const FieldInfo& field : type->fields) {
+                if (const auto saved = fields->find(field.name);
+                    field.type == FieldType::Tag && saved != fields->end()) {
+                    replaceTag(*saved);
+                }
+            }
         }
     }
     if (result.changed) {
