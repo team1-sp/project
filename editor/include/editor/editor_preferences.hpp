@@ -30,6 +30,10 @@ struct EditorPreferences {
     // The component types whose Inspector foldout the user collapsed, by type name, sorted
     // (srs.fr.22.10). Every other foldout opens expanded.
     std::vector<std::string> collapsedComponents;
+    // The AI service address a project starts with when this user first opens it (srs.fr.13.62,
+    // 33.57); empty, the factory default (srs.fr.13.84), or a valid address. The Hub's settings
+    // page will edit it.
+    std::string defaultAiServiceAddress;
 
     friend bool operator==(const EditorPreferences&, const EditorPreferences&) = default;
 };

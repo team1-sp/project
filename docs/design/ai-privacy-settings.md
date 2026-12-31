@@ -111,6 +111,15 @@ afterwards.
 Thumbs up and down and dismissed suggestions are stored beside the chat in the user's area of the
 project. No request contains them.
 
+## Scope (US-33.9)
+
+Every setting of the tab is stored in `.aegis/user/settings/ai-privacy.settings`, which only the
+current user has and Git ignores; `aegis.project` holds none of them. A project the user opens for
+the first time starts with their default AI service address, and stores it at once, so changing the
+default later moves no existing project. The default is `defaultAiServiceAddress` in the Editor's
+per-user settings file and is empty at first. The Hub's AI service address field (srs.fr.13.62) will
+edit it; until the Hub exists it can only be changed in that file (DEC-421.1).
+
 ## Verification
 
 `tests/unit/editor/ai_privacy_settings_test.cpp` covers address forms and boundaries, focus-loss

@@ -47,6 +47,18 @@ protected:
     std::filesystem::path file_;
 };
 
+// srs.fr.13.62, 13.84
+TEST(EditorPreferences, DefaultAiServiceAddress_RoundTripsAndIgnoresAnInvalidOne) {
+    EXPECT_EQ(EditorPreferences{}.defaultAiServiceAddress, "");
+    EditorPreferences preferences;
+    preferences.defaultAiServiceAddress = "ai.example:50051";
+    EXPECT_EQ(editor::preferencesFromJson(editor::preferencesToJson(preferences)), preferences);
+    EXPECT_EQ(editor::preferencesFromJson(R"({"defaultAiServiceAddress": "no port"})"),
+              EditorPreferences{});
+    EXPECT_EQ(editor::preferencesFromJson(R"({"defaultAiServiceAddress": 5})"),
+              EditorPreferences{});
+}
+
 } // namespace
 
 // srs.fr.27.43: UI scale 100 %; DEC-201.3: auto-scaling on; no saved window.

@@ -1,5 +1,7 @@
 #include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <thread>
@@ -9,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "editor/ai_privacy_settings.hpp"
+#include "editor/project_paths.hpp"
 
 namespace {
 
@@ -446,6 +449,50 @@ TEST_F(AiPrivacySettingsTest, ProjectSettingsRoundTripUsesUserLocalSettingsArea)
     EXPECT_FALSE(loaded.settings.allowTelemetry);
     EXPECT_TRUE(loaded.settings.askBeforeEverySend);
     EXPECT_EQ(store_->filePath(), root_ / "user-local" / "settings" / "ai-privacy.settings");
+}
+
+// srs.fr.33.57
+TEST_F(AiPrivacySettingsTest, NewProject_KeepsTheDefaultAddressItStartedWith) {
+    EXPECT_TRUE(store_->isNewProject());
+    controller_->projectOpened();
+    EXPECT_FALSE(store_->isNewProject());
+
+    editor::AiPrivacySettings later;
+    later.serviceAddress = "other.example:443";
+    const editor::AiPrivacySettingsStore reopened(root_ / "user-local", later);
+    EXPECT_EQ(reopened.load().settings.serviceAddress, "localhost:50051");
+    const editor::AiPrivacySettingsStore newer(root_ / "second-project", later);
+    EXPECT_EQ(newer.load().settings.serviceAddress, "other.example:443");
+    EXPECT_FALSE(newer.load().settings.allowSourceCode);
+}
+
+TEST_F(AiPrivacySettingsTest, OpeningAProjectNeverReplacesADamagedSettingsFile) {
+    std::filesystem::create_directories(store_->filePath().parent_path());
+    std::ofstream(store_->filePath()) << "damaged";
+    editor::AiPrivacySettingsController controller(*store_, requests_);
+    controller.projectOpened();
+    EXPECT_FALSE(store_->load().succeeded());
+}
+
+// Every setting of the tab, and nothing of it in the files the project shares.
+TEST_F(AiPrivacySettingsTest, Settings_AreStoredOnlyInTheUsersAreaOfTheProject) {
+    editor::OpenedProject opened = editor::openProjectFolder(root_ / "Game");
+    ASSERT_TRUE(opened.paths) << opened.error;
+    const editor::AiPrivacySettingsStore store(opened.paths->userLocalArea());
+    editor::AiPrivacySettings settings;
+    settings.serviceAddress = "secret.example:443";
+    settings.modelIdentifier = "secret-model";
+    settings.askBeforeEverySend = true;
+    ASSERT_TRUE(store.save(settings).succeeded());
+
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(root_ / "Game")) {
+        if (!entry.is_regular_file() || entry.path() == store.filePath()) {
+            continue;
+        }
+        std::ifstream file(entry.path(), std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(file), {}};
+        EXPECT_EQ(text.find("secret"), std::string::npos) << entry.path();
+    }
 }
 
 } // namespace

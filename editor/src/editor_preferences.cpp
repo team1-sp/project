@@ -10,6 +10,7 @@
 #include <system_error>
 #include <utility>
 
+#include "editor/ai_privacy_settings.hpp"
 #include <nlohmann/json.hpp>
 
 namespace editor {
@@ -84,6 +85,7 @@ std::string preferencesToJson(const EditorPreferences& preferences) {
         };
     }
     json["collapsedComponents"] = preferences.collapsedComponents;
+    json["defaultAiServiceAddress"] = preferences.defaultAiServiceAddress;
     return json.dump(2) + "\n";
 }
 
@@ -111,6 +113,11 @@ EditorPreferences preferencesFromJson(std::string_view text) {
         preferences.collapsedComponents.erase(std::unique(preferences.collapsedComponents.begin(),
                                                           preferences.collapsedComponents.end()),
                                               preferences.collapsedComponents.end());
+    }
+    if (const auto found = json.find("defaultAiServiceAddress");
+        found != json.end() && found->is_string() &&
+        isValidServiceAddress(found->get<std::string>())) {
+        preferences.defaultAiServiceAddress = found->get<std::string>();
     }
     return preferences;
 }
