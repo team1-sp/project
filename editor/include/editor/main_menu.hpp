@@ -149,6 +149,10 @@ public:
     // Edit > Preferences... (srs.fr.14.46): the Editor's per-user preferences (DEC-201.5).
     [[nodiscard]] virtual bool canOpenPreferences() const { return false; }
     virtual void openPreferences() {}
+    // Help > Documentation and Report a Bug: opens `url` in the default web browser (srs.fr.34.1,
+    // 34.3).
+    [[nodiscard]] virtual bool canOpenWebPage() const { return false; }
+    virtual void openWebPage(const std::string& /*url*/) {}
     // Help > Keyboard Shortcuts and About Aegis (srs.fr.34.2, 34.4).
     virtual void openShortcutReference() {}
     virtual void openAbout() {}
@@ -178,6 +182,12 @@ struct Menu {
 
     [[nodiscard]] bool isEnabled() const { return !enabled || enabled(); }
 };
+
+// The pages behind Help > Documentation and Help > Report a Bug.
+inline constexpr const char* documentationUrl =
+    "https://github.com/team1-sp/project/blob/main/docs/README.md";
+inline constexpr const char* reportBugUrl =
+    "https://github.com/team1-sp/project/issues/new?template=2-bug.yml";
 
 // The menu bar: File, Edit, Assets, Entity, Component, Run, AI, Window and Help, with the items of
 // D-01 to D-09 (srs.fr.14.4). An item whose feature is not built yet is disabled (srs.fr.14.5).

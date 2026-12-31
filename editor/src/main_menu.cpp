@@ -392,6 +392,13 @@ Menu windowMenu(IEditorActions& actions) {
 
 // D-09.
 Menu helpMenu(IEditorActions& actions) {
+    const auto webPage = [&actions](const char* label, const char* url, bool separatorBefore) {
+        MenuEntry entry = notBuilt(label, std::nullopt, separatorBefore);
+        entry.command.enabled = [&actions] { return actions.canOpenWebPage(); };
+        entry.command.run = [&actions, url] { actions.openWebPage(url); };
+        return entry;
+    };
+
     MenuEntry shortcuts = notBuilt("Keyboard Shortcuts");
     shortcuts.command.enabled = always;
     shortcuts.command.run = [&actions] { actions.openShortcutReference(); };
@@ -402,9 +409,9 @@ Menu helpMenu(IEditorActions& actions) {
 
     return Menu{"Help",
                 {
-                    notBuilt("Documentation"),
+                    webPage("Documentation", documentationUrl, false),
                     std::move(shortcuts),
-                    notBuilt("Report a Bug", std::nullopt, true),
+                    webPage("Report a Bug", reportBugUrl, true),
                     std::move(about),
                 },
                 {}};

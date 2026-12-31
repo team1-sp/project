@@ -1011,9 +1011,7 @@ void MainWindowView::drawComponentMenu(const EntityHeader& header,
     }
     // srs.fr.22.21.
     if (ImGui::MenuItem("Open Documentation", nullptr, false, launcher_ != nullptr)) {
-        if (!launcher_->openUrl(componentDocumentationUrl(component.name)) && toasts_ != nullptr) {
-            toasts_->push({ToastKind::Error, "Could not open the web browser", {}});
-        }
+        openWebPage(componentDocumentationUrl(component.name));
     }
 }
 
