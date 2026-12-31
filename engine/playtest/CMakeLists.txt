@@ -4,6 +4,9 @@
 add_library(engine_playtest STATIC
     src/agent_observation.cpp
     src/bridged_agent.cpp
+    src/planning_grid.cpp
+    src/playtest_agent.cpp
+    src/playtest_session.cpp
 )
 add_library(engine::playtest ALIAS engine_playtest)
 target_include_directories(engine_playtest PUBLIC include)
