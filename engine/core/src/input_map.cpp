@@ -125,6 +125,12 @@ void KeyTranslator::translate(KeyEvent event, std::vector<InputTransition>& tran
         return; // key repeat, or a change the translator has already seen (srs.fr.5.24)
     }
     down = event.down;
+    bool& ignored = ignored_[indexOf(event.key)];
+    const bool unheard = event.down ? !listening_ : ignored;
+    ignored = event.down && unheard;
+    if (unheard) {
+        return;
+    }
     for (std::size_t i = 0; i < inputActionCount; ++i) {
         const auto action = static_cast<InputAction>(i);
         const std::span<const Key> keys = map_.keysOf(action);
@@ -142,8 +148,24 @@ void KeyTranslator::translate(KeyEvent event, std::vector<InputTransition>& tran
     }
 }
 
-void KeyTranslator::reset() {
+void KeyTranslator::stopListening(std::vector<InputTransition>& transitions) {
+    if (!listening_) {
+        return;
+    }
+    listening_ = false;
+    ignored_ = keyDown_;
+    keysHeld_.fill(0);
+    transitions.push_back(InputTransition::focusLostMarker());
+}
+
+void KeyTranslator::listen() {
+    listening_ = true;
+}
+
+void KeyTranslator::reset(bool listening) {
+    listening_ = listening;
     keyDown_.fill(false);
+    ignored_.fill(false);
     keysHeld_.fill(0);
 }
 
