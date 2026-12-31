@@ -1,6 +1,10 @@
 #include "editor/question_consent.hpp"
 
+#include <algorithm>
 #include <utility>
+
+#include "aegis/assistant/grounded/grounded_assistant.hpp"
+#include "aegis/assistant/grounded/sent_request.hpp"
 
 namespace editor {
 
@@ -87,6 +91,35 @@ SendOutcome ConsentingQuestionSender::send(aa::Chat& chat, const aa::GroundedQue
         return {nullptr, {}, true};
     }
     return sendPending(chat);
+}
+
+RequestPreview
+ConsentingQuestionSender::previewRequest(const aa::Chat& chat, const aa::GroundedQuestion& question,
+                                         const std::vector<std::string>& shownCategories) const {
+    aa::AssemblyResult assembled =
+        aa::assembleContext(question, chat, sources_, AssembleEverything{});
+    if (!assembled.succeeded()) {
+        return {{}, {}, std::move(assembled.error)};
+    }
+    RequestPreview preview;
+    aa::AssembledContext context = std::move(*assembled.context);
+    for (const ProjectDataCategory category : order) {
+        const std::string_view name = categoryName(category);
+        const bool carried = !aa::discloseCategory(context, name).items.empty();
+        const bool asks =
+            carried && (settings_ == nullptr || settings_->settings().requiresConsent(category));
+        if (asks) {
+            preview.askedCategories.emplace_back(name);
+        }
+        const bool shown = std::find(shownCategories.begin(), shownCategories.end(), name) !=
+                           shownCategories.end();
+        if (!carried || (asks && !shown)) {
+            context = aa::withoutCategory(std::move(context), name);
+        }
+    }
+    const auto turn = aa::prepareTurn(std::move(context));
+    preview.request = aa::describeRequest(turn->context, turn->contextDocument);
+    return preview;
 }
 
 void ConsentingQuestionSender::advance() {

@@ -86,7 +86,7 @@ void addEvidence(RequestLister& list, const EvidenceSet& evidence) {
 
 SentRequest describeRequest(const AssembledContext& context, std::string document) {
     RequestLister list;
-    list.add("Your question", context.question.size());
+    list.add("Your own text, as you typed it", context.question.size());
     addEvidence(list, context.evidence);
 
     std::size_t sent = 0;

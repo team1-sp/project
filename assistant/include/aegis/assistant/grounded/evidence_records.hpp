@@ -118,6 +118,7 @@ struct GraphSlice {
 struct ComponentTypeFacts {
     std::string name;
     std::string semanticDescription;
+    // One line each, such as `mass Float32 kg "How heavy the body is"`.
     std::vector<std::string> fields;
     std::vector<std::string> readingSystems;
     std::vector<std::string> writingSystems;
@@ -126,6 +127,8 @@ struct ComponentTypeFacts {
 };
 
 // Asset context (srs.fr.33.50): metadata only, never the file's contents.
+// A script asset's name and path count as source code; the fields of any other asset count as
+// neither category.
 struct AssetFacts {
     std::string name;
     std::string path;

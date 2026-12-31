@@ -3,8 +3,10 @@
 // The AI Assistant's view of what is selected, read from the live World (DEC-484.1). Until the
 // Semantic Graph (US-10.1, 10.3) exists, this is the graph source the Editor gives the assistant:
 // entity() answers with the entity's name, scene, tag, layer, parent, children and each component's
-// field values and description (srs.fr.33.34), so a Selection chip carries what is selected. It has
-// no relations, nodes or component type facts; those come with the Semantic Graph.
+// field values and description (srs.fr.33.34), so a Selection chip carries what is selected;
+// componentType() describes a registered type and the systems that declare to use it
+// (srs.fr.33.52). It has no relations, nodes or component type facts; those come with the Semantic
+// Graph.
 
 #include <optional>
 #include <span>
@@ -69,9 +71,7 @@ public:
         return {};
     }
     [[nodiscard]] std::optional<aegis::assistant::ComponentTypeFacts>
-    componentType(std::string_view) const override {
-        return std::nullopt;
-    }
+    componentType(std::string_view typeName) const override;
 
 private:
     const engine::World* world_ = nullptr;

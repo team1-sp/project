@@ -247,4 +247,47 @@ TEST_F(DataConsentTest, WithoutTelemetry_NoSelectedRecordReportFindingOrHeaderRe
     EXPECT_FALSE(carries(denied, telemetryCategory));
 }
 
+// srs.fr.33.50
+TEST_F(DataConsentTest, Asset_OnlyAScriptsNameAndPathCountAsSourceCode) {
+    sources.assets.assets = {
+        {"door.cpp", "Scripts/door.cpp", "Script", 10, {}, true},
+        {"door.h.png", "Assets/door.h.png", "Texture", 9, {{"filter", "Point"}}, false},
+        {"line 2.png", "Assets/line 2.png", "Texture", 9, {}, false}};
+
+    const AssembledContext image = assemble({"q", {AssetContext{"Assets/door.h.png"}}});
+    EXPECT_TRUE(image.dataCategories.empty());
+    EXPECT_NE(document(withoutCategory(image, sourceCodeCategory)).find("import filter=\"Point\""),
+              std::string::npos);
+    EXPECT_TRUE(assemble({"q", {AssetContext{"Assets/line 2.png"}}}).dataCategories.empty());
+
+    const AssembledContext script = assemble({"q", {AssetContext{"Scripts/door.cpp"}}});
+    EXPECT_TRUE(carries(script, sourceCodeCategory));
+    EXPECT_EQ(document(withoutCategory(script, sourceCodeCategory)).find("door.cpp"),
+              std::string::npos);
+}
+
+// srs.fr.33.53
+TEST_F(DataConsentTest, GraphNodes_CarryTheEdgesBetweenThemAndTheirCategories) {
+    sources.graph.slice.nodes = {{"e1", GraphNodeKind::Entity, "Door", std::nullopt, {}},
+                                 {"ev", GraphNodeKind::Event, "Unlocked", std::nullopt, {}},
+                                 {"s1", GraphNodeKind::System, "Doors", std::nullopt, "door.cpp"},
+                                 {"x", GraphNodeKind::Entity, "Other", std::nullopt, {}}};
+    sources.graph.slice.edges = {
+        {"ev", "e1", "triggered"}, {"s1", "e1", "writes"}, {"e1", "x", "has"}};
+    const AssembledContext context = assemble({"q", {GraphNodesContext{{"e1", "ev", "s1"}}}});
+
+    EXPECT_TRUE(carries(context, telemetryCategory));
+    EXPECT_TRUE(carries(context, sourceCodeCategory));
+    const std::string all = document(context);
+    EXPECT_NE(all.find("edge ev -triggered-> e1"), std::string::npos) << all;
+    EXPECT_EQ(all.find("Other"), std::string::npos) << all;
+
+    const std::string denied =
+        document(withoutCategory(withoutCategory(context, telemetryCategory), sourceCodeCategory));
+    EXPECT_EQ(denied.find("triggered"), std::string::npos) << denied;
+    EXPECT_EQ(denied.find("Unlocked"), std::string::npos) << denied;
+    EXPECT_EQ(denied.find("door.cpp"), std::string::npos) << denied;
+    EXPECT_NE(denied.find("edge s1 -writes-> e1"), std::string::npos) << denied;
+}
+
 } // namespace

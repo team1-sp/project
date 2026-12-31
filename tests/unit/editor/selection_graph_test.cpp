@@ -178,4 +178,33 @@ TEST_F(SelectionGraphTest, TypesOf_NamesTheComponentsAndTheSystemsThatUseThem) {
     EXPECT_TRUE(graph.typesOf({engine::EntityId{999}}).systems.empty());
 }
 
+// srs.fr.33.52
+TEST_F(SelectionGraphTest, ComponentType_HasItsFieldsAndTheSystemsThatDeclareIt) {
+    world.systems().add(ecs_test::testSystem([](engine::SystemDescription& d) {
+        d.name("Mover")
+            .purpose("Moves entities.")
+            .phase(engine::TickPhase::GameplayInput)
+            .reads<engine::RigidBodyComponent>()
+            .writes<engine::PositionComponent>();
+    }));
+
+    const auto body = graph.componentType("RigidBody");
+    ASSERT_TRUE(body);
+    EXPECT_EQ(body->semanticDescription, types().find("RigidBody")->description);
+    EXPECT_EQ(body->fields.size(), types().find("RigidBody")->fields.size());
+    EXPECT_EQ(body->readingSystems, std::vector<std::string>{"Mover"});
+    EXPECT_TRUE(body->writingSystems.empty());
+    EXPECT_EQ(graph.componentType("Position")->writingSystems, std::vector<std::string>{"Mover"});
+    EXPECT_FALSE(graph.componentType("Unknown"));
+
+    aa::EvidenceSet evidence;
+    evidence.componentTypes = {*body};
+    const std::string text = aa::renderEvidence(evidence);
+    EXPECT_NE(text.find("  field mass "), std::string::npos) << text;
+    EXPECT_NE(text.find("  declares-read Mover"), std::string::npos) << text;
+
+    graph.detach();
+    EXPECT_FALSE(graph.componentType("RigidBody"));
+}
+
 } // namespace

@@ -68,6 +68,12 @@ public:
                 selected.nodes.push_back(node);
             }
         }
+        for (const auto& edge : slice.edges) {
+            if (std::find(nodeIds.begin(), nodeIds.end(), edge.from) != nodeIds.end() &&
+                std::find(nodeIds.begin(), nodeIds.end(), edge.to) != nodeIds.end()) {
+                selected.edges.push_back(edge);
+            }
+        }
         return selected;
     }
 

@@ -95,6 +95,13 @@ area of the project beside the chat and contains what was sent, so also source c
 user allowed. Denying a category removes it before the record is made
 ([architecture](../architecture/ai-assistant-layer.md), §12).
 
+## Preview Request (US-33.7)
+
+Preview Request shows the exact request before it is sent, also while the service is offline. It
+leaves out source code or telemetry the user has not allowed yet, says so, and can show the request
+with it; only the consent dialog on Send allows anything. Show what was sent shows the same view
+afterwards.
+
 ## Verification
 
 `tests/unit/editor/ai_privacy_settings_test.cpp` covers address forms and boundaries, focus-loss

@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "aegis/assistant/grounded/context_assembly.hpp"
 #include "aegis/assistant/grounded/data_consent.hpp"
@@ -63,6 +64,11 @@ public:
                                    const aegis::assistant::GroundedQuestion& question) override;
     [[nodiscard]] std::optional<SendOutcome> takeDeferred(aegis::assistant::Chat& chat) override;
     void answerFinished(const aegis::assistant::AnswerResult& result) override;
+    // srs.fr.33.47. Works offline too, since it sends nothing.
+    [[nodiscard]] RequestPreview
+    previewRequest(const aegis::assistant::Chat& chat,
+                   const aegis::assistant::GroundedQuestion& question,
+                   const std::vector<std::string>& shownCategories) const override;
 
     [[nodiscard]] bool isServiceConnected() const noexcept;
     // Why Send is disabled whatever the message says: "AI service unavailable", "Select a model"

@@ -175,3 +175,15 @@ What each chip sends, its preview and the record of what was sent (DEC-418.1).
 | `describeRequest()`, `ChatStore::saveSentRequest()` | What a question sent: items with sizes that add up to the document, and the document. Kept as `chats/<chat id>.sent/<message index>.request` in the user's area before anything is sent; if it cannot be kept, nothing is sent. |
 
 No production source gives run telemetry or graph nodes yet, so those contents are tested with fakes.
+
+## 13. Implemented US-33.7 request preview and what counts as project data
+
+| Unit | What it does |
+| --- | --- |
+| `IChatQuestionSender::previewRequest()` | The request Send would send now, assembled and filtered as `send()` does it, without sending or asking. A category the user is asked about on Send is left out and named; the preview can show it on request, which allows nothing (DEC-419.1). |
+| `prepareTurn()`, `describeRequest()` | Make the document and its item list, for the preview and for the record of a sent question, so both show the same content. |
+| `isScriptAsset()` | Whether an asset's name and path are source code: a script, a file in `Scripts/` or one with a source file extension. |
+| `SelectionGraph::componentType()` | A registered component type's description and fields and the systems that declare to read or write it, from the live World. |
+
+The typed question is never filtered. Earlier messages carry the categories of the request they
+belong to, so a reopened chat asks for consent like any other question.
