@@ -25,7 +25,7 @@ class ILogSink;
 class ISimulation;
 
 // Why a run ended (srs.fr.1.10, 1.11, 7.7, 7.10). The names of the headless outcomes are those of
-// srs.fr.7.16; Failure and Objective reached come with the stop conditions of US-7.2.
+// srs.fr.7.16.
 enum class RunOutcome {
     // run() has not been called since init(), or init() did not succeed.
     NotRun,
@@ -37,11 +37,22 @@ enum class RunOutcome {
     Error,
     // Headless mode: requestStop() ended the run (srs.fr.7.10).
     Stopped,
+    // Headless mode: a bug was detected or an error logged, and the run stops on that
+    // (srs.fr.7.9).
+    Failure,
+    // Headless mode: the player reached an Objective, and the run stops on that (srs.fr.7.8).
+    ObjectiveReached,
 };
 
 // The outcome's name as reports and logs write it: "Not run", "Window closed", "Max ticks",
-// "Error", "Stopped".
+// "Error", "Stopped", "Failure", "Objective reached".
 [[nodiscard]] const char* runOutcomeName(RunOutcome outcome);
+
+// End conditions that only the host of a headless run can know (srs.fr.7.8, 7.9).
+struct RunEndConditions {
+    bool failure = false;
+    bool objectiveReached = false;
+};
 
 // Settings of one run.
 struct ApplicationConfig {
@@ -76,6 +87,9 @@ struct ApplicationConfig {
     // loop records each completed tick's transitions and ends the recording when the run ends.
     // Not owned; it must outlive the run. nullptr: no recording.
     InputRecorder* inputRecorder = nullptr;
+    // Headless mode: asked after each tick, also one that failed, which end conditions it met.
+    // Empty: none.
+    std::function<RunEndConditions()> afterHeadlessTick;
     // Windowed mode: asked each time the user asks to close the window (srs.fr.1.10). It returns
     // true to close the window and end the run, or false to keep running; the Editor applies its
     // unsaved-changes check here (srs.fr.14.3). Empty: the window always closes.
@@ -115,10 +129,10 @@ public:
     [[nodiscard]] bool init(const ApplicationConfig& config);
 
     // Runs the game loop until the user closes the window, `maxTicks` is reached, a tick throws
-    // engine::RunError or requestStop() ends a headless run. The render frame in which the window
-    // is closed is finished first. Returns the process exit code: 0 after a normal end
-    // (srs.fr.1.10); non-zero when init() has not succeeded or the run ended with a run error
-    // (srs.fr.1.11).
+    // engine::RunError, or requestStop() or afterHeadlessTick ends a headless run. The render frame
+    // in which the window is closed is finished first. Returns the process exit code: 0 after a
+    // normal end (srs.fr.1.10); non-zero when init() has not succeeded or the run ended with a run
+    // error (srs.fr.1.11).
     //
     // A RunError ends the run at the boundary of the tick that threw it: the loop writes the
     // error message and that tick's number to the standard error output, runs no further tick
@@ -184,6 +198,10 @@ public:
     [[nodiscard]] double simulatedSeconds() const;
     // Why the last run ended; NotRun before the first run.
     [[nodiscard]] RunOutcome outcome() const;
+    // The other end conditions the last tick of a headless run met, in the order of srs.fr.7.16.
+    [[nodiscard]] const std::vector<RunOutcome>& secondaryOutcomes() const;
+    // The message of the RunError that ended the last run; empty without one.
+    [[nodiscard]] const std::string& runError() const;
 
     // The keyboard queue of windowed mode (srs.fr.5.5). Keyboard input collection, step 1 of a
     // render frame, turns the window's key changes into action transitions with the run's Input
@@ -193,6 +211,8 @@ public:
 private:
     void runHeadless();
     void runWindowed();
+    // Ends a headless run when its last tick met an end condition; `failed`: it threw.
+    [[nodiscard]] bool endHeadlessRun(bool failed);
     // Runs one tick: builds its input action state from the run's input source, then runs the
     // tick phases in order. Returns false when the run ended instead: the tick threw RunError,
     // which is logged, or a stop was requested while it waited for its input.
@@ -229,6 +249,8 @@ private:
     std::vector<InputTransition> tickTransitions_;
     Tick ticksExecuted_ = 0;
     RunOutcome outcome_ = RunOutcome::NotRun;
+    std::vector<RunOutcome> secondaryOutcomes_;
+    std::string runError_;
     bool initialised_ = false;
     // True while run() runs the windowed-mode loop: only then can it pause.
     bool runningWindowed_ = false;

@@ -1,5 +1,7 @@
 #include "engine/playtest/playtest_session.hpp"
 
+#include <utility>
+
 #include "engine/bridge/in_process_agent_bridge.hpp"
 #include "engine/ecs/system_scheduler.hpp"
 #include "engine/ecs/world.hpp"
@@ -16,47 +18,96 @@ std::string playtestRunName(std::uint32_t k, std::uint32_t runs) {
     return "run " + std::to_string(std::uint64_t{k} + 1) + " of " + std::to_string(runs);
 }
 
-std::vector<PlaytestRun>
-runPlaytestSession(const PlaytestSessionConfig& config, const MakePlaytestGame& makeGame,
-                   const std::function<void(const PlaytestRun&)>& afterRun) {
-    std::vector<PlaytestRun> runs;
-    for (std::uint32_t k = 0; k < config.runs; ++k) {
-        PlaytestRun run;
-        run.index = k;
-        run.seed = playtestRunSeed(config.baseSeed, k);
-        const std::unique_ptr<PlaytestGame> game = makeGame(run.seed);
-        game->world().systems().add<AgentObservationSystem>();
+const char* sessionOutcomeName(SessionOutcome outcome) {
+    switch (outcome) {
+    case SessionOutcome::Completed:
+        return "Completed";
+    case SessionOutcome::Stopped:
+        return "Stopped";
+    case SessionOutcome::Error:
+        return "Error";
+    }
+    return "Unknown";
+}
 
-        PlaytestAgent agent(config.strategy, run.seed);
+PlaytestSession::PlaytestSession(PlaytestSessionConfig config, MakePlaytestGame makeGame)
+    : config_(std::move(config))
+    , makeGame_(std::move(makeGame)) {
+}
+
+void PlaytestSession::requestStop() {
+    stopRequested_ = true;
+    const std::scoped_lock lock(runMutex_);
+    if (running_ != nullptr) {
+        running_->requestStop();
+    }
+}
+
+PlaytestSessionReport
+PlaytestSession::run(const std::function<void(const PlaytestRun&)>& afterRun) {
+    PlaytestSessionReport session;
+    session.runsRequested = config_.runs;
+    headless::RunLog log(config_.logSink);
+    for (std::uint32_t k = 0; k < config_.runs; ++k) {
+        if (stopRequested_) {
+            session.outcome = SessionOutcome::Stopped;
+            break;
+        }
+        headless::HeadlessRunConfig config;
+        config.settings.scene = config_.scene;
+        config.settings.input = headless::RunInput::Agent;
+        config.settings.agentStrategy = agentStrategyName(config_.strategy);
+        config.settings.seed = playtestRunSeed(config_.baseSeed, k);
+        config.settings.maxTicks = config_.maxTicks;
+        config.settings.stopOnObjective = true;
+        config.runsFolder = config_.runsFolder;
+        config.log = &log;
+        if (config_.onProgress) {
+            config.onProgress = [this, k](const headless::RunProgress& progress) {
+                config_.onProgress(k, progress);
+            };
+        }
+
+        const std::unique_ptr<PlaytestGame> game = makeGame_(config.settings.seed);
+        game->world().systems().add<AgentObservationSystem>();
+        PlaytestAgent agent(config_.strategy, config.settings.seed);
         bridge::InProcessAgentBridge bridge(
             [&agent](const bridge::Observation& observation) { return agent.decide(observation); });
         BridgedAgentConfig agentConfig;
         agentConfig.gameInstanceId = k;
-        agentConfig.inputMap = config.inputMap;
+        agentConfig.inputMap = config_.inputMap;
         agentConfig.mapBounds = game->mapBounds();
         BridgedAgent player(game->world(), bridge, agentConfig);
+        config.inputSource = &player.inputSource();
 
-        Application app(game->simulation());
-        ApplicationConfig appConfig;
-        appConfig.headless = true;
-        appConfig.maxTicks = config.maxTicks;
-        appConfig.inputSource = &player.inputSource();
-        appConfig.logSink = config.logSink;
-        if (app.init(appConfig)) {
-            (void)app.run(); // the outcome tells the same
+        headless::HeadlessRun headlessRun(game->world(), game->simulation());
+        const auto setRunning = [this](headless::HeadlessRun* running) {
+            const std::scoped_lock lock(runMutex_);
+            running_ = running;
+        };
+        setRunning(&headlessRun);
+        headless::HeadlessRunResult result = headlessRun.run(config);
+        setRunning(nullptr);
+
+        if (result.problem && !session.problem) {
+            session.problem = std::move(result.problem);
         }
-        run.outcome = app.outcome();
-        run.ticksExecuted = app.ticksExecuted();
-        run.reachedObjectives = agent.reachedObjectives();
-        runs.push_back(run);
-        if (afterRun) {
-            afterRun(run);
+        const RunOutcome outcome = result.report.outcome;
+        if (outcome != RunOutcome::NotRun) {
+            session.runs.push_back({k, std::move(result.report)});
+            if (afterRun) {
+                afterRun(session.runs.back());
+            }
         }
-        if (run.outcome != RunOutcome::MaxTicks) {
-            break;
+        if (outcome == RunOutcome::MaxTicks || outcome == RunOutcome::ObjectiveReached) {
+            ++session.runsCompleted;
+            continue;
         }
+        session.outcome =
+            outcome == RunOutcome::Stopped ? SessionOutcome::Stopped : SessionOutcome::Error;
+        break;
     }
-    return runs;
+    return session;
 }
 
 } // namespace engine::playtest

@@ -10,5 +10,5 @@ add_library(engine_playtest STATIC
 )
 add_library(engine::playtest ALIAS engine_playtest)
 target_include_directories(engine_playtest PUBLIC include)
-target_link_libraries(engine_playtest PUBLIC engine::bridge engine::core engine::ecs)
+target_link_libraries(engine_playtest PUBLIC engine::bridge engine::core engine::ecs engine::headless)
 engine_set_warnings(engine_playtest)

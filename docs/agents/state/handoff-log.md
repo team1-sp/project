@@ -4,81 +4,6 @@
 
 ---
 
-### HND-344.1 — US-14.6: keep shortcuts out of dialogs, the game and other panels
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #344 (US-14.6) on `feat/us-14.6-shortcut-focus`, stacked on US-16.3, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** keep the shortcuts from changing the scene by accident (srs.fr.14.37 to 14.41)
-- **Result:** One rule now decides whether a shortcut acts: none while a modal dialog is open; keys without Ctrl, Alt or Cmd not while the game has the keyboard or a menu is open; and Del, F2 and F only while the Hierarchy or the Scene view has the focus. Text fields already kept their keys through Dear ImGui.
-- **Files changed:** `editor/{command,main_menu,main_window_view}`
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1293/1293 (1 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** Duplicate, Cut, Copy and Paste take the same rule when they are built (US-16.2).
-- **Traps:** The menu items themselves work whatever panel has the focus; only the shortcuts ask. F11 is a window key and works everywhere (srs.fr.14.43).
-- **Records:** HND-344.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:42 to 21:44 UTC.
-
-### HND-428.1 — US-35.3: let toasts stay, close and carry an action link
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #428 (US-35.3) on `feat/us-35.3-toasts`, stacked on US-14.6, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** confirm actions and report errors in toasts (srs.fr.35.9 to 35.12)
-- **Result:** Information toasts hide after 5 seconds, error toasts stay until their ✕ is clicked, and a toast can carry an action link that runs the action and closes the toast. A successful build shows "Build done" with Open Folder.
-- **Files changed:** `editor/{toast,scene_workspace,build_controller,main_window_view}`
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1298/1298 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** run results with Open Report (US-29.3) and exports with Open Folder (US-30.x, US-32.x) use `Toast::action`.
-- **Traps:** An equal toast that is still shown is replaced, not stacked. Toast equality compares the action's label only.
-- **Records:** HND-428.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:44 to 21:46 UTC.
-
-### HND-426.1 — US-35.1: give every dialog the same keys and validation
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #426 (US-35.1) on `feat/us-35.1-dialog-keys`, stacked on US-35.3, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** Enter triggers the primary button, Esc and the close button cancel, and the primary button waits for valid fields, in every dialog.
-- **Result:** Every dialog reads its keys through one rule. Unsaved Changes, Unsaved Changes before a build, Add Tag, Custom Resolution and Confirm data sharing got the keys or the close button they lacked, and Add Tag shows its error while typing and disables Add until the name is valid.
-- **Files changed:** `editor/include/editor/dialog_keys.hpp` and `.cpp` (`dialogAnswer`), `editor/src/dialog_input.hpp`, `main_window_view.cpp`, `inspector_panel.cpp`, `tests/unit/editor/dialog_keys_test.cpp`.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1301/1301 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-35.4 for the progress and multi-line exceptions.
-- **Traps:** A modal opened with a close button must handle the frame in which `BeginPopupModal` returns false with `open` false, or its pending state stays set and the dialog opens again.
-- **Records:** HND-426.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:47 to 21:51 UTC.
-
-### HND-343.1 — US-14.5: show the first steps in an empty Hierarchy and Inspector
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #343 (US-14.5) on `feat/us-14.5-empty-project-state`, stacked on US-35.1, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** An empty scene shows how to start.
-- **Result:** A scene without entities shows + Create Entity and + Add Demo Player in the Hierarchy, and the Inspector says what to select while nothing is selected.
-- **Files changed:** `HierarchyView::sceneIsEmpty` in `editor/hierarchy_panel`, `MainWindowView::drawEmptyHierarchy`, `inspector_panel.cpp`, `tests/unit/editor/hierarchy_panel_test.cpp`.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1302/1302 (1 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** Import Asset… comes with the Project panel (US-23.1); the hint texts of the Console, Game and other panels need the user's wording.
-- **Traps:** A new scene has a Camera, so it is not empty: the two buttons show only after its last entity is deleted.
-- **Records:** HND-343.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:53 to 21:55 UTC.
-
-### HND-439.1 — US-36.5: pick, drop and follow entity references
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #439 (US-36.5) on `feat/us-36.5-entity-references`, stacked on US-14.5, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** An entity reference field shows its target and is set by a drop, a dialog or a click on an entity.
-- **Result:** The Inspector shows a reference as name and ID, refuses a drop from another scene with a toast, opens the Pick Entity dialog, takes a click in the Scene view or Hierarchy while the dialog is open, and selects the target on a double-click.
-- **Files changed:** `editor/entity_reference.hpp` and `.cpp` (`entityReferenceText`, `referenceProblem`, `entityChoices`), `drawEntityField`, `drawPickEntityDialog` and `pickEntity` in `inspector_panel.cpp`, `updateSceneEdit` in `main_window_view.cpp`, `tests/unit/editor/entity_reference_test.cpp`.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1305/1305 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-36.13 adds the Missing state: a deletion still empties the field, as the Delete dialog says.
-- **Traps:** The Pick Entity dialog is not modal, so every place that selects an entity by a click must ask `pickEntity()` first.
-- **Records:** HND-439.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:55 to 21:59 UTC.
-
 ### HND-378.1 — US-25.1: add the Systems panel
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -222,3 +147,17 @@
 - **Traps:** without `--scripts` no game rules run, so an Objective is never reached.
 - **Records:** DEC-301.1.
 - **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-275.1 — US-7.2: run limits, run numbers and the test report
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-7.2
+- **Work:** #275 (US-7.2) on `feat/us-7.2-run-limits-and-report`, stacked on #548, in a cloud copy. #275 is assigned to Işık Dönger; Arda Sarıtaş asked for this work. No branch or open PR existed for it.
+- **Goal:** what the agent's sessions need from US-7.2.
+- **Result:** Partly done, awaiting review. New: `engine/headless` (`HeadlessRun`: Stop on objective, Stop on failure for logged errors, stop from any thread, progress, run numbers, `Runs/run-<n>.json`), `PlaytestSession` with a session outcome, `aegis_playtest --runs-folder`.
+- **Files changed:** `engine/core` (`Application`), `engine/headless`, `engine/playtest`, `sandbox/`, tests, docs named in DEC-275.1.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1396/1396 (21 new). Release with `AEGIS_WITH_GRPC_BRIDGE`: 1404/1404. The build with raylib on compiles. GCC 15.2 compiles the changed C++ files. clang-format 19.1.7 and the check tools pass. By hand: two runs of the key-and-door scene leave numbered reports and recordings.
+- **Not verified:** Windows and macOS (CI, once the PR targets `main`); two processes that use one Runs folder at once.
+- **Next:** US-9.2 fills `bugs` and `checkedBugClasses`; the Editor shows the progress; Play mode sessions take their numbers with `allocateRunNumber()`.
+- **Traps:** Stop on failure sees only errors logged through the run's `RunLog`: give it to the World and the physics too.
+- **Records:** DEC-275.1.
+- **Effort:** agent 0.5 h; total 0.5 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.

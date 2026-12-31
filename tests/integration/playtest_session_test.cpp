@@ -1,5 +1,6 @@
 // Runs of the Playtest Agent in a real game with physics (US-9.1; srs.fr.9.1, 9.3, 9.42).
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -8,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include "../unit/ecs/ecs_test_helpers.hpp"
+#include "engine/core/input_playback.hpp"
 #include "engine/ecs/ecs_simulation.hpp"
 #include "engine/ecs/gameplay_components.hpp"
 #include "engine/ecs/input_components.hpp"
@@ -26,6 +28,9 @@ using engine::EntityId;
 using engine::Vec2;
 using engine::playtest::AgentStrategy;
 using engine::playtest::PlaytestRun;
+using engine::playtest::PlaytestSession;
+using engine::playtest::PlaytestSessionReport;
+using engine::playtest::SessionOutcome;
 
 // The demo's mechanics report the reached Objective.
 const engine::scripting::GameTypes& types() {
@@ -105,13 +110,20 @@ TEST(PlaytestSession, ObjectiveSeekingAgent_ReachesTheObjectiveBehindTheWall) {
     engine::playtest::PlaytestSessionConfig config;
     config.strategy = AgentStrategy::ObjectiveSeeking;
     config.maxTicks = 400;
+    config.runs = 2;
 
-    const std::vector<PlaytestRun> runs = engine::playtest::runPlaytestSession(
-        config, [](std::uint32_t seed) { return std::make_unique<Room>(seed); });
+    const PlaytestSessionReport session = PlaytestSession(config, [](std::uint32_t seed) {
+                                              return std::make_unique<Room>(seed);
+                                          }).run();
 
-    ASSERT_EQ(runs.size(), 1U);
-    EXPECT_EQ(runs[0].outcome, engine::RunOutcome::MaxTicks);
-    EXPECT_EQ(runs[0].reachedObjectives, std::vector<EntityId>{EntityId{7}});
+    EXPECT_EQ(session.outcome, SessionOutcome::Completed);
+    EXPECT_EQ(session.runsCompleted, 2U);
+    ASSERT_EQ(session.runs.size(), 2U);
+    // srs.fr.9.42: the run stops there.
+    EXPECT_EQ(session.runs[0].report.outcome, engine::RunOutcome::ObjectiveReached);
+    EXPECT_LT(session.runs[0].report.ticksExecuted, 300U);
+    EXPECT_EQ(session.runs[0].report.settings.agentStrategy, "Objective-seeking");
+    EXPECT_EQ(session.runs[0].report.reachedObjectives, std::vector<EntityId>{EntityId{7}});
 }
 
 // srs.fr.9.3: run k has the seed (base + k) modulo 2^32, a new game and its own input.
@@ -128,29 +140,25 @@ TEST(PlaytestSession, EveryRun_HasItsSeedAndAFreshGame_AndCanBeRepeated) {
         ends.clear();
         heard.clear();
         // The session owns the game, so a system watches the player.
-        const auto runs = engine::playtest::runPlaytestSession(
-            config,
-            [&](std::uint32_t seed) {
-                seeds.push_back(seed);
-                ends.emplace_back();
-                auto room = std::make_unique<Room>(seed);
-                room->world().systems().add(ecs_test::testSystem(
-                    [](engine::SystemDescription& d) {
-                        ecs_test::named("Watch", engine::TickPhase::GameplayRules)(d);
-                        d.reads<engine::PlayerInputComponent, engine::PositionComponent>();
-                    },
-                    [&ends](engine::SystemContext& ctx) {
-                        ctx.each<const engine::PlayerInputComponent,
-                                 const engine::PositionComponent>(
-                            [&ends](const engine::PlayerInputComponent&,
-                                    const engine::PositionComponent& at) {
-                                ends.back() = {at.xMeters, at.yMeters};
-                            });
-                    }));
-                return room;
-            },
-            [&](const PlaytestRun& run) { heard.push_back(run); });
-        EXPECT_EQ(runs, heard);
+        PlaytestSession session(config, [&](std::uint32_t seed) {
+            seeds.push_back(seed);
+            ends.emplace_back();
+            auto room = std::make_unique<Room>(seed);
+            room->world().systems().add(ecs_test::testSystem(
+                [](engine::SystemDescription& d) {
+                    ecs_test::named("Watch", engine::TickPhase::GameplayRules)(d);
+                    d.reads<engine::PlayerInputComponent, engine::PositionComponent>();
+                },
+                [&ends](engine::SystemContext& ctx) {
+                    ctx.each<const engine::PlayerInputComponent, const engine::PositionComponent>(
+                        [&ends](const engine::PlayerInputComponent&,
+                                const engine::PositionComponent& at) {
+                            ends.back() = {at.xMeters, at.yMeters};
+                        });
+                }));
+            return room;
+        });
+        EXPECT_EQ(session.run([&](const PlaytestRun& run) { heard.push_back(run); }).runs, heard);
         return ends;
     };
 
@@ -159,8 +167,8 @@ TEST(PlaytestSession, EveryRun_HasItsSeedAndAFreshGame_AndCanBeRepeated) {
     EXPECT_EQ(seeds, (std::vector<std::uint32_t>{4'294'967'294U, 4'294'967'295U, 0U, 1U}));
     ASSERT_EQ(heard.size(), 4U);
     EXPECT_EQ(heard[3].index, 3U);
-    EXPECT_EQ(heard[3].seed, 1U);
-    EXPECT_EQ(heard[3].ticksExecuted, 300U);
+    EXPECT_EQ(heard[3].report.settings.seed, 1U);
+    EXPECT_EQ(heard[3].report.ticksExecuted, 300U);
     EXPECT_NE(first[0], first[1]);
     EXPECT_EQ(play(), first);
 }
@@ -173,15 +181,85 @@ TEST(PlaytestSession, RunThatEndsWithError_EndsTheSession) {
     config.maxTicks = 50;
     config.logSink = &log;
 
-    const std::vector<PlaytestRun> runs = engine::playtest::runPlaytestSession(
-        config, [](std::uint32_t seed) { return std::make_unique<Room>(seed, seed == 0); });
+    const PlaytestSessionReport session = PlaytestSession(config, [](std::uint32_t seed) {
+                                              return std::make_unique<Room>(seed, seed == 0);
+                                          }).run();
 
-    ASSERT_EQ(runs.size(), 2U);
-    EXPECT_EQ(runs[0].outcome, engine::RunOutcome::MaxTicks);
-    EXPECT_EQ(runs[1].outcome, engine::RunOutcome::Error);
-    EXPECT_EQ(runs[1].ticksExecuted, 0U);
+    EXPECT_EQ(session.outcome, SessionOutcome::Error);
+    EXPECT_EQ(session.runsRequested, 3U);
+    EXPECT_EQ(session.runsCompleted, 1U);
+    ASSERT_EQ(session.runs.size(), 2U);
+    EXPECT_EQ(session.runs[0].report.outcome, engine::RunOutcome::MaxTicks);
+    EXPECT_EQ(session.runs[1].report.outcome, engine::RunOutcome::Error);
+    EXPECT_EQ(session.runs[1].report.ticksExecuted, 0U);
+    EXPECT_NE(session.runs[1].report.error.find("No player"), std::string::npos);
     ASSERT_FALSE(log.entries.empty());
     EXPECT_NE(log.entries.back().message.find("No player"), std::string::npos);
+}
+
+// srs.fr.9.39: Stop ends the running run and starts no further one.
+TEST(PlaytestSession, Stop_EndsTheSession) {
+    engine::playtest::PlaytestSessionConfig config;
+    config.runs = 3;
+    config.maxTicks = 100;
+    PlaytestSession* running = nullptr;
+    PlaytestSession session(config, [&running](std::uint32_t seed) {
+        auto room = std::make_unique<Room>(seed);
+        room->world().systems().add(
+            ecs_test::testSystem(ecs_test::named("Stopper", engine::TickPhase::GameplayRules),
+                                 [&running, seed](engine::SystemContext& ctx) {
+                                     if (seed == 1 && ctx.tick() == 20) {
+                                         running->requestStop();
+                                     }
+                                 }));
+        return room;
+    });
+    running = &session;
+
+    const PlaytestSessionReport report = session.run();
+
+    EXPECT_EQ(report.outcome, SessionOutcome::Stopped);
+    EXPECT_EQ(report.runsCompleted, 1U);
+    ASSERT_EQ(report.runs.size(), 2U);
+    EXPECT_EQ(report.runs[1].report.outcome, engine::RunOutcome::Stopped);
+    EXPECT_EQ(report.runs[1].report.ticksExecuted, 21U);
+}
+
+// srs.fr.5.4, 7.11, 7.12: each run leaves a report and an input recording, and playing the
+// recording gives the same run.
+TEST(PlaytestSession, RunsFolder_GetsReportsAndRecordings_ThatRepeatTheRun) {
+    const std::filesystem::path folder =
+        std::filesystem::temp_directory_path() / "aegis-playtest-session-runs";
+    std::filesystem::remove_all(folder);
+    engine::playtest::PlaytestSessionConfig config;
+    config.strategy = AgentStrategy::ObjectiveSeeking;
+    config.scene = "Room.scene";
+    config.runs = 2;
+    config.runsFolder = folder;
+    const PlaytestSessionReport session = PlaytestSession(config, [](std::uint32_t seed) {
+                                              return std::make_unique<Room>(seed);
+                                          }).run();
+    EXPECT_FALSE(session.problem) << *session.problem;
+    ASSERT_EQ(session.runs.size(), 2U);
+    EXPECT_EQ(session.runs[1].report.runNumber, 2U);
+    EXPECT_TRUE(std::filesystem::exists(folder / "run-1.json"));
+    EXPECT_TRUE(std::filesystem::exists(folder / "run-2.json"));
+
+    const engine::InputRecordingResult read = engine::readInputRecording(folder / "run-2.input");
+    ASSERT_TRUE(read.recording) << read.problem;
+    EXPECT_EQ(read.recording->header.source, "agent");
+    EXPECT_EQ(read.recording->header.seed, 1U);
+    engine::RecordedInputSource source(*read.recording);
+    Room room(1);
+    engine::headless::HeadlessRunConfig replay;
+    replay.settings.input = engine::headless::RunInput::Recording;
+    replay.settings.stopOnObjective = true;
+    replay.inputSource = &source;
+    const engine::headless::RunReport replayed =
+        engine::headless::HeadlessRun(room.world(), room.simulation()).run(replay).report;
+    EXPECT_EQ(replayed.outcome, engine::RunOutcome::ObjectiveReached);
+    EXPECT_EQ(replayed.ticksExecuted, session.runs[1].report.ticksExecuted);
+    std::filesystem::remove_all(folder);
 }
 
 TEST(PlaytestSession, RunName_CountsFromOne) {
