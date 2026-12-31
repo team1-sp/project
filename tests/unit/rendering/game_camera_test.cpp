@@ -1,4 +1,5 @@
-// The camera of a run's view, frame by frame (US-4.3; srs.fr.4.12 to 4.17).
+// The camera of a run's view, frame by frame (US-4.3, US-4.5; srs.fr.4.12 to 4.17, 4.25,
+// 4.26).
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -161,6 +162,32 @@ TEST_F(GameCameraTest, EditMode_LogsNothing) {
     EXPECT_TRUE(log_.entries.empty());
     (void)frame(CameraFollow::On);
     EXPECT_EQ(log_.entries.size(), 2u);
+}
+
+// srs.fr.4.25: a run follows first and then keeps the view inside the bounds. srs.fr.4.26: Edit
+// mode keeps the authored position inside the bounds and doesn't follow.
+TEST_F(GameCameraTest, FollowThenBounds_InARunAndBoundsOnlyInEditMode) {
+    create(1, "Player", Vec2{100.0f, 5.0f});
+    const Entity main = camera(2, "Main", Vec2{-100.0f, 0.0f}, EntityId{1});
+    CameraComponent& settings = world_.get<CameraComponent>(main);
+    settings.zoom = 2.0f; // 800 x 640 pixels show 12.5 m x 10 m
+    settings.hasBounds = true;
+    settings.boundsMin = Vec2{-50.0f, -50.0f};
+    settings.boundsMax = Vec2{50.0f, 50.0f};
+
+    EXPECT_EQ(frame(CameraFollow::On).view, (ViewTransform{Vec2{43.75f, 5.0f}, 2.0f}));
+    EXPECT_EQ(frame(CameraFollow::Off).view, (ViewTransform{Vec2{-43.75f, 0.0f}, 2.0f}));
+}
+
+// srs.fr.4.17, 4.25: the view lives outside the ECS: the camera's own components never change.
+TEST_F(GameCameraTest, Follow_LeavesTheCameraEntityAsItWas) {
+    create(1, "Player", Vec2{7.0f, 3.0f});
+    const Entity main = camera(2, "Main", Vec2{1.0f, 1.0f}, EntityId{1});
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{7.0f, 3.0f}));
+
+    const engine::PositionComponent& position = world_.get<engine::PositionComponent>(main);
+    EXPECT_EQ((Vec2{position.xMeters, position.yMeters}), (Vec2{1.0f, 1.0f}));
+    EXPECT_EQ(world_.get<CameraComponent>(main).followTarget, EntityId{1});
 }
 
 } // namespace
