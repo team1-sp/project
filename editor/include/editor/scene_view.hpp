@@ -96,15 +96,18 @@ inline constexpr std::uint32_t grid = 0x80808050u;
 inline constexpr std::uint32_t axis = 0xB0B0B0A0u;
 inline constexpr std::uint32_t collider = 0x40E040FFu;
 inline constexpr std::uint32_t cameraBounds = 0xE0E040FFu;
+inline constexpr std::uint32_t velocity = 0x40C0FFFFu;
 } // namespace sceneViewColor
 
 // srs.fr.19.1: the grid lines that cross a canvas of `canvasPixels` seen through `view`, one per
-// meter; where they would lie closer than minGridSpacingPixels apart, only every 2nd, then 5th,
-// 10th, 20th, 50th, 100th and so on is kept. The lines through the world origin use the axis
-// colour. 20 px thins the grid from below 62.5 % zoom (a meter is 32 px at 100 %).
+// `stepMeters` (srs.fr.19.13); where they would lie closer than minGridSpacingPixels apart, only
+// every 2nd, then 5th, 10th, 20th, 50th, 100th and so on is kept. The lines through the world
+// origin use the axis colour. 20 px thins the grid from below 62.5 % zoom (a meter is 32 px at 100
+// %).
 inline constexpr float minGridSpacingPixels = 20.0F;
 [[nodiscard]] std::vector<engine::rendering::WorldLine>
-gridLines(const engine::rendering::ViewTransform& view, engine::Vec2 canvasPixels);
+gridLines(const engine::rendering::ViewTransform& view, engine::Vec2 canvasPixels,
+          float stepMeters = 1.0F);
 
 // srs.fr.19.1: the outline of every box, circle and polygon collider of an enabled entity, where
 // the Physics Adapter puts the shape (srs.fr.3.40): sizes and the radius follow the absolute world
