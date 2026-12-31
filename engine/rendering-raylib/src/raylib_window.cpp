@@ -169,7 +169,7 @@ void RaylibWindow::releaseKeysHeldSinceFocus() {
 void RaylibWindow::onKey(GLFWwindow* window, int key, int scancode, int action, int mods) {
     auto& self = *static_cast<RaylibWindow*>(glfwGetWindowUserPointer(window));
     // raylib's key codes are GLFW's.
-    const auto* const known = std::find(raylibKeys.begin(), raylibKeys.end(), key);
+    const auto known = std::find(raylibKeys.begin(), raylibKeys.end(), key);
     if (known != raylibKeys.end() && action != GLFW_REPEAT) {
         self.keyEvents_.push_back(
             KeyEvent{static_cast<Key>(known - raylibKeys.begin()), action == GLFW_PRESS});
