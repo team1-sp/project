@@ -1,5 +1,5 @@
-// The camera of a run's view, frame by frame (US-4.3, US-4.5; srs.fr.4.12 to 4.17, 4.25,
-// 4.26).
+// The camera of a run's view, frame by frame (US-4.3, US-4.5 to US-4.7; srs.fr.4.12 to
+// 4.17, 4.25 to 4.28).
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -49,6 +49,8 @@ public:
 
 class GameCameraTest : public testing::Test {
 protected:
+    void SetUp() override { camera_.observe(world_); }
+
     Entity create(std::uint64_t id, const char* name, Vec2 position) {
         const Entity e = world_.createEntity(EntityId{id});
         EXPECT_TRUE(world_.get<engine::NameComponent>(e).name.assign(name));
@@ -188,6 +190,108 @@ TEST_F(GameCameraTest, Follow_LeavesTheCameraEntityAsItWas) {
     const engine::PositionComponent& position = world_.get<engine::PositionComponent>(main);
     EXPECT_EQ((Vec2{position.xMeters, position.yMeters}), (Vec2{1.0f, 1.0f}));
     EXPECT_EQ(world_.get<CameraComponent>(main).followTarget, EntityId{1});
+}
+
+// srs.fr.4.16, 4.27: the view stays where it last followed, also when the target moves on while it
+// is disabled; follow resumes from there.
+TEST_F(GameCameraTest, LostFollowTarget_ViewStaysAtTheLastFollowedPosition) {
+    world_.beginRun();
+    const Entity player = create(1, "Player", Vec2{7.0f, 3.0f});
+    camera(2, "Main", Vec2{1.0f, 1.0f}, EntityId{1});
+    (void)frame();
+    world_.setEnabled(player, false);
+    world_.get<engine::PositionComponent>(player).xMeters = 20.0f;
+
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{7.0f, 3.0f}));
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{7.0f, 3.0f}));
+    world_.setEnabled(player, true);
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{20.0f, 3.0f}));
+}
+
+// srs.fr.4.16: a camera that has not followed in this run stays at its authored position.
+// srs.fr.4.27: the position is per camera and is forgotten when the next run starts.
+TEST_F(GameCameraTest, RetainedPosition_IsPerCameraAndPerRun) {
+    world_.beginRun();
+    const Entity player = create(1, "Player", Vec2{7.0f, 3.0f});
+    const Entity main = camera(2, "Main", Vec2{1.0f, 1.0f}, EntityId{1});
+    camera(3, "Side", Vec2{2.0f, 2.0f}, EntityId{1});
+    (void)frame();
+    world_.setEnabled(player, false);
+
+    world_.setComponentEnabled<CameraComponent>(main, false);
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{2.0f, 2.0f}));
+    world_.setComponentEnabled<CameraComponent>(main, true);
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{7.0f, 3.0f}));
+    EXPECT_EQ(frame(CameraFollow::Off).view.centerMeters, (Vec2{1.0f, 1.0f})); // Edit mode
+
+    world_.beginRun();
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{1.0f, 1.0f}));
+}
+
+// srs.fr.4.27: the view position is retained, so a view held back by its bounds doesn't move.
+TEST_F(GameCameraTest, RetainedPosition_IsTheViewInsideTheBounds) {
+    world_.beginRun();
+    const Entity player = create(1, "Player", Vec2{100.0f, 0.0f});
+    const Entity main = camera(2, "Main", {}, EntityId{1});
+    CameraComponent& settings = world_.get<CameraComponent>(main);
+    settings.hasBounds = true;
+    settings.boundsMin = Vec2{-50.0f, -50.0f};
+    settings.boundsMax = Vec2{50.0f, 50.0f};
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{37.5f, 0.0f}));
+
+    world_.setEnabled(player, false);
+    settings.hasBounds = false;
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{37.5f, 0.0f}));
+}
+
+// srs.fr.4.28: the Engine empties the reference to a destroyed target, but the camera's target is
+// lost, not unset: the view stays and one warning names the camera.
+TEST_F(GameCameraTest, DestroyedFollowTarget_CountsAsLost) {
+    world_.beginRun();
+    const Entity player = create(1, "Player", Vec2{7.0f, 3.0f});
+    const Entity main = camera(2, "Main", Vec2{1.0f, 1.0f}, EntityId{1});
+    (void)frame();
+
+    world_.destroyEntity(player);
+    ASSERT_EQ(world_.get<CameraComponent>(main).followTarget, engine::noEntity);
+
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{7.0f, 3.0f}));
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{7.0f, 3.0f}));
+    ASSERT_EQ(log_.entries.size(), 1u);
+    EXPECT_NE(log_.entries[0].message.find("\"Main\""), std::string::npos);
+}
+
+TEST_F(GameCameraTest, DestroyedFollowTarget_SetAgain_Follows) {
+    world_.beginRun();
+    const Entity player = create(1, "Player", Vec2{7.0f, 3.0f});
+    const Entity main = camera(2, "Main", Vec2{1.0f, 1.0f}, EntityId{1});
+    create(3, "Other", Vec2{-4.0f, 0.0f});
+    (void)frame();
+    world_.destroyEntity(player);
+    (void)frame();
+
+    world_.get<CameraComponent>(main).followTarget = EntityId{3};
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{-4.0f, 0.0f}));
+    // Set to empty by a system or the user: no target, so the authored position (srs.fr.4.16).
+    world_.get<CameraComponent>(main).followTarget = engine::noEntity;
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{1.0f, 1.0f}));
+    EXPECT_EQ(log_.entries.size(), 1u);
+}
+
+// The target goes before the first frame of the run: the camera hasn't followed yet.
+TEST_F(GameCameraTest, TargetDestroyedBeforeTheFirstFrame_WarnsAtTheAuthoredPosition) {
+    const Entity player = create(1, "Player", Vec2{7.0f, 3.0f});
+    camera(2, "Main", Vec2{1.0f, 1.0f}, EntityId{1});
+    (void)frame();
+    world_.beginRun();
+    world_.destroyEntity(player);
+
+    EXPECT_EQ(frame().view.centerMeters, (Vec2{1.0f, 1.0f}));
+    EXPECT_EQ(log_.entries.size(), 1u);
+
+    world_.beginRun();
+    (void)frame();
+    EXPECT_EQ(log_.entries.size(), 1u); // the new run's camera has no target
 }
 
 } // namespace
