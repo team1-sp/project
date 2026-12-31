@@ -153,3 +153,17 @@
 - **Traps:** The release happens in the tick equal to the length, so a run that stops exactly at the length never releases; that is what srs.fr.5.16 says.
 - **Records:** HND-268.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:14 to 21:15 UTC.
+
+### HND-564.1 — Requirement change: rule-breaking as a third agent strategy
+- **Date:** 2026-12-25
+- **Agent:** claude-code/opus-5.6, for Arda Sarıtaş
+- **Work:** PR #564 (no issue), branch `docs/564-rule-breaking-strategy`, in a cloud copy
+- **Goal:** draft the requirement change that a preliminary strategy comparison suggests.
+- **Result:** Done, awaiting review. `docs/requirements/changes/564.md` adds one story (5 points, no milestone) with RC-564.1 to RC-564.7 and rewords srs.fr.9.2 and 9.32.
+- **Files changed:** the change file, decision log and index, handoff log; one sentence cut from `current-status.md` (its Health table says the same) for the boot budget.
+- **Verified:** `apply_requirement_changes.py --check`, `check_requirements.py`, `check_ids.py`, `check_md_links.py`, `check_boot.py`; the change also applies cleanly in a throwaway copy.
+- **Not verified:** no product code was written. RC-564.6, RC-564.7 and map bounds of several rectangles were not part of the experiment.
+- **Next:** 1. The team reviews the strategy, its points and its milestone. 2. When the change is applied, add the story's "blocked by" row (US-9.3, US-9.7, US-9.16) to `requirements/dependencies.md`. 3. Build it after the playtest PRs #543 to #551 merge.
+- **Traps:** the experiment (branch `claude/project-thread-bc743n`, `experiments/playtest-strategies/`) is built on PR #551, not on `main`.
+- **Records:** DEC-564.1, HND-564.1.
+- **Effort:** not measured (no transcript in the cloud copy).
