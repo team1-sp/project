@@ -46,9 +46,9 @@ BridgedAgent::BridgedAgent(World& world, bridge::AgentBridge& bridge, BridgedAge
     : world_(world)
     , bridge_(bridge)
     , config_(std::move(config))
-    , inputSource_([this](Tick tick, std::vector<InputTransition>& transitions) {
-        decide(tick, transitions);
-    }) {
+    , inputSource_([this](Tick tick,
+                          std::vector<InputTransition>& transitions) { decide(tick, transitions); },
+                   [this] { cancellation_.cancel(); }) {
     world_.events().addObserver(*this);
 }
 
@@ -66,7 +66,11 @@ void BridgedAgent::decide(Tick tick, std::vector<InputTransition>& transitions) 
     const bridge::Observation observation{config_.gameInstanceId, tick, observeEntities(world_),
                                           std::exchange(events_, {}),
                                           actionNames(config_.inputMap)};
-    const bridge::ExchangeResult result = bridge_.exchange(observation, config_.timeout);
+    const bridge::ExchangeResult result =
+        bridge_.exchange(observation, config_.timeout, cancellation_);
+    if (result.cancelled) {
+        return; // the run was stopped, so the game loop does not run the tick (srs.fr.9.52)
+    }
     if (!result.succeeded()) {
         fail(tick, result.error);
     }

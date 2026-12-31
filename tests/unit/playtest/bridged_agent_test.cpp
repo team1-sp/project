@@ -1,7 +1,9 @@
-// The Playtest Agent's exchange with the run (US-9.18; srs.fr.5.3, 9.41, 9.51).
+// The Playtest Agent's exchange with the run (US-9.18, US-9.19; srs.fr.5.3, 9.41, 9.51, 9.52).
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,6 +28,7 @@ using engine::SystemDescription;
 using engine::Tick;
 using engine::TickPhase;
 using engine::bridge::ActionTransition;
+using engine::bridge::ExchangeCancellation;
 using engine::bridge::ExchangeResult;
 using engine::bridge::InProcessAgentBridge;
 using engine::bridge::Observation;
@@ -42,8 +45,12 @@ public:
     explicit FixedBridge(ExchangeResult result)
         : result_(std::move(result)) {}
     [[nodiscard]] ExchangeResult exchange(const Observation& /*observation*/,
-                                          std::chrono::milliseconds timeout) override {
+                                          std::chrono::milliseconds timeout,
+                                          ExchangeCancellation& cancellation) override {
         lastTimeout = timeout;
+        if (onExchange) {
+            onExchange(cancellation);
+        }
         return result_;
     }
     [[nodiscard]] engine::bridge::HealthCheckResult
@@ -61,6 +68,8 @@ public:
     }
 
     std::chrono::milliseconds lastTimeout{};
+    // Called during each exchange, for tests that stop the run while one is pending.
+    std::function<void(ExchangeCancellation&)> onExchange;
 
 private:
     ExchangeResult result_;
@@ -82,6 +91,7 @@ struct BridgedAgentTest : testing::Test {
 
     int run(BridgedAgent& agent, Tick ticks) {
         engine::Application app(simulation);
+        running = &app;
         engine::ApplicationConfig config;
         config.headless = true;
         config.maxTicks = ticks;
@@ -91,10 +101,12 @@ struct BridgedAgentTest : testing::Test {
         const int exitCode = app.run();
         ticksExecuted = app.ticksExecuted();
         outcome = app.outcome();
+        running = nullptr;
         return exitCode;
     }
 
     ecs_test::RecordingLogSink log;
+    engine::Application* running = nullptr;
     Tick ticksExecuted = 0;
     engine::RunOutcome outcome = engine::RunOutcome::NotRun;
 };
@@ -221,4 +233,69 @@ TEST_F(BridgedAgentTest, ActionTheInputMapLacks_IsRefused_AndNothingIsApplied) {
         EXPECT_TRUE(transitions.empty());
     }
     EXPECT_EQ(observations.at(0).inputActions.size(), 4U);
+}
+
+// srs.fr.9.52: Stop while an exchange is pending cancels it and ends the run as a Stop between
+// ticks does: the tick that waited does not run, and nothing is logged as an error.
+TEST_F(BridgedAgentTest, StopDuringAnExchange_CancelsIt_AndEndsTheRunStopped) {
+    FixedBridge bridge({{}, "cancelled", true});
+    bool cancelled = false;
+    bridge.onExchange = [&](ExchangeCancellation& cancellation) {
+        EXPECT_FALSE(cancellation.isCancelled());
+        EXPECT_TRUE(running->requestStop());
+        cancelled = cancellation.isCancelled();
+    };
+    BridgedAgent agent(world, bridge);
+
+    EXPECT_EQ(run(agent, 5), 0);
+
+    EXPECT_TRUE(cancelled);
+    EXPECT_EQ(outcome, engine::RunOutcome::Stopped);
+    EXPECT_EQ(ticksExecuted, 0U);
+    EXPECT_TRUE(log.entries.empty());
+}
+
+// The answer can win the race against the cancellation; the Stop still holds.
+TEST_F(BridgedAgentTest, StopDuringAnExchangeThatStillAnswers_DoesNotRunTheTick) {
+    FixedBridge bridge({{0, 0, {{"MoveUp", true}}}, {}});
+    bridge.onExchange = [&](ExchangeCancellation&) { running->requestStop(); };
+    BridgedAgent agent(world, bridge);
+
+    EXPECT_EQ(run(agent, 5), 0);
+
+    EXPECT_EQ(outcome, engine::RunOutcome::Stopped);
+    EXPECT_EQ(ticksExecuted, 0U);
+}
+
+// srs.fr.7.16: Error comes before Stopped. A call that failed by itself is a failure.
+TEST_F(BridgedAgentTest, ExchangeThatFailsWhileStopping_IsStillAnError) {
+    FixedBridge bridge({{}, "DEADLINE_EXCEEDED: too late"});
+    bridge.onExchange = [&](ExchangeCancellation&) { running->requestStop(); };
+    BridgedAgent agent(world, bridge);
+
+    EXPECT_NE(run(agent, 5), 0);
+
+    EXPECT_EQ(outcome, engine::RunOutcome::Error);
+}
+
+// srs.fr.9.52: the message names the failure and the tick, and the tick does not run.
+TEST_F(BridgedAgentTest, FailureInALaterTick_NamesTheTick_AndKeepsTheTicksBeforeIt) {
+    int exchanges = 0;
+    InProcessAgentBridge bridge([&](const Observation&) {
+        std::vector<ActionTransition> transitions;
+        if (++exchanges == 4) {
+            transitions.push_back({"Fly", true});
+        }
+        return transitions;
+    });
+    BridgedAgent agent(world, bridge);
+
+    EXPECT_NE(run(agent, 10), 0);
+
+    EXPECT_EQ(outcome, engine::RunOutcome::Error);
+    EXPECT_EQ(ticksExecuted, 3U);
+    ASSERT_EQ(log.entries.size(), 1U);
+    EXPECT_NE(log.entries[0].message.find("tick 3"), std::string::npos);
+    EXPECT_NE(log.entries[0].message.find("Fly"), std::string::npos);
+    EXPECT_EQ(log.entries[0].tick, std::optional<Tick>{3});
 }
