@@ -1,8 +1,10 @@
 #include "engine/core/run_options.hpp"
 
 #include <charconv>
-#include <limits>
+#include <optional>
 #include <system_error>
+
+#include "engine/core/seed.hpp"
 
 namespace engine {
 
@@ -47,15 +49,13 @@ RunOptionParse parseRunOption(std::span<const std::string_view> args, std::size_
     }
 
     if (option == "--seed") {
-        // srs.fr.7.32: a seed is a whole number from 0 to 2^32 - 1.
         const std::string_view* text = valueAfter(args, index);
-        std::uint64_t value = 0;
-        if (text == nullptr ||
-            !parseWholeNumber(*text, 0, std::numeric_limits<std::uint32_t>::max(), value)) {
+        const std::optional<std::uint32_t> seed = text != nullptr ? parseSeed(*text) : std::nullopt;
+        if (!seed) {
             error = "--seed needs a whole number from 0 to 4294967295";
             return RunOptionParse::Invalid;
         }
-        options.seed = static_cast<std::uint32_t>(value);
+        options.seed = *seed;
         ++index;
         return RunOptionParse::Parsed;
     }

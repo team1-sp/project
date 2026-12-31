@@ -208,3 +208,17 @@
 - **Traps:** without map bounds, a player that starts outside the box around the other colliders only explores (DEC-299.1). A gap exactly as wide as the player may be planned but not passed.
 - **Records:** DEC-299.1.
 - **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-285.1 — US-7.12: one rule for seeds, and a last seed per run dialog
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-7.12
+- **Work:** #285 (US-7.12) on `feat/us-7.12-seed-range`, stacked on #547, in a cloud copy.
+- **Goal:** one rule for seeds in every run dialog (srs.fr.7.32).
+- **Result:** The rule is done, awaiting review; the two dialogs that show the field do not exist yet. New: `engine::parseSeed()`, also used by `--seed`, and `seedProblem()`, `lastSeed()` and `rememberSeed()` for the Editor. Derived seeds already wrap around (US-9.1).
+- **Files changed:** `engine/core` (`seed`, `run_options`), `editor` (`seed_field`), their tests, docs named in DEC-285.1.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1368/1368 (7 new). Merged with the other two stories of this session onto #549: `ctest` 1422/1422. clang-format 19.1.7 and the check tools pass.
+- **Not verified:** Windows and macOS (CI, once the PR targets `main`).
+- **Next:** US-29.1 and US-31.1 draw the Seed field with `editor/seed_field.hpp` and call `rememberSeed()` when a run starts.
+- **Traps:** none in the code. With the three branches merged into the top of the playtest stack (#549), the boot files are 0.2 KB over their budget: trim them when merging.
+- **Records:** DEC-285.1.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-24T21:55 to 22:14 UTC, split over US-7.12, US-8.7 and US-35.4.
