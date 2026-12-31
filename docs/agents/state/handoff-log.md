@@ -46,51 +46,6 @@
 - **Records:** DEC-417.1, HND-417.1.
 - **Effort:** agent 0.4 h; total 0.4 h; human 0.0 h (total − agent); tokens not available (no transcript in the cloud copy); estimated from thread timestamps
 
-### HND-242.1 — US-2.34: engine systems and groups
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #242 (US-2.34) on `feat/us-2.34-engine-systems-and-groups`, stacked on US-3.10, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.2.128: turning off a group or system never stops the physics synchronization.
-- **Result:** Done, awaiting review. 1160/1160 tests pass on Linux, 0 warnings.
-- **Files changed:** engine/ecs (system_scheduler), tests (system_order, motion_timing).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1160/1160 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.11 (transform composition), US-3.12.
-- **Traps:** setEnabled(false) on such a system is accepted but `runs()` stays true; the Systems panel (EP-25) should show no checkbox for it.
-- **Records:** HND-242.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:11 to 20:14 UTC.
-
-### HND-250.1 — US-3.11: transform composition
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #250 (US-3.11) on `feat/us-3.11-transform-composition`, stacked on US-2.34, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.49: one exact formula for world transforms.
-- **Result:** Done, awaiting review. 1162/1162 tests pass on Linux, 0 warnings. The formula was already built (US-3.2, US-3.7) and is one function, `compose()`; this adds the missing tests.
-- **Files changed:** tests (transform, world_transform).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1162/1162 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.12 (ancestor moves and body state).
-- **Traps:** Box2D stores a rotation with an error of up to about 0.1 degrees, so compare body angles with a tolerance of 2e-3 rad.
-- **Records:** HND-250.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:14 to 20:15 UTC.
-
-### HND-251.1 — US-3.12: ancestor moves and body state
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #251 (US-3.12) on `feat/us-3.12-ancestor-moves`, stacked on US-3.11, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.50 to 3.52: children follow their parents in physics without dynamic bodies jumping.
-- **Result:** Done, awaiting review. 1167/1167 tests pass on Linux, 0 warnings.
-- **Files changed:** engine/ecs (`World::settleMoves`, `noteMoved`, `IWorldObserver::onAncestorMoved`, scheduler), engine/physics-sync (`onAncestorMoved`, PhysicsSyncOut order), engine/physics-box2d (exact angles), editor `markWrittenIfTracked`, tests.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1167/1167 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.14 (transform states), US-3.16.
-- **Traps:** code that edits a running World between ticks must call `markWritten` and then `settleMoves`. The system that moves an ancestor still reads the child's old local Position until its update ends. A child entity can sit one tick ahead of its body, as srs.fr.3.55 allows.
-- **Records:** HND-251.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:15 to 20:21 UTC.
-
 ### HND-255.1 — US-3.16: runtime physics properties
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -195,3 +150,48 @@
 - **Traps:** the callback uses the window's GLFW user pointer; raylib leaves it free in 6.2. Check that again when raylib is updated.
 - **Records:** HND-265.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:35 to 20:37 UTC.
+
+### HND-266.1 — US-5.3: keyboard focus
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #266 (US-5.3) on `feat/us-5.3-keyboard-focus`, stacked on US-5.2, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.5.8 to 5.10: nothing happens in the game while the user works elsewhere.
+- **Result:** Done except playback, awaiting review. 1199/1199 tests pass on Linux, 0 warnings. Checked with real X11 key and focus events under Xvfb; the Windows code was compiled with MinGW, not run.
+- **Files changed:** engine/core (`KeyEventKind`, `InputTransition::focusLostMarker()`, `KeyTranslator::stopListening()`/`listen()`, `ApplicationConfig::hasKeyboard`, recorder), engine/rendering-raylib (focus events, `physical_keys`), editor (Game view capture), tests.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1199/1199 (6 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-2.23 (runtime ID range).
+- **Traps:** GLFW reports held keys as up right after a focus loss and forgets them, so keys held when focus returns are asked from the operating system (`isPhysicallyDown`, Windows and X11; macOS always answers no). US-5.4's playback must read `focus-lost`.
+- **Records:** HND-266.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:37 to 20:42 UTC.
+
+### HND-231.1 — US-2.23: runtime ID range and restored identities
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #231 (US-2.23) on `feat/us-2.23-runtime-id-range`, stacked on US-5.3, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.2.105 to 2.107: Editor IDs are never reused and a restored entity is the same entity.
+- **Result:** Done, awaiting review. 1203/1203 tests pass on Linux, 0 warnings. The rules came with US-2.12, US-16.1 and US-17.2; this adds their tests and refuses a project file whose watermark is in the runtime range, which made the Editor stop with an uncaught error.
+- **Files changed:** editor (`readProjectMetadata`), tests (play_mode_test, undo_history_test, project_paths_test).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1203/1203 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-6.4 (gameplay events), then US-18.6.
+- **Traps:** Revert and recovery (srs.fr.2.106) don't exist yet; their stories must restore IDs the same way.
+- **Records:** HND-231.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:42 to 20:43 UTC.
+
+### HND-273.1 — US-6.4: gameplay event types of project scripts
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #273 (US-6.4) on `feat/us-6.4-gameplay-events`, stacked on US-2.23, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.6.9: a game's own event types work like the engine's.
+- **Result:** Done as far as panels exist, awaiting review. 1204/1204 tests pass on Linux, 0 warnings. US-2.7 and US-2.8 already allowed it; this adds a scripts library with an event type and a test through the schema, a handler and telemetry.
+- **Files changed:** tests (scripting/events.cpp, game_types_test).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1204/1204 (1 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-2.10 (tags and layers; the user chose that deleting a tag closes the gap).
+- **Traps:** the Event Bus panel (US-36.8) and the Semantic Graph read the same schema; neither is built yet.
+- **Records:** HND-273.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:43 to 20:44 UTC.

@@ -86,7 +86,7 @@ TEST(GameViewModel, MaximizeOnPlayAndMute) {
 }
 
 // srs.fr.20.8: a click during Play mode captures the keyboard until Esc; Esc itself does not reach
-// the game, and releases still do, so a held action ends.
+// the game, nor does any key after it.
 TEST(GameViewModel, KeyboardCapture_StartsWithAClickInPlayModeAndEndsWithEsc) {
     GameViewModel model;
     const engine::KeyEvent wDown{engine::Key::W, true};
@@ -94,7 +94,7 @@ TEST(GameViewModel, KeyboardCapture_StartsWithAClickInPlayModeAndEndsWithEsc) {
     const engine::KeyEvent escDown{engine::Key::Escape, true};
 
     EXPECT_FALSE(model.acceptKey(wDown));
-    EXPECT_TRUE(model.acceptKey(wUp));
+    EXPECT_FALSE(model.acceptKey(wUp));
     model.clicked(false); // Edit mode: nothing to capture for
     EXPECT_FALSE(model.keyboardCaptured());
 
@@ -103,7 +103,7 @@ TEST(GameViewModel, KeyboardCapture_StartsWithAClickInPlayModeAndEndsWithEsc) {
     EXPECT_TRUE(model.acceptKey(wDown));
     EXPECT_FALSE(model.acceptKey(escDown));
     EXPECT_FALSE(model.keyboardCaptured());
-    EXPECT_TRUE(model.acceptKey(wUp));
+    EXPECT_FALSE(model.acceptKey(wUp));
     EXPECT_FALSE(model.acceptKey(wDown));
 
     model.clicked(true);

@@ -133,6 +133,29 @@ TEST_F(UndoHistoryTest, Undo_CreatedEntity_RemovesItAndRedoBringsItBackWithItsId
     EXPECT_EQ(world_.get<engine::HierarchyComponent>(door).parent, world_.idOf(camera()));
 }
 
+// srs.fr.2.106, 2.107: undoing a deletion brings back the same entity with its ID, references and
+// scene; undoing a creation doesn't give its ID to the next entity.
+TEST_F(UndoHistoryTest, UndoDeletion_RestoresTheIdentityAndNoIdIsUsedTwice) {
+    addChild("Door");
+    const engine::EntityId cameraId = world_.idOf(camera());
+    const engine::EntityId doorId = world_.idOf(scenes_->sceneEntities().at(1));
+    history_->perform("Delete Camera", [&] { world_.destroyEntity(camera()); });
+    ASSERT_TRUE(scenes_->sceneEntities().empty());
+
+    history_->undo();
+    ASSERT_TRUE(world_.find(cameraId).has_value());
+    ASSERT_TRUE(world_.find(doorId).has_value());
+    const engine::Entity door = *world_.find(doorId);
+    EXPECT_EQ(world_.get<engine::HierarchyComponent>(door).parent, cameraId);
+    EXPECT_EQ(world_.get<engine::EntityInfoComponent>(door).sourceScene, scenes_->sceneId());
+    EXPECT_EQ(ids_.watermark(), doorId);
+
+    history_->undo(); // the creation of Door
+    EXPECT_FALSE(world_.find(doorId).has_value());
+    addChild("Key");
+    EXPECT_GT(world_.idOf(scenes_->sceneEntities().at(1)), doorId);
+}
+
 TEST_F(UndoHistoryTest, Undo_KeepsSiblingOrderAndEnabledFlags) {
     addChild("B");
     addChild("A"); // a higher ID but the second child
