@@ -5,11 +5,11 @@ add_executable(aegis_playtest
 target_link_libraries(aegis_playtest PRIVATE
     engine::core
     engine::ecs
-    engine::game
     engine::physics_box2d
     engine::physics_sync
     engine::playtest
     engine::scene
+    engine::scripting
 )
 engine_set_warnings(aegis_playtest)
 

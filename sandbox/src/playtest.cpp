@@ -1,9 +1,11 @@
 // Lets the Playtest Agent play a scene file headless (US-9.1), until the Editor starts sessions
-// (US-31.x). A developer and CI tool, not a product: standard component types only, no project
-// scripts, no run report (US-7.2).
+// (US-31.x). A developer and CI tool, not a product: no run report
+// (US-7.2).
 //
-// Usage: aegis_playtest SCENE [--strategy random|objective] [--runs N] [--seed S] [--max-ticks N]
+// Usage: aegis_playtest SCENE [--scripts LIBRARY] [--strategy random|objective] [--runs N]
+//                       [--seed S] [--max-ticks N]
 //   SCENE            a .scene file
+//   --scripts FILE   the project's built scripts library, with the game's own rules
 //   --strategy NAME  random (default): random exploration; objective: walk to the Objectives
 //   --runs N         1 to 10 000 runs (default 1); run k uses the seed S + k
 //   --seed S         the base seed (0 to 4 294 967 295, default 0)
@@ -25,14 +27,13 @@
 #include "engine/ecs/asset_id.hpp"
 #include "engine/ecs/ecs_simulation.hpp"
 #include "engine/ecs/input_systems.hpp"
-#include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world.hpp"
-#include "engine/game/standard_types.hpp"
 #include "engine/physics_box2d/box2d_physics_adapter.hpp"
 #include "engine/physics_sync/physics_runtime.hpp"
 #include "engine/playtest/agent_observation.hpp"
 #include "engine/playtest/playtest_session.hpp"
 #include "engine/scene/scene_file.hpp"
+#include "engine/scripting/script_library.hpp"
 
 namespace {
 
@@ -55,18 +56,19 @@ public:
 // The scene with the systems and the physics of a built game.
 class SceneGame final : public engine::playtest::PlaytestGame {
 public:
-    SceneGame(const engine::TypeRegistry& types, const std::string& scene, std::uint32_t seed,
-              engine::ILogSink& log)
+    SceneGame(const engine::scripting::GameTypes& types, const std::string& scene,
+              std::uint32_t seed, engine::ILogSink& log)
         : physics_(
               [&log]() -> std::unique_ptr<engine::physics::IPhysicsAdapter> {
                   return std::make_unique<engine::physics_box2d::Box2DPhysicsAdapter>(
                       engine::physics_box2d::Box2DPhysicsConfig{}, &log);
               },
               &log)
-        , world_(types) {
+        , world_(types.types()) {
         world_.setLogSink(&log);
         world_.beginRun(seed);
         engine::addInputSystems(world_.systems());
+        types.addSystems(world_.systems());
         const engine::SceneLoadResult loaded =
             engine::loadSceneFile(world_, scene, engine::assetIdFromName(scene));
         problem_ = loaded.problem;
@@ -99,6 +101,7 @@ private:
 
 struct Options {
     std::string scene;
+    std::string scripts; // empty: none
     engine::playtest::PlaytestSessionConfig session;
 };
 
@@ -124,6 +127,12 @@ std::optional<std::string> parse(const std::vector<std::string_view>& args, Opti
             options.session.strategy = value == "random"
                                            ? engine::playtest::AgentStrategy::RandomExploration
                                            : engine::playtest::AgentStrategy::ObjectiveSeeking;
+            ++i;
+        } else if (option == "--scripts") {
+            if (value.empty()) {
+                return "--scripts needs a scripts library";
+            }
+            options.scripts = std::string(value);
             ++i;
         } else if (option == "--runs") {
             const char* const end = value.data() + value.size();
@@ -175,7 +184,17 @@ int main(int argc, char** argv) {
         return exitCodeBadOption;
     }
     ErrorOutputLog log;
-    const engine::TypeRegistry types = engine::makeStandardTypes();
+    engine::scripting::GameTypes::LoadResult scripts;
+    if (options.scripts.empty()) {
+        scripts.types = engine::scripting::GameTypes::standard();
+    } else {
+        scripts = engine::scripting::GameTypes::load(options.scripts);
+    }
+    if (!scripts.types) {
+        std::fprintf(stderr, "error: cannot load the scripts: %s\n", scripts.problem.c_str());
+        return exitCodeCannotPlay;
+    }
+    const engine::scripting::GameTypes& types = *scripts.types;
     if (const SceneGame check(types, options.scene, 0, log); check.problem()) {
         std::fprintf(stderr, "error: cannot load %s: %s\n", options.scene.c_str(),
                      check.problem()->c_str());

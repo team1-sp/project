@@ -208,3 +208,17 @@
 - **Traps:** without map bounds, a player that starts outside the box around the other colliders only explores (DEC-299.1). A gap exactly as wide as the player may be planned but not passed.
 - **Records:** DEC-299.1.
 - **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-301.1 — US-9.3: the Playtest Agent fetches keys and opens doors
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/us-9.3
+- **Work:** #301 (US-9.3) on `feat/us-9.3-agent-strategies`, stacked on #547, in a cloud copy. #301 and #74 are assigned to elifnur-ozcelik; Arda Sarıtaş asked for this work.
+- **Goal:** the full target order of srs.fr.9.15.
+- **Result:** Done, awaiting review. The agent goes to an Objective, else to a door it has the key of, else to a key that a door needs. New for that: the demo mechanics (srs.fr.12.2 to 12.7) as a project script, the sensor rule of unlocked entities (srs.fr.12.8) and `aegis_playtest --scripts`.
+- **Files changed:** `engine/playtest`, `engine/physics-sync`, `sandbox/`, `tests/scripting/key-and-door-project/`, tests, docs named in DEC-301.1.
+- **Verified (Linux, GCC 13, warnings as errors):** `headless` preset: `ctest` 1375/1375 (14 new). Release with `AEGIS_WITH_GRPC_BRIDGE`: 1383/1383. The build with raylib on compiles. GCC 15.2 compiles the changed C++ files. clang-format 19.1.7 and the check tools pass. With the sensor rule switched off, the two door tests fail. By hand with `aegis_playtest`: the agent reaches the Objective behind the locked door, and never does without the key.
+- **Not verified:** Windows and macOS (CI, once the PR targets `main`); the new project was not opened in the Editor.
+- **Next:** #74 for the demo game itself; #275 for the report and Stop on objective.
+- **Traps:** without `--scripts` no game rules run, so an Objective is never reached.
+- **Records:** DEC-301.1.
+- **Effort:** agent 0.3 h; total 0.3 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.

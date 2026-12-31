@@ -138,6 +138,7 @@ add_executable(engine_tests
     unit/playtest/bridged_agent_test.cpp
     unit/playtest/playtest_agent_test.cpp
     integration/playtest_session_test.cpp
+    integration/demo_mechanics_test.cpp
     unit/rendering/camera_view_test.cpp
     unit/rendering/game_camera_test.cpp
     unit/rendering/rendering_settings_test.cpp
@@ -172,6 +173,7 @@ target_compile_definitions(engine_tests PRIVATE
     AEGIS_TEST_SCRIPTS_PATROL_V1="$<TARGET_FILE:test_scripts_patrol_v1>"
     AEGIS_TEST_SCRIPTS_PATROL_V2="$<TARGET_FILE:test_scripts_patrol_v2>"
     AEGIS_TEST_SCRIPTS_EVENTS="$<TARGET_FILE:test_scripts_events>"
+    AEGIS_TEST_SCRIPTS_DEMO_MECHANICS="$<TARGET_FILE:test_scripts_demo_mechanics>"
     AEGIS_TEST_SCRIPTS_NO_DESCRIPTION="$<TARGET_FILE:test_scripts_no_description>"
     AEGIS_TEST_SCRIPTS_DUPLICATE_NAME="$<TARGET_FILE:test_scripts_duplicate_name>"
     AEGIS_TEST_SCRIPTS_WRONG_SIGNATURE="$<TARGET_FILE:test_scripts_wrong_signature>"
@@ -213,10 +215,18 @@ gtest_discover_tests(sample_scripts_tests PROPERTIES TIMEOUT 600)
 # US-9.1: the Playtest Agent walks around a wall to the Objective of a scene file, twice.
 add_test(NAME Playtest.ObjectiveSeeking_ReachesTheObjectiveInEveryRun
          COMMAND aegis_playtest ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/around-the-wall.scene
-                 --strategy objective --runs 2 --seed 4294967295 --max-ticks 600)
+                 --scripts $<TARGET_FILE:test_scripts_demo_mechanics> --strategy objective --runs 2 --seed 4294967295 --max-ticks 600)
 set_tests_properties(Playtest.ObjectiveSeeking_ReachesTheObjectiveInEveryRun PROPERTIES
     PASS_REGULAR_EXPRESSION
     "run 1 of 2: seed 4294967295, Max ticks, 600 ticks, objectives reached: 3[\r\n]+run 2 of 2: seed 0, Max ticks, 600 ticks, objectives reached: 3[\r\n]")
+# US-9.3: it fetches the key, opens the door and reaches the Objective behind it.
+add_test(NAME Playtest.KeyAndDoor_ReachesTheObjectiveBehindTheDoor
+         COMMAND aegis_playtest
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripting/key-and-door-project/Assets/KeyAndDoor.scene
+                 --scripts $<TARGET_FILE:test_scripts_demo_mechanics> --strategy objective
+                 --max-ticks 900)
+set_tests_properties(Playtest.KeyAndDoor_ReachesTheObjectiveBehindTheDoor PROPERTIES
+    PASS_REGULAR_EXPRESSION "900 ticks, objectives reached: 6[\r\n]")
 add_test(NAME Playtest.UnknownStrategy_ExitsNonZero
          COMMAND aegis_playtest any.scene --strategy clever)
 set_tests_properties(Playtest.UnknownStrategy_ExitsNonZero PROPERTIES WILL_FAIL TRUE)

@@ -141,10 +141,28 @@ bool PlanningGrid::overlapsY(std::size_t row, const ObservedBounds& box) const {
            y + footprint_.min.y < box.max.y - touchingMeters;
 }
 
+std::vector<std::size_t> PlanningGrid::cellsWithin(Vec2 position, float rangeMeters) const {
+    std::vector<std::size_t> cells;
+    const auto within = [&](double x, double y) {
+        return std::hypot(x - position.x, y - position.y) <= rangeMeters;
+    };
+    for (std::size_t row = 0; row < rows_; ++row) {
+        if (!within(position.x, centreY(row))) {
+            continue;
+        }
+        for (std::size_t column = 0; column < columns_; ++column) {
+            if (within(centreX(column), centreY(row))) {
+                cells.push_back(row * columns_ + column);
+            }
+        }
+    }
+    return cells;
+}
+
 bool PlanningGrid::isBlocked(std::size_t cell, const bridge::Observation& observation,
-                             EntityId player, EntityId target) const {
+                             EntityId player, EntityId passable) const {
     return std::ranges::any_of(observation.entities, [&](const ObservedEntity& entity) {
-        return entity.id != player && entity.id != target &&
+        return entity.id != player && entity.id != passable &&
                std::ranges::any_of(entity.colliders, [&](const ObservedCollider& collider) {
                    return blocks(entity, collider) && overlapsX(cell % columns_, collider.bounds) &&
                           overlapsY(cell / columns_, collider.bounds);
@@ -152,16 +170,16 @@ bool PlanningGrid::isBlocked(std::size_t cell, const bridge::Observation& observ
     });
 }
 
-std::vector<std::size_t> PlanningGrid::path(std::size_t from, std::size_t to,
+std::vector<std::size_t> PlanningGrid::path(std::size_t from, std::span<const std::size_t> goals,
                                             const bridge::Observation& observation, EntityId player,
-                                            EntityId target) const {
+                                            EntityId passable) const {
     constexpr std::size_t unseen = std::numeric_limits<std::size_t>::max();
     constexpr std::size_t blocked = unseen - 1;
-    // The cell each cell was reached from. The search starts at the target, so following these
+    // The cell each cell was reached from. The search starts at the goals, so following these
     // from the player's cell gives the path in order.
     std::vector<std::size_t> next(columns_ * rows_, unseen);
     for (const ObservedEntity& entity : observation.entities) {
-        if (entity.id == player || entity.id == target) {
+        if (entity.id == player || entity.id == passable) {
             continue;
         }
         for (const ObservedCollider& collider : entity.colliders) {
@@ -180,11 +198,16 @@ std::vector<std::size_t> PlanningGrid::path(std::size_t from, std::size_t to,
             }
         }
     }
-    if (next[from] == blocked || next[to] == blocked) {
+    if (next[from] == blocked) {
         return {};
     }
-    std::vector<std::size_t> queue{to};
-    next[to] = to;
+    std::vector<std::size_t> queue;
+    for (const std::size_t goal : goals) {
+        if (next[goal] == unseen) {
+            next[goal] = goal; // the end of a path
+            queue.push_back(goal);
+        }
+    }
     for (std::size_t i = 0; i < queue.size() && next[from] == unseen; ++i) {
         const std::size_t cell = queue[i];
         const std::size_t column = cell % columns_;
@@ -206,10 +229,10 @@ std::vector<std::size_t> PlanningGrid::path(std::size_t from, std::size_t to,
     if (next[from] == unseen) {
         return cells;
     }
-    for (std::size_t cell = from; cell != to; cell = next[cell]) {
-        cells.push_back(cell);
+    cells.push_back(from);
+    while (next[cells.back()] != cells.back()) {
+        cells.push_back(next[cells.back()]);
     }
-    cells.push_back(to);
     return cells;
 }
 

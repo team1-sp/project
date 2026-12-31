@@ -10,8 +10,8 @@ namespace engine {
 class TypeRegistry;
 
 // Gameplay roles of the demo's reference scenario (design/ecs-design.md §2), data only (R-8). The
-// Editor's Entity ▸ Demo items create them (US-21.1); US-12.2 adds the systems that collect items
-// and reach objectives. Unlockable is in render_components.hpp (US-4.1).
+// Editor's Entity ▸ Demo items create them (US-21.1); the game's own scripts collect items and
+// reach objectives (DEC-301.1). Unlockable is in render_components.hpp (US-4.1).
 
 // An item the player picks up by touching it (srs.fr.22.43).
 struct CollectibleComponent {
