@@ -168,3 +168,18 @@
 - **Traps:** Dear ImGui draws its own icon on a dock's menu button; `PanelDock::drawMenuButtons` paints the ⋮ over it. A panel docked in this frame can only come to the front in the next one.
 - **Records:** HND-341.1, DEC-341.1.
 - **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.
+
+### HND-425.1 — US-34.2: About Aegis and the shortcut reference
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6/editor-panels
+- **Work:** #425 (US-34.2) on `feat/us-34.2-about-and-shortcut-reference`, stacked on US-14.3 (#552), in a cloud copy.
+- **Goal:** Show version details, licences and every shortcut (srs.fr.34.5 to 34.8).
+- **Result:** Done. Help > About Aegis and Help > Keyboard Shortcuts open their dialogs; Edit in Preferences opens Preferences with its new Shortcuts list unfolded.
+- **Files changed:** `editor/about.hpp`, `editor/shortcut_reference.hpp` and their `.cpp`; `editor/src/help_dialogs.*`, `editor/src/licences.*`; `editor/CMakeLists.txt`; tests `about_test.cpp`, `shortcut_reference_test.cpp`, one in `main_menu_test.cpp`.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1358/1358 (8 new). In a virtual display: both dialogs, the search, a licence text and Edit in Preferences. clang-format 19.1.7 and the check tools pass.
+- **Not verified:** Windows and macOS (CI); About in a build with the gRPC bridge.
+- **Repo state:** committed and pushed.
+- **Next:** US-34.1 adds the two web links. US-27.7 makes the Shortcuts list editable.
+- **Traps:** a new third-party library needs an `embed_file()` line and a row in `licences.cpp`.
+- **Records:** HND-425.1, DEC-425.1.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps.

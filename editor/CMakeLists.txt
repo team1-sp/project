@@ -2,6 +2,7 @@
 # (US-14.1), the status bar's items (US-14.2) and the AI Assistant chat state (US-33.2). It
 # links neither raylib nor Dear ImGui, so the tests use it in every preset.
 add_library(editor_core STATIC
+    src/about.cpp
     src/ai_privacy_settings.cpp
     src/assistant_chat.cpp
     src/assistant_chat_context.cpp
@@ -51,6 +52,7 @@ add_library(editor_core STATIC
     src/script_host.cpp
     src/scripts_build.cpp
     src/selection_graph.cpp
+    src/shortcut_reference.cpp
     src/status_bar.cpp
     src/systems_panel.cpp
     src/toast.cpp
@@ -105,7 +107,9 @@ if(ENGINE_WITH_RAYLIB)
         src/components_panel_view.cpp
         src/systems_panel_view.cpp
         src/consent_dialog.cpp
+        src/help_dialogs.cpp
         src/inspector_panel.cpp
+        src/licences.cpp
         src/main.cpp
         src/main_window_view.cpp
         src/scene_file_dialogs.cpp
@@ -142,4 +146,15 @@ if(ENGINE_WITH_RAYLIB)
     embed_file(editor interSemiBoldTtf ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/Inter-SemiBold.ttf)
     embed_file(editor jetBrainsMonoTtf
                ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/JetBrainsMono-Regular.ttf)
+    # The licence texts that Help > About Aegis shows (US-34.2, srs.fr.34.5).
+    embed_file(editor raylibLicence ${raylib_SOURCE_DIR}/LICENSE)
+    embed_file(editor box2dLicence ${box2d_SOURCE_DIR}/LICENSE)
+    embed_file(editor imguiLicence ${imgui_SOURCE_DIR}/LICENSE.txt)
+    embed_file(editor rlImGuiLicence ${rlimgui_SOURCE_DIR}/LICENSE)
+    embed_file(editor nfdLicence ${nfd_SOURCE_DIR}/LICENSE)
+    embed_file(editor jsonLicence ${nlohmann_json_SOURCE_DIR}/LICENSE.MIT)
+    embed_file(editor fontAwesomeLicence ${rlimgui_SOURCE_DIR}/extras/FontAwsome_LICENSE.txt)
+    embed_file(editor interLicence ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/Inter-OFL.txt)
+    embed_file(editor jetBrainsMonoLicence
+               ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/JetBrainsMono-OFL.txt)
 endif()

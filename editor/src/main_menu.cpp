@@ -391,13 +391,21 @@ Menu windowMenu(IEditorActions& actions) {
 }
 
 // D-09.
-Menu helpMenu() {
+Menu helpMenu(IEditorActions& actions) {
+    MenuEntry shortcuts = notBuilt("Keyboard Shortcuts");
+    shortcuts.command.enabled = always;
+    shortcuts.command.run = [&actions] { actions.openShortcutReference(); };
+
+    MenuEntry about = notBuilt("About Aegis", std::nullopt, true);
+    about.command.enabled = always;
+    about.command.run = [&actions] { actions.openAbout(); };
+
     return Menu{"Help",
                 {
                     notBuilt("Documentation"),
-                    notBuilt("Keyboard Shortcuts"),
+                    std::move(shortcuts),
                     notBuilt("Report a Bug", std::nullopt, true),
-                    notBuilt("About Aegis", std::nullopt, true),
+                    std::move(about),
                 },
                 {}};
 }
@@ -519,7 +527,7 @@ std::vector<Menu> buildMainMenu(IEditorActions& actions) {
     menus.push_back(runMenu(actions));
     menus.push_back(aiMenu(actions));
     menus.push_back(windowMenu(actions));
-    menus.push_back(helpMenu());
+    menus.push_back(helpMenu(actions));
     return menus;
 }
 
