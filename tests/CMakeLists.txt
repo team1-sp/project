@@ -78,6 +78,7 @@ add_executable(engine_tests
     unit/editor/collider_editing_test.cpp
     unit/editor/component_picker_test.cpp
     unit/editor/main_menu_test.cpp
+    unit/editor/panel_layout_test.cpp
     unit/editor/project_labels_test.cpp
     unit/editor/project_paths_test.cpp
     unit/editor/scene_edit_controller_test.cpp
@@ -186,9 +187,11 @@ endif()
 if(TARGET editor_ui_style)
     target_sources(engine_tests PRIVATE
         unit/editor/assistant_chat_panel_test.cpp
+        unit/editor/panel_dock_test.cpp
         unit/editor/ui_style_test.cpp
     )
-    target_link_libraries(engine_tests PRIVATE editor::assistant_panel editor::ui_style)
+    target_link_libraries(engine_tests PRIVATE editor::assistant_panel editor::panel_dock
+                          editor::ui_style)
 endif()
 gtest_discover_tests(engine_tests)
 

@@ -78,6 +78,7 @@ void setDesignSizes(ImGuiStyle& style) {
     style.FrameBorderSize = 0.0F;
     style.PopupBorderSize = 1.0F;
     style.TabBorderSize = 0.0F;
+    style.WindowMenuButtonPosition = ImGuiDir_Right; // a dock's menu button (E-07)
     style.TabBarBorderSize = 1.0F;
     style.TabBarOverlineSize = 2.0F;
     style.WindowPadding = ImVec2(8.0F, 6.0F);

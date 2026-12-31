@@ -33,15 +33,14 @@ namespace editor {
 
 namespace {
 
-constexpr const char* dockSpaceName = "MainDockSpace";
-
 // Indexed by Key, in the order of its enumerators.
-constexpr std::array<ImGuiKey, 30> imguiKeys = {
-    ImGuiKey_A, ImGuiKey_B, ImGuiKey_C,  ImGuiKey_D,  ImGuiKey_E,      ImGuiKey_F,
-    ImGuiKey_G, ImGuiKey_H, ImGuiKey_N,  ImGuiKey_O,  ImGuiKey_P,      ImGuiKey_Q,
-    ImGuiKey_R, ImGuiKey_S, ImGuiKey_T,  ImGuiKey_V,  ImGuiKey_W,      ImGuiKey_X,
-    ImGuiKey_Y, ImGuiKey_Z, ImGuiKey_1,  ImGuiKey_2,  ImGuiKey_3,      ImGuiKey_4,
-    ImGuiKey_5, ImGuiKey_6, ImGuiKey_F2, ImGuiKey_F4, ImGuiKey_Delete, ImGuiKey_Escape,
+constexpr std::array<ImGuiKey, 31> imguiKeys = {
+    ImGuiKey_A,     ImGuiKey_B, ImGuiKey_C,  ImGuiKey_D,  ImGuiKey_E,      ImGuiKey_F,
+    ImGuiKey_G,     ImGuiKey_H, ImGuiKey_N,  ImGuiKey_O,  ImGuiKey_P,      ImGuiKey_Q,
+    ImGuiKey_R,     ImGuiKey_S, ImGuiKey_T,  ImGuiKey_V,  ImGuiKey_W,      ImGuiKey_X,
+    ImGuiKey_Y,     ImGuiKey_Z, ImGuiKey_1,  ImGuiKey_2,  ImGuiKey_3,      ImGuiKey_4,
+    ImGuiKey_5,     ImGuiKey_6, ImGuiKey_F2, ImGuiKey_F4, ImGuiKey_Delete, ImGuiKey_Escape,
+    ImGuiKey_Space,
 };
 
 // Dear ImGui's Ctrl stands for Cmd on macOS (ConfigMacOSXBehaviors), as srs.fr.14.6 asks.
@@ -57,36 +56,6 @@ ImGuiKeyChord keyChord(const Shortcut& shortcut) {
         chord |= ImGuiMod_Alt;
     }
     return chord;
-}
-
-// The Default layout of srs.fr.14.1 and B-01, built in the dock space `dockSpaceId`.
-void buildDefaultLayout(ImGuiID dockSpaceId, const ImGuiViewport& viewport) {
-    constexpr float sidePanelShare = 0.2F;
-    constexpr float inspectorShare = 0.25F;
-    constexpr float bottomShare = 0.3F;
-
-    ImGui::DockBuilderRemoveNode(dockSpaceId);
-    ImGui::DockBuilderAddNode(dockSpaceId, ImGuiDockNodeFlags_DockSpace);
-    ImGui::DockBuilderSetNodeSize(dockSpaceId, viewport.WorkSize);
-
-    ImGuiID centre = dockSpaceId;
-    const ImGuiID bottom =
-        ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, bottomShare, nullptr, &centre);
-    const ImGuiID left =
-        ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, sidePanelShare, nullptr, &centre);
-    const ImGuiID right =
-        ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, inspectorShare, nullptr, &centre);
-
-    ImGui::DockBuilderDockWindow(panelName(Panel::Hierarchy), left);
-    ImGui::DockBuilderDockWindow(panelName(Panel::Systems), left);
-    ImGui::DockBuilderDockWindow(panelName(Panel::Scene), centre);
-    ImGui::DockBuilderDockWindow(panelName(Panel::Game), centre);
-    ImGui::DockBuilderDockWindow(panelName(Panel::Inspector), right);
-    ImGui::DockBuilderDockWindow("AI Assistant", right);
-    ImGui::DockBuilderDockWindow(panelName(Panel::Project), bottom);
-    ImGui::DockBuilderDockWindow(panelName(Panel::Console), bottom);
-    ImGui::DockBuilderDockWindow(panelName(Panel::Components), bottom);
-    ImGui::DockBuilderFinish(dockSpaceId);
 }
 
 } // namespace
@@ -112,6 +81,7 @@ MainWindowView::MainWindowView(EditorSession& session, EditorStatus& status, Con
     , platform_(currentPlatform())
     , menus_(buildMainMenu(*this))
     , toolbar_(buildToolbar(*this))
+    , panelTabMenu_(buildPanelTabMenu(*this))
     , createEntries_(buildCreateEntityEntries(*this)) {
 }
 
@@ -147,7 +117,8 @@ void MainWindowView::setScenes(SceneWorkspace* scenes, ToastQueue* toasts) {
 }
 
 void MainWindowView::draw() {
-    if (frameIndex_ == 0) {
+    if (firstFrame_) {
+        firstFrame_ = false;
         // Saved layouts come with the layout stories; until then every start shows the Default
         // layout, so Dear ImGui writes no imgui.ini.
         ImGui::GetIO().IniFilename = nullptr;
@@ -183,6 +154,7 @@ void MainWindowView::draw() {
     for (const Menu& menu : menus_) {
         runShortcuts(menu.entries, focus);
     }
+    runShortcuts(panelTabMenu_, focus);
     for (const Command& command : toolbar_) {
         // Play, Pause and Step are the Run menu's commands; their shortcuts run there.
         if (command.label != "Play" && command.label != "Pause" && command.label != "Step") {
@@ -214,9 +186,6 @@ void MainWindowView::draw() {
     drawToasts();
     drawPlayTint();
     applyPreferences();
-    if (frameIndex_ < 2) {
-        ++frameIndex_;
-    }
 }
 
 void MainWindowView::exit() {
@@ -544,7 +513,7 @@ void MainWindowView::drawUnsavedChangesDialog() {
 }
 
 bool MainWindowView::isEntityPanelActive() const {
-    return activePanel_ == Panel::Hierarchy || activePanel_ == Panel::Scene;
+    return panels_.active() == Panel::Hierarchy || panels_.active() == Panel::Scene;
 }
 
 bool MainWindowView::canDeleteSelection() const {
@@ -601,11 +570,11 @@ void MainWindowView::startRenaming(engine::EntityId id) {
                 renameBuffer_.begin());
     hierarchy_.startRename(id);
     renameFocusPending_ = true;
-    panelToFocus_ = Panel::Hierarchy;
+    panels_.show(Panel::Hierarchy);
 }
 
 bool MainWindowView::canSelectAll() const {
-    return activePanel_ == Panel::Hierarchy && selection_ != nullptr && scenes_ != nullptr &&
+    return panels_.active() == Panel::Hierarchy && selection_ != nullptr && scenes_ != nullptr &&
            scenes_->hasScene();
 }
 
@@ -629,15 +598,15 @@ void MainWindowView::frameSelection() {
 
 bool MainWindowView::canFind() const {
     // The Project, Event Bus and Semantic Graph panels get their search boxes with their stories.
-    return activePanel_ == Panel::Console ||
-           (activePanel_ == Panel::Components && systems_ != nullptr) ||
-           (activePanel_ == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene());
+    return panels_.active() == Panel::Console ||
+           (panels_.active() == Panel::Components && systems_ != nullptr) ||
+           (panels_.active() == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene());
 }
 
 void MainWindowView::find() {
     if (canFind()) {
         searchFocusPending_ = true;
-        panelToFocus_ = activePanel_; // a click on the menu took the focus
+        panels_.show(*panels_.active()); // a click on the menu took the focus
     }
 }
 
@@ -1045,7 +1014,65 @@ void MainWindowView::drawToasts() {
 }
 
 void MainWindowView::showPanel(Panel panel) {
-    panelToFocus_ = panel;
+    panels_.show(panel);
+}
+
+bool MainWindowView::isPanelMaximized() const {
+    return panels_.maximized().has_value() && panels_.maximized() == panels_.active();
+}
+
+void MainWindowView::toggleMaximizedPanel() {
+    if (panels_.active()) {
+        panels_.toggleMaximized(*panels_.active());
+    }
+}
+
+void MainWindowView::closePanel() {
+    const std::optional<Panel> panel = panels_.active();
+    if (!panel) {
+        return;
+    }
+    panels_.close(*panel);
+    if (panel == Panel::Assistant) {
+        assistant_.closeAssistant();
+    }
+}
+
+void MainWindowView::addPanelTab(Panel panel) {
+    if (!panels_.active()) {
+        return;
+    }
+    if (panel == Panel::Assistant) {
+        assistant_.openAssistant();
+    }
+    panels_.addTab(panel, *panels_.active());
+}
+
+bool MainWindowView::canLockPanel() const {
+    if (scenes_ == nullptr || !scenes_->hasScene()) {
+        return false;
+    }
+    return panels_.active() == Panel::Hierarchy ||
+           (panels_.active() == Panel::Inspector &&
+            (inspector_.isLocked() ||
+             (selection_ != nullptr && !selection_->selectedEntities().empty())));
+}
+
+bool MainWindowView::isPanelLocked() const {
+    return (panels_.active() == Panel::Hierarchy && hierarchy_.isLocked()) ||
+           (panels_.active() == Panel::Inspector && inspector_.isLocked());
+}
+
+void MainWindowView::togglePanelLock() {
+    if (!canLockPanel()) {
+        return;
+    }
+    if (panels_.active() == Panel::Hierarchy) {
+        hierarchy_.setLocked(!hierarchy_.isLocked());
+    } else {
+        inspector_.toggleLock(selection_ != nullptr ? selection_->selectedEntities()
+                                                    : std::vector<engine::EntityId>{});
+    }
 }
 
 void MainWindowView::openAssistant() {
@@ -1161,7 +1188,9 @@ void MainWindowView::drawMenuEntries(const std::vector<MenuEntry>& entries) {
         label = shownLabel.c_str();
         // A disabled item is drawn in muted text and does not highlight under the mouse
         // (srs.fr.14.5).
-        if (ImGui::MenuItem(label, shortcutLabel.c_str(), false, entry.command.isEnabled())) {
+        if (ImGui::MenuItem(label, shortcutLabel.c_str(),
+                            entry.command.checked && entry.command.checked(),
+                            entry.command.isEnabled())) {
             entry.command.run();
         }
         if (entry.command.disabledReason && !entry.command.isEnabled() &&
@@ -1449,76 +1478,67 @@ void MainWindowView::drawStatusBar() {
 }
 
 void MainWindowView::drawPanels() {
-    const ImGuiViewport& viewport = *ImGui::GetMainViewport();
-    const ImGuiID dockSpaceId = ImGui::GetID(dockSpaceName);
-    const std::optional<Panel> focusThisFrame = panelToFocus_;
-    panelToFocus_.reset();
-    if (frameIndex_ == 0) {
-        buildDefaultLayout(dockSpaceId, viewport);
+    // Collect a finished answer even while the AI Assistant is closed.
+    assistantChat_.update();
+    // Its entry points (US-33.1) open and close the AI Assistant.
+    const bool assistantOpen = assistant_.isAssistantOpen();
+    focusMessageBox_ = assistantOpen && assistant_.takeMessageBoxFocusRequest();
+    if (focusMessageBox_ || (assistantOpen && !panels_.isOpen(Panel::Assistant))) {
+        panels_.show(Panel::Assistant);
+    } else if (!assistantOpen && panels_.isOpen(Panel::Assistant)) {
+        panels_.close(Panel::Assistant);
     }
-    // The design opens the panel tab menu (E-07) from a ⋮ button, which comes with the docking
-    // stories, so Dear ImGui's own window menu button is hidden.
-    ImGuiWindowClass panelClass;
-    panelClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoWindowMenuButton;
-    ImGui::DockSpaceOverViewport(dockSpaceId, &viewport, ImGuiDockNodeFlags_None, &panelClass);
-
-    for (int i = 0; i < panelCount; ++i) {
-        const auto panel = static_cast<Panel>(i);
-        ImGui::SetNextWindowClass(&panelClass);
-        // The Default layout starts with Scene, Hierarchy and Project in front of the others. Dear
-        // ImGui docks the panels in the first frame, so they are brought to the front in the
-        // second.
-        const bool startsInFront =
-            panel == Panel::Scene || panel == Panel::Hierarchy || panel == Panel::Project;
-        if (focusThisFrame == panel || (frameIndex_ == 1 && startsInFront)) {
-            ImGui::SetNextWindowFocus();
-        }
-        const std::string windowName =
-            panel == Panel::Console ? console_.tabLabel() : std::string(panelName(panel));
-        if (ImGui::Begin(windowName.c_str())) {
-            if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) {
-                activePanel_ = panel;
-            }
-            if (panel == Panel::Console) {
-                drawConsolePanel();
-            } else if (panel == Panel::Systems && systems_ != nullptr) {
-                drawSystemsPanel();
-            } else if (panel == Panel::Components && systems_ != nullptr) {
-                drawComponentsPanel();
-            } else if (panel == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene()) {
-                drawHierarchyPanel();
-            } else if (panel == Panel::Scene && scenes_ != nullptr && scenes_->hasScene() &&
-                       sceneRenderer_ != nullptr && sceneOrder_ != nullptr) {
-                drawSceneViewPanel();
-            } else if (panel == Panel::Game && scenes_ != nullptr && scenes_->hasScene() &&
-                       gameView_ != nullptr && gameRenderer_ != nullptr) {
-                if (gameView_->fillsMainWindow(isPlaying())) {
-                    ImGui::TextDisabled("Maximized on Play");
-                } else {
-                    drawGameViewPanel();
-                }
-            } else if (panel == Panel::Inspector && scenes_ != nullptr && scenes_->hasScene()) {
-                if (isPlaying()) {
-                    // srs.fr.17.18.
-                    ImGui::PushStyleColor(ImGuiCol_ChildBg, themeColor::playModeBar);
-                    ImGui::PushStyleColor(ImGuiCol_Text, 0xFF000000);
-                    if (ImGui::BeginChild("##PlayModeBar", ImVec2(0.0F, ImGui::GetFrameHeight()),
-                                          ImGuiChildFlags_None)) {
-                        ImGui::AlignTextToFramePadding();
-                        ImGui::TextUnformatted(" Changes in Play mode are not saved");
-                    }
-                    ImGui::EndChild();
-                    ImGui::PopStyleColor(2);
-                }
-                drawInspectorPanel();
-            } else {
-                ImGui::TextDisabled("%s", session_.isProjectOpen() ? "" : "No project open");
-            }
-        }
-        ImGui::End();
+    panelDock_.draw({
+        [this](Panel panel) {
+            return panel == Panel::Console ? console_.tabLabel() : std::string(panelName(panel));
+        },
+        [this](Panel panel) { drawPanelContents(panel); },
+        [this] { drawMenuEntries(panelTabMenu_); },
+    });
+    if (assistantOpen && !panels_.isOpen(Panel::Assistant)) {
+        assistant_.closeAssistant(); // the ✕ of its tab
     }
-    drawAssistantPanel();
     drawMaximizedGameView();
+}
+
+void MainWindowView::drawPanelContents(Panel panel) {
+    if (panel == Panel::Console) {
+        drawConsolePanel();
+    } else if (panel == Panel::Assistant) {
+        drawAssistantPanel();
+    } else if (panel == Panel::Systems && systems_ != nullptr) {
+        drawSystemsPanel();
+    } else if (panel == Panel::Components && systems_ != nullptr) {
+        drawComponentsPanel();
+    } else if (panel == Panel::Hierarchy && scenes_ != nullptr && scenes_->hasScene()) {
+        drawHierarchyPanel();
+    } else if (panel == Panel::Scene && scenes_ != nullptr && scenes_->hasScene() &&
+               sceneRenderer_ != nullptr && sceneOrder_ != nullptr) {
+        drawSceneViewPanel();
+    } else if (panel == Panel::Game && scenes_ != nullptr && scenes_->hasScene() &&
+               gameView_ != nullptr && gameRenderer_ != nullptr) {
+        if (gameView_->fillsMainWindow(isPlaying())) {
+            ImGui::TextDisabled("Maximized on Play");
+        } else {
+            drawGameViewPanel();
+        }
+    } else if (panel == Panel::Inspector && scenes_ != nullptr && scenes_->hasScene()) {
+        if (isPlaying()) {
+            // srs.fr.17.18.
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, themeColor::playModeBar);
+            ImGui::PushStyleColor(ImGuiCol_Text, 0xFF000000);
+            if (ImGui::BeginChild("##PlayModeBar", ImVec2(0.0F, ImGui::GetFrameHeight()),
+                                  ImGuiChildFlags_None)) {
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(" Changes in Play mode are not saved");
+            }
+            ImGui::EndChild();
+            ImGui::PopStyleColor(2);
+        }
+        drawInspectorPanel();
+    } else {
+        ImGui::TextDisabled("%s", session_.isProjectOpen() ? "" : "No project open");
+    }
 }
 
 void MainWindowView::drawHierarchyPanel() {
@@ -1540,7 +1560,7 @@ void MainWindowView::drawHierarchyPanel() {
     }
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clearWidth - style.ItemSpacing.x);
-    if (searchFocusPending_ && activePanel_ == Panel::Hierarchy) {
+    if (searchFocusPending_ && panels_.active() == Panel::Hierarchy) {
         ImGui::SetKeyboardFocusHere(); // srs.fr.16.16
         searchFocusPending_ = false;
     }
@@ -1559,6 +1579,10 @@ void MainWindowView::drawHierarchyPanel() {
     }
     ImGui::EndDisabled();
 
+    // srs.fr.14.20: the row of a new selection is shown, unless the panel is locked.
+    const engine::EntityId rowToShow = hierarchy_.followSelection(
+        world, selection_ != nullptr ? selection_->selectedEntity().value_or(engine::noEntity)
+                                     : engine::noEntity);
     const HierarchyView view = hierarchy_.build(world, scenes_->sceneName());
     if (!ImGui::BeginChild("##HierarchyTree", ImVec2(0.0F, 0.0F), ImGuiChildFlags_None)) {
         ImGui::EndChild();
@@ -1636,6 +1660,9 @@ void MainWindowView::drawHierarchyPanel() {
             if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
                 (void)sceneCamera_.centreOn(world, row.id);
             }
+        }
+        if (row.id == rowToShow && !ImGui::IsItemVisible()) {
+            ImGui::SetScrollHereY();
         }
         const std::string shown = row.name.empty() ? "(unnamed)" : row.name;
         drawRowDragAndDrop(row, shown, textPos.x, view.searching);
@@ -2565,31 +2592,11 @@ void MainWindowView::drawMaximizedGameView() {
 }
 
 void MainWindowView::drawAssistantPanel() {
-    // Collect a finished answer even while the panel is closed.
-    assistantChat_.update();
-    if (!assistant_.isAssistantOpen()) {
-        return;
+    AssistantServiceView service;
+    if (consent_ != nullptr) {
+        service = {consent_->isServiceConnected(), consent_->sendDisabledReason()};
     }
-
-    const bool focusMessageBox = assistant_.takeMessageBoxFocusRequest();
-    if (focusMessageBox) {
-        ImGui::SetNextWindowFocus();
-    }
-    bool open = true;
-    if (ImGui::Begin("AI Assistant", &open)) {
-        if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) {
-            activePanel_.reset();
-        }
-        AssistantServiceView service;
-        if (consent_ != nullptr) {
-            service = {consent_->isServiceConnected(), consent_->sendDisabledReason()};
-        }
-        assistantChatPanel_.draw(focusMessageBox, service);
-    }
-    ImGui::End();
-    if (!open) {
-        assistant_.closeAssistant();
-    }
+    assistantChatPanel_.draw(focusMessageBox_, service);
 }
 
 void MainWindowView::drawConsolePanel() {
@@ -2629,7 +2636,7 @@ void MainWindowView::drawConsolePanel() {
 
     ImGui::SameLine();
     ImGui::SetNextItemWidth(std::max(140.0F, ImGui::GetContentRegionAvail().x));
-    if (searchFocusPending_ && activePanel_ == Panel::Console) {
+    if (searchFocusPending_ && panels_.active() == Panel::Console) {
         ImGui::SetKeyboardFocusHere(); // srs.fr.16.16
         searchFocusPending_ = false;
     }
@@ -2670,7 +2677,7 @@ void MainWindowView::drawConsolePanel() {
                     const ConsoleActivation activation =
                         console_.activate(row.entryIndex, externalEditor_, entityNavigator_);
                     if (activation.entityNavigationRequested) {
-                        panelToFocus_ = Panel::Hierarchy;
+                        panels_.show(Panel::Hierarchy);
                     }
                 }
             }

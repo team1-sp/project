@@ -21,7 +21,7 @@ enum class Key {
     // clang-format off
     A, B, C, D, E, F, G, H, N, O, P, Q, R, S, T, V, W, X, Y, Z,
     Digit1, Digit2, Digit3, Digit4, Digit5, Digit6,
-    F2, F4, Delete, Escape,
+    F2, F4, Delete, Escape, Space,
     // clang-format on
 };
 
@@ -54,6 +54,9 @@ struct Command {
     // For a command whose label changes, such as "Undo Move Player" (srs.fr.16.4): called each
     // time the label is shown, in place of `label`. `label` stays its stable name.
     std::function<std::string()> labelSource;
+    // For a command that switches something on and off: whether it is on, which its menu item shows
+    // with a check mark.
+    std::function<bool()> checked;
     // For a command that says why it is disabled: the tooltip to show then, or an empty string.
     std::function<std::string()> disabledReason;
     // For a command whose shortcut acts on the panel that has the focus (srs.fr.14.39): whether

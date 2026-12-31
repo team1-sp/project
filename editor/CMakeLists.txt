@@ -34,6 +34,7 @@ add_library(editor_core STATIC
     src/field_editing.cpp
     src/inspector.cpp
     src/main_menu.cpp
+    src/panel_layout.cpp
     src/play_mode.cpp
     src/process_launcher.cpp
     src/project_labels.cpp
@@ -92,6 +93,13 @@ if(ENGINE_WITH_RAYLIB)
     target_link_libraries(editor_assistant_panel PUBLIC editor::core imgui PRIVATE rlimgui_icons)
     engine_set_warnings(editor_assistant_panel)
 
+    # The docks of the main window (US-14.3), a library for the same reason.
+    add_library(editor_panel_dock STATIC src/panel_dock.cpp)
+    add_library(editor::panel_dock ALIAS editor_panel_dock)
+    target_include_directories(editor_panel_dock PUBLIC src)
+    target_link_libraries(editor_panel_dock PUBLIC editor::core imgui PRIVATE rlimgui_icons)
+    engine_set_warnings(editor_panel_dock)
+
     add_executable(editor
         src/component_picker_panel.cpp
         src/components_panel_view.cpp
@@ -106,6 +114,7 @@ if(ENGINE_WITH_RAYLIB)
     target_link_libraries(editor PRIVATE
         editor::assistant_panel
         editor::core
+        editor::panel_dock
         editor::ui_style
         engine::core
         engine::physics_box2d
