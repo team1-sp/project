@@ -24,6 +24,7 @@ TEST(GameManifestTest, TextThenParse_GivesTheSameManifest) {
     manifest.rendering.targetFramesPerSecond = 144;
     engine::physics::setLayersCollide(manifest.layerCollisions, 3, 0, false);
     engine::physics::setLayersCollide(manifest.layerCollisions, 4, 4, false);
+    manifest.systemOrder = {"Unlock", "Collect"};
 
     const engine::game::GameManifestResult parsed =
         engine::game::parseGameManifest(engine::game::gameManifestText(manifest));
