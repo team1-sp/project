@@ -172,6 +172,17 @@ TEST(AssistantContextChips, EntryPointContextsConvertToUs111Items) {
     ASSERT_TRUE(lastRun.has_value());
     EXPECT_EQ(std::get<aa::LastRunContext>(*lastRun).ticks, (aa::TickRange{301, 900}));
 
+    engine::LogEntry entry;
+    entry.severity = engine::LogSeverity::Error;
+    entry.message = "Door is locked";
+    entry.tick = 41;
+    entry.stackTrace = "openDoor()";
+    const auto logEntry = editor::toContextItem(editor::LogEntryContext{entry});
+    ASSERT_TRUE(logEntry.has_value());
+    EXPECT_EQ(std::get<aa::LogEntryContext>(*logEntry).entry,
+              (aa::LogEntryFacts{engine::logSeverityName(engine::LogSeverity::Error),
+                                 "Door is locked", 41, "openDoor()", true}));
+
     EXPECT_FALSE(editor::toContextItem(editor::SelectionContext{editor::FindingSelection{"f1"}})
                      .has_value());
 }

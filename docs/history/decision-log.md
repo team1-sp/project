@@ -2667,6 +2667,24 @@ The one-line index of every entry is [decision-index.md](decision-index.md). Age
 - **Docs updated:** none (editor behaviour; no requirement wording changes).
 - **Supersedes / Related:** DEC-99.1, DEC-100.1, DEC-197.2.
 
+### DEC-377.1 — US-24.2: Jump to Tick stays disabled until runs are recorded; what the other log entry items do
+- **Date:** 2026-12-14
+- **Status:** Accepted (item 1 decided in the conversation, the rest for review; carried by the US-24.2 PR, binding once a human merges it, DEC-052)
+- **Decided by:** Arda Sarıtaş (item 1); claude (US-24.2 session), for review (items 2 to 4)   **Recorded by:** claude-code/opus-5.5/us-24.2
+- **Human's words:** on "Merge and close, and move the rest to US-30.2": "do this".
+- **Context:** srs.fr.24.12 to 24.18 describe the log entry menu. Telemetry recording (US-8.1), the Telemetry panel (US-30.2) and navigation to recorded entities (US-35.6) do not exist yet, and the requirements do not say what the message box holds after Ask AI to Explain.
+- **Decision:**
+  1. Jump to Tick is listed and always disabled with the tooltip of srs.fr.24.15, because no run has a recording. Opening the Telemetry panel at the tick moves to US-30.2, which builds the panel ([changes/377.md](../requirements/changes/377.md)):
+     - Old srs.fr.24.15: "When the user chooses Jump to Tick, the Editor shall open the Telemetry panel with the scrubber at the entry's tick; Jump to Tick shall be disabled, with the tooltip "No telemetry recorded for this run", when the entry has no tick or its run has no recording."
+     - New srs.fr.24.15: "The log entry menu shall offer Jump to Tick, which shall be disabled, with the tooltip "No telemetry recorded for this run", when the entry has no tick or its run has no recording."
+     - New RC-377.1, in US-30.2: "When the user chooses Jump to Tick from the log entry menu (srs.fr.24.15), the Editor shall open the Telemetry panel on the entry's run with the scrubber at the entry's tick."
+  2. Select Entity selects the entity with the entry's ID in the World, or shows the toast "Entity (ID n) no longer exists" (srs.fr.35.20); a log entry stores no entity name. The rest of srs.fr.35.20 is US-35.6.
+  3. Copy with Stack Trace stays enabled for an entry without a stack trace and then copies the message.
+  4. Ask AI to Explain attaches the entry and puts "Explain this log entry." in the message box without sending it, like Ask about Selection (srs.fr.33.2).
+- **Consequences:** #377 can close with US-24.2. US-30.2 passes the real "has a recording" value to `logEntryMenu()` and fills in the Jump to Tick action in `MainWindowView` (RC-377.1).
+- **Docs updated:** `requirements/changes/377.md`, `design/console-logging.md`, `testing/test-checklists.md`.
+- **Supersedes / Related:** DEC-068.
+
 ### DEC-120.1 — US-33.4: consent works on one assembled context; denied data is removed from it
 - **Date:** 2026-12-14
 - **Status:** Accepted (carried by the US-33.4 PR, binding once a human merges it, DEC-052)

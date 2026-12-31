@@ -153,3 +153,74 @@
 - **Traps:** the Event Bus panel (US-36.8) and the Semantic Graph read the same schema; neither is built yet.
 - **Records:** HND-273.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:43 to 20:44 UTC.
+
+### HND-377.1 — US-24.2: log entry context menu
+- **Date:** 2026-12-14
+- **Agent:** claude-code/opus-5.5/us-24.2, on Arda Sarıtaş's computer
+- **Work:** #377 (US-24.2), the last open story of EP-24 (#103), branch `feat/us-24.2-log-entry-context-menu`
+- **Goal:** srs.fr.24.12 to 24.18: the menu a right-click on a Console row opens (E-06).
+- **Result:** Done, awaiting review. All items are there; Jump to Tick is always disabled until runs are recorded, and opening the Telemetry panel from it moved to US-30.2 (DEC-377.1, RC-377.1). Window-free `editor/log_entry_menu.{hpp,cpp}` (items, enabled states, copied texts), `AssistantEntryPoints::askAboutLogEntry`, the drawing and actions in `main_window_view.cpp`.
+- **Files changed:** `editor` (log entry menu, assistant entry points and chat context, main window view), tests (`log_entry_menu_test.cpp` and two assistant tests), `design/console-logging.md`, `testing/test-checklists.md`, decision log and index, `requirements/changes/377.md`.
+- **Verified (macOS, Apple Clang, `ENGINE_WARNINGS_AS_ERRORS=ON`):** `headless` builds and `ctest` passes 976/976; `macos-debug` builds with the editor and `ctest` passes 995/995. A throwaway Dear ImGui program with the same table and popup calls confirmed that a right-click acts on the clicked row. clang-format 19.1.7, check_ids, check_boot, check_includes, check_md_links, check_requirements pass.
+- **Not verified:** the menu by hand in the running Editor; Windows and Linux (CI).
+- **Repo state:** builds, tests pass.
+- **Next:** 1. Hand test the menu. 2. US-30.2 enables Jump to Tick and opens the panel (RC-377.1). 3. No engine code fills `LogEntry::source` or `stackTrace` yet, so Open Source stays disabled and Copy with Stack Trace copies only the message until a log producer sets them. 4. Double-clicking an entry (srs.fr.24.11) still selects an entity that no longer exists; the menu shows a toast instead.
+- **Traps:** `BeginPopupContextItem("name")` inside a row loop without `PushID` gives every row the same popup, and the menu then acts on the wrong row; without a name it uses the row's own ID. The boot files are at the 60 KB budget: seven index titles were shortened to fit DEC-377.1.
+- **Records:** DEC-377.1, HND-377.1.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens 4.08M (input 64, output 0.03M, cache write 0.26M, cache read 3.78M); measured (session_effort.py), before the end of the session
+
+### HND-377.2 — US-24.2: merge `main` into the branch
+- **Date:** 2026-12-24
+- **Agent:** claude-code/opus-5.6 (project thread "Resolve log entry menu conflicts"), for Arda Sarıtaş
+- **Work:** #377, PR #470, branch `feat/us-24.2-log-entry-context-menu`, in a cloud copy
+- **Goal:** PR #470 merges into `main` again.
+- **Result:** Done, awaiting review. The one conflict was in `tests/CMakeLists.txt`: the branch and US-33.4 each added a test file after `console_model_test.cpp`; both are kept. No behaviour changed.
+- **Files changed:** `tests/CMakeLists.txt`, decision index (duplicate DEC-152.1 row from the `union` merge removed, DEC-214.3 title shortened for the boot budget), decision log (blank line), handoff log rotated.
+- **Verified:** Linux (GCC, `ENGINE_WARNINGS_AS_ERRORS=ON`): `headless` builds, `ctest` 1029/1029; with raylib and the Editor, `ctest` 1052/1052. clang-format 19.1.7 and the repo's check tools pass.
+- **Not verified:** the menu by hand in the running Editor; macOS and Windows (CI).
+- **Next:** 1. Hand test the menu (HND-377.1). 2. Review.
+- **Traps:** `union` merges of the decision index keep both versions of a row that both sides reworded; `tools/check_ids.py` reports it.
+- **Records:** HND-377.2.
+- **Effort:** agent 0.2 h; total 0.2 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps, 2026-12-24T21:53 (request) to 22:02 UTC
+
+### HND-377.3 — US-24.2: merge `main` again after US-1.5
+- **Date:** 2026-12-29
+- **Agent:** claude-code/opus-5.6 (project thread "Resolve log entry menu conflicts"), for Arda Sarıtaş
+- **Work:** #377, PR #470, branch `feat/us-24.2-log-entry-context-menu`, in a cloud copy
+- **Goal:** clear the conflict with #486.
+- **Result:** Done, awaiting review. Only `handoff-archive/2026-12.md` conflicted: both sides had rotated the log. `main`'s archive is kept; HND-100.1 and HND-101.1 stay in the live log. No code was resolved by hand.
+- **Files changed:** handoff log, blank line in the decision log.
+- **Verified:** Linux (GCC, `ENGINE_WARNINGS_AS_ERRORS=ON`): `headless` and the raylib build with the Editor build and pass `ctest`; the repo's check tools pass.
+- **Not verified:** macOS and Windows (CI).
+- **Next:** 1. Review. 2. PR #470 can merge once #419 is closed.
+- **Traps:** none.
+- **Records:** HND-377.3.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps
+
+### HND-377.4 — US-24.2: merge `main` after US-3.12
+- **Date:** 2026-12-30
+- **Agent:** claude-code/opus-5.6 (project thread "Resolve log entry menu conflicts"), for Arda Sarıtaş
+- **Work:** #377, PR #470, branch `feat/us-24.2-log-entry-context-menu`, in a cloud copy
+- **Goal:** bring in 18 merged PRs (#487 to #505) in one sync.
+- **Result:** Done, awaiting review. Git merged everything by itself; the handoff log was put back to `main`'s entries plus this story's. The Jump to Tick comment and `console-logging.md` now say that the Editor does not record its runs, because US-8.1 is merged.
+- **Files changed:** `editor/src/main_window_view.cpp` (comment only), `design/console-logging.md`, handoff log.
+- **Verified:** Linux (GCC, `ENGINE_WARNINGS_AS_ERRORS=ON`): `headless` and the raylib build with the Editor build and pass `ctest`; clang-format 19.1.7 and the repo's check tools pass.
+- **Not verified:** macOS and Windows (CI).
+- **Next:** 1. Review. 2. PR #470 can merge once #419 is closed.
+- **Traps:** a `union` merge brings rotated handoffs back into the live log; `tools/check_ids.py` reports them.
+- **Records:** HND-377.4.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps
+
+### HND-377.5 — US-24.2: merge `main` after US-6.4
+- **Date:** 2026-12-31
+- **Agent:** claude-code/opus-5.6 (project thread "Resolve log entry menu conflicts"), for Arda Sarıtaş
+- **Work:** #377, PR #470, branch `feat/us-24.2-log-entry-context-menu`, in a cloud copy
+- **Goal:** bring in 10 merged PRs (#506 to #515).
+- **Result:** Done, awaiting review. Git merged everything by itself; the handoff log was put back to `main`'s entries plus this story's.
+- **Files changed:** handoff log.
+- **Verified:** Linux (GCC, `ENGINE_WARNINGS_AS_ERRORS=ON`): `headless` and the raylib build with the Editor build and pass `ctest`; clang-format 19.1.7 and the repo's check tools pass.
+- **Not verified:** macOS and Windows (CI).
+- **Next:** 1. Review. 2. PR #470 can merge once #419 is closed; merge `main` again just before that.
+- **Traps:** none.
+- **Records:** HND-377.5.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent); tokens not available (cloud session, no transcript for session_effort.py); estimated from this thread's timestamps
