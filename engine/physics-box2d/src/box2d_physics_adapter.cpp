@@ -110,6 +110,7 @@ struct Box2DPhysicsAdapter::World {
         std::uint8_t kind;
         ShapeType type;
         bool sensor;
+        std::uint8_t layer;
     };
     std::map<ShapeId, Collider> colliders;
     std::vector<ShapeId> destroyedShapes;
@@ -141,7 +142,30 @@ struct Box2DPhysicsAdapter::World {
         }
     }
 
-    // The same for a shape that is destroyed.
+    // srs.fr.3.61: a shape on another layer loses the pairs the layer doesn't allow, in the same
+    // way.
+    void forgetPairsNotAllowed(ShapeId shape) {
+        const Collider moved = colliders.at(shape);
+        const auto isAllowed = [&](EntityId entity, std::uint8_t kind) {
+            return std::any_of(shapes.begin(), shapes.end(), [&](const auto& other) {
+                const Collider& collider = colliders.at(other.first);
+                return collider.entity == entity && collider.kind == kind &&
+                       (layerCollisions[moved.layer] >> collider.layer & 1u) != 0;
+            });
+        };
+        for (auto pair = touching.begin(); pair != touching.end();) {
+            const auto low = std::get<0>(pair->first);
+            const auto high = std::get<1>(pair->first);
+            std::erase_if(pair->second, [&](const ColliderPair& p) {
+                return (low == moved.entity && p.first == moved.kind &&
+                        !isAllowed(high, p.second)) ||
+                       (high == moved.entity && p.second == moved.kind && !isAllowed(low, p.first));
+            });
+            pair = pair->second.empty() ? touching.erase(pair) : std::next(pair);
+        }
+    }
+
+    // The same as forgetPairs() for a shape that is destroyed.
     void forgetShape(ShapeId shape) {
         forgetPairs(shape);
         destroyedShapes.push_back(shape);
@@ -159,6 +183,42 @@ struct Box2DPhysicsAdapter::World {
         if (log != nullptr) {
             log->write(LogEntry{LogSeverity::Error, "Physics Adapter: " + message, {}, {}, {}, {}});
         }
+    }
+
+    // Box2D accepts only finite values of 0 or more for these; anything else counts as 0.
+    float notNegative(float value, const char* what) const {
+        if (value >= 0.0f && std::isfinite(value)) {
+            return value;
+        }
+        error(std::string(what) + " must be a finite number of 0 or more; using 0");
+        return 0.0f;
+    }
+
+    float finiteGravityScale(float value) const {
+        if (std::isfinite(value)) {
+            return value;
+        }
+        error("the gravity scale must be a finite number; using 1");
+        return 1.0f;
+    }
+
+    // The mass of `desc`, or 1 kg for one a dynamic body cannot have.
+    float validMass(const BodyDesc& desc, BodyType type, const char* operation) const {
+        if (type == BodyType::Dynamic &&
+            !(desc.massKilograms > 0.0f && std::isfinite(desc.massKilograms))) {
+            error(std::string(operation) + ": a dynamic body needs a mass above 0; using 1 kg");
+            return 1.0f;
+        }
+        return desc.massKilograms;
+    }
+
+    // The category bit is the layer (raycasts filter on it, srs.fr.3.17); the mask is the layers
+    // it may touch (srs.fr.3.24).
+    b2Filter filterOf(std::uint8_t layer) const {
+        b2Filter filter = b2DefaultFilter();
+        filter.categoryBits = std::uint64_t{1} << layer;
+        filter.maskBits = layerCollisions[layer];
+        return filter;
     }
 
     const Body* find(BodyId body, const char* operation) const {
@@ -257,18 +317,14 @@ BodyId Box2DPhysicsAdapter::createBody(EntityId entity, const BodyDesc& desc) {
                       " already has a body");
         return physics::noBody;
     }
-    float mass = desc.massKilograms;
-    if (desc.type == BodyType::Dynamic && !(mass > 0.0f && std::isfinite(mass))) {
-        world_->error("createBody: a dynamic body needs a mass above 0; using 1 kg");
-        mass = 1.0f;
-    }
+    const float mass = world_->validMass(desc, desc.type, "createBody");
 
     b2BodyDef def = b2DefaultBodyDef();
     def.type = toB2(desc.type);
     def.position = toB2(desc.positionMeters);
     def.rotation = rotationOf(desc.angleRadians);
-    def.gravityScale = desc.gravityScale;
-    def.linearDamping = desc.linearDamping;
+    def.gravityScale = world_->finiteGravityScale(desc.gravityScale);
+    def.linearDamping = world_->notNegative(desc.linearDamping, "the linear damping");
     def.fixedRotation = desc.fixedRotation;
     const BodyId body = toBodyId(b2CreateBody(world_->id, &def));
 
@@ -308,6 +364,25 @@ void Box2DPhysicsAdapter::setBodyType(BodyId body, BodyType type) {
     }
     world_->bodies.at(body).type = type;
     b2Body_SetType(toB2(body), toB2(type));
+    world_->applyMass(body);
+}
+
+void Box2DPhysicsAdapter::setBodyProperties(BodyId body, const BodyDesc& desc) {
+    if (world_->find(body, "setBodyProperties") == nullptr) {
+        return;
+    }
+    World::Body& record = world_->bodies.at(body);
+    record.massKilograms = world_->validMass(desc, record.type, "setBodyProperties");
+    const b2BodyId b2Body = toB2(body);
+    b2Body_SetGravityScale(b2Body, world_->finiteGravityScale(desc.gravityScale));
+    b2Body_SetLinearDamping(b2Body, world_->notNegative(desc.linearDamping, "the linear damping"));
+    b2Body_SetFixedRotation(b2Body, desc.fixedRotation);
+    if (desc.fixedRotation && record.whileDisabled) {
+        record.whileDisabled->angular = 0.0f;
+    }
+    if (!record.whileDisabled) {
+        b2Body_SetAwake(b2Body, true); // a sleeping body would not feel the new gravity
+    }
     world_->applyMass(body);
 }
 
@@ -443,17 +518,14 @@ ShapeId Box2DPhysicsAdapter::addShape(BodyId body, const ShapeDesc& desc) {
 
     b2ShapeDef def = b2DefaultShapeDef();
     def.density = densityOf(*geometry);
-    def.material.friction = desc.friction;
-    def.material.restitution = desc.restitution;
+    def.material.friction = world_->notNegative(desc.friction, "the friction");
+    def.material.restitution = world_->notNegative(desc.restitution, "the restitution");
     def.isSensor = desc.isSensor;
     // Off by default in v3.1.1 (research/box2d.md E-026); on for every shape (srs.fr.3.15-3.16).
     def.enableContactEvents = true;
     def.enableSensorEvents = true;
     def.updateBodyMass = false; // applyMass runs once below
-    // The category bit is the layer (raycasts filter on it, srs.fr.3.17); the mask is the layers
-    // it may touch (srs.fr.3.24).
-    def.filter.categoryBits = std::uint64_t{1} << desc.layer;
-    def.filter.maskBits = world_->layerCollisions[desc.layer];
+    def.filter = world_->filterOf(desc.layer);
 
     const b2BodyId b2Body = toB2(body);
     const b2ShapeId shape = geometry->circle
@@ -463,7 +535,7 @@ ShapeId Box2DPhysicsAdapter::addShape(BodyId body, const ShapeDesc& desc) {
     world_->shapes.emplace(id, body);
     world_->colliders.insert_or_assign(id, World::Collider{world_->bodies.at(body).entity,
                                                            desc.colliderKind, desc.type,
-                                                           desc.isSensor});
+                                                           desc.isSensor, desc.layer});
     world_->applyMass(body); // srs.fr.3.33
     return id;
 }
@@ -492,9 +564,28 @@ void Box2DPhysicsAdapter::updateShape(ShapeId shape, const ShapeDesc& desc) {
         b2Shape_SetPolygon(b2Shape, &geometry->polygon);
     }
     b2Shape_SetDensity(b2Shape, densityOf(*geometry), false);
-    b2Shape_SetFriction(b2Shape, desc.friction);
-    b2Shape_SetRestitution(b2Shape, desc.restitution);
+    setShapeMaterial(shape, desc.friction, desc.restitution);
     world_->applyMass(world_->shapes.at(shape)); // srs.fr.3.33
+}
+
+void Box2DPhysicsAdapter::setShapeMaterial(ShapeId shape, float friction, float restitution) {
+    if (!world_->shapes.contains(shape)) {
+        world_->error("setShapeMaterial was given a shape that does not exist");
+        return;
+    }
+    // Box2D reads both again for every contact in every step.
+    b2Shape_SetFriction(toB2(shape), world_->notNegative(friction, "the friction"));
+    b2Shape_SetRestitution(toB2(shape), world_->notNegative(restitution, "the restitution"));
+}
+
+void Box2DPhysicsAdapter::setShapeLayer(ShapeId shape, std::uint8_t layer) {
+    if (!world_->shapes.contains(shape) || layer > 31) {
+        world_->error("setShapeLayer needs a shape that exists and a layer from 0 to 31");
+        return;
+    }
+    world_->colliders.at(shape).layer = layer;
+    b2Shape_SetFilter(toB2(shape), world_->filterOf(layer)); // its contacts start again
+    world_->forgetPairsNotAllowed(shape);
 }
 
 void Box2DPhysicsAdapter::removeShape(ShapeId shape) {
@@ -512,7 +603,18 @@ void Box2DPhysicsAdapter::removeShape(ShapeId shape) {
 
 void Box2DPhysicsAdapter::setTransform(BodyId body, Vec2 positionMeters, float angleRadians) {
     if (world_->find(body, "setTransform") != nullptr) {
-        b2Body_SetTransform(toB2(body), toB2(positionMeters), rotationOf(angleRadians));
+        // Box2D wakes nothing here: a sleeping body would hang in the air, moved or left behind.
+        const b2BodyId moved = toB2(body);
+        std::vector<b2ContactData> contacts(
+            static_cast<std::size_t>(b2Body_GetContactCapacity(moved)));
+        contacts.resize(static_cast<std::size_t>(
+            b2Body_GetContactData(moved, contacts.data(), static_cast<int>(contacts.size()))));
+        for (const b2ContactData& contact : contacts) {
+            b2Body_SetAwake(b2Shape_GetBody(contact.shapeIdA), true);
+            b2Body_SetAwake(b2Shape_GetBody(contact.shapeIdB), true);
+        }
+        b2Body_SetTransform(moved, toB2(positionMeters), rotationOf(angleRadians));
+        b2Body_SetAwake(moved, true);
     }
 }
 
