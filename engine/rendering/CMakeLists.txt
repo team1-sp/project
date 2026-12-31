@@ -4,6 +4,7 @@
 # is tested in the headless preset; rendering-raylib draws what it gives.
 add_library(engine_rendering STATIC
     src/camera_view.cpp
+    src/game_camera.cpp
     src/rendering_settings.cpp
     src/scene_order.cpp
     src/sprite_assets.cpp
