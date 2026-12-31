@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include "engine/core/vec2.hpp"
+#include "engine/ecs/built_in_components.hpp"
 #include "engine/ecs/core_components.hpp"
 #include "engine/ecs/physics_components.hpp"
 #include "engine/ecs/world.hpp"
@@ -98,4 +99,44 @@ TEST(ColliderScale, ReparentedStaticBody_StaysWhereItIs) {
     EXPECT_NEAR(game.bodyState(wall).positionMeters.x, 3.0f, 1e-4f);
     EXPECT_NEAR(*edge(game, {-50, 0}, {1, 0}), 2.5f, 1e-3f);
     EXPECT_NEAR(game.bodyState(wall).angleRadians, 0.0f, 1e-5f);
+}
+
+// srs.fr.3.60: a new scale of an ancestor resizes the shapes of every body below it. A dynamic one
+// keeps its place and its mass.
+TEST(ColliderScale, AncestorRescaledDuringARun_ResizesDescendants) {
+    Game game{0.0f};
+    const Entity root = game.world.createEntity();
+    game.world.add(root, PositionComponent{});
+    const Entity wall = game.body({4, 0}, std::nullopt);
+    const Entity crate = game.body({0, 5}, RigidBodyType::Dynamic);
+    game.world.setParent(wall, root);
+    game.world.setParent(crate, root);
+    game.tick();
+
+    game.world.get<PositionComponent>(root).scaleX = -2.0f;
+    game.world.markWritten<PositionComponent>(root);
+    game.tick();
+    // The wall is mirrored to x = -8 and 2 m wide.
+    EXPECT_NEAR(*edge(game, {-50, 0}, {1, 0}), -9.0f, 1e-3f);
+    EXPECT_NEAR(*edge(game, {50, 0}, {-1, 0}), -7.0f, 1e-3f);
+    // The crate stays at x = 0 and is 2 m wide too.
+    EXPECT_NEAR(*edge(game, {-50, 5}, {1, 0}), -1.0f, 1e-3f);
+    EXPECT_NEAR(*edge(game, {50, 5}, {-1, 0}), 1.0f, 1e-3f);
+    EXPECT_FLOAT_EQ(game.physics.bodyMassKilograms(*game.sync.bodyOf(game.world.idOf(crate))),
+                    1.0f);
+}
+
+// srs.fr.3.61
+TEST(ColliderLayer, ChangedDuringARun_ReachesTheShape) {
+    Game game;
+    const Entity wall = game.body({0, 0}, std::nullopt);
+    game.tick();
+    game.world.get<engine::EntityInfoComponent>(wall).layer = 7;
+    game.tick();
+    const auto on = [&](int layer) {
+        return game.physics.raycast({-5, 0}, {1, 0}, 10.0f, engine::physics::LayerMask{1} << layer)
+            .has_value();
+    };
+    EXPECT_TRUE(on(7));
+    EXPECT_FALSE(on(0));
 }
