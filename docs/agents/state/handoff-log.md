@@ -32,51 +32,6 @@
 - **Records:** DEC-419.1, HND-419.1.
 - **Effort:** agent 0.4 h; total 0.4 h; human 0.0 h (total − agent); tokens not available (no transcript in the cloud copy); estimated from thread timestamps
 
-### HND-257.1 — US-3.18: scale and layer at runtime
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #257 (US-3.18) on `feat/us-3.18-scale-and-layer-at-runtime`, stacked on US-3.17, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.60 and 3.61: scale and layer edits during a run reach the physics.
-- **Result:** Done, awaiting review. 1182/1182 tests pass on Linux, 0 warnings.
-- **Files changed:** engine/physics (`setShapeLayer`), engine/physics-box2d (`forgetPairsNotAllowed`), engine/physics-sync step 5, tests.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1182/1182 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.14 and US-3.20 (tests of what is built), then US-2.10.
-- **Traps:** the layer collision matrix still comes from `Box2DPhysicsConfig`'s default until US-2.10 and US-27.2 give the project one.
-- **Records:** HND-257.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:26 to 20:28 UTC.
-
-### HND-253.1 — US-3.14: transform states
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #253 (US-3.14) on `feat/us-3.14-transform-states`, stacked on US-3.18, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.55: the ECS transform, a pending write and the body transform have one clear precedence.
-- **Result:** Done, awaiting review. 1187/1187 tests pass on Linux, 0 warnings. The precedence was built with US-3.12; this adds its tests and fixes a bug they found: a body asleep on a floor stayed in the air when the floor was moved away.
-- **Files changed:** engine/physics-box2d (`setTransform` wakes the body and those touching it), tests (transform_states_test).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1187/1187 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.20 (physics systems), then US-2.10.
-- **Traps:** Box2D's `b2Body_SetTransform` wakes nothing by itself.
-- **Records:** HND-253.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:29 to 20:31 UTC.
-
-### HND-259.1 — US-3.20: physics synchronization systems
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #259 (US-3.20) on `feat/us-3.20-physics-systems`, stacked on US-3.14, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.63: physics changes only inside two declared systems.
-- **Result:** Done, awaiting review. 1190/1190 tests pass on Linux, 0 warnings. The two systems were built with US-3.1, US-3.2 and US-3.10; this adds the tests that hold them.
-- **Files changed:** tests (physics_systems_test; recording_adapter.hpp, moved out of sync_in_order_test).
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1190/1190 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-2.10 (tags and layers).
-- **Traps:** a raycast through `PhysicsQueries` also asks the adapter from other systems (DEC-041); it can't change anything.
-- **Records:** HND-259.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:31 to 20:33 UTC.
-
 ### HND-241.1 — US-2.33: access checks
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
@@ -181,3 +136,48 @@
 - **Traps:** a tag list without Untagged and Obstacle at places 0 and 1 is read as damaged and replaced by the new-project list. The Tags and Layers tab (US-36.7) should call `layerNameProblem()` before it names a slot.
 - **Records:** HND-224.1; no decision entry, the requirements fix the behaviour.
 - **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:53 to 20:56 UTC.
+
+### HND-218.1 — US-2.9: cycle report names only the systems in the cycle, order rules tested
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #218 (US-2.9) on `feat/us-2.9-system-groups`, stacked on US-2.16, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.2.49 to 2.53: groups, before/after rules, the manual order and turning groups off.
+- **Result:** Done on the engine side, awaiting review. 1229/1229 tests pass on Linux, 0 warnings. US-2.3 had built nearly all of it; the cycle report could name a system that was only between two cycles.
+- **Files changed:** engine/ecs (system_scheduler.cpp), tests (system_order_test).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1229/1229 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-4.3 (camera selection).
+- **Traps:** the Systems panel, where the user reorders and disables, is a later story.
+- **Records:** HND-218.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:56 to 20:57 UTC.
+
+### HND-260.1 — US-4.3: camera choice and its messages per run
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #260 (US-4.3) on `feat/us-4.3-camera-selection`, stacked on US-2.9, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.4.12 to 4.18: a clear rule for which camera is used, with messages that explain it.
+- **Result:** Done, awaiting review. 1235/1235 tests pass on Linux, 0 warnings. US-4.2 had built the choice itself; "No active camera" was logged once per program start, also in Edit mode, and now once per run.
+- **Files changed:** engine/rendering (game_camera, camera_view), engine/rendering-raylib (sprite_renderer), engine/ecs (World::runCount).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1235/1235 (6 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-4.5 to US-4.7 (view transform, retained follow position, lost targets).
+- **Traps:** when the target is lost the view goes back to the camera's authored position until US-4.6 retains the followed one. The window-size and VSync parts of srs.fr.4.18 rest on US-1.3 and US-20.1.
+- **Records:** HND-260.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:57 to 21:00 UTC.
+
+### HND-262.1 — US-4.5: follow then bounds in a run, authored view in Edit mode
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #262 (US-4.5) on `feat/us-4.5-view-transform`, stacked on US-4.3, in a cloud copy. The issue belongs to Elifnur Özçelik; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.4.25 and 4.26: following changes only what is seen.
+- **Result:** Done, awaiting review. 1237/1237 tests pass on Linux, 0 warnings. US-4.2 built the view transform and US-20.1 the Edit mode view; these tests hold both through `GameCamera`.
+- **Files changed:** tests (rendering/game_camera_test).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1237/1237 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-4.6 (the view stays at the last followed position).
+- **Traps:** the start position while the follow target is lost comes with US-4.6 and US-4.7.
+- **Records:** HND-262.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T21:00 to 21:01 UTC.

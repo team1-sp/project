@@ -539,28 +539,28 @@ std::optional<std::string> SystemScheduler::computeOrder(std::span<const SystemI
         }
     }
     if (placed.size() != count) {
-        // Left over: the systems on a cycle and the ones after it. Peel off those with no
-        // successor left over, until only the cycle remains (srs.fr.2.52 names its systems).
-        std::vector<std::uint8_t> left(count, 0);
-        for (std::size_t i = 0; i < count; ++i) {
-            left[i] = predecessors[i] > 0 ? 1 : 0;
-        }
-        bool peeled = true;
-        while (peeled) {
-            peeled = false;
-            for (std::size_t i = 0; i < count; ++i) {
-                const bool feedsLeftOver =
-                    std::any_of(successors[i].begin(), successors[i].end(),
-                                [&left](SystemId successor) { return left[successor] != 0; });
-                if (left[i] != 0 && !feedsLeftOver) {
-                    left[i] = 0;
-                    peeled = true;
+        // Left over: the systems on a cycle and the ones after it. srs.fr.2.52 names the systems
+        // in the cycle: those that the rules lead back to themselves.
+        const auto isInCycle = [&successors, count](std::size_t start) {
+            std::vector<std::uint8_t> reached(count, 0);
+            std::vector<SystemId> pending = successors[start];
+            while (!pending.empty()) {
+                const SystemId system = pending.back();
+                pending.pop_back();
+                if (system == start) {
+                    return true;
+                }
+                if (reached[system] == 0) {
+                    reached[system] = 1;
+                    pending.insert(pending.end(), successors[system].begin(),
+                                   successors[system].end());
                 }
             }
-        }
+            return false;
+        };
         std::string cycle;
         for (std::size_t i = 0; i < count; ++i) {
-            if (left[i] != 0) {
+            if (isInCycle(i)) {
                 cycle += (cycle.empty() ? "" : ", ") + entries_[i].declaration.name;
             }
         }
