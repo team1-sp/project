@@ -19,6 +19,7 @@
 #include <imgui_internal.h>
 
 #include "engine/ecs/built_in_components.hpp"
+#include "engine/ecs/render_components.hpp"
 #include "engine/ecs/world.hpp"
 #include "engine/rendering/scene_order.hpp"
 #include "engine/rendering/sprite_view.hpp"
@@ -432,6 +433,59 @@ void MainWindowView::createEntity(NewEntityKind kind) {
         renameFocusPending_ = true;
         panelToFocus_ = Panel::Hierarchy;
     }
+}
+
+std::optional<engine::EntityId> MainWindowView::soleEditableEntity() const {
+    if (!canCreateEntity() || selection_ == nullptr || selection_->selectedEntities().size() != 1 ||
+        !std::as_const(*scenes_).world().find(selection_->selectedEntities().front())) {
+        return std::nullopt;
+    }
+    return selection_->selectedEntities().front();
+}
+
+engine::rendering::SceneOrder MainWindowView::loadedScenes() const {
+    engine::rendering::SceneOrder order;
+    order.scenes = {scenes_->sceneId()};
+    return order;
+}
+
+bool MainWindowView::canSetCameraTarget() const {
+    return soleEditableEntity() && cameraTargetProblem().empty();
+}
+
+std::string MainWindowView::cameraTargetProblem() const {
+    // srs.fr.18.31.
+    return soleEditableEntity() && !engine::rendering::findActiveCamera(
+                                       std::as_const(*scenes_).world(), loadedScenes())
+               ? "No enabled camera"
+               : "";
+}
+
+void MainWindowView::setSelectedAsCameraTarget() {
+    const std::optional<engine::EntityId> id = soleEditableEntity();
+    if (!id || cameraTarget(std::as_const(*scenes_).world(), loadedScenes()) == *id) {
+        return;
+    }
+    history_->perform("Set Camera Target",
+                      [&] { (void)setCameraTarget(scenes_->world(), loadedScenes(), *id); });
+}
+
+bool MainWindowView::canMoveSprite() const {
+    const std::optional<engine::EntityId> id = soleEditableEntity();
+    if (!id) {
+        return false;
+    }
+    const engine::World& world = std::as_const(*scenes_).world();
+    return world.has<engine::SpriteComponent>(*world.find(*id));
+}
+
+void MainWindowView::moveSelectedSprite(SpriteEnd end) {
+    if (!canMoveSprite()) {
+        return;
+    }
+    const engine::EntityId id = selection_->selectedEntities().front();
+    history_->perform(end == SpriteEnd::Front ? "Move to Front" : "Move to Back",
+                      [&] { (void)moveSpriteTo(scenes_->world(), scenes_->sceneId(), id, end); });
 }
 
 void MainWindowView::stopPlay() {
@@ -935,6 +989,13 @@ void MainWindowView::drawMenuEntries(const std::vector<MenuEntry>& entries) {
         if (ImGui::MenuItem(label, shortcutLabel.c_str(), false, entry.command.isEnabled())) {
             entry.command.run();
         }
+        if (entry.command.disabledReason && !entry.command.isEnabled() &&
+            ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            const std::string reason = entry.command.disabledReason();
+            if (!reason.empty()) {
+                ImGui::SetTooltip("%s", reason.c_str());
+            }
+        }
     }
 }
 
@@ -1331,9 +1392,7 @@ void MainWindowView::drawHierarchyPanel() {
     const float arrowWidth = ImGui::GetFontSize();
     ImDrawList& drawList = *ImGui::GetWindowDrawList();
     // srs.fr.18.16.
-    engine::rendering::SceneOrder order;
-    order.scenes = {scenes_->sceneId()};
-    const engine::EntityId followed = cameraTarget(world, order);
+    const engine::EntityId followed = cameraTarget(world, loadedScenes());
     for (const HierarchyRow& row : view.rows) {
         ImGui::PushID(static_cast<int>(static_cast<std::uint64_t>(row.id)));
         const float rowX = ImGui::GetCursorPosX() + indent * static_cast<float>(row.depth + 1);
@@ -1601,7 +1660,7 @@ void MainWindowView::drawEntityContextMenu(engine::EntityId id, const std::strin
         selection_->selectEntities({id});
     }
     const bool editable = history_ != nullptr && !isPlaying();
-    // srs.fr.18.24, 18.29, 18.32 and 18.33 work; the other items come with US-18.5.
+    // srs.fr.18.24, 18.29, 18.31, 18.32 and 18.33 work; the other items come with US-18.5.
     if (ImGui::MenuItem("Rename", "F2", false, editable)) {
         hierarchy_.startRename(id);
         renameBuffer_.fill('\0');
@@ -1623,7 +1682,13 @@ void MainWindowView::drawEntityContextMenu(engine::EntityId id, const std::strin
     }
     ImGui::MenuItem("Create Prefab", nullptr, false, false);
     ImGui::Separator();
-    ImGui::MenuItem("Set as Camera Target", nullptr, false, false);
+    if (ImGui::MenuItem("Set as Camera Target", nullptr, false, canSetCameraTarget())) {
+        setSelectedAsCameraTarget(); // srs.fr.18.31
+    }
+    if (const std::string problem = cameraTargetProblem();
+        !problem.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("%s", problem.c_str());
+    }
     if (ImGui::MenuItem("Select Children", nullptr, false, selection_ != nullptr)) {
         selectChildren(id);
     }
