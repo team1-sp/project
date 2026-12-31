@@ -5,6 +5,7 @@
 
 #include "ecs_test_helpers.hpp"
 #include "engine/core/application.hpp"
+#include "engine/core/logging.hpp"
 #include "engine/core/tick.hpp"
 #include "engine/core/tick_phase.hpp"
 #include "engine/ecs/ecs_simulation.hpp"
@@ -47,7 +48,7 @@ TEST(EcsSimulation, HeadlessRun_RunsTheSystemsEveryTick) {
     EXPECT_EQ(app.outcome(), engine::RunOutcome::MaxTicks);
 }
 
-// srs.fr.1.11, 2.126: an undeclared access ends the run with the outcome Error.
+// srs.fr.1.11, 2.127: an undeclared access ends the run with the outcome Error.
 TEST(EcsSimulation, UndeclaredAccess_EndsTheRunWithAnError) {
     engine::World world{ecs_test::types()};
     world.systems().add(
@@ -61,4 +62,33 @@ TEST(EcsSimulation, UndeclaredAccess_EndsTheRunWithAnError) {
     EXPECT_NE(app.run(), 0);
 
     EXPECT_EQ(app.outcome(), engine::RunOutcome::Error);
+}
+
+// srs.fr.2.127: the log names the tick with the system, the type and the operation.
+TEST(EcsSimulation, UndeclaredAccess_IsLoggedWithItsTick) {
+    engine::World world{ecs_test::types()};
+    world.systems().add(
+        testSystem(named("Sneaky", TickPhase::GameplayRules), [](SystemContext& ctx) {
+            if (ctx.tick() == 3) {
+                ctx.each<ecs_test::HealthComponent>([](ecs_test::HealthComponent&) {});
+            }
+        }));
+    engine::EcsSimulation simulation(world);
+    engine::Application app(simulation);
+    ecs_test::RecordingLogSink log;
+    engine::ApplicationConfig config = headless(5);
+    config.logSink = &log;
+    ASSERT_TRUE(app.init(config));
+
+    EXPECT_NE(app.run(), 0);
+
+    int errors = 0;
+    for (const engine::LogEntry& entry : log.entries) {
+        if (entry.severity == engine::LogSeverity::Error) {
+            ++errors;
+            EXPECT_EQ(entry.message, "system Sneaky: undeclared write of Health in each");
+            EXPECT_EQ(entry.tick, engine::Tick{3});
+        }
+    }
+    EXPECT_EQ(errors, 1);
 }
