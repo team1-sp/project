@@ -59,6 +59,8 @@ sharedFieldValue(const engine::World& world, const std::vector<engine::EntityId>
 
 // Writes `value` into the field on every entity of `ids` with the component. When one of them
 // refuses it, nothing changes and the reason comes back (the field flashes red and reverts).
+// A Polygon Collider accepts an edit of its count or of a vertex in use only when the vertices make
+// a valid polygon, and stores them counter-clockwise (srs.fr.22.57).
 // Position and Velocity keep a pending-write mark so a change in Play mode reaches the body.
 struct FieldEdit {
     bool changed = false;

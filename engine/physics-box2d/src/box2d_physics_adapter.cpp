@@ -14,6 +14,8 @@
 
 #include <box2d/box2d.h>
 
+#include "engine/physics_box2d/polygon_rule.hpp"
+
 namespace engine::physics_box2d {
 
 using physics::BodyDesc;
@@ -450,18 +452,21 @@ std::optional<Geometry> geometryOf(const ShapeDesc& desc, std::string& problem) 
             problem = "a polygon needs 3 to 8 vertices";
             return std::nullopt;
         }
-        std::array<b2Vec2, physics::maxPolygonVertices> points{};
+        std::vector<Vec2> vertices;
+        std::vector<b2Vec2> points;
         for (int i = 0; i < count; ++i) {
             const Vec2 vertex = desc.polygonVerticesMeters[static_cast<std::size_t>(i)];
-            points[static_cast<std::size_t>(i)] =
-                toB2(Vec2{vertex.x + desc.offsetMeters.x, vertex.y + desc.offsetMeters.y});
+            vertices.push_back(
+                Vec2{vertex.x + desc.offsetMeters.x, vertex.y + desc.offsetMeters.y});
+            points.push_back(toB2(vertices.back()));
         }
-        // The hull keeps every vertex only for a convex polygon without repeated points.
-        const b2Hull hull = b2ComputeHull(points.data(), count);
-        if (hull.count != count) {
-            problem = "the polygon is not convex or has repeated vertices";
+        if (const PolygonCheck check = checkPolygon(vertices); !check.accepted()) {
+            problem = check.vertex ? "polygon vertex " + std::to_string(*check.vertex + 1) + " " +
+                                         check.problem
+                                   : check.problem;
             return std::nullopt;
         }
+        const b2Hull hull = b2ComputeHull(points.data(), count);
         geometry.polygon = b2MakePolygon(&hull, 0.0f);
         return geometry;
     }
