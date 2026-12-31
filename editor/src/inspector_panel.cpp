@@ -911,7 +911,10 @@ void MainWindowView::drawRemoveComponentDialog() {
         ImGui::PopTextWrapPos();
         ImGui::Spacing();
         // srs.fr.35.13: Enter cancels; the destructive button needs a click.
-        if (ImGui::Button("Remove All") && scenes_ != nullptr) {
+        ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+        const bool removeAll = ImGui::Button("Remove All");
+        ImGui::PopItemFlag();
+        if (removeAll && scenes_ != nullptr) {
             std::vector<engine::TypeId> types{pendingRemove_->type};
             types.insert(types.end(), pendingRemove_->dependents.begin(),
                          pendingRemove_->dependents.end());

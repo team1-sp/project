@@ -6,6 +6,7 @@
 
 #include <imgui.h>
 
+#include "dialog_input.hpp"
 #include "editor/assistant_chat_context.hpp"
 #include "editor/question_consent.hpp"
 
@@ -122,7 +123,8 @@ void ConsentDialog::draw(ConsentingQuestionSender& consent) {
         ImGui::BeginDisabled(ImGui::GetTime() - openedAt_ < clickGuardSeconds);
         answer = drawButtons();
         ImGui::EndDisabled();
-        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        // srs.fr.35.15, 33.42.
+        if (dialogAnswer(DialogRule::Consent, dialogInput()) == DialogAnswer::Cancel) {
             answer = Answer::Close;
         }
         if (answer != Answer::None) {

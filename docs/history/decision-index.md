@@ -185,6 +185,7 @@ what "LLM-instructive components" means concretely (Q-013, deferred by the human
 | DEC-287.1 | Telemetry recorder in `engine/telemetry`, in memory, as an observer of World, bus and phases | Accepted | 2026-12-22 |
 | DEC-290.1 | Event handlers write fields with `ctx.set()`; telemetry records those writes and who asked for changes | Accepted | 2026-12-22 |
 | DEC-294.1 | Recorded state is at "Start" or after tick N; one record order, sample last | Accepted | 2026-12-22 |
+| DEC-429.1 | US-35.4: a build can end its cancelling | Accepted | 2026-12-24 |
 
 ## Archived
 

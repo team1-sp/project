@@ -158,6 +158,7 @@ public:
     void log(std::string /*line*/) override {}
     void progress(std::size_t /*done*/, std::size_t /*total*/) override {}
     [[nodiscard]] bool cancelRequested() const override { return false; }
+    [[nodiscard]] bool endCancelling() override { return true; }
 };
 
 void removeFolder(const std::filesystem::path& folder) {
@@ -203,7 +204,7 @@ GameBuildResult runGameBuild(const ProjectPaths& paths, const GameBuildRequest& 
         progress.log("Wrote " + file.path.generic_string());
         progress.progress(++done, total);
     }
-    if (progress.cancelRequested()) {
+    if (!progress.endCancelling()) {
         removeFolder(staging);
         progress.log("Build cancelled");
         result.cancelled = true;
