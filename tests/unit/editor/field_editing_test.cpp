@@ -129,6 +129,68 @@ TEST_F(FieldEditingTest, Mass_HasItsRangeOnlyOnADynamicBody) {
     EXPECT_FALSE(editor::setFieldValue(world_, one, body, mass, 2'000'000.0F).problem);
 }
 
+// srs.fr.22.56: a mass that a static body may hold doesn't get into a dynamic one.
+TEST_F(FieldEditingTest, BodyType_BecomesDynamicOnlyWithAValidMass) {
+    const Entity e = entity(1);
+    RigidBodyComponent settings;
+    settings.bodyType = RigidBodyType::Static;
+    settings.massKilograms = 0.0F;
+    world_.add(e, settings);
+    const engine::TypeId body = typeIdOf<RigidBodyComponent>();
+    const std::size_t bodyType = fieldIndex(body, "bodyType");
+    const FieldValue dynamic{static_cast<std::int64_t>(RigidBodyType::Dynamic)};
+    EXPECT_EQ(editor::setFieldValue(world_, one, body, bodyType, dynamic).problem,
+              "Mass must be from 0.001 to 1 000 000 kg");
+    EXPECT_EQ(world_.get<RigidBodyComponent>(e).bodyType, RigidBodyType::Static);
+    world_.get<RigidBodyComponent>(e).massKilograms = 2.0F;
+    EXPECT_TRUE(editor::setFieldValue(world_, one, body, bodyType, dynamic).changed);
+}
+
+// srs.fr.22.57: an edit that Box2D would not keep is refused with the vertex's name; a vertex past
+// the count is free until the count includes it.
+TEST_F(FieldEditingTest, PolygonVertices_RefuseAnInvalidPolygonNamingTheVertex) {
+    const Entity e = entity(1);
+    world_.add(e, engine::PolygonColliderComponent{}); // a 1 m square
+    const engine::TypeId type = typeIdOf<engine::PolygonColliderComponent>();
+    const auto set = [&](std::string_view field, const FieldValue& value) {
+        return editor::setFieldValue(world_, one, type, fieldIndex(type, field), value).problem;
+    };
+    EXPECT_EQ(set("vertex2", Vec2{-0.2F, -0.2F}), "Vertex2 lies inside the polygon of the others");
+    EXPECT_EQ(set("vertex2", Vec2{0.5F, -0.49F}),
+              "Vertex2 is less than 0.02 m from another vertex");
+    EXPECT_EQ(world_.get<engine::PolygonColliderComponent>(e).vertex2, (Vec2{0.5F, 0.5F}));
+    EXPECT_EQ(set("vertex2", Vec2{0.7F, 0.6F}), std::nullopt);
+
+    EXPECT_EQ(set("vertexCount", std::uint32_t{5}),
+              "Vertex4 lies inside the polygon of the others"); // still (0, 0)
+    EXPECT_EQ(set("vertex4", Vec2{-1.0F, 0.0F}), std::nullopt);
+    EXPECT_EQ(set("vertexCount", std::uint32_t{5}), std::nullopt);
+    EXPECT_EQ(set("vertexCount", std::uint32_t{9}), "Vertex count must be from 3 to 8");
+    EXPECT_EQ(set("vertexCount", std::uint32_t{2}), "Vertex count must be from 3 to 8");
+}
+
+// srs.fr.22.57: accepted vertices are stored counter-clockwise, from the first one on.
+TEST_F(FieldEditingTest, PolygonVertices_AreStoredCounterClockwise) {
+    const Entity e = entity(1);
+    engine::PolygonColliderComponent clockwise;
+    clockwise.vertex0 = Vec2{0.0F, 0.0F};
+    clockwise.vertex1 = Vec2{0.0F, 1.0F};
+    clockwise.vertex2 = Vec2{1.0F, 1.0F};
+    clockwise.vertex3 = Vec2{1.0F, 0.0F};
+    world_.add(e, clockwise);
+    const engine::TypeId type = typeIdOf<engine::PolygonColliderComponent>();
+
+    EXPECT_TRUE(
+        editor::setFieldValue(world_, one, type, fieldIndex(type, "vertex2"), Vec2{2.0F, 2.0F})
+            .changed);
+
+    const auto& stored = world_.get<engine::PolygonColliderComponent>(e);
+    EXPECT_EQ(stored.vertex0, (Vec2{0.0F, 0.0F}));
+    EXPECT_EQ(stored.vertex1, (Vec2{1.0F, 0.0F}));
+    EXPECT_EQ(stored.vertex2, (Vec2{2.0F, 2.0F}));
+    EXPECT_EQ(stored.vertex3, (Vec2{0.0F, 1.0F}));
+}
+
 TEST_F(FieldEditingTest, CameraBounds_NeedMinBelowMaxOnBothAxes) {
     const Entity e = entity(1);
     world_.add(e, CameraComponent{});

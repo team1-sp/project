@@ -74,9 +74,10 @@ bool hasLostFollowTarget(const World& world, Entity camera) {
 }
 
 ViewTransform cameraView(const World& world, Entity camera, Vec2 viewportPixels,
-                         CameraFollow follow) {
+                         CameraFollow follow, std::optional<Vec2> start) {
     const CameraComponent& settings = world.get<CameraComponent>(camera);
-    ViewTransform view{worldTransformOf(world, camera).position, usableZoom(settings.zoom)};
+    ViewTransform view{start ? *start : worldTransformOf(world, camera).position,
+                       usableZoom(settings.zoom)};
     if (follow == CameraFollow::On && settings.followTarget != noEntity &&
         !hasLostFollowTarget(world, camera)) {
         view.centerMeters = worldTransformOf(world, *world.find(settings.followTarget)).position;
