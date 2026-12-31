@@ -15,6 +15,10 @@ target_link_libraries(engine_rendering_raylib
     PUBLIC engine::core engine::rendering
     PRIVATE raylib imgui rlimgui
 )
+# The headers of the GLFW inside raylib: raylib_window.cpp hears every key change from it, which
+# raylib's own functions report only as the state after a poll (US-5.2).
+target_include_directories(engine_rendering_raylib SYSTEM PRIVATE
+    ${raylib_SOURCE_DIR}/src/external/glfw/include)
 engine_set_warnings(engine_rendering_raylib)
 
 # rlImGui, the raylib backend of Dear ImGui (DEC-063). It includes raylib.h, so it is built
