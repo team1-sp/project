@@ -90,6 +90,15 @@ public:
 
     [[nodiscard]] AssembledContext take(std::string question) {
         context_.question = std::move(question);
+        // A record of another category may name a source file in one of its fields (srs.fr.33.54).
+        // Those fields alone are source code, so without consent only they are left out.
+        if (!discloseCategory(context_, sourceCodeCategory).items.empty()) {
+            if (policy_.allows(sourceCodeCategory)) {
+                addUnique(context_.dataCategories, sourceCodeCategory);
+            } else {
+                context_ = withoutCategory(std::move(context_), sourceCodeCategory);
+            }
+        }
         return std::move(context_);
     }
 
@@ -239,7 +248,7 @@ private:
         if (!item.entry.stackTrace.empty() || namesSourceFile(item.entry.message)) {
             categories.emplace_back(sourceCodeCategory);
         }
-        if (item.entry.loggedDuringRun) {
+        if (isRunLogEntry(item.entry)) {
             categories.emplace_back(telemetryCategory);
         }
         if (std::string error = requireCategories("Log entry", categories); !error.empty()) {

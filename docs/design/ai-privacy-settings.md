@@ -95,6 +95,10 @@ area of the project beside the chat and contains what was sent, so also source c
 user allowed. Denying a category removes it before the record is made
 ([architecture](../architecture/ai-assistant-layer.md), §12).
 
+Consent works field by field (US-33.8). A bug finding whose description names `door.cpp` is telemetry
+and that description is also source code: with telemetry allowed and source code denied, the finding
+is sent without its description. The consent dialog lists each such text.
+
 ## Preview Request (US-33.7)
 
 Preview Request shows the exact request before it is sent, also while the service is offline. It
