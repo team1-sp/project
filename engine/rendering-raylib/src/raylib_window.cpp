@@ -1,10 +1,15 @@
 #include "engine/rendering_raylib/raylib_window.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <vector>
 
+#define GLFW_INCLUDE_NONE
 #include <raylib.h>
+
+#include "physical_keys.hpp"
+#include <GLFW/glfw3.h>
 
 namespace engine::rendering_raylib {
 
@@ -124,6 +129,54 @@ std::unique_ptr<IWindow> RaylibWindow::open(const WindowConfig& config) {
 RaylibWindow::RaylibWindow(double targetFrameSeconds)
     : targetFrameSeconds_(targetFrameSeconds)
     , lastPresentSeconds_(GetTime()) {
+    // raylib's window is the current context's; raylib leaves its user pointer free.
+    GLFWwindow* window = glfwGetCurrentContext();
+    glfwSetWindowUserPointer(window, this);
+    raylibKeyCallback_ = glfwSetKeyCallback(window, &RaylibWindow::onKey);
+    raylibFocusCallback_ = glfwSetWindowFocusCallback(window, &RaylibWindow::onFocus);
+}
+
+void RaylibWindow::onFocus(GLFWwindow* window, int focused) {
+    auto& self = *static_cast<RaylibWindow*>(glfwGetWindowUserPointer(window));
+    self.heldSinceFocus_.clear();
+    if (focused == GLFW_TRUE) {
+        for (std::size_t i = 0; i < keyCount; ++i) {
+            if (isPhysicallyDown(raylibKeys[i])) {
+                self.heldSinceFocus_.push_back(static_cast<Key>(i));
+                self.keyEvents_.push_back(KeyEvent{static_cast<Key>(i), true});
+            }
+        }
+        self.keyEvents_.push_back(KeyEvent{Key::A, false, KeyEventKind::FocusReturned});
+    } else {
+        // GLFW reports every key it knows to be down as going up right after this.
+        self.keyEvents_.push_back(KeyEvent{Key::A, false, KeyEventKind::FocusLost});
+    }
+    if (self.raylibFocusCallback_ != nullptr) {
+        self.raylibFocusCallback_(window, focused);
+    }
+}
+
+void RaylibWindow::releaseKeysHeldSinceFocus() {
+    std::erase_if(heldSinceFocus_, [this](Key key) {
+        if (isPhysicallyDown(raylibKeys[static_cast<std::size_t>(key)])) {
+            return false;
+        }
+        keyEvents_.push_back(KeyEvent{key, false});
+        return true;
+    });
+}
+
+void RaylibWindow::onKey(GLFWwindow* window, int key, int scancode, int action, int mods) {
+    auto& self = *static_cast<RaylibWindow*>(glfwGetWindowUserPointer(window));
+    // raylib's key codes are GLFW's.
+    const auto known = std::find(raylibKeys.begin(), raylibKeys.end(), key);
+    if (known != raylibKeys.end() && action != GLFW_REPEAT) {
+        self.keyEvents_.push_back(
+            KeyEvent{static_cast<Key>(known - raylibKeys.begin()), action == GLFW_PRESS});
+    }
+    if (self.raylibKeyCallback_ != nullptr) {
+        self.raylibKeyCallback_(window, key, scancode, action, mods);
+    }
 }
 
 RaylibWindow::~RaylibWindow() {
@@ -186,15 +239,9 @@ void RaylibWindow::place(const WindowPlacement& placement, int minWidth, int min
 void RaylibWindow::collectInput() {
     // raylib is built with SUPPORT_CUSTOM_FRAME_CONTROL (DEC-051), so EndDrawing() polls nothing
     // and this is the only place input is collected.
-    PollInputEvents();
     keyEvents_.clear();
-    for (std::size_t i = 0; i < keyCount; ++i) {
-        const bool down = IsKeyDown(raylibKeys[i]);
-        if (down != keyDown_[i]) {
-            keyDown_[i] = down;
-            keyEvents_.push_back(KeyEvent{static_cast<Key>(i), down});
-        }
-    }
+    PollInputEvents(); // calls onKey() and onFocus()
+    releaseKeysHeldSinceFocus();
 }
 
 void RaylibWindow::beginFrame() {

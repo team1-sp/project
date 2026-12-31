@@ -112,9 +112,12 @@ add_executable(engine_tests
     unit/physics-sync/ancestor_moves_test.cpp
     unit/physics-sync/enabled_components_test.cpp
     unit/physics-sync/runtime_properties_test.cpp
+    unit/physics-sync/sync_in_order_test.cpp
+    unit/physics-sync/transform_states_test.cpp
     unit/physics-sync/world_transform_test.cpp
     unit/physics-sync/gameplay_physics_test.cpp
     unit/physics-sync/physics_runtime_test.cpp
+    unit/physics-sync/physics_systems_test.cpp
     unit/rendering/camera_view_test.cpp
     unit/rendering/rendering_settings_test.cpp
     unit/rendering/sprite_draw_list_test.cpp
@@ -141,10 +144,12 @@ engine_set_warnings(engine_tests)
 # The test scripts libraries, by path (US-2.7).
 add_dependencies(engine_tests test_scripts_patrol_v1 test_scripts_patrol_v2
                  test_scripts_no_description test_scripts_duplicate_name
-                 test_scripts_wrong_signature test_scripts_not_scripts)
+                 test_scripts_wrong_signature test_scripts_not_scripts
+                 test_scripts_events)
 target_compile_definitions(engine_tests PRIVATE
     AEGIS_TEST_SCRIPTS_PATROL_V1="$<TARGET_FILE:test_scripts_patrol_v1>"
     AEGIS_TEST_SCRIPTS_PATROL_V2="$<TARGET_FILE:test_scripts_patrol_v2>"
+    AEGIS_TEST_SCRIPTS_EVENTS="$<TARGET_FILE:test_scripts_events>"
     AEGIS_TEST_SCRIPTS_NO_DESCRIPTION="$<TARGET_FILE:test_scripts_no_description>"
     AEGIS_TEST_SCRIPTS_DUPLICATE_NAME="$<TARGET_FILE:test_scripts_duplicate_name>"
     AEGIS_TEST_SCRIPTS_WRONG_SIGNATURE="$<TARGET_FILE:test_scripts_wrong_signature>"
