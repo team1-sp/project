@@ -28,6 +28,7 @@
 
 #include "engine/core/application.hpp"
 #include "engine/core/frame_clock.hpp"
+#include "engine/core/input_playback.hpp"
 #include "engine/core/leak_check.hpp"
 #include "engine/core/run_error.hpp"
 #include "engine/core/run_options.hpp"
@@ -138,14 +139,6 @@ bool parseOptions(const std::vector<std::string_view>& args, SandboxOptions& opt
         }
     }
 
-    // The engine cannot play input recordings yet (srs.fr.5.12 is not built), so the option is
-    // refused before any tick rather than silently running with the input source None.
-    if (!options.run.inputRecordingPath.empty()) {
-        std::fprintf(stderr, "error: --input-recording: input recording playback is not built "
-                             "yet\n");
-        return false;
-    }
-
     engine::applyRunOptionDefaults(options.run);
     return true;
 }
@@ -187,6 +180,26 @@ int main(int argc, char** argv) {
     config.window.targetFramesPerSecond = options.framesPerSecond;
     config.window.fullscreen = options.fullscreen;
 
+    // srs.fr.5.13, 5.15: a recording that cannot be played ends the start before any tick.
+    std::optional<engine::RecordedInputSource> recorded;
+    if (!options.run.inputRecordingPath.empty()) {
+        engine::InputRecordingResult read =
+            engine::readInputRecording(options.run.inputRecordingPath);
+        if (!read.recording) {
+            std::fprintf(stderr, "error: --input-recording: %s\n", read.problem.c_str());
+            return exitCodeBadOption;
+        }
+        // srs.fr.5.14. The sandbox loads no scene, so it can't differ from the recording's.
+        engine::InputRecordingHeader run;
+        run.scene = read.recording->header.scene;
+        run.seed = options.run.seed;
+        for (const std::string& warning : engine::playbackWarnings(read.recording->header, run)) {
+            std::fprintf(stderr, "warning: %s\n", warning.c_str());
+        }
+        recorded.emplace(std::move(*read.recording));
+        config.inputSource = &*recorded;
+    }
+
     printVersion("engine", engine::engineVersion());
     printVersion("box2d", engine::physics_box2d::linkedBox2dVersion());
     printVersion("raylib", engine::rendering_raylib::linkedRaylibVersion());
@@ -217,6 +230,10 @@ int main(int argc, char** argv) {
                 static_cast<unsigned long long>(app.ticksExecuted()), app.simulatedSeconds());
     // srs.fr.1.19, 1.20.
     std::printf("last tick: %s\n", engine::tickNumberText(app.lastCompletedTick()).c_str());
+    if (recorded && recorded->endedAt()) { // srs.fr.5.16
+        std::printf("input recording ended at tick %llu\n",
+                    static_cast<unsigned long long>(*recorded->endedAt()));
+    }
     // srs.fr.1.12: seven tick phases per tick, in either mode.
     std::printf("tick phases run: %llu\n", static_cast<unsigned long long>(simulation.phasesRun()));
     if (renderFrames > 0) {

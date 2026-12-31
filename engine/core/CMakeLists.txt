@@ -9,6 +9,7 @@ add_library(engine_core STATIC
     src/fullscreen_switch.cpp
     src/input_actions.cpp
     src/input_map.cpp
+    src/input_playback.cpp
     src/input_recording.cpp
     src/input_source.cpp
     src/leak_check.cpp

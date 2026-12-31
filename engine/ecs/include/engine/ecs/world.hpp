@@ -26,6 +26,7 @@
 #include "engine/ecs/field_write_observer.hpp"
 #include "engine/ecs/gameplay_random.hpp"
 #include "engine/ecs/missing_component.hpp"
+#include "engine/ecs/query.hpp"
 #include "engine/ecs/type_id.hpp"
 #include "engine/ecs/type_registry.hpp"
 #include "engine/ecs/world_observer.hpp"
@@ -268,7 +269,17 @@ public:
     // query runs: a direct structural World call from inside it is refused. This form checks no
     // system declaration; systems query through SystemContext::each().
     template <typename... Ts, typename Fn>
-    void each(Fn&& fn);
+    void each(Fn&& fn) {
+        eachFiltered<Ts...>(EntityFilter{}, std::forward<Fn>(fn));
+    }
+    // The same, only for entities with the filter's tag and layer (srs.fr.2.57).
+    template <typename... Ts, typename Fn>
+    void eachFiltered(const EntityFilter& filter, Fn&& fn);
+    // world.query<PositionComponent>().withTag(tag).withLayer(2).each(fn)
+    template <typename... Ts>
+    [[nodiscard]] Query<World, Ts...> query() {
+        return Query<World, Ts...>(*this);
+    }
 
     // Singletons (D-16): the component of the one entity that has a T. Refused unless exactly one
     // entity has one.
@@ -303,6 +314,9 @@ public:
     // events still queued from an earlier run are discarded. Refused while an entity with a
     // runtime ID is alive, because its ID would be given out again (srs.fr.2.2).
     void beginRun(std::uint64_t seed = 0);
+    // How many runs were begun: code outside the simulation, such as the renderer, sees by it
+    // that a new run started.
+    [[nodiscard]] std::uint64_t runCount() const { return runCount_; }
 
     // --- Observers and warnings ---
 
@@ -427,6 +441,7 @@ private:
     // Entities whose enabled flag changed since the last query started (srs.fr.2.117).
     std::vector<Entity> pendingEnables_;
     std::size_t queryDepth_ = 0;
+    std::uint64_t runCount_ = 0;
     std::vector<Entity> moved_; // since the last settleMoves()
     // The root order key of each entity slot (rootOrder()), and the last key given.
     std::vector<std::uint64_t> rootOrder_;
@@ -466,13 +481,16 @@ private:
 // --- templates ---
 
 template <typename... Ts, typename Fn>
-void World::each(Fn&& fn) {
+void World::eachFiltered(const EntityFilter& filter, Fn&& fn) {
     static_assert(sizeof...(Ts) > 0, "a query names at least one component type");
     if (queryDepth_ == 0) {
         applyPendingEnables();
     }
     const std::tuple<ComponentPool<std::remove_const_t<Ts>>*...> pools{
         &typedPool<std::remove_const_t<Ts>>("World::each")...};
+    // Every entity has an EntityInfo.
+    const ComponentPool<EntityInfoComponent>* infos =
+        filter.isEmpty() ? nullptr : &typedPool<EntityInfoComponent>("World::query");
     // The smallest pool drives the loop; every pool is in ascending EntityId (D-3).
     const IComponentPool* driver = nullptr;
     std::apply(
@@ -492,7 +510,7 @@ void World::each(Fn&& fn) {
         }
         const bool matches = std::apply(
             [e](const auto*... pool) { return (pool->containsEnabled(e) && ...); }, pools);
-        if (!matches) {
+        if (!matches || (infos != nullptr && !filter.matches(*infos->tryGet(e)))) {
             continue;
         }
         std::apply(
