@@ -89,6 +89,20 @@ public:
         return {found->second, {}};
     }
 
+    [[nodiscard]] aa::FeedbackResult loadFeedback(const std::string& chatId) const override {
+        const auto found = feedback.find(chatId);
+        return {found == feedback.end() ? aa::ChatFeedback{} : found->second, {}};
+    }
+    [[nodiscard]] aa::StoreResult saveFeedback(const std::string& chatId,
+                                               const aa::ChatFeedback& changed) const override {
+        if (feedbackError.empty()) {
+            feedback[chatId] = changed;
+        }
+        return {feedbackError};
+    }
+
+    mutable std::map<std::string, aa::ChatFeedback> feedback;
+    std::string feedbackError;
     std::map<std::string, aa::Chat> chats;
     std::map<std::size_t, aa::SentRequest> sent;
 };

@@ -8,6 +8,7 @@ add_library(editor_core STATIC
     src/assistant_chat_services.cpp
     src/chat_auto_scroll.cpp
     src/assistant_entry_points.cpp
+    src/citation_navigation.cpp
     src/build_controller.cpp
     src/build_job.cpp
     src/build_settings.cpp

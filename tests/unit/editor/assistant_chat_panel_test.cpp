@@ -6,9 +6,15 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "../assistant/grounded/demo_run.hpp"
+#include "../assistant/grounded/grounded_fakes.hpp"
+#include "aegis/assistant/grounded/citations.hpp"
 #include "assistant_chat_fakes.hpp"
 #include "assistant_chat_panel.hpp"
 #include "editor/assistant_chat.hpp"
+#include "editor/citation_navigation.hpp"
+#include "editor/entity_navigation.hpp"
+#include "editor/external_code_editor.hpp"
 
 namespace {
 
@@ -230,6 +236,100 @@ TEST_F(AssistantChatPanelTest, PreviewRequest_ShowsTheRequestAndSendsNothing) {
     text = drawnText();
     EXPECT_NE(text.find("Run 7"), std::string::npos) << text;
     EXPECT_TRUE(sender.questions.empty());
+}
+
+class AssistantAnswerPanelTest : public AssistantChatPanelTest {
+protected:
+    // Opens a chat whose answer is `text`.
+    void showAnswer(const std::string& text, std::vector<aa::Citation> citations = {}) {
+        aa::Chat stored{aa::chatFormatVersion, "stored", {}};
+        stored.messages = {{aa::MessageRole::Question, aa::MessageState::Complete, {}, "Q", {}, {}},
+                           {aa::MessageRole::Answer,
+                            aa::MessageState::Complete,
+                            {},
+                            text,
+                            std::move(citations),
+                            {}}};
+        loader.chats["stored"] = stored;
+        ASSERT_TRUE(chat.openChat("stored"));
+        frames(3);
+    }
+
+    static const ImGuiWindow* windowNamed(const std::string& part) {
+        for (const ImGuiWindow* window : ImGui::GetCurrentContext()->Windows) {
+            if (window->Active && std::string(window->Name).find(part) != std::string::npos) {
+                return window;
+            }
+        }
+        return nullptr;
+    }
+};
+
+// srs.fr.33.19 and srs.fr.33.20
+TEST_F(AssistantAnswerPanelTest, Answer_CanBeCopiedAndVotedOn) {
+    showAnswer("The door needs a key.");
+    const ImGuiWindow* messages = windowNamed("##AssistantMessages");
+    ASSERT_NE(messages, nullptr);
+
+    activate(messages->Name, 1, "###CopyAnswer");
+    EXPECT_STREQ(ImGui::GetClipboardText(), "The door needs a key.");
+
+    activate(messages->Name, 1, "###VoteUp");
+    EXPECT_EQ(chat.voteOf(1), aa::AnswerVote::Up);
+}
+
+// srs.fr.33.18
+TEST_F(AssistantAnswerPanelTest, Suggestion_IsACardThatCanBeCopiedAndDismissed) {
+    showAnswer("Yes.\nSuggestion: Add a Key.");
+    const ImGuiWindow* card = windowNamed("##Suggestion");
+    ASSERT_NE(card, nullptr);
+
+    activate(card->Name, "Copy");
+    EXPECT_STREQ(ImGui::GetClipboardText(), "Add a Key.");
+    activate(card->Name, "Dismiss");
+
+    EXPECT_TRUE(chat.isDismissed(1, 0));
+    EXPECT_EQ(windowNamed("##Suggestion"), nullptr);
+    EXPECT_NE(drawnText().find("Yes."), std::string::npos);
+}
+
+// srs.fr.33.17
+TEST_F(AssistantAnswerPanelTest, MissingInformation_IsACardThatSaysWhatToRecord) {
+    showAnswer("Information not available:\n- no recorded run exists\n");
+
+    const std::string text = drawnText();
+
+    EXPECT_NE(text.find("Information unavailable"), std::string::npos) << text;
+    EXPECT_NE(text.find("Run the scene with telemetry recording on"), std::string::npos) << text;
+}
+
+// srs.fr.33.13
+TEST_F(AssistantAnswerPanelTest, CitationChip_LeadsToWhatItNames) {
+    grounded_test::Sources sources;
+    sources.graph.entities = {grounded_test::doorFacts()};
+    editor::NoRecordedRuns runs;
+    editor::EntityNavigation selection;
+    editor::ProcessExternalCodeEditor codeEditor("not-started");
+    editor::ToastQueue toasts;
+    editor::CitationNavigator navigator(sources.graph, sources.scripts, {}, runs, selection,
+                                        codeEditor, toasts);
+    panel.setCitations(&navigator);
+    showAnswer("See", {aa::encodeCitation(aa::StateCitation{7, aa::StatePoint::atTick(41)}),
+                       aa::encodeCitation(aa::EntityCitation{grounded_test::doorFacts(), {}})});
+    const std::string text = drawnText();
+    EXPECT_NE(text.find("Tick 41"), std::string::npos) << text;
+    EXPECT_NE(text.find("Door (ID 2)"), std::string::npos) << text;
+
+    const ImGuiWindow* messages = windowNamed("##AssistantMessages");
+    ASSERT_NE(messages, nullptr);
+    const int answer = 1;
+    const int second = 1;
+    const ImGuiID scope =
+        ImHashData(&second, sizeof second, ImHashData(&answer, sizeof answer, messages->ID));
+    ImGui::ActivateItemByID(ImHashStr("###Citation", 0, scope));
+    frames(3);
+
+    EXPECT_EQ(selection.selectedEntity(), engine::EntityId{2});
 }
 
 } // namespace

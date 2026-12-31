@@ -14,6 +14,7 @@ namespace {
 
 constexpr std::string_view magic = "AEGIS_CHAT";
 constexpr std::string_view sentRequestHeader = "AEGIS_SENT_REQUEST 1";
+constexpr std::string_view feedbackHeader = "AEGIS_CHAT_FEEDBACK 1";
 constexpr std::size_t maximumFieldBytes = 16U * 1024U * 1024U;
 constexpr std::size_t maximumItems = 100'000U;
 constexpr std::uintmax_t maximumChatBytes = 64U * 1024U * 1024U;
@@ -243,8 +244,7 @@ template <typename Enum>
     return {std::move(request), {}};
 }
 
-[[nodiscard]] bool writeSentRequest(const SentRequest& request, const std::filesystem::path& path) {
-    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+void writeSentRequest(const SentRequest& request, std::ostream& output) {
     output << sentRequestHeader << '\n' << "items " << request.items.size() << '\n';
     for (const DisclosedItem& item : request.items) {
         writeString(output, "description", item.description);
@@ -252,8 +252,81 @@ template <typename Enum>
     }
     writeString(output, "document", request.document);
     output << "end_request\n";
-    output.flush();
-    return static_cast<bool>(output);
+}
+
+void writeFeedback(const ChatFeedback& feedback, std::ostream& output) {
+    output << feedbackHeader << '\n' << "votes " << feedback.votes.size() << '\n';
+    for (const auto& [message, vote] : feedback.votes) {
+        output << "message " << message << '\n';
+        writeEnum(output, "vote", vote);
+    }
+    output << "dismissed " << feedback.dismissedSuggestions.size() << '\n';
+    for (const auto& [message, suggestion] : feedback.dismissedSuggestions) {
+        output << "message " << message << "\nsuggestion " << suggestion << '\n';
+    }
+    output << "end_feedback\n";
+}
+
+[[nodiscard]] FeedbackResult readFeedback(std::istream& input) {
+    FeedbackResult result;
+    ChatFeedback feedback;
+    std::size_t votes = 0;
+    if (!expectLine(input, feedbackHeader, result.error) ||
+        !readNamedSize(input, "votes", maximumItems, votes, result.error)) {
+        return result;
+    }
+    for (std::size_t index = 0; index < votes; ++index) {
+        std::size_t message = 0;
+        AnswerVote vote = AnswerVote::Up;
+        if (!readNamedSize(input, "message", maximumItems, message, result.error) ||
+            !readEnum(input, "vote", static_cast<unsigned int>(AnswerVote::Down), vote,
+                      result.error)) {
+            return result;
+        }
+        feedback.votes[message] = vote;
+    }
+    std::size_t dismissed = 0;
+    if (!readNamedSize(input, "dismissed", maximumItems, dismissed, result.error)) {
+        return result;
+    }
+    for (std::size_t index = 0; index < dismissed; ++index) {
+        std::size_t message = 0;
+        std::size_t suggestion = 0;
+        if (!readNamedSize(input, "message", maximumItems, message, result.error) ||
+            !readNamedSize(input, "suggestion", maximumItems, suggestion, result.error)) {
+            return result;
+        }
+        feedback.dismissedSuggestions.emplace(message, suggestion);
+    }
+    if (expectLine(input, "end_feedback", result.error)) {
+        result.feedback = std::move(feedback);
+    }
+    return result;
+}
+
+// Writes a complete new file first, so a failure keeps the old one.
+template <typename Write>
+[[nodiscard]] StoreResult replaceFile(const std::filesystem::path& destination, Write write) {
+    std::error_code fileError;
+    const std::filesystem::path temporary = destination.string() + ".tmp";
+    bool written = false;
+    {
+        std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
+        write(output);
+        output.flush();
+        written = static_cast<bool>(output);
+    }
+    if (!written) {
+        std::filesystem::remove(temporary, fileError);
+        return {"could not write " + destination.filename().string()};
+    }
+    std::filesystem::rename(temporary, destination, fileError);
+    if (fileError) {
+        const std::string message = fileError.message();
+        std::filesystem::remove(temporary, fileError);
+        return {"could not replace " + destination.filename().string() + ": " + message};
+    }
+    return {};
 }
 
 } // namespace
@@ -403,18 +476,8 @@ StoreResult ChatStore::saveSentRequest(const std::string& chatId, std::size_t me
     if (fileError) {
         return {"could not create the folder of the sent requests: " + fileError.message()};
     }
-    const std::filesystem::path temporary = destination.string() + ".tmp";
-    if (!writeSentRequest(request, temporary)) {
-        std::filesystem::remove(temporary, fileError);
-        return {"could not write the record of the request"};
-    }
-    std::filesystem::rename(temporary, destination, fileError);
-    if (fileError) {
-        const std::string message = fileError.message();
-        std::filesystem::remove(temporary, fileError);
-        return {"could not keep the record of the request: " + message};
-    }
-    return {};
+    return replaceFile(destination,
+                       [&request](std::ostream& output) { writeSentRequest(request, output); });
 }
 
 SentRequestResult ChatStore::loadSentRequest(const std::string& chatId,
@@ -436,6 +499,31 @@ void ChatStore::removeSentRequest(const std::string& chatId,
         // Out of memory while building the path; the next question overwrites the record.
         return;
     }
+}
+
+StoreResult ChatStore::saveFeedback(const std::string& chatId, const ChatFeedback& feedback) const {
+    std::filesystem::path destination = chatFilePath(chatId);
+    if (destination.empty()) {
+        return {"invalid chat id"};
+    }
+    destination.replace_extension(".feedback");
+    std::error_code fileError;
+    std::filesystem::create_directories(destination.parent_path(), fileError);
+    if (fileError) {
+        return {"could not create the chat folder: " + fileError.message()};
+    }
+    return replaceFile(destination,
+                       [&feedback](std::ostream& output) { writeFeedback(feedback, output); });
+}
+
+FeedbackResult ChatStore::loadFeedback(const std::string& chatId) const {
+    std::filesystem::path path = chatFilePath(chatId);
+    if (path.empty()) {
+        return {{}, "invalid chat id"};
+    }
+    path.replace_extension(".feedback");
+    std::ifstream input(path, std::ios::binary);
+    return input ? readFeedback(input) : FeedbackResult{};
 }
 
 } // namespace aegis::assistant

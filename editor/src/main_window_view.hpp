@@ -75,6 +75,8 @@ public:
     // The open project's scenes (US-15.1); null while no project is open. `toasts` is where the
     // Editor's toasts come from. Both must outlive the view.
     void setScenes(SceneWorkspace* scenes, ToastQueue* toasts);
+    // Where the AI Assistant's citations lead (US-33.3). It must outlive the view.
+    void setCitations(CitationNavigator* citations) { assistantChatPanel_.setCitations(citations); }
     // The service state and consent rules in front of every question (US-33.4). Must outlive the
     // view; null: the AI service is offline.
     void setConsent(ConsentingQuestionSender* consent) { consent_ = consent; }

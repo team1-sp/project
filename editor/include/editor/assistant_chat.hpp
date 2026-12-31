@@ -95,7 +95,7 @@ public:
     }
 };
 
-// Reads a saved chat back (US-11.2's ChatStore in production).
+// Reads a saved chat back and keeps the user's marks on it (US-11.2's ChatStore in production).
 class IChatLoader {
 public:
     virtual ~IChatLoader() = default;
@@ -106,6 +106,18 @@ public:
         static_cast<void>(chatId);
         static_cast<void>(messageIndex);
         return {{}, "no record of what this question sent was kept"};
+    }
+    // The user's votes and dismissed suggestions, kept in the user's local area.
+    [[nodiscard]] virtual aegis::assistant::FeedbackResult
+    loadFeedback(const std::string& chatId) const {
+        static_cast<void>(chatId);
+        return {};
+    }
+    [[nodiscard]] virtual aegis::assistant::StoreResult
+    saveFeedback(const std::string& chatId, const aegis::assistant::ChatFeedback& feedback) const {
+        static_cast<void>(chatId);
+        static_cast<void>(feedback);
+        return {};
     }
 };
 
@@ -205,6 +217,15 @@ public:
     // What the question at `messageIndex` of settledMessages() sent (srs.fr.33.43).
     [[nodiscard]] aegis::assistant::SentRequestResult sentRequest(std::size_t messageIndex) const;
 
+    // srs.fr.33.20: votes on the answer at `messageIndex`, or takes the same vote back. Nothing is
+    // sent anywhere. If the vote cannot be stored, it is not shown either and lastError() says why.
+    void vote(std::size_t messageIndex, aegis::assistant::AnswerVote vote);
+    [[nodiscard]] std::optional<aegis::assistant::AnswerVote>
+    voteOf(std::size_t messageIndex) const;
+    // srs.fr.33.18: hides a suggestion card for good. `suggestion` counts within the answer.
+    void dismissSuggestion(std::size_t messageIndex, std::size_t suggestion);
+    [[nodiscard]] bool isDismissed(std::size_t messageIndex, std::size_t suggestion) const;
+
     // Chats (srs.fr.33.11, srs.fr.33.12). Switching waits until no answer is running.
     [[nodiscard]] bool canSwitchChat() const noexcept {
         return !isAnswering() && !awaitingConsent_;
@@ -219,6 +240,7 @@ private:
     void collectFinishedAnswer();
     void keepCurrentChatInHistory();
     void setChips(ContextChipSet chips);
+    void storeFeedback(aegis::assistant::ChatFeedback feedback);
     template <typename Item>
     [[nodiscard]] const Item* chipItem(ContextChipId id) const;
 
@@ -232,6 +254,7 @@ private:
     std::unique_ptr<aegis::assistant::Chat> chat_;
     std::string draft_;
     ContextChipSet chips_;
+    aegis::assistant::ChatFeedback feedback_;
     SourceSize sourceSize_;
     std::chrono::steady_clock::time_point sourcesMeasuredAt_;
     std::vector<ChatHistoryEntry> history_;
