@@ -4,141 +4,155 @@
 
 ---
 
-### HND-287.1 — US-8.1: the telemetry recorder
-- **Date:** 2026-12-22
-- **Agent:** claude-code/opus-5.6/implementation-stack
-- **Work:** #287 (US-8.1) on `feat/us-8.1-recording`, stacked on US-1.5, in a cloud copy
-- **Goal:** srs.fr.8.1 to 8.7: samples with chosen fields every N ticks, every event, and the totals of tick time and telemetry time.
-- **Result:** Done, awaiting review (DEC-287.1). New module `engine/telemetry`: `TelemetryRecorder` records one run into a `TelemetryRecording` in memory. New ECS seams: `IEventObserver`, `ITickObserver`. Nothing is visible in the Editor yet, and nothing starts a recorder yet.
-- **Files changed:** `engine/telemetry` (new), `engine/ecs` (event_bus, ecs_simulation, event_observer, tick_observer, world_transform, world), `engine/rendering` (scene_order: `worldTransformOf` moved), `tests/unit/telemetry` (new), docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1066/1066 (17 new); recording cost measured (DEC-287.1); clang-format 19.1.7, check_ids, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI); the 10 % overhead limit (ip.nfr.1.3) on a real scene.
-- **Repo state:** committed and pushed.
-- **Next:** US-8.2 (files, on/off) and US-8.3 (format, Play mode, headless) make the recorder: after `World::beginRun()` and scene loading, before tick 0; `finish()` after the run, before runtime entities are destroyed.
-- **Traps:** do not call `World::reset()` while a recorder listens. An event that is never dispatched stays pending until US-8.9.
-- **Records:** DEC-287.1, HND-287.1.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-22T19:02 to 19:06 UTC.
-- **Effort:** agent 0.3 h; total 0.5 h; human 0.2 h (total − agent; answers to the questions asked for the whole stack before the start); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-22T18:31 (request) to 19:02 UTC, the questions included.
-
-### HND-290.1 — US-8.4: lifecycle and field-write records
-- **Date:** 2026-12-22
-- **Agent:** claude-code/opus-5.6/implementation-stack
-- **Work:** #290 (US-8.4) on `feat/us-8.4-lifecycle-and-cause-records`, stacked on US-8.1, in a cloud copy
-- **Goal:** srs.fr.8.18 and 8.19: which entities existed, who created, destroyed, enabled or disabled them, and what each event's handlers changed.
-- **Result:** Done, awaiting review (DEC-290.1). `TelemetryRecording::lifecycle()` and `fieldWrites()`, one numbering for all records, `ctx.set()` for exact field-write records, `World::requester()`.
-- **Files changed:** `engine/ecs` (world, world_observer, field_write_observer, system_context, system_scheduler, event_bus, command_buffer), `engine/telemetry`, `tests/unit/telemetry/cause_records_test.cpp` (new), docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1074/1074 (8 new); clang-format 19.1.7, check_ids, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-8.5 (Arda Sarıtaş) adds the header hashes and the replay matching; the creation record already has the entity's name, scene and runtime flag. US-8.11 adds colliders to the creation record.
-- **Traps:** a handler that writes through `ctx.get<T>()` leaves no field-write record. `onEntityCreated()` comes before the entity's other components. Code that loads scenes during a run should open a `RequesterScope`.
-- **Records:** DEC-290.1, HND-290.1.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-22T19:07 to 19:12 UTC.
-
-### HND-294.1 — US-8.8: tick boundaries
-- **Date:** 2026-12-22
-- **Agent:** claude-code/opus-5.6/implementation-stack
-- **Work:** #294 (US-8.8) on `feat/us-8.8-tick-boundaries`, top of the stack US-1.5 → US-8.1 → US-8.4 → US-8.8, in a cloud copy
-- **Goal:** srs.fr.8.26 and 8.27: recorded state is the state after a tick or the initial state "Start", and a tick's records have one order with the sample last.
-- **Result:** Done, awaiting review (DEC-294.1). `TickBoundary`, `runStart`, `boundaryText()`; `TelemetryRecording::recordsOf()` and `lastCompletedTick()`; samples carry a record number.
-- **Files changed:** `engine/telemetry`, `tests/unit/telemetry/tick_boundary_test.cpp` (new), docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1081/1081 (7 new); clang-format 19.1.7, check_ids, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-8.9 (tick finalization) builds on the order in `TelemetryRecorder::onPhaseEnded()`; replay (US-30.3) uses `TickBoundary`.
-- **Traps:** gaps in the record numbers are normal. A record's tick can be one that never completed: compare with `lastCompletedTick()`.
-- **Records:** DEC-294.1, HND-294.1.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-22T19:13 to 19:14 UTC.
-
-### HND-223.1 — US-2.15: the event limit and final event status
+### HND-248.1 — US-3.9: exact mass data, also for shapes too small to have a mass
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #223 (US-2.15) on `feat/us-2.15-event-delivery`, stacked on US-8.8, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.2.76 to 2.80: events reach their handlers by an exact rule, at most 10 000 per tick, and telemetry shows how each event ended.
-- **Result:** Done, awaiting review. srs.fr.2.76 to 2.78 were already built in US-2.8. New: `EventBus::maxDispatchedPerTick`, `IEventObserver::onDropped()` with `DropReason::Limit`, one logged error per tick, and `EventStatus::Dropped` in the telemetry recording.
-- **Files changed:** `engine/ecs` (event, event_bus, event_observer, system_scheduler, world), `engine/telemetry`, `tests/unit/ecs/event_limit_test.cpp` (new), docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1088/1088 (7 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Work:** #248 (US-3.9) on `feat/us-3.9-mass-data`, stacked on US-3.8, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.46: a dynamic body has the RigidBody mass, with the centre and inertia of its shapes.
+- **Result:** Done, awaiting review. The mass override was already built in US-3.1. New: when the shapes give no mass, the inertia is that of a solid box around the colliders, and shapes too small for Box2D no longer reach its assertion.
+- **Files changed:** `engine/physics-box2d`, tests, docs.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1133/1133 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
 - **Not verified:** Windows and macOS (CI).
 - **Repo state:** committed and pushed.
-- **Next:** US-2.17 (lifecycle and payloads), then US-2.21 (the drop at the end of a run).
-- **Traps:** an `IEventObserver` must implement `onDropped()`. When a RunError ends a tick, the error about its dropped events is not logged until US-2.21.
-- **Records:** HND-223.1; no decision entry, the event bus design already fixed the algorithm.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:31 to 19:36 UTC.
+- **Next:** US-3.13.
+- **Traps:** Box2D v3.1.1 asserts (Debug) on a polygon area below `FLT_EPSILON`; `densityOf()` gives such shapes density 0. A fixed-rotation body keeps inertia 0 whatever its shapes.
+- **Records:** HND-248.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:56 to 19:59 UTC.
 
-### HND-233.1 — US-2.25: ending subscriptions and exact dispatch
+### HND-252.1 — US-3.13: one collision event per entity pair with several colliders
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #233 (US-2.25) on `feat/us-2.25-dispatch-rules`, stacked on US-2.15, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.2.114 to 2.116: every event reaches the same handlers in every run, also when systems or subscriptions change.
-- **Result:** Done, awaiting review. New: `SubscriptionId`, returned by `ctx.subscribe()`, and `ctx.unsubscribe()`. The rest of the rules were already built (US-2.8, US-3.3); tests for the missing cases were added.
-- **Files changed:** `engine/ecs` (event, event_bus, system_context, system_scheduler), tests (event_bus, recorder, physics_sync_out), docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1094/1094 (6 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Work:** #252 (US-3.13) on `feat/us-3.13-entity-pair-events`, stacked on US-3.9, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.53, 3.54: collision events stand for entity pairs, however many colliders touch.
+- **Result:** Done, awaiting review. The touching sets and collider identifiers were already built in US-3.3 and US-3.4; this adds the tests for the cases that had none.
+- **Files changed:** tests (collision_pairs_test), docs.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1137/1137 (4 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
 - **Not verified:** Windows and macOS (CI).
 - **Repo state:** committed and pushed.
-- **Next:** US-2.17 needs the gameplay systems of US-12.2 for its Collect and Unlock payloads, so US-2.21 and US-8.9 wait behind it.
-- **Traps:** `unsubscribe()` with an ended subscription, or another system's, throws `RunError`.
-- **Records:** HND-233.1; no decision entry, the event bus design already fixed the API.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:37 to 19:40 UTC.
-
-### HND-234.1 — US-2.26: destruction and disable timing
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #234 (US-2.26) on `feat/us-2.26-destruction-and-disable-timing`, stacked on US-2.25, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.2.117, 2.118: a destroyed or disabled entity stops taking part at an exact moment, in physics too.
-- **Result:** Done, awaiting review. New `IPhysicsAdapter::setBodyEnabled()`; PhysicsSyncIn disables and enables bodies with the entity's flag (steps 1 and 8 of srs.fr.3.58). The destruction timing was already built; tests were added.
-- **Files changed:** `engine/physics`, `engine/physics-box2d`, `engine/physics-sync`, a comment in `engine/ecs`, tests, docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1104/1104 (10 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.6: disabled colliders and RigidBodies, required components.
-- **Traps:** Box2D forgets the velocity of a disabled body, so the adapter keeps it in `World::Body::whileDisabled`.
-- **Records:** HND-234.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:40 to 19:44 UTC.
-
-### HND-244.1 — US-3.5: motion write timing for every tick phase
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #244 (US-3.5) on `feat/us-3.5-motion-write-timing`, stacked on US-2.26, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.27, 3.28: motion written by gameplay takes effect at a defined point.
-- **Result:** Done, awaiting review. The behaviour was already built in US-3.2 and US-3.4, so this adds the tests that fix it for every phase, from systems and from handlers, and a shared `Game` test fixture (`physics_game.hpp`).
-- **Files changed:** tests (motion_timing, physics_game.hpp, physics_sync_out), docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1114/1114 (10 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.10 fixes where in the PhysicsSyncIn phase the adapter synchronizes (srs.fr.3.47).
+- **Next:** US-3.15 (recreated shapes), then US-3.19 (stale notifications).
 - **Traps:** none.
-- **Records:** HND-244.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:44 to 19:46 UTC.
+- **Records:** HND-252.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:59 to 20:00 UTC.
 
-### HND-246.1 — US-3.7: world-scale colliders, reparenting that keeps the place, degrees in the Inspector
+### HND-254.1 — US-3.15: recreated and refiltered shapes repeat no collision event
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #246 (US-3.7) on `feat/us-3.7-transforms-and-coordinates`, stacked on US-3.5, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.37 to 3.41: one rule for local and world coordinates.
-- **Result:** Done, awaiting review. Colliders follow the entity's world scale, `World::reparent()` keeps the world transform (Hierarchy drops and `commands().setParent()` use it), and the Inspector shows rotations in degrees. srs.fr.3.37 and 3.39 were already built.
-- **Files changed:** `engine/ecs` (world, transform, command_buffer), `engine/physics-sync`, `editor` (hierarchy_panel, field_editing, inspector), tests, docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1125/1125 (11 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Work:** #254 (US-3.15) on `feat/us-3.15-raw-physics-notifications`, stacked on US-3.13, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.56: Box2D's notifications only update the touching sets, so a recreated collider repeats no event.
+- **Result:** Done, awaiting review. The rule was already built in US-3.3 and US-3.4; this adds the tests for recreated and refiltered shapes.
+- **Files changed:** tests (collision_pairs_test), docs.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1140/1140 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
 - **Not verified:** Windows and macOS (CI).
 - **Repo state:** committed and pushed.
-- **Next:** US-3.8 adds the 0.001 scale limit, the refused reparent and the approximate-shape warning.
-- **Traps:** `World::setParent()` still leaves the Position alone, because loading and copying need that; gameplay and Editor moves use `reparent()`.
-- **Records:** HND-246.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:46 to 19:51 UTC.
+- **Next:** US-3.19 (stale notifications).
+- **Traps:** a pair whose only touching shape is recreated in one synchronization-in publishes nothing, because the adapter compares with the last published state (US-3.4).
+- **Records:** HND-254.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:00 to 20:01 UTC.
 
-### HND-247.1 — US-3.8: scale limit, refused reparents and the approximate-shape badge
+### HND-258.1 — US-3.19: touching sets that never drift
 - **Date:** 2026-12-23
 - **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #247 (US-3.8) on `feat/us-3.8-transform-limits`, stacked on US-3.7, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.42 to 3.45: the transform model's limits are stated and enforced.
-- **Result:** Done, awaiting review. Scale fields refuse values closer to 0 than 0.001, a reparent that would need one is refused (toast in the Editor, logged error at runtime), and an entity whose world shape is approximated has a warning badge in the Hierarchy and the Inspector.
-- **Files changed:** `engine/ecs` (transform, world_transform, world, command_buffer), `editor` (hierarchy_panel, inspector, field_editing, transform_gizmo, main_window_view), tests, docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1130/1130 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Work:** #258 (US-3.19) on `feat/us-3.19-touching-sets`, stacked on US-3.15, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.62: a stale Box2D notification can never repeat or lose a collision event.
+- **Result:** Done, awaiting review. The rule was already built in US-3.3; this adds the tests that would catch a drift.
+- **Files changed:** tests (collision_pairs_test), docs.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1142/1142 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
 - **Not verified:** Windows and macOS (CI).
 - **Repo state:** committed and pushed.
-- **Next:** US-3.9.
-- **Traps:** system code can still write a scale of 0 into Position, because components are plain data; only the Inspector, the gizmos and reparenting enforce the limit.
-- **Records:** HND-247.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:51 to 19:56 UTC.
+- **Next:** US-3.6 (enabled state and component dependencies).
+- **Traps:** the random test counts a second Begin as right only after the adapter itself removed a pair of those entities.
+- **Records:** HND-258.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:01 to 20:01 UTC.
+
+### HND-245.1 — US-3.6: enabled state and component dependencies
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #245 (US-3.6) on `feat/us-3.6-enabled-state-and-dependencies`, stacked on US-3.19, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.30 to 3.36: disabled colliders and RigidBodies leave physics, and components bring what they need.
+- **Result:** Done, awaiting review. 1152/1152 tests pass on Linux, 0 warnings.
+- **Files changed:** engine/physics-sync (`takesPart`, `bodyTypeOf`), engine/ecs (`World::addRequiredComponents`, `componentNeeding`, command_buffer playback), editor component_picker, tests.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1152/1152 (10 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-3.10 (pending motion writes).
+- **Traps:** `World::add` and `addComponent` add nothing extra, so spawn code and scene loading can use any order; only add commands and the Editor do. Swapping a collider in one buffer needs the add before the remove.
+- **Records:** HND-245.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:02 to 20:08 UTC.
+
+### HND-249.1 — US-3.10: pending motion writes
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #249 (US-3.10) on `feat/us-3.10-pending-motion-writes`, stacked on US-3.6, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.47 and 3.48: a motion write from any phase has a defined effect.
+- **Result:** Done, awaiting review. 1158/1158 tests pass on Linux, 0 warnings.
+- **Files changed:** engine/ecs (`PhasePlace`, `SystemDescription::place`, scheduler `runSystem`), engine/physics-sync, tests (motion_timing, system_order).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1158/1158 (6 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-2.34 (engine systems and groups), then US-3.11 and 3.12.
+- **Traps:** a system placed after the dispatch must not publish or record commands; they would wait for the next phase. The Systems panel (EP-25) must show "The physics step runs no systems" when a move is refused; the scheduler already refuses it.
+- **Records:** HND-249.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:08 to 20:11 UTC.
+
+### HND-242.1 — US-2.34: engine systems and groups
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #242 (US-2.34) on `feat/us-2.34-engine-systems-and-groups`, stacked on US-3.10, in a cloud copy. The issue belongs to Arda Karabulut; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.2.128: turning off a group or system never stops the physics synchronization.
+- **Result:** Done, awaiting review. 1160/1160 tests pass on Linux, 0 warnings.
+- **Files changed:** engine/ecs (system_scheduler), tests (system_order, motion_timing).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1160/1160 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-3.11 (transform composition), US-3.12.
+- **Traps:** setEnabled(false) on such a system is accepted but `runs()` stays true; the Systems panel (EP-25) should show no checkbox for it.
+- **Records:** HND-242.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:11 to 20:14 UTC.
+
+### HND-250.1 — US-3.11: transform composition
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #250 (US-3.11) on `feat/us-3.11-transform-composition`, stacked on US-2.34, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.49: one exact formula for world transforms.
+- **Result:** Done, awaiting review. 1162/1162 tests pass on Linux, 0 warnings. The formula was already built (US-3.2, US-3.7) and is one function, `compose()`; this adds the missing tests.
+- **Files changed:** tests (transform, world_transform).
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1162/1162 (2 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-3.12 (ancestor moves and body state).
+- **Traps:** Box2D stores a rotation with an error of up to about 0.1 degrees, so compare body angles with a tolerance of 2e-3 rad.
+- **Records:** HND-250.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:14 to 20:15 UTC.
+
+### HND-251.1 — US-3.12: ancestor moves and body state
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #251 (US-3.12) on `feat/us-3.12-ancestor-moves`, stacked on US-3.11, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.50 to 3.52: children follow their parents in physics without dynamic bodies jumping.
+- **Result:** Done, awaiting review. 1167/1167 tests pass on Linux, 0 warnings.
+- **Files changed:** engine/ecs (`World::settleMoves`, `noteMoved`, `IWorldObserver::onAncestorMoved`, scheduler), engine/physics-sync (`onAncestorMoved`, PhysicsSyncOut order), engine/physics-box2d (exact angles), editor `markWrittenIfTracked`, tests.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1167/1167 (5 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-3.14 (transform states), US-3.16.
+- **Traps:** code that edits a running World between ticks must call `markWritten` and then `settleMoves`. The system that moves an ancestor still reads the child's old local Position until its update ends. A child entity can sit one tick ahead of its body, as srs.fr.3.55 allows.
+- **Records:** HND-251.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:15 to 20:21 UTC.
+
+### HND-255.1 — US-3.16: runtime physics properties
+- **Date:** 2026-12-23
+- **Agent:** claude-code/opus-5.6/teammate-stories-stack
+- **Work:** #255 (US-3.16) on `feat/us-3.16-runtime-physics-properties`, stacked on US-3.12, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
+- **Goal:** srs.fr.3.57: a physics property changed in a run reaches the body in the next synchronization-in.
+- **Result:** Done, awaiting review. 1175/1175 tests pass on Linux, 0 warnings.
+- **Files changed:** engine/physics (`setBodyProperties`, `setShapeMaterial`), engine/physics-box2d, engine/physics-sync (one loop per step of srs.fr.3.58), tests.
+- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1175/1175 (8 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
+- **Not verified:** Windows and macOS (CI).
+- **Repo state:** committed and pushed.
+- **Next:** US-3.17 (order and dropped writes), US-3.18 (layer at runtime).
+- **Traps:** `Tracked::shapeDescs` keeps the old friction and restitution until step 5, so step 3 only sees geometry.
+- **Records:** HND-255.1; no decision entry, the requirements fix the behaviour.
+- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T20:21 to 20:25 UTC.
 
 ### HND-24.1 — RL-based automated game-testing literature review and AI-bridge context (PB-062)
 - **Date:** 2026-11-04, updated 2026-11-22
@@ -196,17 +210,3 @@
 - **Traps:** the first version of section 7 stated [18] more strongly than the paper allows; use the current text.
 - **Records:** HND-24.4.
 - **Effort:** not measured (session_effort.py finds no transcript for this folder)
-### HND-248.1 — US-3.9: exact mass data, also for shapes too small to have a mass
-- **Date:** 2026-12-23
-- **Agent:** claude-code/opus-5.6/teammate-stories-stack
-- **Work:** #248 (US-3.9) on `feat/us-3.9-mass-data`, stacked on US-3.8, in a cloud copy. The issue belongs to Zeynep Ertürk; Işık Dönger asked for teammates' fully defined stories to be built (2026-12-23).
-- **Goal:** srs.fr.3.46: a dynamic body has the RigidBody mass, with the centre and inertia of its shapes.
-- **Result:** Done, awaiting review. The mass override was already built in US-3.1. New: when the shapes give no mass, the inertia is that of a solid box around the colliders, and shapes too small for Box2D no longer reach its assertion.
-- **Files changed:** `engine/physics-box2d`, tests, docs.
-- **Verified (Linux, GCC 13, raylib on, `ENGINE_WARNINGS_AS_ERRORS=ON`):** builds with no warnings; `ctest` 1133/1133 (3 new); clang-format 19.1.7, check_ids, check_requirements, check_md_links, check_includes, check_boot pass.
-- **Not verified:** Windows and macOS (CI).
-- **Repo state:** committed and pushed.
-- **Next:** US-3.13.
-- **Traps:** Box2D v3.1.1 asserts (Debug) on a polygon area below `FLT_EPSILON`; `densityOf()` gives such shapes density 0. A fixed-rotation body keeps inertia 0 whatever its shapes.
-- **Records:** HND-248.1; no decision entry, the requirements fix the behaviour.
-- **Effort:** agent 0.1 h; total 0.1 h; human 0.0 h (total − agent; no question was open); tokens not available (cloud session, no transcript for session_effort.py); estimated from the thread's timestamps, 2026-12-23T19:56 to 19:59 UTC.

@@ -34,6 +34,9 @@ public:
     }
     // at() throws for a destroyed body; the result itself is not needed.
     void setBodyType(BodyId body, BodyType) override { static_cast<void>(bodies_.at(body)); }
+    void setBodyProperties(BodyId body, const BodyDesc&) override {
+        static_cast<void>(bodies_.at(body));
+    }
     void setBodyEnabled(BodyId body, bool) override { static_cast<void>(bodies_.at(body)); }
     ShapeId addShape(BodyId body, const ShapeDesc&) override {
         static_cast<void>(bodies_.at(body)); // throws for a destroyed body
@@ -41,6 +44,7 @@ public:
     }
     void removeShape(ShapeId) override {}
     void updateShape(ShapeId, const ShapeDesc&) override {}
+    void setShapeMaterial(ShapeId, float, float) override {}
     void setTransform(BodyId body, Vec2 positionMeters, float angleRadians) override {
         bodies_.at(body).state.positionMeters = positionMeters;
         bodies_.at(body).state.angleRadians = angleRadians;

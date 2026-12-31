@@ -38,6 +38,16 @@ Vec2 fromB2(b2Vec2 v) {
     return Vec2{v.x, v.y};
 }
 
+// Box2D's own b2MakeRot and b2Rot_GetAngle are approximations, up to about 0.002 rad off. A body
+// that takes its angle from the ECS and gives it back every tick would turn away with them.
+b2Rot rotationOf(float angleRadians) {
+    return b2Rot{std::cos(angleRadians), std::sin(angleRadians)};
+}
+
+float angleOf(b2Rot rotation) {
+    return std::atan2(rotation.s, rotation.c);
+}
+
 b2BodyType toB2(BodyType type) {
     switch (type) {
     case BodyType::Static:
@@ -151,6 +161,33 @@ struct Box2DPhysicsAdapter::World {
         }
     }
 
+    // Box2D accepts only finite values of 0 or more for these; anything else counts as 0.
+    float notNegative(float value, const char* what) const {
+        if (value >= 0.0f && std::isfinite(value)) {
+            return value;
+        }
+        error(std::string(what) + " must be a finite number of 0 or more; using 0");
+        return 0.0f;
+    }
+
+    float finiteGravityScale(float value) const {
+        if (std::isfinite(value)) {
+            return value;
+        }
+        error("the gravity scale must be a finite number; using 1");
+        return 1.0f;
+    }
+
+    // The mass of `desc`, or 1 kg for one a dynamic body cannot have.
+    float validMass(const BodyDesc& desc, BodyType type, const char* operation) const {
+        if (type == BodyType::Dynamic &&
+            !(desc.massKilograms > 0.0f && std::isfinite(desc.massKilograms))) {
+            error(std::string(operation) + ": a dynamic body needs a mass above 0; using 1 kg");
+            return 1.0f;
+        }
+        return desc.massKilograms;
+    }
+
     const Body* find(BodyId body, const char* operation) const {
         const auto it = bodies.find(body);
         if (it == bodies.end()) {
@@ -247,18 +284,14 @@ BodyId Box2DPhysicsAdapter::createBody(EntityId entity, const BodyDesc& desc) {
                       " already has a body");
         return physics::noBody;
     }
-    float mass = desc.massKilograms;
-    if (desc.type == BodyType::Dynamic && !(mass > 0.0f && std::isfinite(mass))) {
-        world_->error("createBody: a dynamic body needs a mass above 0; using 1 kg");
-        mass = 1.0f;
-    }
+    const float mass = world_->validMass(desc, desc.type, "createBody");
 
     b2BodyDef def = b2DefaultBodyDef();
     def.type = toB2(desc.type);
     def.position = toB2(desc.positionMeters);
-    def.rotation = b2MakeRot(desc.angleRadians);
-    def.gravityScale = desc.gravityScale;
-    def.linearDamping = desc.linearDamping;
+    def.rotation = rotationOf(desc.angleRadians);
+    def.gravityScale = world_->finiteGravityScale(desc.gravityScale);
+    def.linearDamping = world_->notNegative(desc.linearDamping, "the linear damping");
     def.fixedRotation = desc.fixedRotation;
     const BodyId body = toBodyId(b2CreateBody(world_->id, &def));
 
@@ -298,6 +331,25 @@ void Box2DPhysicsAdapter::setBodyType(BodyId body, BodyType type) {
     }
     world_->bodies.at(body).type = type;
     b2Body_SetType(toB2(body), toB2(type));
+    world_->applyMass(body);
+}
+
+void Box2DPhysicsAdapter::setBodyProperties(BodyId body, const BodyDesc& desc) {
+    if (world_->find(body, "setBodyProperties") == nullptr) {
+        return;
+    }
+    World::Body& record = world_->bodies.at(body);
+    record.massKilograms = world_->validMass(desc, record.type, "setBodyProperties");
+    const b2BodyId b2Body = toB2(body);
+    b2Body_SetGravityScale(b2Body, world_->finiteGravityScale(desc.gravityScale));
+    b2Body_SetLinearDamping(b2Body, world_->notNegative(desc.linearDamping, "the linear damping"));
+    b2Body_SetFixedRotation(b2Body, desc.fixedRotation);
+    if (desc.fixedRotation && record.whileDisabled) {
+        record.whileDisabled->angular = 0.0f;
+    }
+    if (!record.whileDisabled) {
+        b2Body_SetAwake(b2Body, true); // a sleeping body would not feel the new gravity
+    }
     world_->applyMass(body);
 }
 
@@ -433,8 +485,8 @@ ShapeId Box2DPhysicsAdapter::addShape(BodyId body, const ShapeDesc& desc) {
 
     b2ShapeDef def = b2DefaultShapeDef();
     def.density = densityOf(*geometry);
-    def.material.friction = desc.friction;
-    def.material.restitution = desc.restitution;
+    def.material.friction = world_->notNegative(desc.friction, "the friction");
+    def.material.restitution = world_->notNegative(desc.restitution, "the restitution");
     def.isSensor = desc.isSensor;
     // Off by default in v3.1.1 (research/box2d.md E-026); on for every shape (srs.fr.3.15-3.16).
     def.enableContactEvents = true;
@@ -482,9 +534,18 @@ void Box2DPhysicsAdapter::updateShape(ShapeId shape, const ShapeDesc& desc) {
         b2Shape_SetPolygon(b2Shape, &geometry->polygon);
     }
     b2Shape_SetDensity(b2Shape, densityOf(*geometry), false);
-    b2Shape_SetFriction(b2Shape, desc.friction);
-    b2Shape_SetRestitution(b2Shape, desc.restitution);
+    setShapeMaterial(shape, desc.friction, desc.restitution);
     world_->applyMass(world_->shapes.at(shape)); // srs.fr.3.33
+}
+
+void Box2DPhysicsAdapter::setShapeMaterial(ShapeId shape, float friction, float restitution) {
+    if (!world_->shapes.contains(shape)) {
+        world_->error("setShapeMaterial was given a shape that does not exist");
+        return;
+    }
+    // Box2D reads both again for every contact in every step.
+    b2Shape_SetFriction(toB2(shape), world_->notNegative(friction, "the friction"));
+    b2Shape_SetRestitution(toB2(shape), world_->notNegative(restitution, "the restitution"));
 }
 
 void Box2DPhysicsAdapter::removeShape(ShapeId shape) {
@@ -502,7 +563,7 @@ void Box2DPhysicsAdapter::removeShape(ShapeId shape) {
 
 void Box2DPhysicsAdapter::setTransform(BodyId body, Vec2 positionMeters, float angleRadians) {
     if (world_->find(body, "setTransform") != nullptr) {
-        b2Body_SetTransform(toB2(body), toB2(positionMeters), b2MakeRot(angleRadians));
+        b2Body_SetTransform(toB2(body), toB2(positionMeters), rotationOf(angleRadians));
     }
 }
 
@@ -649,11 +710,10 @@ BodyState Box2DPhysicsAdapter::bodyState(BodyId body) const {
     }
     const b2BodyId b2Body = toB2(body);
     if (record->whileDisabled) {
-        return BodyState{fromB2(b2Body_GetPosition(b2Body)),
-                         b2Rot_GetAngle(b2Body_GetRotation(b2Body)),
+        return BodyState{fromB2(b2Body_GetPosition(b2Body)), angleOf(b2Body_GetRotation(b2Body)),
                          fromB2(record->whileDisabled->linear), record->whileDisabled->angular};
     }
-    return BodyState{fromB2(b2Body_GetPosition(b2Body)), b2Rot_GetAngle(b2Body_GetRotation(b2Body)),
+    return BodyState{fromB2(b2Body_GetPosition(b2Body)), angleOf(b2Body_GetRotation(b2Body)),
                      fromB2(b2Body_GetLinearVelocity(b2Body)), b2Body_GetAngularVelocity(b2Body)};
 }
 

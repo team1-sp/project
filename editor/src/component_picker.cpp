@@ -133,6 +133,10 @@ AddComponentResult addComponentToEntities(engine::World& world,
             continue;
         }
         std::vector<engine::TypeId> order = world.componentOrder(*e);
+        // What it needs comes before it (srs.fr.3.35), so its own foldout is the last one.
+        for (const engine::TypeId needed : world.addRequiredComponents(*e, type)) {
+            order.push_back(needed);
+        }
         (void)world.addComponent(*e, type);
         markWrittenIfTracked(world, *e, type);
         order.push_back(type);

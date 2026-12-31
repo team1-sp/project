@@ -104,10 +104,15 @@ add_executable(engine_tests
     unit/physics/physics_adapter_test.cpp
     unit/physics-box2d/box2d_info_test.cpp
     unit/physics-box2d/box2d_physics_adapter_test.cpp
+    unit/physics-box2d/collision_pairs_test.cpp
     unit/physics-sync/physics_sync_in_test.cpp
     unit/physics-sync/physics_sync_out_test.cpp
     unit/physics-sync/motion_timing_test.cpp
     unit/physics-sync/collider_scale_test.cpp
+    unit/physics-sync/ancestor_moves_test.cpp
+    unit/physics-sync/enabled_components_test.cpp
+    unit/physics-sync/runtime_properties_test.cpp
+    unit/physics-sync/world_transform_test.cpp
     unit/physics-sync/gameplay_physics_test.cpp
     unit/physics-sync/physics_runtime_test.cpp
     unit/rendering/camera_view_test.cpp

@@ -414,6 +414,7 @@ public:
 3. **Stable topological sort** (Kahn's algorithm): among the systems whose predecessors have all been placed, take the one that comes first in the manual order (initially registration order). This keeps the user's order wherever the rules allow.
 4. If systems are left over, the rules form a cycle: the new order is refused, the last valid order is kept, and the systems in the cycle are reported.
 5. Disabled systems and groups keep their place in the order; they are skipped when the phase runs.
+6. An engine system can have a fixed place in its phase (`SystemDescription::place`, srs.fr.3.47, US-3.10): PhysicsSyncOut runs first in its phase, and PhysicsSyncIn runs after its phase's systems, event dispatch and playback. The manual order can't change that, and a rule against it is refused as a cycle. Such a system belongs to no group and runs whatever system or group is disabled (srs.fr.2.128, US-2.34).
 
 **Timings.** The scheduler measures each system's `update()` plus its event handlers in that tick, in milliseconds, with `std::chrono::steady_clock`. The values are only reported (Systems panel, telemetry) and never feed back into the simulation (rule 5, R-6).
 
@@ -443,6 +444,7 @@ runPhase(phase):
         if enabled: system.update(ctx)       commands are only recorded
     events.dispatch(phase)                    handlers run; their commands join the same buffer
     commands.playback()                       structural changes become visible
+    PhysicsSyncIn, in its phase               the only system placed after the dispatch (srs.fr.3.47)
 ```
 
 **`createEntity()`** allocates the handle and the next runtime `EntityId` at once. It touches no pool, so it is safe during iteration, and the new `EntityId` can be stored in other components straight away. The entity has no components (not even the built-ins) until playback, so no query sees it before then. Since systems run in a fixed order, IDs are allocated in a deterministic order.
@@ -461,7 +463,7 @@ runPhase(phase):
 **Playback rules:**
 
 1. Commands are applied **in recording order**.
-2. An `add` for a type the entity already has, a `remove` for a type it lacks, and any command on an entity destroyed earlier in the same playback are skipped with a warning that names the system, the entity and the type.
+2. An `add` for a type the entity already has, a `remove` for a type it lacks, and any command on an entity destroyed earlier in the same playback are skipped with a warning that names the system, the entity and the type. A `remove` of a component that another one on the entity needs at that moment is refused with an error that names both (srs.fr.3.36). When all commands have run, each added component brings what it needs and the entity still lacks, with default values and one Info message (`World::addRequiredComponents`, srs.fr.3.35).
 3. **`destroy`:** collect the entity and its descendants (depth-first, in child order). For each one: notify the observers (PhysicsSync notes it and destroys the body in the next sync-in, srs.fr.2.117), unlink it from the hierarchy, remove it from every pool, and free its slot.
 4. **Reference clearing** (srs.fr.2.45, D-18): after the destructions, every reflected `EntityId` field (including elements of `std::vector<EntityId>`) that holds a destroyed ID is set to `noEntity`. At `finalize()` the registry builds the list of `(type, field offset)` pairs that hold `EntityRef` fields; playback walks only those pools, reads the field at its offset, and checks it against the sorted vector of IDs destroyed in this playback (binary search). Only phases that destroyed something do this pass. Built in US-2.8 (DEC-50.1), also after a direct `World::destroyEntity`.
 5. **Sort:** every pool touched by this playback is re-sorted by `EntityId` (§6), so the next phase sees sorted pools.
@@ -790,7 +792,7 @@ The team builds about 20 % of the whole project this semester (human decision, 2
 | Events | Typed publish/subscribe, sequence numbers, dispatch at the end of the publishing phase, handler events wait for the next dispatch point; disabled subscribers receive nothing (US-2.8, DEC-50.1); the 10,000-per-tick limit with drop statuses (US-2.15); unsubscribing (US-2.25) | Run-end drops, engine publishers |
 | Reflection and export | `TypeRegistry` with descriptions, units, field layout, member-count check; `Schema` written to telemetry | Data assets, enums beyond the ones the test scene needs, Q-013 extras |
 | Singletons | `single<T>()` for `InputStateComponent` | General singleton support |
-| Physics link | Write tracking for Position/Velocity, `writeUntracked`, `PhysicsSyncIn`/`PhysicsSyncOut` systems (DEC-040, DEC-041); built in US-3.1 and US-3.2, with `compose`/`localFromWorld` in `transform.hpp` (srs.fr.3.49) | Ancestor-change marks (srs.fr.3.50, 3.51) |
+| Physics link | Write tracking for Position/Velocity, `writeUntracked`, `PhysicsSyncIn`/`PhysicsSyncOut` systems (DEC-040, DEC-041); built in US-3.1 and US-3.2, with `compose`/`localFromWorld` in `transform.hpp` (srs.fr.3.49) | — |
 | Time, randomness, errors | `fixedDeltaSeconds()`, `GameplayRandom` (PCG32), `RunError` | — |
 | Agent I/O and snapshot | Rules only: input is the only way in, no static state in systems, unmanaged built-ins | `AgentObservationSystem`, `snapshot()`/`restore()`, the bridge itself |
 
